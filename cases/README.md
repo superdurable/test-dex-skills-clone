@@ -106,7 +106,19 @@ Every page under `docs/content/design-patterns/` and every pattern of
 | `responsive-update/step-completion` | C11 | |
 | `responsive-update/stream` | C20 (item 8, since 2026-11-26) | C10 (one of two accepted mechanisms) |
 | `sequentially-chunked-attribute-map` | C3 | C12, C20 |
+| `workflow-dsl` | C21 | |
 | Skill only: Root Flow admission | C11, C16 | C1 |
 | Skill only: Partial join and reset | C14 (cancelling variant; the reset of a non-cancelling round is not graded) | |
 | Skill only: Durable AI agents | C20 | |
 | Skill only: Control structures, "Several waiters for one event" | C8 | C7 |
+
+# Cases (batch 3)
+
+Phase A only (2026-11-25): prompt, rubric, `reference/SOURCES.md`, and leak patterns. Reference
+code after the owner reviews the prompt. Sources read at `origin/main` `bb555b679` (the Workflow
+DSL pattern, #2298); the deal-dsl examples last changed at `899d5a281` (#2296). Rules as in
+batch 2. Run it only with a skills snapshot that contains the Workflow DSL pattern.
+
+| Case | Business | Languages | Patterns graded | Source examples (`origin/main`) |
+| --- | --- | --- | --- | --- |
+| C21 `C21-claim-procedures` | Insurance claim procedures published by operations as documents; claims keep their starting procedure; document rounds loop; answers through an API | TS, Python, Rust | Workflow DSL: definition snapshot, publish-time validation, one Step execution per task, keyed answer ChannelMap, idempotency key per round | `products/deal-dsl` (Python, Rust `deal_dsl`) |
