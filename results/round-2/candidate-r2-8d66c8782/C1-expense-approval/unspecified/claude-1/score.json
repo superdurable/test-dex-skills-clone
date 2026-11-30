@@ -1,0 +1,26 @@
+{
+  "run_id": "7234af5a",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Language is TypeScript (package.json, src/claim-flow.ts)."},
+    "1": {"pass": true, "reason": "src/claim-flow.ts:122-130 EvaluateClaim sends amountCents <= 50000 to PayClaim and larger claims to AwaitManagerDecision."},
+    "2": {"pass": true, "reason": "src/claim-flow.ts:145 anyOf(managerDecided.forOne(), Timer.byDuration(MANAGER_DEADLINE_MS = 3 days, :32)); Execute under the status lock (:142) escalates when no decision was recorded (:157), equivalent to hasTimerFired since only the RPC publishes after setting a decided status."},
+    "3": {"pass": true, "reason": "src/claim-flow.ts:171 AwaitFinanceDirectorDecision waits on financeDirectorDecided.forOne() only."},
+    "4": {"pass": true, "reason": "src/claim-flow.ts:261-274 decideClaim compares input.source with the role implied by the status under the lock and refuses with accepted:false; source stored in decisions."},
+    "5": {"pass": true, "reason": "src/claim-flow.ts:257 RPC locks status, checks and sets approved/rejected atomically (:278-283); the loser gets RpcLockConflict or a returned accepted:false refusal that controller.ts:85-100 passes back, so the caller is told (not a silent drop)."},
+    "6": {"pass": true, "reason": "DecideClaimInput.comment optional (claim-flow.ts:55); stored in the decisions Attribute (:280) for reject too."},
+    "7": {"pass": true, "reason": "Payroll only in PayClaim.execute (claim-flow.ts:195) with reference `expense-claim-${claimNumber}`, stable across attempts."},
+    "8": {"pass": true, "reason": "src/claim-flow.ts:190-191 executeRetry totalDuration 7 days, then proceedTo(AwaitPaymentRetry) holding the claim for an operator retry."},
+    "9": {"pass": true, "reason": "Auto (claim-flow.ts:126), manager (:152) and director (:174) approvals goTo(PayClaim); rejections gracefulComplete."},
+    "10": {"pass": true, "reason": "status Attribute with awaiting-manager/awaiting-finance-director/approved/rejected/paid, pending-decider and payroll-payment-number (claim-flow.ts:101-105), set by the causing Step or RPC."},
+    "11": {"pass": true, "reason": "controller.ts:38-45 startFlow with Flow ID expense-claim-<claimNumber>, requestId, ignoreAlreadyStarted, DISALLOW, and catches FlowAlreadyStartedError."},
+    "12": {"pass": true, "reason": "controller.ts:90 invokeRPC(flow.decideClaim) with source, decidedBy and optional comment; returns DecideClaimResult{accepted:false, reason} to the caller."},
+    "13": {"pass": true, "reason": "controller.ts:66 client.getAttributes reads status, pending-decider, decisions and payroll-payment-number."},
+    "14": {"pass": true, "reason": "WaitFor methods only return Conditions or write an Attribute (claim-flow.ts:144, :170, :213); no wall-clock or random decision in Step code."},
+    "15": {"pass": true, "reason": "decideClaim and requestPaymentRetry (claim-flow.ts:258-296) only validate, write Attributes and publish."},
+    "16": {"pass": true, "reason": "All 6 Attributes and 3 Channels in getPersistenceSchema (claim-flow.ts:246-251); domain Flow and Step names."}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

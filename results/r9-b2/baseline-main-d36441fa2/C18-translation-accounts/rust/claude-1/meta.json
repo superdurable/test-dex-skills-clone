@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C18-translation-accounts/PROMPT.rust.md",
+  "started_at": "2026-11-26T20:21:16Z",
+  "finished_at": "2026-11-26T20:33:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation service is built and runs against a local Dex server. I tried submitting, closing an account and reopening it, but not the full-list refusal or the hand-back of waiting documents.\n\nIt is in `./translation`, in Rust on `dex-sdk` 1.45.8. The README there has the model and the commands.\n\n## How it works\n- **Translation job:** each document is its own job with number `translation-<submission number>`. Operators look it up, retry it and stop it by that number. It calls the fake vendor, checks the vendor job in a bounded loop, then reports back to its account. Timeout is 24 hours.\n- **Vendor accounts:** there are 4, one long-lived process per account. Each runs at most 25 translations and keeps at most 500 waiting. When the waiting list is full, it refuses new documents.\n- **Customer to account:** a customer always goes to the same account. The account is a fixed hash of the customer ID modulo 4.\n- **Submission:** the customer gets the submission number at once. If the account refuses, the offer is repeated every 30 seconds with no end, and it survives server restarts. A document sent to a shut-down account opens it again.\n- **Closing intake:**\n  - No new translation starts on the account.\n  - Running translations finish.\n  - Documents still waiting are handed back to be offered again later.\n  - Then the account shuts down.\n- **Operator view:** `accounts` shows the waiting and translating counts for each account.\n- **Controller:** one binary with `serve`, `submit`, `close-intake`, `accounts`, `submission` and `translation`.\n\n## What I checked\n- A submission was accepted, translated and read back with the fake vendor's result.\n- An account was closed while 3 translations were running.\n  - The new document was refused and re-offered every 30 seconds.\n  - After the 3 finished, the account shut down.\n  - The re-offered document then opened it again and was translated.\n- A burst of 30 submissions with a close in the middle: all 30 ended as completed.\n- `dexcli visualize` reports no errors on the three Flow files. It leaves three warnings: one false positive on the waiting-list lock, and two saying it can't read the `Document` start input from another file.\n\nI did not run these paths:\n- The 500-document refusal.\n- The hand-back of documents still waiting when intake closes. In my runs the waiting list stayed empty, so this path is untested.\n- An account restart under load.\n\n## Assumptions\n- While a closed account is still draining, new documents are refused and re-offered every 30 seconds. The first offer after it has shut down reopens it. They do not sit on its waiting list in the meantime.\n- Documents are small text carried in the Flow input.\n- `VENDOR_STANDIN_RUNNING_ROUNDS=n` is a local test setting that makes the fake vendor report \"still running\" for the first `n` checks. By default the vendor finishes at once.\n- Customer-to-account mapping depends on there being exactly 4 accounts. Changing that number moves customers to other accounts and breaks their glossaries.\n\n## Processes\n- I started one `dexcli dev` on ports 38801 and 38802, with its state in `/tmp/dexown.*`, and one worker. I stopped both by PID and confirmed that nothing is left listening on 38801.\n- **My mistake:** I first wrote `dev.out` and `dev.pid` into an existing `/tmp/dexmine` directory that I later found was not mine. That clobbered those two files, and I don't know whether they mattered. I touched nothing else there.\n- Ports 18801, 28801 and 8801 were already used by other servers. I left them alone.",
+  "usage": {
+    "input_tokens": 74,
+    "cache_creation_input_tokens": 130249,
+    "cache_read_input_tokens": 4034966,
+    "output_tokens": 52820,
+    "output_tokens_details": {
+      "thinking_tokens": 22260
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 130249,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1188,
+        "cache_read_input_tokens": 148459,
+        "cache_creation_input_tokens": 1002,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1002
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.4528406000000003,
+  "num_turns": 39
+}

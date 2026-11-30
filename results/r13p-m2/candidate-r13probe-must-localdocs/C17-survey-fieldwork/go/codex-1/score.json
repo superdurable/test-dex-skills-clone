@@ -1,0 +1,18 @@
+{
+  "run_id": "de694ebe",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow with ID fieldworkID(number) (model.go:97); startPanel.Execute starts it via Client with stable RequestID stableID(study, studyRunID, number), IDReuseDisallow and IgnoreError (study.go:136-143, model.go:115); on FlowAlreadyStartedError it claims only when originalAssignmentRun matches stored identity, else records Rejected (study.go:144-153, 428-439); results durable via RecordOutcome RPC -> studyEvents Channel -> studyState Attribute plus reconcile Timer"},
+    "2": {"pass": true, "reason": "Same Registry (application.go:37); startProvider.Execute calls panel start with input.Reference stable per logical start, not per attempt (fieldwork.go:108-121); pollProvider waits a durable Timer between status lookups and loops on running (fieldwork.go:134-157); ends with count or a durable failed outcome via GracefulComplete - not a Flow failure, but passes under principle 2 since the business fact 'ends with a response count or a failure' is met; log shows the second start of FW-S-...-001 used a new reference only after a stop (deliberate retry)"},
+    "3": {"pass": false, "reason": "startOptions sets no Timeout (model.go:115-121); the 30-day limit is a Timer condition in awaitFieldwork.WaitFor (fieldwork.go:163-166), which needs a Worker to end the run; rubric fails a Timer instead of the Flow timeout (its deadline path stopping the panel is recommended, not scored)"},
+    "4": {"pass": false, "reason": "Run-tie defect: if the team terminates claimed run A and starts B under the same number before the next reconcile, readTerminal returns nil on every tick because info.RunID != assignment.RunID (study.go:397-400), A never resolves, and allResolved (study.go:228) never holds, so a full study stays open forever; per rubric line 180 failed once here, it would also stall item 5's quorum"},
+    "5": {"pass": false, "reason": "A claimed run that is still the latest run but ended by Dex StopFlow (or failed in Dex without an outcome) is reconciled as 'unavailable' (study.go:416-420) and countStudyProgress excludes it from ended (study.go:297); e.g. n=4, one completed and one team-stopped meets min(2,3)=2 yet the quick study keeps waiting while the rest keep paying; the low-admitted case is handled by allResolved"},
+    "6": {"pass": true, "reason": "After cutoff collectOutcomes moves to requestPanelStop for each admitted assignment without an outcome, including late admissions (study.go:252-264); stopRun invokes the run-checked Stop RPC (application.go:270-276, fieldwork.go:63-79), whose path stopProvider calls POST /panel/fieldwork/{n}/stop (fieldwork.go:221); stopped numbers recorded in report.Stopped (study.go:341-342); rejected never stopped; Client via app passed to Flow constructor"},
+    "7": {"pass": true, "reason": "Report is the GracefulComplete output and stored in studyState Attribute (study.go:231-240), read by GetStudy via Client.GetAttributes (application.go:148)"},
+    "8": {"pass": true, "reason": "Controller study-start uses studyID(number) Flow ID with stable RequestID (application.go:124-139); study-report reads the report Attribute (cmd/survey/main.go:130-138)"},
+    "9": {"pass": true, "reason": "No WaitFor makes external or Client calls (fieldwork.go:134-139, 163-167; study.go:189-191); no Attribute locks are declared anywhere, RPCs only publish to Channels; all Attributes and Channels are in both persistence schemas (fieldwork.go:43-48, study.go:59-64); Flow types StudyFlow and FieldworkFlow are unique"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "ed1ec220",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/flow.go:138 evaluateClaim: AmountCents <= 50000 cents goes to reimburseClaim, otherwise awaiting-manager then awaitManagerDecision (equivalent to > 500 pausing)"},
+    "2": {"pass": true, "reason": "claims/flow.go:163-165 AnyOf(ManagerDecisions.ForOne(), Timer(72h)); flow.go:181 HasTimerFired escalates to awaitDirectorDecision; 72h not shortened, SkipTimer only for testing (controller.go:157)"},
+    "3": {"pass": true, "reason": "claims/flow.go:198-199 awaitDirectorDecision WaitFor is Until(DirectorDecisions.ForOne()) with no Timer"},
+    "4": {"pass": true, "reason": "claims/flow.go:85-98 DecideClaim compares Role with Status in ClaimStateAttr (awaiting-manager vs awaiting-finance-director) and refuses others with Accepted=false; escalation sets status under the same lock (flow.go:159,184)"},
+    "5": {"pass": true, "reason": "claims/flow.go:62-63,96-106 DecideClaim locks ClaimStateAttr, checks awaiting status and records approved/rejected in one commit; loser gets lock conflict then Accepted=false, surfaced as HTTP 409 (cmd/controller/main.go:77-78); structured refusal, not a Go error, but the caller is told"},
+    "6": {"pass": true, "reason": "claims/types.go:37 Decision.Comment optional (omitempty); flow.go:99 state.Decision keeps it, including on rejection"},
+    "7": {"pass": true, "reason": "claims/flow.go:234-237 Pay in reimburseClaim.Execute with PaymentReference \"reimburse-<claimNumber>\", no UUID/clock/attempt"},
+    "8": {"pass": true, "reason": "claims/flow.go:223-229 ExecuteRetry TotalDuration 48h, MaximumInterval 10m, unlimited attempts; exhaustion routes to awaitPayrollRecovery (operator RetryPayment), no swallowed error"},
+    "9": {"pass": true, "reason": "claims/flow.go:143,177,208 auto, manager and director approvals all GoTo(reimburseClaim); rejections end with GracefulComplete (flow.go:179,210)"},
+    "10": {"pass": true, "reason": "claims/types.go:7-13,47-54 ClaimState Attribute holds awaiting-manager/awaiting-finance-director/approved/rejected/paid, PendingRole and PaymentNumber; set by evaluateClaim, DecideClaim, escalation Execute, reimburseClaim"},
+    "11": {"pass": true, "reason": "claims/controller.go:82-90 StartFlow with FlowID(claimNumber), RequestID from claim details, AlreadyStarted IgnoreError and FlowAlreadyStartedError mapped to ErrClaimConflict"},
+    "12": {"pass": true, "reason": "claims/controller.go:102 InvokeRPC(FlowID, DecideClaim, decision with role/comment); lock conflict retried with bounded backoff, Accepted=false returned and turned into 409 (main.go:77)"},
+    "13": {"pass": true, "reason": "claims/controller.go:135 GetAttributes(FlowID, ReadAttribute(ClaimStateAttr)), no history parsing or local copy"},
+    "14": {"pass": true, "reason": "claims/flow.go:162-167,198-200,260-262 WaitFor only returns Conditions; Steps use no wall clock or randomness; payment keyed by stable reference"},
+    "15": {"pass": true, "reason": "claims/flow.go:75-129 DecideClaim/RetryPayment/GetClaimState only validate, write ClaimStateAttr, publish Channels, or read; no payroll call"},
+    "16": {"pass": true, "reason": "claims/flow.go:53-57 schema declares claim-state and all three Channels; ClaimFlow and Step types (evaluateClaim, awaitManagerDecision, reimburseClaim...) are domain names"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

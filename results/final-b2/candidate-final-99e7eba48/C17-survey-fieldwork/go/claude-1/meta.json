@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-25T01:13:07Z",
+  "finished_at": "2026-11-25T01:21:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the study and fieldwork process in Go with the released Dex SDK (`sdk-go` v1.45.16). The demo controller ran against a local `dexcli dev` server, and both flows pass `dexcli visualize` with no diagnostics. I did not test the 30-day end, which needs a Timer skip. I also did not test the paths where the panel service errors out, or where a fieldwork is stopped with `StopFlow` from outside.\n\nThe demo ran three cases:\n- **Full study:** with three panels, one of them failing, it closed with a report of response counts and the failure.\n- **Quick study:** with four panels, two finished and two never did. It closed after the two finished and stopped the other two. Its report lists the two ended panels and the two stopped fieldwork numbers.\n- **Direct fieldwork:** started on its own and stopped by its fieldwork number.\n\n## What's there\n- **`studies/fieldwork.go`:** one fieldwork on one panel, with the fieldwork number as its ID. It starts the panel, checks the panel service for the count every 30 seconds, and records one outcome (count, failed or stopped). It then reports to its study, if it has one.\n- **`studies/study.go`:** starts fieldwork on every panel, records outcomes as they arrive, and closes the study.\n  - A full study closes when every fieldwork has ended; a quick study closes at half rounded up.\n  - On a quick close it stops every fieldwork still running, then builds the report.\n- **`studies/panel.go`:** the fixed-result panel service. A panel ID starting `slow-` never finishes, one starting `bad-` fails, and any other completes with 120 responses.\n- **`studies/controller.go`:** the controller with every action and read:\n  - start a study, start a fieldwork directly, and stop a fieldwork by number;\n  - read a study's report, a study's state, and a fieldwork's state.\n- **`cmd/controller/main.go`:** the demo above. Run `dexcli dev` and then `go run ./cmd/controller`.\n\n## Assumptions\n- **30-day limit:** each fieldwork carries its own 30-day timer, so it applies even when another team starts fieldwork directly with their own options. A fieldwork that hits it ends as failed, and the panel is halted.\n- **Stopping:** stopping goes through the fieldwork's own stop action (`StopFieldwork`), which halts the panel service so respondents stop being paid. A plain `StopFlow` runs no cleanup, so it would not halt the panel service.\n- **Stopped by hand:** a fieldwork stopped outside its study counts as ended (failed) for the study.\n- **Quick study stops:** the study's \"stopped\" list is the fieldworks it asked to stop. The panel halt itself runs afterwards in the fieldwork and retries up to 10 times. If every retry fails, that fieldwork's outcome becomes failed.\n- **Study backstop:** a study that has not heard from a fieldwork re-reads it once an hour, so a fieldwork stopped with `StopFlow` cannot hang it. A fieldwork that closed without an outcome counts as failed.\n- **Panel IDs:** they must be unique within a study. A study needs 2 to 500 panels, enforced in both the controller and the study itself.\n- **Fieldwork numbers:** a study's are `FW-<study>-001`, `-002` and so on, and the study's flow ID is `study-<number>`.\n- **Reading a report:** researchers read it through `GetStudyReport` after the study closes. It stays readable after the study ends.\n\nI did not add Dex Web actions for studies. Only fieldwork has a \"Stop fieldwork\" action, with the permission `fieldwork.stop`."
+}

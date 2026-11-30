@@ -1,0 +1,23 @@
+{
+  "run_id": "70023c48",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Alternative design: StartHomeVisit.execute adoption-application-flow.ts:92-101 starts the top-level HomeVisitFlow through the Client with stable home-visit-<n> (app.ts:22-27 requestId + ignoreAlreadyStarted); AwaitHomeVisit :124-139 waits durably by the Polling pattern (waitForFlow + heartbeat)"},
+    "2": {"pass": true, "reason": "app.ts:67 one Registry with both Flows; HomeVisitRequest matches app.ts:23; visit service polled in AwaitVisitResult.execute home-visit-flow.ts:58-75; pass/fail read from the completed visit Flow (app.ts:29-41)"},
+    "3": {"pass": false, "reason": "No withdrawal Channel: withdrawApplication RPC :245-256 only writes status and cancels Steps; AwaitCounselorDecision waits only counselorDecisions :176-178. The RPC decides the outcome in the handler, which rpc.md:75 forbids, so the substitute is not an equivalent correct design"},
+    "4": {"pass": false, "reason": "CloseWithdrawnApplication :199-209 stops the visit before closing and the gateway comes through the constructor, but stopHomeVisit app.ts:43-50 catches only FlowNotActiveOrNotFoundError and rethrows FlowClosingError and FlowNotFoundError"},
+    "5": {"pass": false, "reason": "No same-observation tie rule: withdraw and decision RPCs are serialized by the status lock and the first wins (:258-267 sets approved/declined in the RPC, a later withdrawal returns ignored-already-decided); a failed visit committed first in RecordVisitResult :155-166 also beats a concurrent withdrawal"},
+    "6": {"pass": true, "reason": "withdrawal sets withdrawn and CloseWithdrawnApplication graceful-completes as withdrawn :208; after a recorded decision a withdrawal returns ignored-already-decided :249 and AwaitCounselorDecision completes :180-182"},
+    "7": {"pass": true, "reason": "recordCounselorDecision RPC publishes to counselor-decisions :258-267; a failed visit declines without the counselor :164-165"},
+    "8": {"pass": false, "reason": "HomeVisitFlow has no Flow timeout (app.ts:23-26, controller.ts:109-113); the 21-day bound is only AwaitVisitResult executeMethodTimeoutMs with 1 attempt home-visit-flow.ts:48-55, which starts at dispatch and also fails the visit on any heartbeat timeout such as a Worker restart"},
+    "9": {"pass": true, "reason": "status initial submitted via start attributes controller.ts:48-53, then visit-in-progress/awaiting-counselor/declined/approved/withdrawn (:99, :161, :164, :250, :264); stopped-visit-number :205; read via getAttributes controller.ts:88-104"},
+    "10": {"pass": true, "reason": "controller.ts:42-55 startFlow with Flow ID adoption-application-<applicationNumber>"},
+    "11": {"pass": true, "reason": "controller.ts:63-85 and :148-162 invokeRPC withdrawApplication and recordCounselorDecision on that Flow ID"},
+    "12": {"pass": true, "reason": "controller.ts:88-104 Client getAttributes for status and stopped-visit-number; no StopFlow on the application"},
+    "13": {"pass": true, "reason": "the only waitFor :176-178 returns a Condition; visit service, waitForFlow and stopFlow are in Execute"},
+    "14": {"pass": true, "reason": "getPersistenceSchema :235-242 and home-visit-flow.ts:111-113 declare every Attribute and Channel; domain Flow and Step names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 14
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-24T18:54:24Z",
+  "finished_at": "2026-11-24T18:59:30Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built in Rust on `dex-sdk` 1.45.7, from crates.io. I ran it against a local `dexcli dev` server and it works.\n\n**The demo run:**\n- **Invalid bids:** a blank bidder and a zero amount were both refused with the reason.\n- **Concurrent bids:** 8 threads placed 240 bids at once. All 240 were accepted and recorded, and none were refused.\n- **Paging:** the bids came back newest first in pages of 50.\n- **Ending the lot:** the seller's end request closed it with the closing note. A bid after that was refused as \"lot ended\".\n\n**Retention test:** it placed 2,300 bids from 4 threads. Exactly the newest 2,000 were readable, in order, and the lot stayed open. It passed.\n\n**Not exercised:** the 30-day unsold path. I did not run it, because that would need the real 30-day wait. The inactivity period is a field on the Flow, so a test could register a shorter one. That path is untested.\n\n**How it works:**\n- **Bids:** `PlaceBid` checks the bid and queues it without taking any lock, so bidders never block each other. The queue's order is the acceptance order.\n- **Recording:** one looping Step reads the queue and writes the history. Each loop restarts the 30-day timer, and when the timer runs out the lot ends as unsold.\n- **Ending:** the end request sets a flag so new bids are refused. The Flow only closes once the bid queue is empty, so every bid accepted before the end still counts.\n- **History:** bids are stored in chunks of 50. Whole chunks older than the newest 2,000 bids are deleted.\n- **Reads:** the controller reads state straight from the Flow. It works after the lot has closed.\n\n**Decisions to check:**\n- **Amounts:** bid amounts are whole US cents (`amount_cents`), not dollar floats. A bid of 0 or less is invalid.\n- **Sequence numbers:** a bid's sequence number is assigned when it is recorded, not when `PlaceBid` returns.\n- **Race at closing:** a bid that races with the end request can still be accepted. It is recorded before the lot closes.\n- **Flow timeout:** the Flow timeout is turned off so a lot can stay open for years.\n- **External services:** the lot has none, so there was nothing to stub.\n\nTo run it, start `dexcli dev`, then run `DEX_SERVER_ADDRESS=<Dex Server address from the dev log> cargo run`. The server's port changed between my restarts, so read it from the log. The retention test is `cargo test -- --ignored`, with the same variable set. Unit tests cover validation and the page layout.\n\nThe files are in `/private/tmp/dexskills-claude.NIDCFt/run`:\n- `src/flow.rs`\n- `src/controller.rs`\n- `src/runtime.rs`\n- `src/main.rs`\n- `tests/retention.rs`"
+}

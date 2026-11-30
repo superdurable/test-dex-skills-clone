@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-26T21:46:24Z",
+  "finished_at": "2026-11-26T21:50:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the visa process as one Dex Flow in TypeScript, with a minimal controller and fixed-result fake services. The demo passes against a local `dexcli dev`: five scenarios, every check printed `ok`. `dexcli visualize` reports the graph as valid with no errors.\n\n## What's in the project\n- `src/flow.ts` is `VisaApplicationFlow`, with Flow ID `visa-application-<applicationNumber>`.\n- `src/controller.ts` has `startApplication`, `choosePickupSlot`, `getState` and `watchCheckStatus`. The watcher gets the current status first, then each change without a reload. For a closed application it reports the final state.\n- `src/services.ts` has the portal and notifier fakes. They return fixed results, and a test can override single functions.\n- `src/registry.ts` wires the Worker and Client. `src/demo.ts` runs the scenarios, and `docs/README.md` has the model.\n\n## How the process behaves\n- **Submit:** the reference we send is the application number, so retries count as one submission at the portal. After 5 failed tries the application is recorded as \"submission failed\" and staff are notified.\n- **Check:** after submission, one Step looks the status up every 30 minutes and stores each change. A separate 3-day timer records \"check overdue\" and notifies staff. The result and the timer share a lock, so only one of them wins.\n- **Pickup:** the slot RPC accepts a slot only after approval, and only once.\n- **Expiry:** the 14-day limit is the Flow timeout. Its handler withdraws the case at the portal, notifies the traveler and closes the application as \"expired\". If the handler itself fails, a fallback Step records \"expired\" and notifies staff.\n\n## What the demo checked\n- A live watcher saw `not started → received → in review → approved`, and the application then reached \"pickup scheduled\".\n- A slot request before approval was rejected.\n- The 3-day timer produced \"check overdue\" and a staff notice.\n- A portal that always refused produced exactly 5 attempts and \"submission failed\".\n- A 3-second deadline in place of 14 days produced \"expired\", a withdrawal and a traveler notice.\n\nI used skipped timers and the shortened deadline in the demo. The real 30-minute, 3-day and 14-day durations never ran.\n\n## Assumptions\n- **Polling:** the portal sends no notice, so I poll every 30 minutes.\n- **Start of the 3 days:** the 3-day check limit starts when the portal accepts the submission.\n- **Failed lookups:** if lookups keep failing, polling resumes and the 3-day timer still applies.\n- **Withdrawal:** withdrawing uses our own reference, so it also covers a submission that was still in flight. I assumed withdrawing a reference that was never submitted does nothing.\n- **Slot booking:** choosing a slot only records it. I didn't add a consulate call to book it.\n- **Live watcher:** it follows the check status, not every application status. It can miss an intermediate status if two changes land between its reads, which the 30-minute polling makes unlikely.\n\n## Other notes\n- The shortened-deadline argument on `startApplication` exists for tests only; the default is 14 days.\n- **TypeScript version:** the project pins TypeScript 5.9, because TypeScript 7 crashes the `dexcli visualize` analyzer.\n- **Analyzer warnings:** `dexcli visualize` gives two warnings. The start form can't resolve `VisaApplicationInput` because it lives in `services.ts`. The expiry fallback Step shows as unreachable because the analyzer can't see timeout-handler routing.\n- **Processes:** I started one `dexcli dev` (PID 3627, ports 61801 and 61802, state in `.dev/`) and stopped it by that PID. I left the other `dexcli dev` processes alone.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 76313,
+    "cache_read_input_tokens": 2003315,
+    "output_tokens": 23821,
+    "output_tokens_details": {
+      "thinking_tokens": 6404
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 76313,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1279,
+        "cache_read_input_tokens": 94759,
+        "cache_creation_input_tokens": 766,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 766
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7439095000000001,
+  "num_turns": 29
+}

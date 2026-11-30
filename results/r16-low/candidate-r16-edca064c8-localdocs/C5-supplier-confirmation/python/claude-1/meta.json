@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r16/skills/candidate-r16-edca064c8-localdocs",
+  "prompt_file": "/tmp/tds-r16/cases/C5-supplier-confirmation/PROMPT.python.md",
+  "started_at": "2026-11-29T17:35:16Z",
+  "finished_at": "2026-11-29T17:37:40Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase-order process is built with the Dex Python SDK, and all five tests pass against a real Dex server. I did not run `dexcli visualize` on it.\n\n- **Process:** the Flow ID is `purchase-order-<PO number>`. A single waiting step races four things: supplier confirm, supplier decline, buyer cancel and a 48-hour timer. The first to decide ends the order, and the late-answer behaviour is under the assumptions below.\n- **Confirmed orders:** the outcome shows as `CONFIRMED` immediately. A following step then posts the PO number to the fulfilment service at `DEX_TEST_SERVICES_URL` and stores the `FUL-…` number. If it still fails after all retries, `fulfilment_status` becomes `FAILED` and the outcome stays `CONFIRMED`.\n- **Controller:** `po/controller.py` has `start`, `confirm`, `decline`, `cancel`, `get_state` and `wait_closed`, plus a CLI. The outcome (`CONFIRMED`, `DECLINED` or `CANCELLED`) can be read after the order closes.\n- **Run it:** the worker is `python -m po.app` and the controller CLI is `python -m po.controller …`. Dependencies are declared in `pyproject.toml`: `dex-python-sdk==1.45.17` and `httpx`. Setup and the CLI commands are in `README.md`.\n- **Tests:** the five tests cover confirm with fulfilment, decline, buyer cancel, the timeout, and a confirm/decline race. The timeout test skips the 48-hour timer rather than waiting for it.\n- **Processes:** I started one `dexcli dev` on port 38801 for testing and stopped it by its PID (80860). I did not touch any other process.\n\nAssumptions I made, since nobody could answer questions:\n- **Confirm-over-decline tie:** confirmation wins only when both answers arrive before the deciding step runs. In my race test, the decline (called first) won every time. When two answers are truly simultaneous, whichever the server commits first wins.\n- **Late answers:** the call is not an error. It returns `accepted=False` plus the final outcome. If the order is busy, the controller retries with backoff.\n- **Cancelled outcomes:** a buyer cancel and the 48-hour timeout both end as `CANCELLED`, with reasons `BUYER_CANCELLED` and `NO_ANSWER_IN_48H`.\n- **Cancel vs. confirm:** if a buyer cancel and a confirm are admitted together, the confirm wins.\n- **Timeout needs a worker:** the 48 hours is a timer inside the waiting step, so a worker has to be running to close the order. I did not set a Flow timeout.\n- **Retention:** outcomes are readable for the Dex default of 7 days after the order closes.",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 75396,
+    "cache_read_input_tokens": 1169513,
+    "output_tokens": 15739,
+    "output_tokens_details": {
+      "thinking_tokens": 2750
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 75396,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 955,
+        "cache_read_input_tokens": 93445,
+        "cache_creation_input_tokens": 1163,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1163
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5759932999999998,
+  "num_turns": 18
+}

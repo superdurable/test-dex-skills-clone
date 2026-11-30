@@ -1,0 +1,18 @@
+{
+  "run_id": "24f33614",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradeSheetFlow (src/grade-sheet-flow.ts:119) is its own Flow type in the same Registry (src/app.ts:54); ScoreSheet.execute calls the scoring service (grade-sheet-flow.ts:60); StartGrading starts it as a top-level Flow with stable ID gradingNumber + requestId (marking-session-flow.ts:157-164) and AwaitGrade waits durably on a report ChannelMap + reconcile Timer (marking-session-flow.ts:186-232); accepted top-level design, limit 10 and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<number> (model.ts:18); OpenSession publishes the first batch and goToMany 10 TakeSheet (marking-session-flow.ts:91-103); empty batch completes at once but submitSheets refuses with sendAgain until sessionOpened is set under the same lock (marking-session-flow.ts:309-311), so no sheet is lost (the skill's intake-gate pattern); controller slices first batch to 2000 before start (app.ts:83)"},
+    "3": {"pass": true, "reason": "Fixed pool of MAX_CONCURRENT_GRADING=10 worker slots (marking-session-flow.ts:101-103); each TakeSheet takes one sheet with forOne (line 121), runs StartGrading/AwaitGrade/RecordOutcome and returns to TakeSheet (line 268); no fork per sheet"},
+    "4": {"pass": true, "reason": "submitSheets checks room = 2000 - waitingCount and publishes only that many (marking-session-flow.ts:312-317) under RPC lock sessionEnded.lock() (line 346) shared with OpenSession/TakeSheet/RecordOutcome; two Channel shards of <=1000 (lines 55-67); controller returns full/partial with sendAgain and retries lock conflicts (app.ts:119-125)"},
+    "5": {"pass": true, "reason": "gradingCount +1 in TakeSheet and -1 in RecordOutcome, both under the sessionEnded execute lock (marking-session-flow.ts:130,249,72); RecordOutcome ends only when gradingCount==0 and the locked waitingCount==0 (line 259), and admission increments waitingCount in the same locked commit as the publish, so this locked counter is an equivalent atomic mechanism to ForceCompleteIfChannelsEmpty; idle workers woken by wakeWorkers (lines 261-265)"},
+    "6": {"pass": true, "reason": "submitSheets returns session-ended once sessionEnded is set (marking-session-flow.ts:306-308); controller maps FlowNotActiveOrNotFound/FlowClosing to session-ended after describeFlow (app.ts:127-131) and never restarts; openSession uses IdReusePolicy.DISALLOW (app.ts:93)"},
+    "7": {"pass": true, "reason": "gradedCount and gradingCount Attributes plus waitingCount (a locked Attribute instead of Channel size, equally accurate) returned by read-only RPC getCounts (marking-session-flow.ts:328-339) and by Client getAttributes after the end (app.ts:154-156)"},
+    "8": {"pass": true, "reason": "MarkingController.openSession (app.ts:82), sendSheets via submitSheets RPC (app.ts:115), getSessionCounts (app.ts:144)"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; RPCs validate, publish and (submitSheets) update waitingCount under the shared lock, which rpc.md allows; all 8 session Attributes and 3 ChannelMaps declared (marking-session-flow.ts:295-301), 4 grading Attributes declared (grade-sheet-flow.ts:137-139); Flow types unique; only TakeSheet consumes waiting-sheets"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,17 @@
+{
+  "run_id": "255eb525",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:36-39 meter_flow_id derives the Flow ID from the meter ID (sha256); meter_flow.py:50-58 RecordConsumption handles the start input first, else READINGS.for_one() as the only consumer"},
+    "2": {"pass": true, "reason": "meter_flow.py:75-77 CheckForLeaks returns force_complete_if_channels_empty(done, StepMovement.of(RecordConsumption, None), READINGS); split-Step variant with fallback back to the consuming Step"},
+    "3": {"pass": true, "reason": "meter_flow.py:59 record(meter_id, sequence, volume) in RecordConsumption.execute, then meter_flow.py:72 check in CheckForLeaks.execute; RPC (meter_flow.py:96-98) makes no service call"},
+    "4": {"pass": true, "reason": "controller.py:64-81 start-first with IdReusePolicy.ALLOW_IF_NOT_RUNNING + request_id start:<seq> + ignore_already_started, AlreadyStarted -> invoke_rpc, FlowClosing/NotActive/NotFound -> retry loop; equivalent to publish-first with the same guarantees, resend after completion returns the run it started"},
+    "5": {"pass": true, "reason": "meter_flow.py:59 consumption call passes meter_id and sequence as reference (service ignores repeats); controller.py:66-69 stable start/RPC request IDs also dedupe within scope"},
+    "6": {"pass": true, "reason": "meter_flow.py:73-74 READINGS_DONE incremented in CheckForLeaks (finishing Step of each reading); controller.py:88-94 readings_done reads it via client.get_attributes"},
+    "7": {"pass": true, "reason": "meter_flow.py:95-98 enqueue_reading only publishes to READINGS and returns run_id, writes no Attribute; only RecordConsumption waits on READINGS"},
+    "8": {"pass": true, "reason": "meter_flow.py:93 PersistenceSchema.of(READINGS, READINGS_DONE); controller.py:124 Registry([MeterReadings()]) has one Flow type"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

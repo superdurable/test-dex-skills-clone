@@ -1,0 +1,18 @@
+{
+  "run_id": "632c3b4e",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:106-114 startGym starts one ClimbingGymFlow per gym (Flow ID climbing-gym-<gymId>, IdReusePolicy.DISALLOW, no timeout); members and check-ins live in that run (gym-flow.ts:65-69); closeGym RPC (gym-flow.ts:219-225) drains and gracefulComplete (gym-flow.ts:136-137) closes it as one unit"},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: AttributeMap members keyed by memberKey(canonical card) (gym-flow.ts:65,80-82); controller.ts:128,152 lock+load only members.load(key), findMember reads only members.instance(key) (controller.ts:133); no scan"},
+    "3": {"pass": true, "reason": "normalizeCard (gym-flow.ts:72-78: strip whitespace, toUpperCase) used by controller (controller.ts:117,143) and RPCs (gym-flow.ts:168,183 via memberKey) as the key source"},
+    "4": {"pass": true, "reason": "register/update invoke with lockAttributeMapInstances [members.lock(key)] (controller.ts:128,152), so different members run in parallel; same-member conflict maps RpcLockConflictError to retry (controller.ts:86) and updateMember also checks expectedRevision (gym-flow.ts:188-190)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2 (no partition count)"},
+    "6": {"pass": true, "reason": "Chunked AttributeMap check-in-chunks with mutable TAIL and immutable numbered chunks plus committed-check-in-count (gym-flow.ts:64-67); checkIn RPC publishes to a Channel and the single writing Step RecordGymCheckIns archives a full 100-entry chunk in the same commit (gym-flow.ts:116-133), the skill's recommended route for concurrent appenders"},
+    "7": {"pass": true, "reason": "readCheckIns (controller.ts:185-219) reads committedCount, TAIL and at most two chunk instances by key, returns newest first with nextCursor {end:start}; cursor is an absolute sequence boundary over append-only data, so a reread page is identical (demo.ts:97-99); spans two chunks but stable"},
+    "8": {"pass": true, "reason": "GymController starts the gym (106), registers/updates with instance lock+load options (125-129,149-153), looks up by exact instance (133), checks in (156-167), pages by chunk instances (185-219), closes (233-244)"},
+    "9": {"pass": true, "reason": "getPersistenceSchema registers members, logChunks, committedCount, closing, submitted and Channel check-in-commands (gym-flow.ts:156-161); Registry holds one ClimbingGymFlow (controller.ts:253)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

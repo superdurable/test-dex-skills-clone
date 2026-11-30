@@ -1,0 +1,22 @@
+{
+  "run_id": "b2f258bd",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:84-106 confirmOrder/declineOrder take SupplierReply(note) and only publish to confirmations/declines; they read orderState and the clock to refuse late replies but write nothing and make no external call"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:131-133 one AnyOf(confirmations.forOne, declines.forOne, buyerCancellations.forOne, Timer.byDuration); Execute :138 checks hasTimerFired first, then each Channel's getConditionResults; the Timer is durable and ends 48h after getFlowStartedAt (:108-120)"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:137-165 decides once; HandOffToFulfilment/ClosePurchaseOrder consume no Channel, and RPCs refuse once status != WAITING (:101)"},
+    "4": {"pass": true, "reason": "Definition (b): confirmations.forOne() is declared before declines.forOne() (:132) and Execute checks confirmations before declines (:144-158); README states this definition"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:178-181 fulfilOrder.apply only in HandOffToFulfilment.execute, reached only from the confirmed branch (:149); input carries the stable orderId"},
+    "6": {"pass": true, "reason": "Outcome is both the gracefulComplete output (:181, :197) and the orderState Attribute set by the branch Steps; read via client.getAttributes (PurchaseOrderController.java:80-82)"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:138-141 Timer -> CANCELLED/DEADLINE_EXPIRED -> ClosePurchaseOrder -> StepDecision.gracefulComplete (:197)"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:32 client.startFlow with flowId \"purchase-order-\" + orderId (:85-87)"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:43,48 client.invokeRPC(stub::confirmOrder/declineOrder, reply) on newRpcStub(flowId); :64-69 catches FlowClosingException/FlowNotActiveOrNotFoundException and returns the stored outcome instead of crashing"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:72-77 waitForFlow then reads the orderState Attribute; the RPC's boolean is not treated as the outcome"},
+    "11": {"pass": true, "reason": "cancelOrder RPC publishes buyerCancellations (PurchaseOrderFlow.java:94-97), whose forOne is in the same AnyOf (:132) and leads to CANCELLED/BUYER_CANCELLED (:160-163); controller calls invokeRPC(stub::cancelOrder) (PurchaseOrderController.java:52); a late cancel is refused or never consumed"},
+    "12": {"pass": true, "reason": "WaitFor only reads the clock to size the Timer (no external system); Execute decides only from hasTimerFired and Channel results (:137-165)"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:81 PersistenceSchema.of(orderState, confirmations, declines, buyerCancellations); Main.java:52 Registry with a single PurchaseOrderFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

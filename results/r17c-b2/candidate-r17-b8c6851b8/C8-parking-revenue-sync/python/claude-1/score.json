@@ -1,0 +1,21 @@
+{
+  "run_id": "42402c64",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "One Flow per agreement with a durable Timer in Schedule.wait_for (flow.py:93-98), bounded by state.total_exports (flow.py:111), but the export count is never validated as positive: neither Schedule nor Controller.start (controller.py:29-37) checks it, and AgreementInput.total_exports is unused in the Flow."},
+    "2": {"pass": true, "reason": "Schedule.execute returns go_to_many(Schedule, BookExport(n)) on a fired Timer or run-now (flow.py:124-127), so export time never shifts the next relative 6h wait."},
+    "3": {"pass": true, "reason": "export_now and skip_next_export publish 'now'/'skip' to TRIGGER (flow.py:272-285), and the wait is any_of(Timer, TRIGGER.for_one()) (flow.py:95-98). One discriminated Channel instead of two gives the same guarantees: skip counts the export and starts the next wait (flow.py:113-121)."},
+    "4": {"pass": true, "reason": "The last occurrence starts no next wait (flow.py:119-123). _finish_or_wait completes only when scheduler_finished and in_flight and failed are empty, under the SYNC_STATE lock (flow.py:80-87). This is an explicit open-export count, and graceful_complete is used, not force."},
+    "5": {"pass": true, "reason": "BookExport.execute books with reference f\"{flow_id}-export-{n}\" (flow.py:154-163); Flow ID = agreement ID, stable across retries and restarts."},
+    "6": {"pass": true, "reason": "RetryPolicy(maximum_attempts=3, total_duration=8h), execute_method_timeout 2h11m, heartbeat_timeout 2h16m, and on_execute_failure_proceed_to(RecordFailure) (flow.py:134-138). RecordFailure stores recovery_error.detail per export number (flow.py:209-217). The calls are async httpx and observe cancellation."},
+    "7": {"pass": true, "reason": "AwaitDecision waits any_of(RETRY_DECISION.for_one(n), SKIP_DECISION.for_one(n)) (flow.py:224-226); retry -> RetryMark -> BookExport with the same ExportRef (same reference); skip -> RecordOutcome records it skipped and the branch dead-ends (flow.py:228-233)."},
+    "8": {"pass": true, "reason": "ChannelMaps are keyed by the export number and the RPCs take export_number (flow.py:76-77, 287-310). _decide runs under the SYNC_STATE lock (a transactional RPC), checks status == AWAITING, and sets the decision in the same commit as the publish. A second decision is rejected. Schedule keeps running independently."},
+    "9": {"pass": true, "reason": "SYNC_STATE holds exports_done and failed[{export_number, error, status}] (flow.py:47-60). Every writer step takes execute_lock_attributes=(SYNC_STATE.lock(),) (flow.py:101,184,206,240)."},
+    "10": {"pass": true, "reason": "Controller.start uses the agreement ID as the Flow ID with the export count (controller.py:29-37). The four RPCs go through client.invoke_rpc (controller.py:39-52). The state is read through client.get_attributes (controller.py:54-56)."},
+    "11": {"pass": true, "reason": "The WaitFors only read SYNC_STATE and wait on a Timer or Channels (flow.py:93-98, 224-226), and all HTTP calls are in BookExport.execute. The production default interval is 6*3600 s (flow.py:24, controller.py:30)."},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(SYNC_STATE, TRIGGER, RETRY_DECISION, SKIP_DECISION) declares every definition (flow.py:268-269); the single Flow type ParkingLedgerSyncFlow is in the Registry (app.py:7,15)."}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

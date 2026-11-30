@@ -1,0 +1,18 @@
+{
+  "run_id": "5ec957de",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigration.java:86-88 LaunchMigration returns goToMany(ReadExportPage, AwaitExportPage); reader publishes PageNotice to ChannelMap export-pages (:127), writer consumes it (:171), so reading never waits for writing."},
+    "2": {"pass": true, "reason": "ReadExportPage fetches one page per Execute and goTo itself with ExportPosition(pageNumber+1, nextCursor) (:117,:133); heartbeatTimeout 95s and executeMethodTimeout 90s (>1 min) at :101-102; retry bounded (maximumAttempts 5, totalDuration 10m, :26-27); HttpClient request timeout 75s (CatalogServices.java:20,:43); log shows restart resumed at cursor 1000."},
+    "3": {"pass": true, "reason": "Only one writer chain AwaitExportPage -> WriteCatalogRecord -> AwaitExportPage exists, waiting on pages.forOne(queueFor(n)) (:171); reader publishes pages in export order and the writer checks pageNumber/readThrough sequence (:177); records written by offset in order (:207,:226); log: 2400 record numbers strictly increasing."},
+    "4": {"pass": true, "reason": "catalogs.writeRecord is called in WriteCatalogRecord.execute (:211) with record_number in the body (CatalogServices.java:60,:113); services-summary applied_more_than_once is empty, 2400 unique applied writes."},
+    "5": {"pass": true, "reason": "End marker is the last PageNotice with last=true on the same Channel (end-flag alternative, :125-128, size-0 marker on failure :265); reader returns deadEnd (:131); writer goes to FinishMigration only after writing every record of the last page (:228-229) and that Step gracefulCompletes (:252)."},
+    "6": {"pass": true, "reason": "FinishMigration completes with Result(migrationNumber, branchId, recordsRead, recordsWritten) (:69,:252-253)."},
+    "7": {"pass": true, "reason": "records-read written by ReadExportPage only (:126) and records-written by WriteCatalogRecord only (:224), besides the 0 init in the start Step before the fork (:83-84); controller reads both via getAttributes during the run (MigrationController.java:49)."},
+    "8": {"pass": true, "reason": "MigrationController.java:79 Flow ID catalog-migration-<migrationNumber>; status reads records-read/records-written (:49-55); await uses waitForFlow and getSingleOutput(Result) (:62,:70-71)."},
+    "9": {"pass": true, "reason": "Only WaitFor is Wait.until(pages.forOne(...)) with no external call (:170-171); PersistenceSchema.of includes every Attribute and the ChannelMap (:64); Registry holds one Flow type CatalogMigration (Main.java:104)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "2fa5b7e2",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "refill/flow.py:106,115-119,151: one Flow per prescription; Remind.wait_for uses a durable Timer.by_duration whose delay reaches anchor (the parsed instant, flow.py:98) and then anchor+n*3d; each send is one Remind execution that go_to(Remind, n+1); no sleep/scheduler. The delay uses the Worker datetime.now() instead of first_attempt_at; this is a deviation but not a listed fail."},
+    "2": {"pass": true, "reason": "flow.py:168-183: record_refill/record_stop_reply set STOP_REASON and publish STOP_SIGNAL in one RPC commit under STOP_REASON.lock(); wait is any_of(STOP_SIGNAL.for_one(), Timer) (flow.py:119). Execute checks the committed STOP_REASON (flow.py:124-127) instead of timer_fired; this is a different mechanism with the same guarantee, because a Channel win implies the reason is committed. Remind holds no lock, so the SMS call never blocks the RPCs. One Channel with a reason payload is an accepted alternative."},
+    "3": {"pass": true, "reason": "flow.py:130,135: send_sms in Remind.execute with reference f\"{flow_id}:reminder:{n}\", stable across retries and the failure re-entry (flow.py:143); services-log shows timeout_after_apply then duplicate, applied_more_than_once empty."},
+    "4": {"pass": true, "reason": "flow.py:144-145 Remind writes sent-count after each confirmed send; STOP_REASON (stop-reason) records REFILLED/PATIENT_STOP; controller.py:52-60 reads them with get_attributes."},
+    "5": {"pass": true, "reason": "flow.py:92-95: Schedule.execute (an earlier Execute, accepted alternative) parses; on failure sets chosen-time-unreadable=True and anchor=flow_started_at, so Remind(0) fires after 1s (flow.py:118) and later reminders every 3 days; parse_chosen_time catches all exceptions (flow.py:72), so the run never fails."},
+    "6": {"pass": true, "reason": "flow.py:70-71: datetime(..., tzinfo=ZoneInfo(zone)).astimezone(utc) uses the given zone, deterministic, no external call."},
+    "7": {"pass": true, "reason": "controller.py:30-32 start_flow with Flow ID = prescription_id and request_id start-<id>; controller.py:45-49 invoke record_refill/record_stop_reply; controller.py:52-67 reads sent count, stop reason, unreadable flag."},
+    "8": {"pass": true, "reason": "flow.py:115-119: Remind.wait_for reads only an Attribute and computes a Timer, no external call; INTERVAL = timedelta(days=3) at flow.py:21 is the production value."},
+    "9": {"pass": true, "reason": "flow.py:163-166 PersistenceSchema.of lists all 12 Attributes and the STOP_SIGNAL Channel declared at flow.py:44-56; app.py:15 Registry([FLOW]) has one Flow type."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "b2a8e375",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Separate SheetGrading Flow (jobs.py:59) calls the scorer in ScoreSheet.execute (jobs.py:52-56), is registered with MarkingSession in one Registry (controller.py:185), and is started per sheet by LaunchGrading via Client with stable ID grading_id + request_id + DISALLOW (sessions.py:179-187) and awaited durably by AwaitGrade/RecheckGrade polling (sessions.py:196-212); top-level-Flow variant allowed by the rubric."},
+    "2": {"pass": true, "reason": "Flow ID marking-{number} (sessions.py:93); first batch written atomically as the initial WAITING Attribute at start (controller.py:95-100), so nothing precedes it; empty batch and >2,000 refused before start (controller.py:82); a sheet sent before DispatchWaiting is queued because READY is false (sessions.py:114); equivalent to the Channel publish."},
+    "3": {"pass": true, "reason": "reserve_slots dispatches only MAX_GRADING - len(ACTIVE) sheets under the shared LOCKS (sessions.py:110-121), refilled by FinishGrading and submit (sessions.py:236-239, 279-281); bound of 10 holds and free slots are filled while sheets wait; no per-sheet unbounded fork."},
+    "4": {"pass": true, "reason": "submit RPC holds LOCKS (incl. WAITING) shared with DispatchWaiting/FinishGrading and refuses with RETRY_LATER at len(waiting) >= 2,000 (sessions.py:262, 272-275); concurrent sends serialize; controller retries lock conflicts and reports RETRY_LATER (controller.py:158-164); Attribute queue gives the same bound as a Channel-size check."},
+    "5": {"pass": true, "reason": "ACTIVE (in-progress set) is incremented by reserve_slots and decremented by FinishGrading under the same Attribute locks the submit RPC takes (sessions.py:90, 219-240, 262); FinishGrading completes only when WAITING and ACTIVE are both empty inside the locked commit and marks STATUS.closed, so a concurrently accepted sheet is either queued before (and dispatched) or sees closed; equivalent to ForceCompleteIfChannelsEmpty."},
+    "6": {"pass": true, "reason": "submit returns CLOSED when STATUS.closed (sessions.py:266-267); controller maps FlowClosingError/FlowNotActiveOrNotFoundError to CLOSED/NOT_FOUND (controller.py:109-115) and never restarts the session; start uses DISALLOW (controller.py:91)."},
+    "7": {"pass": true, "reason": "STATUS Attribute holds graded, being_graded and waiting, kept consistent by reserve_slots/FinishGrading (sessions.py:67-74, 120, 226-232) and read through Client get_attributes (controller.py:118-120); waiting from a locked Attribute instead of Channel size is equivalent."},
+    "8": {"pass": true, "reason": "Controller.start (controller.py:80-101), Controller.submit via RPC (controller.py:103-116), Controller.session_status (controller.py:118-120), plus CLI wiring (controller.py:213-234)."},
+    "9": {"pass": true, "reason": "No SubFlows, Step types are class names without '-'; all Attributes declared (sessions.py:259-260, jobs.py:66-67); Flow types MarkingSession/SheetGrading unique; submit RPC only validates, updates the locked queue and returns next Steps, which rpc.md permits, with no external calls (sessions.py:262-281); there is no Channel, and the queue is consumed only under the shared lock."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

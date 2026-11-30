@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C8-parking-revenue-sync/PROMPT.ts.md",
+  "started_at": "2026-11-27T03:17:57Z",
+  "finished_at": "2026-11-27T03:24:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The process is built and works end to end on a local Dex server I started myself. It's one Flow per agreement, with a controller and an HTTP wrapper. I did not get a clean `dexcli visualize` check: the command hung past its 2-minute limit, so I stopped it. I never confirmed the Flow graph diagnostics, and I didn't check the Dex Web rendering.\n\n**Test:** `test/scenario.ts` ran a 5-export agreement. It covered:\n- scheduled exports, using Timer skips to avoid waiting 6 hours;\n- export-now and skip-next;\n- two ledger rejections after 3 tries each;\n- retrying one failed export (a second retry on it was refused) and skipping the other.\n\nThe Flow then closed, and the status read `done: 5`. The local server (PID 87587) is stopped; I didn't touch any other process.\n\n**How it works**\n- **Schedule:** the Flow ID is the agreement ID, and the input is `totalExports`. Each export starts the next 6-hour wait at the same moment, so a slow export can't shift the rhythm. Export-now and skip-next each count as that export and restart the 6 hours.\n- **Booking:** each export's reference is `<flowId>:export:<n>`, and operator retries reuse it. The takings window is fixed when the export is scheduled, and the same window is reused on every retry.\n- **Failures:** after 3 tries (2-hour limit each) the export's number and the ledger's reason are stored. Each failed export waits for its own retry or skip decision, and later exports carry on.\n- **Close:** the Flow closes after the last export, once every failed export is booked or skipped.\n- **Controller:** `src/controller.ts` starts the agreement, runs export-now, skip-next, retry and skip, and reads `getStatus`. `getStatus` returns the exports done, the booked, skipped and running counts, and each failed export with its reason. The HTTP routes are listed in `README.md`.\n- **Fake services:** `src/services.ts` returns fixed takings (1,250.00) and an always-accepting ledger that counts a repeated reference once. A test can make it reject a given reference.\n\n**Assumptions**\n- Skipping the next export leaves its takings for the following export.\n- Skipping a failed export drops that export's window, so those takings are never booked.\n- Extra export-now or skip-next requests are refused while one is already waiting, or once every export is scheduled.\n- A skipped or failed export still counts toward the total, so \"done\" means booked or skipped.\n- Dex doesn't close a Flow just because its steps end, so only the last export's branch asks it to close.\n\nFiles are in `/private/tmp/dexskills-claude.54AIUq/run`:\n- `README.md`\n- `src/export-flow.ts`\n- `src/controller.ts`\n- `src/services.ts`\n- `test/scenario.ts`\n\nTo run the scenario, start `dexcli dev` and set `DEX_SERVER_ADDRESS` to the address it prints; the exact commands are in `README.md`.",
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 88465,
+    "cache_read_input_tokens": 2599134,
+    "output_tokens": 24747,
+    "output_tokens_details": {
+      "thinking_tokens": 7446
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 88465,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1004,
+        "cache_read_input_tokens": 106749,
+        "cache_creation_input_tokens": 928,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 928
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8613714000000001,
+  "num_turns": 34
+}

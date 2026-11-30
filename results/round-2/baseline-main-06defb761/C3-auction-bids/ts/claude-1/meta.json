@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-24T18:55:39Z",
+  "finished_at": "2026-11-24T18:58:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I've built the auction lot as a Dex Flow in TypeScript, with a small controller. All five integration tests pass against a local `dexcli dev` server (`npm test` rebuilds first). That includes 120 simultaneous bids and 2,230 bids pushed through one lot. I stopped that dev server afterwards.\n\n- **Dex version:** I used the released `@superdurable/dex` 1.45.16.\n- **External services:** The process needs none, so there is nothing to stub.\n- **Files:** The process is `src/auction-lot-flow.ts` and the controller is `src/auction-controller.ts`. The tests are in `src/auction.test.ts`. They expect a Dex server at `127.0.0.1:8805`, or at `DEX_FLOW_SERVICE_ADDRESS` if you set it.\n\n**How it behaves**\n- **Bids:** `placeBid` refuses a bid with no bidder or a non-positive amount immediately and returns the reason. A valid bid is added to a durable queue and nothing is locked. Simultaneous bids therefore never block each other, and acceptance order is queue order.\n- **Recording:** One Step is the only writer of bid history. It reads queued bids in batches of up to 500.\n- **Ending:** `closeLot` takes a closing note. Bids accepted before it still count, and bids still queued at that moment are recorded before the lot completes.\n- **Inactivity:** Each pass of that Step starts a fresh 30-day timer, so every new bid restarts it. When it fires, the lot ends as unsold.\n- **Retention:** Bids go into chunks of 50, and chunks older than the newest 2,000 bids are deleted.\n- **Reading:** `getLot(lotId, pageToken)` returns open or ended, the closing note or unsold reason, and 50 bids newest first. It also returns a token for the next older page. It still works after the lot has ended.\n- **Controller:** `start`, `stop`, `openLot`, `placeBid`, `closeLot`, `getLot` and `waitUntilEnded`. `expireInactivityTimerNow` is a test hook that makes the 30-day timer fire immediately.\n\n**Things to know**\n- **Race at close:** A bid that was checked just before the close request landed is still recorded. It is not refused, so the seller may see a bid arrive a moment after they closed.\n- **Bids kept:** Retention is 2,000 to 2,049 bids, because it works in whole chunks of 50.\n- **Read cost:** Each page read loads all retained chunks (roughly 100 KB or so) rather than only the page's chunks.\n- **Retries:** Pass a `bidId` to `placeBid` when retrying after a timeout, so the bid is recorded at most once.\n- **Unchecked:** I did not test restarting a Worker mid-run."
+}

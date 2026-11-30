@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-27T10:03:15Z",
+  "finished_at": "2026-11-27T10:07:35Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built and I ran it end to end against my own `dexcli dev` and PostgreSQL. It works for the cases below.\n\n**What I ran**\n- Register, repeat the same registration, repeat it with different details, update, get and watch.\n- Two updates sent at the same moment, and the `room_states` rows after the changes.\n- I did not test a failed key-card setup, a Worker restart, or a PMS call that fails or times out. The PMS and key-card services are fixed-result stand-ins, so the several-minute key-card setup was never simulated.\n\n**What happened**\n- **Registering a room:** it returned with the registration number after about a second, with key cards `pending`. About a second later the key-card result had been added.\n- **Registering the same room again:** with the same details it returned the existing room. Key cards were set up once, and the room's version didn't go up.\n- **Registering with different details:** refused as a registration conflict.\n- **Two updates at once:** one was applied and the other was told to try again. The loser has to reload and resend, so a change is never silently lost.\n- **Front-desk watch:** it emitted each new state as it appeared.\n- **SQL table:** `room_states` filled in within a few seconds, and the row matched the room's latest state.\n- **`dexcli visualize`:** the Flow graph is valid. It reports only warnings that some attributes are written without a lock.\n\n**How it works**\n- **Flow:** there is one Flow per room, with Flow ID `room~<hotel_code>~<room_number>`.\n- **Registration:** the first Step asks the property management system (PMS) for the registration number, using the Flow ID as the reference. It saves the record, and the register request returns once that is saved. A separate Step then sets up key cards and adds the result to the room.\n- **Changes:** each change must carry the version the person last saw. A stale version is refused as \"try again\", and so is a clash with another change that is still being applied.\n- **Front desk:** the screen waits for the version to go past the one it last showed, then reads the latest state.\n- **SQL table:** the Flow's attributes are copied into `room_states` by Dex's PostgreSQL sync. Nothing else writes to it, and `schema.sql` has the table definition.\n\n**Assumptions**\n- Hotel code and room number can't contain `~` or `/`. I first used `:` as the separator in the room's Flow ID, but Dex reserves it.\n- New rooms start as clean and vacant unless the registration says otherwise.\n- The last-cleaned time is set when a room becomes clean and vacant.\n- Any status change is allowed, since no transition rules were given.\n- Rooms are never retired. The Flow stays open indefinitely, waiting on a retire message that nothing sends.\n- The step that asks the PMS for the registration number writes the room's fields without the lock, because it makes an external call. Updates are refused until that step has saved, so the two can't overlap.\n\n**Stopping what I started:** I stopped only the processes I started, by PID: my `dexcli dev`, my Worker and my PostgreSQL. The harness's processes were left alone. I did not start a Worker through the controller after cleanup, so none is running now.\n\nTo use it, start Dex with `--attribute-store-config attribute-store.yaml` and the `DEX_ZD_ATTRIBUTE_STORE_DSN_ROOMS` setting, apply `schema.sql`, then run `controller.py`. The commands are `worker`, `register`, `update`, `get` and `watch`; `README.md` has the exact lines.\n\nFiles are in `/private/tmp/dexskills-claude.6edQmU/run`:\n- `rooms/room_flow.py`\n- `rooms/api.py`\n- `rooms/services.py`\n- `controller.py`\n- `attribute-store.yaml`\n- `schema.sql`\n- `README.md`",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 101686,
+    "cache_read_input_tokens": 2181327,
+    "output_tokens": 27078,
+    "output_tokens_details": {
+      "thinking_tokens": 8972
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 101686,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1258,
+        "cache_read_input_tokens": 119389,
+        "cache_creation_input_tokens": 1509,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1509
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8957606999999999,
+  "num_turns": 27
+}

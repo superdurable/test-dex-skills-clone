@@ -1,0 +1,18 @@
+{
+  "run_id": "c101ccf7",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number and started in StartAllFieldwork.execute with a stable Request ID (study-flow.ts:66-71,101-104), but startFieldwork catches FlowAlreadyStartedError as 'join it' (study-flow.ts:74) and never checks the persisted identityAttr, so a running fieldwork owned by another request is tracked and counted; there is no rejected-admission state"},
+    "2": {"pass": true, "reason": "same Registry (app.ts:17); StartFieldwork calls panel start with reference `${flowId}:${runId}` (fieldwork-flow.ts:55-60); AwaitFieldwork loops on a durable Timer and status lookups until completed/failed/stopped and records the outcome with the count or failure (fieldwork-flow.ts:71-85)"},
+    "3": {"pass": true, "reason": "every start passes timeoutMs: FIELDWORK_LIMIT_MS (30 days) on client.startFlow (study-flow.ts:70, fieldwork-flow.ts:21); handleTimeout stops the panel and forceCompletes (fieldwork-flow.ts:104-110)"},
+    "4": {"pass": true, "reason": "MonitorFieldwork reconcile Timer reads each child's outcome Attribute or describeFlow terminal status through the Client, records failed/stopped/closed runs as ended in endedAttr, and closes a full study only when every panel ended (study-flow.ts:121-158)"},
+    "5": {"pass": true, "reason": "needed = ceil(n/2) for quick, counted over distinct panel keys in endedAttr, every terminal state (completed, failed, stopped, Dex-closed) counts (study-flow.ts:139-153); no admission path exists, so admitted = n (item 1 only)"},
+    "6": {"pass": true, "reason": "after the quorum, for every panel without an end, the Step calls the panel stop and the requestStop RPC (child's AwaitFieldwork also calls panel stop), then lists them in stoppedFieldwork before gracefulComplete (study-flow.ts:159-178); Client comes in via StudyFlow constructor provider (study-flow.ts:185-187)"},
+    "7": {"pass": true, "reason": "report is the study-report Attribute (study-flow.ts:56,176), read by client.getAttributes in controller.ts:45-46"},
+    "8": {"pass": true, "reason": "controller startStudy uses Flow ID study-<number> (controller.ts:35-38); GET /studies/:n/report reads the report Attribute (controller.ts:102-104)"},
+    "9": {"pass": true, "reason": "both WaitFor methods return only Timer/Channel waits (fieldwork-flow.ts:71-73, study-flow.ts:121-123); no locks and no study RPC exist; all Attributes and the stop-requests Channel are declared in persistence schemas (fieldwork-flow.ts:99-101, study-flow.ts:193-195); Flow types FieldworkFlow and StudyFlow are unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

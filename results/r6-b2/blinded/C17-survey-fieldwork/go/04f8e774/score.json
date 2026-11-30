@@ -1,0 +1,18 @@
+{
+  "run_id": "04f8e774",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow (main.go:54); launchJobs.Execute starts one per panel through the injected Client with stable ID fieldwork-<study>-<i>, RequestID, IDReuseDisallow, IgnoreError (main.go:99-117,131-136); results arrive durably via RecordFieldwork RPC -> completions Channel (main.go:69-74,267-280); the rubric's accepted top-level design"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (main.go:340); start input JobInput matches what launchJobs passes (main.go:132,115); panelCount called in collectCount.Execute (main.go:290-301), Flow completes with the count or a recorded Failure outcome (business failure as output, not a failed Flow)"},
+    "3": {"pass": true, "reason": "startJob sets o.Timeout = 30*24h for every fieldwork start, study-started and direct (main.go:112-113); HandleTimeout routes to finishStopped, which reports and ForceCompletes (main.go:92-98,312-318)"},
+    "4": {"pass": true, "reason": "Full study: awaitJobs consumes completions.ForOne and loops until distinct ended == n (main.go:147-207); a failed panel is recorded as Outcome.Failure, not a study failure (main.go:169-173,293-295); per-message loop is safe because children were started once in launchJobs, not per Step execution"},
+    "5": {"pass": true, "reason": "Quick study threshold (n+1)/2 on distinct completion messages from the durable Channel (main.go:186-196); the rubric's loop-back failure mode does not apply since fieldwork Flow IDs are stable and started once in launchJobs; no Timer polling"},
+    "6": {"pass": true, "reason": "stopJobs StopFlow-cancels every unfinished fieldwork (tolerating not-active/closing), reconciles via WaitForFlow+outcome read, records ended vs stopped IDs, then GracefulComplete (main.go:217-259); Client via constructor provider (main.go:338-339); not ForceComplete; single-Step stop is the natural equivalent for top-level children with the same guarantees"},
+    "7": {"pass": true, "reason": "Report is Attribute study-report declared in schema (main.go:44,61), written throughout and also the completion output (main.go:202,259); readable via Client GetAttributes (main.go:423)"},
+    "8": {"pass": true, "reason": "Controller start-study uses Flow ID \"study-\"+number (main.go:374-375); report command reads the study-report Attribute (main.go:418-428)"},
+    "9": {"pass": true, "reason": "No SubFlows, Step types launchJobs/awaitJobs/stopJobs/collectCount/finishStopped have no '-'; awaitJobs.WaitFor only returns completions.ForOne (main.go:147-149); all Attributes/Channel declared in schemas (main.go:61,76); Flow types StudyFlow/FieldworkFlow are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

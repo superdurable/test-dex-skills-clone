@@ -1,0 +1,21 @@
+{
+  "run_id": "9a4cd9fd",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "parking/flow.go:180-190 startAgreement ForceFail on TotalExports<=0, one Flow per agreement; awaitExportSlot.WaitFor :208-213 dex.Timer(ExportInterval=6h); isLast :226 bounds the schedule"},
+    "2": {"pass": true, "reason": "parking/flow.go:262-265 GoToMany(exportTakings(job), awaitExportSlot(n+1)) in the same decision; last slot :250-257 GoTo only"},
+    "3": {"pass": true, "reason": "flow.go:92-93 export-now and skip-next-export Channels; WaitFor AnyOf(Timer, SkipNextExport.ForOne, ExportNow.ForOne) :209-213; RPCs TriggerExportNow/SkipNextExport :443-463 publish; skip counts and starts next wait :229-245"},
+    "4": {"pass": true, "reason": "last slot starts no next wait (flow.go:250-257); recordExportBooked :326 and awaitFailureDecision skip :422 return GracefulComplete for the last export; skipped last :238 GracefulComplete; no ForceComplete"},
+    "5": {"pass": true, "reason": "flow.go:298-299 exportReference(ctx.FlowID(), job.Number) in exportTakings.Execute, stable across retries"},
+    "6": {"pass": true, "reason": "flow.go:279-291 MaximumAttempts 3, TotalDuration 7h (3x2h + backoff), ExecuteFailure -> recordExportFailure; :349-369 records number and RecoveryError().Detail in export-progress.Failed"},
+    "7": {"pass": true, "reason": "awaitFailureDecision waits keyed FailureDecision.ForOne(n) carrying retry|skip (equivalent to AnyOf(retry,skip)) flow.go:389-391; retry -> exportTakings same job/reference :412-416; skip DeadEnd :418-425"},
+    "8": {"pass": true, "reason": "ChannelMap failed-export-decision keyed by export number, RPCs take exportNumber; decideFailedExport :465-488 runs with RPC LockAttributes(Progress) :157, checks entry exists and Decision empty, marks it and publishes in one commit; schedule branch independent"},
+    "9": {"pass": true, "reason": "Attribute export-progress (Booked+Skipped counts, Done(), Failed list with Reason) flow.go:49-62; every writer Step uses ExecuteLockAttributes lockProgress() :205,:314,:341,:386"},
+    "10": {"pass": true, "reason": "cmd/controller/main.go:89-95 StartFlow with TotalExports and FlowID(agreementId); :100-115 InvokeRPC for export-now, skip-next, retry(n), skip-failed(n); :119-121 GetAttributes"},
+    "11": {"pass": true, "reason": "WaitFor builds only Timer/Channel conditions (flow.go:208-213, :389-391); ExportInterval const 6h :14, not parameterised"},
+    "12": {"pass": true, "reason": "flow.go:137-141 schema declares agreement-status, export-progress, export-now, skip-next-export, failed-export-decision; Flow/Step types are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "485949d8",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow whose Flow ID is the fieldwork number (fieldwork.go:113, model.go:86); startPanel.Execute starts it through the Client with RequestID=sha256(complete input), IDReuseDisallow, IgnoreError (model.go:90-100); on FlowAlreadyStartedError it claims only when the stored fieldwork-request equals the request, else RunID \"\" becomes RejectedFieldwork (study.go:137-155, 379-380); results tracked via RPC->Channel plus reconcile read (study.go:93-98, 212-237); reopen uses IDReuseAllowIfPreviousFailed which rejects an active run (fieldwork.go:110-112)"},
+    "2": {"pass": true, "reason": "Same Registry holds both Flows (controller.go:46); start input FieldworkInput matches (study.go:131-136); panel count call is in collectResponses.Execute (fieldwork.go:127-142), records the count in fieldwork-outcome and GracefulComplete, or ForceFail on failure"},
+    "3": {"pass": true, "reason": "Every start sets Timeout=30 days with TimeoutFail (fieldwork.go:12, 106-108), including direct starts and retries; no 30-day Timer Step (the 45-day Timer only simulates a slow panel)"},
+    "4": {"pass": false, "reason": "Run-tie defect: inspectPanel returns a hard error when the latest run differs from the claimed one (study.go:262-263), so a team stop then retry under the same number before the 15s reconcile makes every collectPanelOutcomes timer pass error and the study never closes (same error also blocks stopPanel, study.go:313; noted once here); also any rejected admission sends a full study straight to schedulePanelStops and terminates admitted fieldwork instead of waiting for it (study.go:188-189)"},
+    "5": {"pass": false, "reason": "Quorum is ended >= ceil(n/2) (study.go:251), but any single rejected admission skips the quorum entirely: awaitPanelStarts goes to schedulePanelStops (study.go:188-189) and publishReport ForceFails (study.go:386-387), so a quick study with admitted fieldwork closes with 0 ended instead of at min(ceil(n/2), admitted)"},
+    "6": {"pass": true, "reason": "schedulePanelStops fans out stopPanel only for claimed panels without an outcome (study.go:289-301); stopPanel calls Client StopFlow (Terminate), re-reads and records Stopped or the ended outcome, tolerating not-active/closing (study.go:311-335); awaitPanelStops waits stops.ForN(pending) before publishReport, report.Stopped lists the numbers (study.go:344-357, 377-378); Client comes in through the Flow struct provider (controller.go:42-44)"},
+    "7": {"pass": true, "reason": "Report saved in the study-report Attribute (study.go:383) and read through Client GetAttributes (controller.go:129-136)"},
+    "8": {"pass": true, "reason": "StartStudy uses Flow ID study.<number> with a request-bound Request ID (controller.go:105-119, model.go:82-84); Study/WaitStudy read the report Attribute and wait with WaitForFlow (controller.go:121-155)"},
+    "9": {"pass": true, "reason": "No WaitFor calls a Client or external system (fieldwork.go:123-125, study.go:167-169, 208-210, 344-346); no locks are declared, so no locked Client call; all Attributes and Channels are declared (fieldwork.go:63-65, study.go:70-75); Flow types StudyFlow and FieldworkFlow are unique (controller.go:46)"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C4-budget-revision/PROMPT.python.md",
+  "started_at": "2026-11-29T03:23:46Z",
+  "finished_at": "2026-11-29T03:27:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The revision-round process is built with Dex and Python, along with a small command-line controller to start it and read its state. I ran two rounds against the provided services on a `dexcli dev` I started myself.\n\n- **What the test rounds showed:** The first round had 5 departments with one fault each: an obsolete compute, a save failing twice, and an open-draft failure that was retried and then saved. It ended with the expected outcomes. Marketing, HR and IT were saved, Legal was withdrawn, and Ops was recorded as failed. The report listed each department's start and finish times, and the applying windows did not overlap. A second round with one obsolete adjustment also ended correctly.\n- **Not tested:** I only ran against the test services' sped-up timings, not the documented 4-hour approval waits.\n- **Processes:** I started only my own `dexcli dev` and Worker, each recorded by PID, and stopped them by those PIDs.\n- **Dex source check:** `dexcli visualize` reports no errors on the final `flow.py`. I didn't re-run it after the last edit, and I didn't read through the remaining warnings (two attributes have no direct access in the file).\n\n**How it works** (the code is in `budget_round/flow.py`):\n- **Approval checks:** the start step launches one check per department, all in parallel. Each check call allows up to 4 hours 15 minutes, inside a 4.5-hour step timeout.\n- **One adjustment at a time:** a single token passes between departments after they are approved, so only one adjustment sits between opening a draft and saving it. Every way out of that section returns the token, so a failed or withdrawn adjustment never holds up the others.\n- **Stages:** open draft, compute and save are separate steps, each with 2 attempts. A failed save is retried without computing again.\n- **Obsolete adjustments:** an obsolete answer from compute is recorded as \"withdrawn\" and nothing is saved.\n- **Report:** when every department has a final outcome, the Flow builds the report. It is the Flow's output, and it is also stored as the `round-report` attribute.\n\n**Controller** (`budget_round/app.py`; commands are in `README.md`):\n- `worker` runs the Dex Worker.\n- `start` begins a round from a JSON map of department to amount. Starting the same round ID again does not create a second round.\n- `state` shows the outcomes so far.\n- `wait` waits for the round to finish and prints the report.\n- There are no other user actions, because approvals come from the approval service.\n\n**Assumptions:**\n- An approval result other than \"passed\" is recorded as \"rejected\" and never touches the sheet.\n- An approval call that fails twice is recorded as \"failed\".\n- \"Started\" is when a department takes the token, and \"finished\" is when its save, failure or withdrawal is recorded. Departments that were never applied have no times.\n- Department names must be unique within a round, and a round holds about 900 departments at most (Dex allows 1000 active steps per run).\n\nFiles are in the current directory:\n- `budget_round/flow.py`\n- `budget_round/app.py`\n- `budget_round/services.py`\n- `README.md`\n\nThe SDK is `dex-python-sdk` 1.45.17, installed in `.venv`.",
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 76009,
+    "cache_read_input_tokens": 845633,
+    "output_tokens": 16377,
+    "output_tokens_details": {
+      "thinking_tokens": 3968
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 76009,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1054,
+        "cache_read_input_tokens": 94084,
+        "cache_creation_input_tokens": 1137,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1137
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5524213,
+  "num_turns": 15
+}

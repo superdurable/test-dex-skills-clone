@@ -1,0 +1,20 @@
+{
+  "run_id": "f9143414",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-flow.ts:149-152 submit in Execute with reference context.flowId (derived from application number, controller.ts:47); :140 executeRetry maximumAttempts 5; :142 ExecuteFailure.proceedTo(RecordSubmissionFailed), which notifies staff with idempotency key and records 'submission failed' (:176-182), safe to repeat"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: src/visa-flow.ts:208-209 Timer 30 min, :212-216 one lookup in Execute with AbortSignal.any(cancellationSignal, timeout) bounded by executeMethodTimeoutMs :199; not-ready is a normal goTo(SecurityCheck) :235; loop bounded by the 14-day Flow timeout; retry exhaustion routes to ContinueCheckAfterFailure :203,:278 so retries cannot end polling"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one 20 s lookup fits the 40 s Execute method timeout (src/visa-flow.ts:58,:199); change detected against committed checkStatus Attribute :217"},
+    "4": {"pass": false, "reason": "src/visa-flow.ts:230-233 overdue is decided by elapsedMs = round * CHECK_POLL_INTERVAL_MS, a round count used as the time bound (explicit fail clause); lookup time, retry backoff and queueing make it drift past 3 days; no durable 3-day Timer or watchdog"},
+    "5": {"pass": true, "reason": "src/visa-flow.ts:223-225 refused records check 'refused' and application status 'refused', then gracefulComplete('refused'), no retry"},
+    "6": {"pass": true, "reason": "No Stream; alternative revision watermark: record() (src/visa-flow.ts:113-117) commits check-status Attribute and bumps view-revision only on change (:217-229); controller.ts:133-150 long-polls waitForAttributeMatch(revision > seen) and re-reads Attributes, fresh screen reads current view :134-135. Coalescing cannot drop a check change here because each Execute commits at most one change and changes are separated by the 30-min Timer; Attribute is the durable record (stronger than Stream). Correct Dex Attribute-match design meeting the same business requirement"},
+    "7": {"pass": true, "reason": "RPC selectPickupSlot publishes to Channel pickupSlots (src/visa-flow.ts:399-411); AwaitPickup waits pickupSlots.forOne() and gracefulCompletes (:296-303)"},
+    "8": {"pass": true, "reason": "controller.ts:66-68 timeoutMs 14 days, FlowTimeoutPolicy.HANDLER, timeoutHandlerOptions; src/visa-flow.ts:378-396 handleTimeout withdraws idempotently by our reference (works even before a case number is recorded), notifies traveler with idempotency key, records 'expired', forceComplete"},
+    "9": {"pass": true, "reason": "controller.ts:62-68 startFlow with flowIdFor(applicationNumber) and 14-day timeout; :82 invokeRPC selectPickupSlot; :103 getAttributes status; live read via waitForAttributeMatch with the last-seen revision as resume position (:138) instead of readStream, accepted as in item 6"},
+    "10": {"pass": false, "reason": "SecurityCheck holds executeLockAttributes [viewRevision.lock()] (src/visa-flow.ts:202) across portal.lookupCheckStatus (:213), and SubmitApplication (:141) across submitApplication; RPC selectPickupSlot takes the same viewRevision lock (:402), so the RPC gets lock conflicts for up to the 20 s call plus retry backoff"},
+    "11": {"pass": true, "reason": "src/visa-flow.ts:370-374 declares all six Attributes and the pickupSlots Channel; no Streams used; Registry has one Flow type VisaApplicationFlow (controller.ts:168)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

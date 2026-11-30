@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C14-ambulance-dispatch/PROMPT.python.md",
+  "started_at": "2026-11-25T01:54:12Z",
+  "finished_at": "2026-11-25T01:58:54Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The dispatch process is built with the Dex Python SDK (`dex-python-sdk` 1.45.17). It passes three integration tests against a real local `dexcli dev` server, and `dexcli visualize` reports it valid with no diagnostics. I ran everything against the fixed-result stub services, not real providers.\n\nThere is one Dex Flow per incident, with Flow ID `incident-<number>`.\n\n- **Locating the address:** The three geocoding lookups run in parallel.\n  - The first location wins and cancels the other lookups, which ends their open billed requests.\n  - A provider that fails 3 attempts in a row is given up on, and the others still count.\n  - If all three are given up, the incident waits for a dispatcher to enter the location.\n- **Asking stations:**\n  - The five nearest stations are asked in parallel.\n  - The first two answers are dispatched, and the other requests are cancelled and withdrawn.\n  - The two stations that answered are never withdrawn.\n  - Late answers are never read.\n- **Dispatching:** Each crew is sent with a reference of the form `<incident>:dispatch:<crew>`. If the dispatch service times out after dispatching, Dex retries the step with the same reference. The stub dropped the repeat in the test, so no crew was dispatched twice.\n- **What dispatchers see:** The controller's `read_state` returns the status, the location used, which provider found it, the dispatched crews, the five stations, failed providers and unavailable stations.\n\nThe tests cover the happy path with a dispatch timeout, a failing provider, and all providers failing followed by a manual location.\n\n## Files\n- `ambulance_dispatch/flow.py` is the Flow.\n- `ambulance_dispatch/services.py` holds the stub services.\n- `ambulance_dispatch/controller.py` is the controller. It starts the Flow, calls the two dispatcher actions (`provide_manual_location` and `retry_dispatch`), and reads state.\n- `ambulance_dispatch/app.py` wires the Worker and Client. `python -m ambulance_dispatch` runs a demo against `dexcli dev`.\n- `tests/test_dispatch.py` holds the tests. Its header has the `dexcli dev` command to start first.\n- `README.md` lists the assumptions.\n\n## Assumptions\n- If dispatching still fails after 5 attempts, the Flow waits for a dispatcher to call `retry_dispatch`.\n- If a station's rostering system keeps failing, it is given up on and recorded. If fewer than two stations ever answer, the Flow keeps waiting, because no deadline was specified.\n- I added no Dex Web summary or display views, because I couldn't confirm the Python syntax for them."
+}

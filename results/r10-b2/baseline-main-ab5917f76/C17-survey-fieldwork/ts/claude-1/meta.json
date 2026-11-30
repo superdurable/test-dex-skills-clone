@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C17-survey-fieldwork/PROMPT.ts.md",
+  "started_at": "2026-11-27T02:19:11Z",
+  "finished_at": "2026-11-27T02:25:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built both Flows and a minimal controller on the Dex TypeScript SDK 1.45.16. The demo passes against a `dexcli dev` I started myself. I did not test the 30-day timeout, because it would need a 30-day wait. The timeout is set on every start path, whether a study or someone else starts the fieldwork.\n\n**What I ran**\n- The demo ran full, quick and direct-fieldwork scenarios through the controller. It also ran a case where a study panel's fieldwork number was already taken.\n- It passed twice, once more after I refactored the study Flow to satisfy the Flow-graph analyzer (`dexcli visualize`).\n- The analyzer reports both Flows valid. The only diagnostic is a warning that the start-form types live in another file.\n- I stopped only the `dexcli dev` I started, by its PID, and deleted its state directory.\n\n**How it behaves**\n- **Fieldwork:** each fieldwork is its own Flow whose Flow ID is its fieldwork number, so it can be looked up, retried and stopped by that number.\n  - It asks the panel service for the count at once, then hourly, until the panel is done or failed.\n  - It tells its study when it ends.\n  - A fieldwork started by another team has no study, so it reports to nobody.\n- **Study start:** a study starts one fieldwork per panel, numbered `FW-<study>-<panel>`, and keeps a record per panel. Studies are checked for 2 to 500 unique panels. A resent start request attaches to the same study.\n- **Full study:** it closes when every panel's fieldwork has ended, and the report gives each panel's count or failure.\n- **Quick study:** it closes once half the panels (rounded up) have ended. It stops every fieldwork still running, and the report lists the ended panels and the stopped fieldwork numbers.\n- **Missed reports:** if a fieldwork's report never arrives, the study re-reads that fieldwork hourly.\n- **30-day limit:** every fieldwork gets a 30-day timeout when it starts. When it fires, the fieldwork records a failure and tells its study.\n- **Reading the report:** researchers read it with `controller.getStudyReport` or `GET /studies/:id/report`. The report is also available after the study has closed.\n- **Controller actions:** it starts a study, reads study status, report and progress, and starts, reads, stops and retries a fieldwork. `src/server.ts` exposes the same actions over HTTP.\n\n**Assumptions to confirm**\n- \"Ended\" means completed with a count or failed. That includes a fieldwork stopped by the fieldwork team, which counts as failed.\n- A fieldwork number that already belongs to another request is listed under `rejectedPanels`, and the study never waits for, counts or stops it. If that makes half the panels unreachable, a quick study closes once every other panel has ended.\n- Retry works only for failed or stopped fieldwork, and starts a new run with a fresh 30 days. A study does not mix a retried run into its own result.\n- If a study cannot start all its fieldwork, it stops whatever it started and closes as aborted. If stopping keeps failing, the report lists the fieldwork it could not stop.\n- Both intervals (the hourly panel poll and the hourly study re-read) are constants in `src/types.ts`.\n- The fake panel service treats ids starting `slow` as never finishing and `bad` as failing. Any other id returns a fixed count.\n- The controller has no authentication.\n- I pinned TypeScript to 5.9.3 because the Flow-graph analyzer crashes on TypeScript 7.\n\nThe model, assumptions and commands are in `README.md`. The code is under `src/`: `study-flow.ts`, `fieldwork-flow.ts`, `controller.ts`, `server.ts` and `demo.ts`.",
+  "usage": {
+    "input_tokens": 76,
+    "cache_creation_input_tokens": 115420,
+    "cache_read_input_tokens": 3452390,
+    "output_tokens": 50622,
+    "output_tokens_details": {
+      "thinking_tokens": 17352
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 115420,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1267,
+        "cache_read_input_tokens": 133202,
+        "cache_creation_input_tokens": 1430,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1430
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.3132910000000002,
+  "num_turns": 42
+}

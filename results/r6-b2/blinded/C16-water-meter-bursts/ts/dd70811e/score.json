@@ -1,0 +1,17 @@
+{
+  "run_id": "dd70811e",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "main.ts:13 flowId = meter-<sha256(meterId)>, one Flow per meter; meter-flow.ts:21 readings.forOne() and HandleReading is the only consumer of Channel readings"},
+    "2": {"pass": true, "reason": "meter-flow.ts:30 forceCompleteIfChannelsEmpty(null, StepMovement.of(HandleReading, undefined), readings); no size check, no Timer"},
+    "3": {"pass": true, "reason": "meter-flow.ts:27-28 recordConsumption then checkLeak in execute, not in the RPC; the call passes the Reading carrying meterId and sequenceNumber as its reference (services.ts:2), implicit rather than a separate reference string"},
+    "4": {"pass": true, "reason": "main.ts:18-26 start-first loop: startFlow with ALLOW_IF_NOT_RUNNING + requestId from reading + ignoreAlreadyStarted, on FlowAlreadyStartedError invokes the RPC, on FlowNotActiveOrNotFoundError/FlowClosingError retries; start input handled by the first Step (meter-flow.ts:22,25). Reverse order to the reference but same guarantees, since ignoreAlreadyStarted only matches the same requestId (SDK options.d.ts)"},
+    "5": {"pass": true, "reason": "Consumption dedups on meterId+sequenceNumber carried in the Reading (services.ts:2, meter-flow.ts:27); start resend returns the existing run via requestId (main.ts:20), RPC resend uses stable requestId publish:<identity> (main.ts:24)"},
+    "6": {"pass": true, "reason": "meter-flow.ts:29 done Attribute incremented by HandleReading; read via client.getAttributes in main.ts:56 (GET /meters/:meterId)"},
+    "7": {"pass": true, "reason": "meter-flow.ts:39 submitReading only validates and publishes; writes no Attribute; HandleReading is the sole consumer of readings"},
+    "8": {"pass": true, "reason": "meter-flow.ts:37 schema declares done and readings; type names Reading, MeterReadingsFlow, HandleReading are domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

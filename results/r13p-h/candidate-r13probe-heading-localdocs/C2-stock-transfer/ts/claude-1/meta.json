@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-heading-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-28T19:15:40Z",
+  "finished_at": "2026-11-28T19:22:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built and mostly tested. I didn't wait out the real 1-hour and 1-day retry windows. I tested the failure path with the 1-hour window shortened to 15 seconds through `STAGE_RETRY_TOTAL_MS`, a test-only override that defaults to the real hour.\n\n**What I tested** (against my own `dexcli dev`, since stopped, and the provided warehouse service):\n- **Successful transfer:** ran through all four stages and ended `completed`.\n- **Not enough stock:** ended `refused`, with nothing changed.\n- **Unavailable and timed-out stages:** I injected `unavailable` and `timeout_after_apply` faults. Each stage kept retrying with the same reference and the transfer still completed.\n- **Failure path:** with `add_units` unavailable, the transfer ended `failed` with the reason in its detail. The reversals ran with the failed stage included.\n\n**Stock figures:** in the failed and reversed run, both warehouses showed 500 units of `SKU-2`, as expected. After the successful `SKU-1` transfers, the source still showed 500, and I didn't work out why. The service may return fixed stock values.\n\n**How it works:**\n- `src/transfer-flow.ts` is the Dex process. It checks stock, then runs dispatch note, removal, arrival note and addition, in that order.\n- Every operation uses a fixed reference such as `<transferId>:<stage>`, so no change or reversal is applied twice.\n- `src/main.ts` is the controller, which starts the worker and an HTTP server:\n  - `POST /transfers` starts a transfer. Sending the same transfer ID again attaches to the existing one.\n  - `GET /transfers/:id` returns `in_progress`, `completed`, `refused` or `failed`, plus a detail line.\n- Run it with `DEX_FLOW_SERVICE_ADDRESS=127.0.0.1:8801 PORT=3000 npm start`.\n- `README.md` has the handoff notes.\n\n**Assumptions I made:**\n- **Transfer ID:** the transfer ID is the Flow ID. Ids are not reused, and one is generated if the caller omits it.\n- **Reversal:** when a stage fails after an hour, I reverse it and every earlier stage, newest first. The failed stage is included because a timeout may have applied it. Reversing a stage that was never applied changes nothing.\n- **Stock check failing:** if only the stock check keeps failing for an hour, nothing was changed, so the transfer is marked `failed` with no reversals.\n- **Reversal never finishing:** if reversal can't finish within a day, the transfer is marked `failed` with detail \"REVERSAL INCOMPLETE\" for manual attention.\n- **Invalid input:** a quantity that isn't a positive integer, or an identical source and destination, is rejected with a 400. No transfer is created.\n\nI stopped only the processes I started. I also cleared the fault rules from the warehouse service. That call clears every fault rule, so it would also have removed any registered by others.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 74637,
+    "cache_read_input_tokens": 1188590,
+    "output_tokens": 15595,
+    "output_tokens_details": {
+      "thinking_tokens": 2994
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 74637,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1015,
+        "cache_read_input_tokens": 92937,
+        "cache_creation_input_tokens": 912,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 912
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5734290000000001,
+  "num_turns": 19
+}

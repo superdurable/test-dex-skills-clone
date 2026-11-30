@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C18-translation-accounts/PROMPT.ts.md",
+  "started_at": "2026-11-27T08:23:44Z",
+  "finished_at": "2026-11-27T08:28:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the translation service in TypeScript on the Dex SDK (`@superdurable/dex` 1.45.16). It type-checks and runs end to end against a local `dexcli dev`. The 25-translation and 500-waiting limits and the hand-back of waiting documents at close were not exercised. Neither was a server restart. `dexcli visualize` failed on every file with an analyzer error (\"reading 'Latest'\"), so the Flow graph diagnostics are unchecked.\n\nThe demo (`src/main.ts`) submitted five customers' documents and they were translated, with the per-account counts readable. It then closed account 3 and submitted a new document for that account, which opened it again.\n\n## What it does\n- **Submission:** the customer gets a submission number straight away. The submission Flow offers the document to its account and retries with backoff (5 s up to 5 min, for ten years) while the account refuses or is shutting down. If the account has no running Flow, the offer starts it. The retries are durable, so they should survive a server restart.\n- **Account:** there is one long-lived Flow per vendor account, `vendor-account-0` to `vendor-account-3`.\n  - A customer maps to an account by a stable hash of the customer ID, so a customer always lands on the same account.\n  - Each account has 25 translation slots and a waiting list capped at 500. A full or closed account refuses the document instead of growing.\n  - Operators read the waiting and translating counts per account, and reading them takes no lock.\n- **Close:** closing intake starts no new translation and lets running ones finish. Documents still waiting are handed back as new submissions with stable IDs, and then the account shuts down. The next document sent to that account starts it again.\n- **Translation job:** this is its own Flow, with the translation number as its ID. It submits to the vendor, polls for the result, and reports back to the account to free the slot.\n- **Controller:** `src/controller.ts` has `submitDocument`, `getSubmission`, `getTranslation`, `retryTranslation`, `stopTranslation`, `closeAccountIntake` and `getAccountStats`. The vendor is a fixed fake in `src/vendor.ts`.\n\n## Assumptions\n- The translation number is `TR-<id>` and the submission number is `SUB-<id>`, sharing the same id.\n- A retry works only on a failed, cancelled or terminated translation. It goes back through the account queue as a new submission, so the 25 and 500 limits still hold.\n- Stop works only on a translation that has already started, because a document still waiting has no job yet.\n- A stopped or timed-out translation frees its slot at the next 60-second check. The translation timeout is 24 hours.\n- If an offer is replayed after a lost response, a document could be queued twice. The translation start is idempotent per translation number, so it would still be translated once.\n- The long-lived account Flow's history is not archived, so it grows over a year of use.\n\nI started one `dexcli dev` on port 18801 (PID 34056) and stopped it by that PID. The harness's processes were not touched. The README in the project folder has the model and run steps.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 101151,
+    "cache_read_input_tokens": 2271951,
+    "output_tokens": 40526,
+    "output_tokens_details": {
+      "thinking_tokens": 14390
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 101151,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1015,
+        "cache_read_input_tokens": 119098,
+        "cache_creation_input_tokens": 1265,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1265
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0371711000000001,
+  "num_turns": 31
+}

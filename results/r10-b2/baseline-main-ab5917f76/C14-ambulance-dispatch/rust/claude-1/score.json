@@ -1,0 +1,19 @@
+{
+  "run_id": "cfb060ee",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:201-208 GoToMany 三个 LocateAddress（每个调用一个 provider），首个 Found 经 GEO_RESULTS Channel 由 AwaitLocation 以 for_one 按提交顺序取出并 cancel_step(&LocateAddress)（flow.rs:285,300-304）；loser 在轮询间检查 context.is_cancelled() 并 geocode_close（flow.rs:235-238）。替代机制：Channel 单消费者 + 按 Step 类型取消，持久、无竞争，仅多一次调度"},
+    "2": {"pass": true, "reason": "src/flow.rs:224-225 maximum_attempts(3) + on_execute_failure_proceed_to(&LocateGaveUp)，LocateGaveUp 发布 Failed 后 dead_end（flow.rs:271-272），AwaitLocation 记录后继续等待（flow.rs:306-314），单个 provider 失败不会让 run 失败"},
+    "3": {"pass": true, "reason": "src/flow.rs:298-304 只有消费到首个 Found 的 AwaitLocation 写 LOCATION（Location 内含 provider，model.rs:10），与 cancel_step 同一提交；后到的 Found 留在 Channel 中不读"},
+    "4": {"pass": true, "reason": "src/flow.rs:333-340 一次 GoToMany 启动五个 RequestCrew（每站一个执行）和 AwaitCrews；每个分支发布 CrewAnswer{crew_id, eta_minutes}（flow.rs:372-375）。替代机制：单轮次 Channel 代替 Join，按提交顺序计数，保证等价"},
+    "5": {"pass": true, "reason": "src/flow.rs:419 CREW_ANSWERS.for_n(2)；Execute 读两条结果并在同一决策中 go_to_many 派遣且 cancel_step(&RequestCrew)（flow.rs:423-436）；RequestCrew 轮询间检查 is_cancelled 并 crew_request_withdraw（flow.rs:365-368）"},
+    "6": {"pass": true, "reason": "src/flow.rs:435-436 之后没有任何 Step 再等待 CREW_ANSWERS，也无 reset；迟到答复留在 Channel 中被忽略"},
+    "7": {"pass": true, "reason": "src/flow.rs:496-497 DispatchCrew.execute 中以 <incident_number>-dispatch-<crew_id> 调用 dispatch，每次重试相同；每个 crew 一个 Step"},
+    "8": {"pass": true, "reason": "LOCATION（含 provider）与 DISPATCHED AttributeMap（flow.rs:23,28）由只读 RPC GetIncidentView 汇总（flow.rs:144-185），controller 通过 Client invoke_rpc_without_input 读取（controller.rs:51-53）"},
+    "9": {"pass": true, "reason": "src/controller.rs:16-18,36-47 Flow ID incident-<number>，request_id 由 incident number 与 address 哈希得出并配合 ignore_already_started；controller.rs:51-53 读取状态"},
+    "10": {"pass": true, "reason": "WaitFor 只等 Channel（flow.rs:285,419）；所有 Attribute/AttributeMap/Channel 在 persistence 声明（flow.rs:116-129）；Registry 只注册 IncidentDispatchFlow（runtime.rs:10）；LocateAddress/RequestCrew 设 600s execute timeout 与 30s heartbeat timeout 并在轮询中 record_heartbeat（flow.rs:222-223,248,353-354,380）"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

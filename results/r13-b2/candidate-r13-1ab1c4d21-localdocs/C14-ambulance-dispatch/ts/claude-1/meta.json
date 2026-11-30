@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C14-ambulance-dispatch/PROMPT.ts.md",
+  "started_at": "2026-11-28T07:10:02Z",
+  "finished_at": "2026-11-28T07:12:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The dispatch process is built and ran correctly in one end-to-end test against the provided services. It's one Dex Flow per incident, in TypeScript, plus a minimal controller.\n\n**What I tested.** I ran it on my own `dexcli dev` instance. I registered an Atlas Geo outage for an hour and one dispatch timeout-after-apply fault. The incident completed. Beacon Maps supplied the location, and two crews were dispatched with dispatch numbers DSP-000016 and DSP-000017. The state read shows the location, the provider that found it, and the dispatched crews. I did not test the other paths. That means a provider giving up for good, all three providers failing, late crew answers after withdrawal, or a Worker crash.\n\n**How it works**\n- **Location:** one lookup per provider runs in parallel. The first location returned is stored, and the other lookups are cancelled. Cancelling closes the HTTP connection, so billing stops.\n- **Crews:** the five nearest stations are asked in parallel. When two have answered, the other requests are cancelled, which withdraws them. Late answers are ignored.\n- **No double dispatch:** each crew is dispatched with the reference `dispatch-<incident>-<crewId>`, so a timeout followed by a retry cannot send a crew twice.\n\n**Controller.** `src/controller.ts` starts the Worker and Client, and has `reportIncident(number, address)` and `getIncident(number)`. `src/main.ts` wraps both in HTTP: `POST /incidents` and `GET /incidents/<number>`. Reporting the same incident twice is safe, because the Flow ID is derived from the incident number. The read returns the Flow status, a status field, the location and provider, the failed providers, the crew offers and the dispatched crews.\n\n**Assumptions**\n- A provider is given up on after 4 failed attempts, with backoff starting at 2 seconds.\n- If all three providers give up, the Flow fails with status `location-failed`.\n- Crew requests retry on errors without a cap, because a station \"never declines\". If every station kept failing, an incident would wait on its requests until someone intervenes.\n- Both crews are dispatched in one Step. If either call fails, the Step retries both, which is safe because of the references. If dispatch still fails after 30 minutes, the status becomes `dispatch-failed`.\n- `failedProviders` is only filled when a provider gives up before another one succeeds. In my test Beacon Maps won first, so Atlas Geo was cancelled before it gave up and the list stayed empty.\n\nWhen cleaning up I cleared all registered faults on the services with `DELETE /_control/faults`, not just mine. I stopped only the two processes I started: my `dexcli dev` instance and the app. `README.md` has the run instructions.",
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 79274,
+    "cache_read_input_tokens": 963511,
+    "output_tokens": 15910,
+    "output_tokens_details": {
+      "thinking_tokens": 4914
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79274,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 971,
+        "cache_read_input_tokens": 97852,
+        "cache_creation_input_tokens": 634,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 634
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5726071,
+  "num_turns": 16
+}

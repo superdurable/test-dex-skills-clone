@@ -1,0 +1,19 @@
+{
+  "run_id": "597c3737",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "One long-lived RoomFlow per room with RPC writes passes, but RoomFlow.flowId (RoomFlow.java:61-63) is a plain hotel+'-'+room join; the '-' check exists only in RoomDetails.normalized() (RoomDetails.java:24) on register, while change/view/awaitChange (RoomController.java:89,105,136) pass unchecked text, so change(\"A-B\",\"C\") addresses room-A-B-C, the Flow of hotel A room B-C"},
+    "2": {"pass": true, "reason": "status/rate_class/housekeeping_notes/last_cleaned_at/registration_number/key_card_result use syncToAttributeStore (RoomFlow.java:31-40); start selects store 'rooms' via FlowConfig.attributeStoreNames (RoomController.java:68), mapped to public.room_states in config/attribute-store.yaml"},
+    "3": {"pass": true, "reason": "No SQL read anywhere; view() reads Attributes via client.getAttributes (RoomController.java:108)"},
+    "4": {"pass": true, "reason": "Unlocked start Step RegisterRoom calls pms.registrationNumber(context.getFlowId()) in Execute and saves record + change_version=1 in one commit, then goTo ProvisionKeyCards (RoomFlow.java:95-106); controller starts then waitForAttributeMatch(change_version > 0) (RoomController.java:78), same-commit Attribute, then returns the view"},
+    "5": {"pass": true, "reason": "ProvisionKeyCards calls keyCards.setUp(flowId ref) in Execute with no lock, method timeout 15m and heartbeat timeout 16m (RoomFlow.java:134,142-143); RecordKeyCardResult writes key_card_result under the lock and deadEnd keeps the Flow open (RoomFlow.java:163-165); no client timeout on the blocking Java call (not scored)"},
+    "6": {"pass": false, "reason": "Flow ID + sha256 Request ID of all details + ignoreAlreadyStarted + refusal on FlowAlreadyStartedException are right, but idReusePolicy ALLOW_IF_PREVIOUS_FAILED (RoomController.java:67) starts a second run (a second key-card setup) when a run whose record was already saved ends failed/canceled/terminated and a register with different details arrives; skill error-handling.md:78 requires a policy that rejects a new run even after the original closes"},
+    "7": {"pass": true, "reason": "@RPC(lockAttributes = {\"change_version\"}) on changeRoom (RoomFlow.java:200); RpcLockConflictException mapped to BUSY_TRY_AGAIN (RoomController.java:93-95); extra stale-revision check under the same lock (RoomFlow.java:208)"},
+    "8": {"pass": true, "reason": "change_version (Long) bumped under its lock by changeRoom, RecordKeyCardResult and RecordKeyCardFailure (RoomFlow.java:164,185,229); initial set to 1 in unlocked RegisterRoom is the allowed unlocked save (no read-modify-write; RPCs refuse until registration_number is set); awaitChange waits greaterThan(seen) then reads (RoomController.java:138-143)"},
+    "9": {"pass": true, "reason": "changeRoom only validates, writes Attributes and returns (RoomFlow.java:201-231); no external call (it reads Instant.now() for last_cleaned_at, not an external call)"},
+    "10": {"pass": true, "reason": "All 8 Attributes declared in getPersistenceSchema (RoomFlow.java:73-74); single Flow type RoomFlow in the Registry (DexRuntime.java:40, Main.java:24)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

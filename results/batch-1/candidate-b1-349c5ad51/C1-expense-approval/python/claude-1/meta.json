@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-24T19:17:06Z",
+  "finished_at": "2026-11-24T19:24:35Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process with Dex SDK 1.45.17 and a minimal controller, all under the current directory. The 4 integration tests pass against a real local `dexcli dev` server, and `dexcli visualize` reports the graph valid with no diagnostics. The payroll-outage path has not been tested.\n\n## What it does\n\n- **Auto-approval:** claims of 500 USD or less are approved at once and sent to payroll. The caller supplies facts only, and the first Step decides the status.\n- **Manager approval:** a larger claim waits for the employee's manager. The manager has a 3-day timer, and the first decision to arrive in that window counts.\n- **Escalation:** if the manager hasn't decided, the claim moves to the finance director, who has no deadline. After that move, a manager decision is refused.\n- **Decisions:** each decision records its role, who made it and an optional comment.\n- **Concurrent decisions:** one lock on the claim state means one decision wins. Everyone else gets `accepted=False` with a reason, including someone who decides after the claim has closed. The controller retries lock conflicts briefly so the loser gets that answer instead of an error.\n- **Payment:** reimbursement runs as its own Step. It uses the stable payroll reference `expense-claim-<claim number>`. After a timeout the retry reuses that reference, so payroll treats it as one payment. Retries back off up to 10 minutes and continue for 3 days. After that, the claim waits for `retry_payment` rather than failing.\n- **Visibility:** `get_claim` returns one of `PROCESSING`, `PENDING_MANAGER`, `PENDING_FINANCE_DIRECTOR`, `APPROVED`, `REJECTED` or `PAID`. It also returns who has to decide, the payroll payment number once paid, the decision that counted and any payment issue. It reads stored state, so it needs no worker.\n\n## Files\n\n- `expense_claims/flow.py` holds the process.\n- `expense_claims/services.py` is the fake payroll. It returns the fixed payment number `PAY-<reference>` and calls nothing real.\n- `expense_claims/controller.py` is `ClaimController` plus a small CLI. It can submit a claim, record a manager or director decision, retry a payment and show a claim.\n- `test_claims.py` is the integration test. The 3-day escalation timer is skipped through the client, so the real duration is kept.\n- `README.md` and `requirements.txt` cover running it.\n\n## Things to know\n\n- Amounts are held as integer cents (`amount_cents`), not dollars.\n- Only the manager's identity is checked, against the claim's manager. The finance director role is taken on trust, so authorization has to be enforced where you call this.\n- The payroll-outage path (retries, then waiting for `retry_payment`) is untested. The fake payroll never fails.\n- The test covers auto-approval, a manager approving, a wrong manager or early director being refused, a manager rejecting, and escalation to the director.\n- Its concurrent decision race passes, but the lock-conflict retry in the controller may not be exercised on every run.\n- `dexcli visualize` starts a rendering server and hangs unless you pass `--json --out -`."
+}

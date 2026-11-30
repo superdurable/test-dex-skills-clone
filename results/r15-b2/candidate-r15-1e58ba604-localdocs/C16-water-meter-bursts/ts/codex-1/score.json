@@ -1,0 +1,17 @@
+{
+  "run_id": "7a669b96",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "reading.ts:25 meterFlowId derives Flow ID from meter_id; meter-flow.ts:48-55 TakeReading is the only consumer of Channel readings via pending.forOne(); start input handled first by BeginMeterRun (meter-flow.ts:34)"},
+    "2": {"pass": true, "reason": "meter-flow.ts:107 CheckForLeak returns forceCompleteIfChannelsEmpty(undefined, StepMovement.of(TakeReading), pending); the fallback goes back to the consumer, the same atomic close as the reference"},
+    "3": {"pass": true, "reason": "Both calls in Execute of two sequential Steps (meter-flow.ts:78 RecordConsumption, :102 CheckForLeak), none in RPC; services.ts:9 reference = JSON.stringify([meter_id, sequence]); log shows reference [\"verify-burst-...\",500]"},
+    "4": {"pass": true, "reason": "controller.ts:72-87 start-first variant from the skill's Drain an external Channel recipe: startFlow with ALLOW_IF_NOT_RUNNING, requestId start:<seq>, ignoreAlreadyStarted; on FlowAlreadyStartedError invokes submitReading; FlowClosing/NotActive retried in loop (:89-93), not swallowed; same guarantees as RPC-first"},
+    "5": {"pass": true, "reason": "services.ts:9 meter+sequence reference makes consumption repeat harmless; plus admitted receipt check (controller.ts:70, meter-flow.ts:181) and RPC requestId submit:<seq>; services-summary applied_more_than_once is empty"},
+    "6": {"pass": true, "reason": "meter-flow.ts:103-106 CheckForLeak (in the consumer chain) increments Attribute reading-progress.completed; controller.ts:42-61 getProgress reads it via client.getAttributes"},
+    "7": {"pass": true, "reason": "meter-flow.ts:175-185 RPC validates and publishes; it writes only AttributeMap admitted-sequences, which no Step reads or locks; TakeReading is the sole Channel consumer"},
+    "8": {"pass": true, "reason": "meter-flow.ts:172 schema declares progress, admitted, and Channel pending; single Flow type WaterMeterReadings in Registry (main.ts:20)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

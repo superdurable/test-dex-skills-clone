@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-24T19:28:05Z",
+  "finished_at": "2026-11-24T19:40:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as one Dex Flow per lot in Rust. It ran against a local `dexcli dev` server and the main behaviours work. The pass doesn't cover timing: how long a bid takes to appear, or sustained load.\n\n**What I ran**\n- The demo run exercised every user action. It refused bids with no bidder, a zero amount and a negative amount, each with its reason. 20 bidders placing 300 bids at once had none refused, and all 300 were recorded in order. The seller's end request and a bid after the end both behaved correctly.\n- A lot with no bids ended as unsold when I fired the 30-day timer early through the Client. I did not wait 30 real days.\n- A test with 2,650 concurrent bids kept 2,050 of them, newest first. It also checked that a pruned page token and a malformed token are refused.\n- `dexcli visualize --lint app` reports the graph as valid, with two warnings. They say the bid-chunks and bid-ledger attributes have no direct access in `src/lot.rs`, because a helper function does the reads and writes.\n\n**How it works**\n- **Placing a bid:** it checks the bidder and amount and refuses invalid bids immediately. A valid bid goes onto a durable queue with no locks, so simultaneous bidders never block each other.\n- **Recording bids:** one Step records queued bids in the order they were accepted, 50 per chunk, and keeps at least the newest 2,000. Pages are newest first, one chunk per page.\n- **Ending the lot:** the seller's closing note or 30 days with no bids ends the lot. Bids accepted before the end are still recorded, and any arriving as it ends are recorded first. Later bids are refused with \"this lot has ended\". The lot's status says whether it is open, ended by the seller with the note, or unsold.\n- **Timer restart:** every recorded batch of bids restarts the 30-day timer.\n\n**Deviations from the request**\n- There are no external services in this design, so I stubbed nothing.\n- Amounts are in US cents, not dollars.\n- Retention is 2,000 to 2,050 bids rather than exactly 2,000, because the oldest chunk is dropped whole.\n- The start Step had to be a separate no-wait `OpenLot` Step because the graph analyzer rejects a start Step that waits.\n- The controller's timer-skip method is a test and operations hook, not a user action. It needs the wait number, which is 1 for a lot that never got a bid.\n\nThe start, bid, end, page and status calls are in `src/controller.rs` and the Flow is in `src/lot.rs`. `README.md` has the run steps: `dexcli dev` with its stdin held open, then `cargo run` and `cargo test -- --nocapture`. I stopped the dev server I started."
+}

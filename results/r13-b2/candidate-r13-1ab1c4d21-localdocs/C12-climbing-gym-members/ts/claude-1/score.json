@@ -1,0 +1,18 @@
+{
+  "run_id": "d4a65f8d",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "GymFlow (src/flows.ts:113) starts the 16 shard Flows and segment 0 in OpenGym and stops them in CloseGym, but controller.ensureSegment (src/controller.ts:188-195) starts every later log segment Flow itself: the caller opens parts step by step, and a check-in racing a close can start a segment after CloseGym has run, leaving it outside the gym's close."},
+    "2": {"pass": true, "reason": "Equivalent alternative: one members AttributeMap instance per canonical card (src/flows.ts:51,62,69), which the controller locks and loads by that exact name (members.lock(card)/members.load(card), src/controller.ts:107) and reads by members.instance(card) (src/controller.ts:89), with no scan."},
+    "3": {"pass": false, "reason": "canonicalCard (src/flows.ts:27) runs only in the controller (src/controller.ts:78,88,96). registerMember/updateMember (src/flows.ts:61,69) use the card in the input as is, so a direct RPC invoke with \" abc-12345\" (Dex Web, dexcli, another Client) writes a second, non-canonical member."},
+    "4": {"pass": true, "reason": "Each member RPC locks only its own instance (src/controller.ts:107). Writes to different members never conflict. A same-member lock conflict retries with backoff under the same request ID, then raises MemberBusyError (src/controller.ts:105-113). updateMember merges only the patched fields (src/flows.ts:71)."},
+    "5": {"pass": true, "reason": "Not applicable for per-member instances; the shard count is still a fixed, documented constant: SHARDS = 16 // persisted layout: do not change (src/flows.ts:11)."},
+    "6": {"pass": true, "reason": "LogSegmentFlow.appendCheckIn (src/flows.ts:91-105) keeps a segCount state Attribute under a registered lock and 100-entry chunks named by index (seg-chunks). A chunk stops changing once count moves past it, and the expectedLocal check makes sure the loaded chunk is the right one. There is no ever-growing list."},
+    "7": {"pass": true, "reason": "getCheckInPage (src/controller.ts:154-174) uses an absolute sequence cursor, so pages do not depend on a mutable offset. It reads at most two chunk instances, sorts them newest first, and returns nextCursor = lo. Older pages are stable; pages that span two chunks are allowed."},
+    "8": {"pass": true, "reason": "GymController starts GymFlow (src/controller.ts:55), registers, updates, and looks up members with instance lock/load options (80-101), checks in with a chunk load option (139-141), pages through the log (154), and closes through the requestClose RPC plus waitForFlow (66-71)."},
+    "9": {"pass": true, "reason": "members, segCount, segChunks, gymStatus, activeSegment, and closeRequests are declared in their Flows' getPersistenceSchema (src/flows.ts:56,87,131). The Flow types MemberShardFlow, LogSegmentFlow, and GymFlow are unique in the one Registry (src/controller.ts:39)."}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

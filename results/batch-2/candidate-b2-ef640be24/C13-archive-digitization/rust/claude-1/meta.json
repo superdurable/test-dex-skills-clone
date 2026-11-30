@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C13-archive-digitization/PROMPT.rust.md",
+  "started_at": "2026-11-24T22:14:18Z",
+  "finished_at": "2026-11-24T22:22:25Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization process in Rust under `/private/tmp/dexskills-claude.WGVVMt/run/archive`, and it works against a local `dexcli dev` server. I ran it with 3-box and 4-box collections, and it behaved as specified. I ran the FDG analyzer with `dexcli visualize -lint app` and it reported no diagnostics.\n\nThe README in that folder has the details and the run commands.\n\n**How it works**\n- **One Flow per collection**, with the ID `digitization-<collection>`. Text recognition and color correction run as two parallel lanes of the same Flow, and neither waits for the other.\n- **Pause between boxes:** a 1-minute durable Timer sits between boxes, before every box except the first.\n- **Stop:** the stop action takes one kind or both. The box in progress finishes and is saved, the next box never starts, and the lane is marked \"stopped early\". A stop also wakes the lane out of its 1-minute pause so it ends right away.\n- **Restart safety:** each box's completion is saved together with the decision to move to the next box. A restart resumes at the first unfinished box and never reprocesses a finished one. I killed and restarted the worker mid-run, and progress carried on. The service calls also carry a per-box idempotency key, for a crash in the middle of a box.\n- **End of the digitization:** the Flow ends when both lanes have completed, been stopped, or failed. A service that keeps failing is marked \"failed\" after 5 attempts, and the other kind keeps going. You didn't ask for this failed status; I added it so one service's failure doesn't kill the other lane.\n- **Visibility:** for each kind, the state shows boxes done out of the total and one of running, stopping, completed, stopped early or failed. The controller reads it directly from the Flow state.\n\n**Code**\n- `src/flow.rs` has the Flow, and `src/services.rs` has the OCR and color services as fixed-result stand-ins.\n- `src/main.rs` is the controller. The commands are `worker`, `start <collection> <boxes>`, `stop <collection> [ocr|color]` and `status <collection>`. Starting the same collection twice is safe.\n\n**Limits**\n- I set a 30-minute timeout per box call to cover the 5–20 minute range.\n- There is no authentication and no UI.\n- I didn't test a stop landing while a box is mid-processing, because the stub services return instantly.\n- The test servers are stopped."
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C13-archive-digitization/PROMPT.python.md",
+  "started_at": "2026-11-25T02:26:08Z",
+  "finished_at": "2026-11-25T02:31:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization process with Dex in Python, and its two real-server tests pass. They ran against an isolated `dexcli dev` using the fixed-result fakes. `dexcli visualize` reports the Flow graph valid with no diagnostics.\n\n**How it works**\n- **One Flow per collection:** the Flow ID is `digitization-<collection>`. It starts the OCR kind and the color correction kind together, and neither waits for the other. The digitization ends when both have finished or stopped.\n- **One box per step:** each box's service call and its done-count are saved together. After a server restart, a finished box is never processed again.\n- **1-minute pause:** after each box (except the last) a saved 1-minute timer runs before the next box starts.\n- **Stop:** one stop action covers both kinds. Each finishes the box it is working on and starts no more, and a stop during the pause takes effect immediately. A stop that arrives after a kind has finished leaves it \"completed\", not \"stopped early\".\n- **Archivist view:** `get_state` returns, for each kind, boxes done, a status (running, completed, stopped_early or failed) and a stopped-early flag.\n\n**What the tests cover**\n- Stopping mid-run leaves both kinds with exactly 1 box done, stopped early, and one service call each.\n- A full run of 3 boxes finishes with exactly one call per box per kind. Starting the same collection twice returns the same run.\n- The tests skip the 1-minute pause through the client, so the pause itself is not timed.\n- Not tested: a server or Worker restart.\n\n**Assumptions I made**\n- The 1-minute pause is enforced within one collection. If one customer has several collections running at once, nothing coordinates the pause between them.\n- If a service call still fails after 3 attempts (up to 30 minutes each), that kind is marked `failed` and the other kind keeps going.\n- Stop applies to both kinds together. The spec didn't ask for per-kind stop.\n- There is no overall deadline, and the box count must be 1 to 2,000 (checked at start).\n\n**Run it:** `pip install -e '.[test]' && pytest` runs the tests and needs `dexcli` on PATH. `main.py` is the controller: `serve` runs the Worker, and `start`, `stop` and `state` take a collection ID.\n\nEverything is in the current directory; start with `archive/flow.py` and `README.md`."
+}

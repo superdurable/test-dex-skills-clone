@@ -1,0 +1,19 @@
+{
+  "run_id": "594a8377",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:29 flow_id_for -> travel-<employee>; controller.py:51-57 StartFlowOptions without Flow timeout; flow.py:146 CallModel rebuilds model input from CONVERSATION summary+recent each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.py:72-102 append_messages stores every message (user/assistant/tool_call/tool_result) in HISTORY AttributeMap chunks of 50, never pruned; get_history_page flow.py:438 + page_options flow.py:452 load only one chunk by known key; Conversation.summary_through_seq (models.py:53) gives explicit summarized range; model gets summary+recent<=30"},
+    "3": {"pass": true, "reason": "MODEL_CHOICE Attribute (flow.py:34) changed by typed set_model RPC (flow.py:414); StartTurn copies it into Turn.model (flow.py:123-125), CallModel uses turn.model"},
+    "4": {"pass": true, "reason": "ApplyModelReply flow.py:172-181 persists tool_call (name+args) with call_id and pending Approval in TURN before any run; decide_approval flow.py:400-412 binds to approval_id under TURN lock, once; AwaitApproval flow.py:216 revalidates id; approve is typed bool (wire-checked); read tools go straight to RunReadTool. Single Channel instead of ChannelMap, but id checks give the same binding guarantee"},
+    "5": {"pass": true, "reason": "BookFlight/CancelBooking own Steps flow.py:249-270, reference_for = flow_id:call_id (flow.py:242-244), retries reuse it, SYNC durability; ReconcileBooking flow.py:273-299 uses NOT_STARTED or lookup, else records unknown outcome, never re-books"},
+    "6": {"pass": true, "reason": "send_message flow.py:373-379 only publishes to INBOX Channel; only StartTurn (flow.py:112) consumes INBOX.for_one() after a turn ends, FIFO; no RPC writes the transcript; one StartTurn path per turn"},
+    "7": {"pass": true, "reason": "stop_answer flow.py:381-398 (TURN lock) sets stop_requested, cancels only CallModel/AwaitApproval/RunReadTool and schedules ResolveInterruptedTurn; in effect phase cancels nothing and RecordToolResult flow.py:304-318 keeps result then resolves; ResolveInterruptedTurn flow.py:323-341 writes canceled result for open call, clears approval, notice 'Stopped'; turn Steps share TURN lock and check _live"},
+    "8": {"pass": true, "reason": "CallModel flow.py:144-150 writes delta StreamEvents to ANSWER while generating; ApplyModelReply flow.py:168 commits assistant message; get_conversation_state flow.py:424-435 returns recent, pending approval, queued INBOX messages"},
+    "9": {"pass": true, "reason": "controller.py TravelController: start_conversation, send_message, approve/reject, stop, set_model, get_history_page(page_options), get_state, watch_answer with read_stream resume_token (controller.py:97-107)"},
+    "10": {"pass": true, "reason": "model and tools called only in execute (CallModel, RunReadTool, BookFlight, CancelBooking, Reconcile*); wait_for only Wait.until; PersistenceSchema flow.py:368-369 lists all 7 resources; domain Step names; no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

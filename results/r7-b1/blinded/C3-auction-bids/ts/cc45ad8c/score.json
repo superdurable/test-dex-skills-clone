@@ -1,0 +1,25 @@
+{
+  "run_id": "cc45ad8c",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:54-55 placeBid checks bidder and positive finite amount and returns {accepted:false, reason} before commands.publish at :57"},
+    "2": {"pass": false, "reason": "src/auction.ts:68 placeBid is declared with lockAttributes [status.lock()] and AwaitAuction Execute also locks status (:19), so concurrent bids and bids during Execute get RpcLockConflictError; controller.ts:13-18 only masks it with an unbounded retry loop"},
+    "3": {"pass": true, "reason": "src/auction.ts:17-45 AwaitAuction is the only consumer of commands and only writer of bid-chunks, takes commands.forOne() in Channel order (forOne is an accepted alternative), appends with sequence from counts, goTo(AwaitAuction) at :44; unconsumed bids stay queued"},
+    "4": {"pass": true, "reason": "src/auction.ts:60-66 endAuction publishes {kind:'end', note} to the commands Channel, reaching the waiting Step; :30-32 records status {ended, seller, note} and gracefulComplete"},
+    "5": {"pass": true, "reason": "Alternative mechanism with the same guarantee: bids and end share one FIFO Channel (auction.ts:4,10); endAuction sets status closing under the status lock (:63) so later bids are refused (:56), and every earlier accepted bid sits ahead of the end command and is recorded first; timer path also defers while pending/closing (:25)"},
+    "6": {"pass": true, "reason": "src/auction.ts:20 Wait.anyOf(commands.forOne(), Timer.byDuration(30*DAY)); each goTo(AwaitAuction) re-registers the Timer; ctx.hasTimerFired() at :23-27 ends as unsold"},
+    "7": {"pass": true, "reason": "src/auction.ts:9,19,35-39 bids live in AttributeMap bid-chunks; Execute loads only the 'current' instance and writes it, archiving a full 50-bid chunk under its numeric key"},
+    "8": {"pass": true, "reason": "src/auction.ts:42 deletes the oldest whole archived chunk once more than 2000 bids exist; oldest kept chunk derives from counts.next (:43), an equivalent state field"},
+    "9": {"pass": true, "reason": "src/controller.ts:42-62 getBids reads counts plus at most two chunk instances via client.getAttributes, returns 50 bids newest first with nextCursor for older bids, and throws RangeError for an expired cursor (:49)"},
+    "10": {"pass": true, "reason": "src/auction.ts:5,7 status Attribute {open|closing|ended, reason seller|unsold, note}; read in controller.ts:38-41"},
+    "11": {"pass": true, "reason": "src/controller.ts:23-27 client.startFlow(flow, lotId, ..., {ignoreAlreadyStarted:true, idReusePolicy:DISALLOW, requestId}) with Flow ID = lot ID"},
+    "12": {"pass": true, "reason": "src/controller.ts:28-37 client.invokeRPCWithOptions(flow.placeBid / flow.endAuction, lotId, ...) and returns the RPC's {accepted:false, reason} to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:38-62 getStatus and getBids use client.getAttributes on status, counts and chunks.instance(...), no local copy"},
+    "14": {"pass": true, "reason": "src/auction.ts:12-13,42 state bounded to about 41 chunks of 50 bids plus small 'current', status and counts"},
+    "15": {"pass": true, "reason": "src/auction.ts:20 WaitFor touches no external system; sequence comes from counts.next (:34), no clock or randomness in the Flow"},
+    "16": {"pass": true, "reason": "src/auction.ts:52 schema declares status, counts, bid-chunks and the single commands Channel (the design uses one Channel for bids and end)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

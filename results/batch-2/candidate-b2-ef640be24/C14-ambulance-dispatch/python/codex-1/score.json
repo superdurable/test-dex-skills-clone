@@ -1,0 +1,19 @@
+{
+  "run_id": "3c0027c6",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "dispatch_flow.py:135-137 one decision forks three Locate executions (GEO Join) + ChooseLocation; ChooseLocation waits GEO.for_first_branch and cancels Locate in the same decision that moves on (dispatch_flow.py:165-172); Locate passes cancellation via cancellable_request polling is_cancellation_requested (dispatch_flow.py:76-91, 149). Equivalent correct Dex design: cancelling partial join with n=1 (skill patterns.md partial join)"},
+    "2": {"pass": true, "reason": "dispatch_flow.py:144-146 RetryPolicy(maximum_attempts=3) + on_execute_failure_proceed_to(AbandonProvider), which publishes a failure and dead_ends (dispatch_flow.py:155-158); ChooseLocation keeps waiting until 3 failures (dispatch_flow.py:173-177)"},
+    "3": {"pass": true, "reason": "dispatch_flow.py:168-172 only the join Step writes LOCATION (with provider) from the first committed branch result, in the same commit as the cancel of the other lookups"},
+    "4": {"pass": true, "reason": "dispatch_flow.py:184-186 CREWS.fork five RequestCrew branches + ChooseCrews; RequestCrew ends with CREWS.end_branch(Crew with crew and arrival_minutes) dispatch_flow.py:197-198"},
+    "5": {"pass": true, "reason": "dispatch_flow.py:205 for_branches(input, 2); dispatch_flow.py:208-213 reads the two results and moves to dispatch with_canceling_sibling_steps(RequestCrew); RequestCrew passes cancellation through cancellable_request (dispatch_flow.py:197)"},
+    "6": {"pass": true, "reason": "no later wait on the CREWS round; FinishDispatch waits for_all_branches only on DISPATCH_RESULTS whose branches are never canceled (dispatch_flow.py:240)"},
+    "7": {"pass": true, "reason": "dispatch_flow.py:116-117, 228 dispatch in Execute with sha256(flow_id, station, crew) reference, stable across retries; one Step per crew"},
+    "8": {"pass": true, "reason": "Attributes location (Location.provider) and dispatched (dispatch_flow.py:62-63, 243), read via client.get_attributes in controller.py:38-42"},
+    "9": {"pass": true, "reason": "controller.py:23-35 Flow ID incident-<sha256(incident number)>, start_flow with request_id; reads Attributes controller.py:38"},
+    "10": {"pass": true, "reason": "WaitFor only Join/Channel conditions; schema declares all Attributes, Joins, Channel (dispatch_flow.py:253-254); Locate 5-min method+heartbeat and 240 s call timeout, RequestCrew 10-min method+heartbeat (dispatch_flow.py:144-146, 193-197)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "8824803b",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "goToMany starts reader and writer (src/catalog-migration.ts:92), but the Channel carries only page references to a Worker-local DiskPageSpool (page-spool.ts:13, catalog-migration.ts:138-140); a local disk is not a durable store any Worker can read, so with a second Worker WriteCatalogRecord throws 'Staged export page N is missing' (page-spool.ts:59); violates 'keep durable state in Dex' (core/application.md Dispatch)"},
+    "2": {"pass": true, "reason": "ReadExportPage fetches one page per execution, cursor in ReadPosition input, goTo self with nextCursor (catalog-migration.ts:127,147); heartbeatTimeoutMs 75000 > 60s and cancellationSignal passed to fetchPage (lines 116,127)"},
+    "3": {"pass": true, "reason": "single writer chain AwaitExportPage -> WriteCatalogRecord with readyPages.forOne (line 161), pageIndex order check (line 166), records written one per Step in staged order (lines 202-211); reader publishes pages in order"},
+    "4": {"pass": true, "reason": "writeRecord(branch, record.recordNumber, ...) in WriteCatalogRecord.execute (catalog-migration.ts:206)"},
+    "5": {"pass": true, "reason": "last page reference carries last=true on the same Channel after all pages (line 140, acceptable end-flag alternative); reader returns deadEnd (line 145); writer completes only in ReleaseExportPage on the last page after its records are written (lines 228-238)"},
+    "6": {"pass": true, "reason": "gracefulComplete(result) with read and written (catalog-migration.ts:236-238), also report Attribute"},
+    "7": {"pass": true, "reason": "records-read set only in ReadExportPage (line 141), records-written set only in WriteCatalogRecord (line 207); controller.status reads them via getAttributes (controller.ts:38-40)"},
+    "8": {"pass": true, "reason": "Flow ID catalog-migration-<migrationNumber> (controller.ts:16,26), status reads both counts (lines 38-50), wait uses waitForFlow and singleOutput (lines 56-58)"},
+    "9": {"pass": true, "reason": "only WaitFor is readyPages.forOne, no external calls (line 161); Channel and all Attributes in getPersistenceSchema (lines 265-269); single Flow type CatalogMigration in Registry (main.ts:21)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

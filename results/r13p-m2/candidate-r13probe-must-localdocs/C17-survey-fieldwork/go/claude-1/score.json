@@ -1,0 +1,18 @@
+{
+  "run_id": "069dd079",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number and the study starts it in Execute with a stable Request ID (study.go:171-173, fieldwork.go:244-251), but a run started by another request returns FlowAlreadyStartedError and StartFieldwork treats it as joined (fieldwork.go:247-249) with no check of the persisted FieldworkSpecAttr identity, so there is no rejected-admission path"},
+    "2": {"pass": true, "reason": "Same Registry (app.go:33), input fieldworkRun{Spec} matches; startFieldwork uses reference FlowID/RunID (fieldwork.go:164), pollFieldwork loops on a durable Timer and records completed count or failed (fieldwork.go:187-216)"},
+    "3": {"pass": false, "reason": "30-day Flow timeout is set (fieldwork.go:88-99), but HandleTimeout returns GracefulComplete (fieldwork.go:119) while pollFieldwork is still active, so completion waits for that work Step's next poll and its 'stopped' result overwrites timed_out; ForceComplete/ForceFail or the Fail policy was needed"},
+    "4": {"pass": true, "reason": "awaitFieldwork closes a full study only when every panel has an outcome (study.go:280); reconcile reads DescribeFlow plus FieldworkResultAttr and maps closed runs without a result to failed/stopped (study.go:186-223), so team StopFlow and failures count as ended and the report lists failed"},
+    "5": {"pass": true, "reason": "Quick study closes at ceil(n/2) distinct outcomes keyed by panel ID (study.go:121, 282, 271-274); every terminal state from reconcile counts once"},
+    "6": {"pass": true, "reason": "stopRemainingFieldwork invokes the StopFieldwork RPC for every pending panel (study.go:308-326), the child's pollFieldwork calls panel Stop on the stop message (fieldwork.go:200-203); confirmStopped closes only after all stops were requested and lists Stopped numbers (study.go:343-366, 389-406); Client comes via constructor provider (study.go:83)"},
+    "7": {"pass": true, "reason": "ReportAttr set and ForceComplete(rep) output (study.go:409-415); controller reads it via GetAttributes (main.go:139-153)"},
+    "8": {"pass": true, "reason": "Controller starts StudyFlow with Flow ID = study number and a content-derived Request ID (main.go:105-112) and reads progress/report (main.go:125-155)"},
+    "9": {"pass": true, "reason": "Every WaitFor only waits on Timers or the stop Channel (fieldwork.go:187-192, study.go:253-255, 335-337); all panel and Client calls are in Execute or the timeout handler with no locks; all Attributes and the Channel are declared in their Flow schemas (fieldwork.go:68-73, study.go:96-98); Flow types unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

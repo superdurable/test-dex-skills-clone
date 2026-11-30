@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C14-ambulance-dispatch/PROMPT.python.md",
+  "started_at": "2026-11-27T02:58:54Z",
+  "finished_at": "2026-11-27T03:02:10Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The dispatch process is built in Python on the Dex SDK (`dex-python-sdk` 1.45.17). It has a small controller that starts it and reads its state. Seven integration tests pass against a real Dex server (`dexcli dev`) that I started on its own ports (18851/18852) with its own data directory. `dexcli visualize` reports the Flow as valid with no diagnostics. I stopped only that server, by its PID. I did not touch the harness's `dexcli dev` or any other process.\n\n**How it works**\n- **Identity:** each incident is one Flow run with ID `incident-<number>`. Starting is idempotent: a retry with the same number and address attaches to the existing run, and the same number with a different address raises `IncidentAlreadyExistsError`.\n- **Locating the address:**\n  - All three providers are asked in parallel.\n  - The first location returned is kept, and the other lookups are cancelled straight away, which ends their open requests.\n  - A provider that fails three times is given up on. The others still count.\n  - If all three are given up, the incident fails with status `location_failed`.\n- **Asking stations:** the five nearest stations are asked for a crew in parallel.\n- **Dispatching:**\n  - The second answer decides. It cancels the other requests, withdraws them, and dispatches both crews.\n  - Answers that arrive later are ignored, and their crew is released.\n  - Each dispatch carries the reference `incident:station:crew`, and a retry reuses it. A timeout after dispatch can't cause a second dispatch.\n  - One test makes the fake dispatch service time out after dispatching. It checks that every retry reused the reference and that each crew was dispatched once.\n- **What dispatchers see:** `get_incident_view` returns the status, the location used and the provider that found it (`location.provider`), and the dispatched crews with station, crew and arrival estimate. It also lists the stations that answered, the providers given up on, and any dispatch failures.\n- **External services:** `services.py` holds fixed-result stand-ins. The tests swap in controlled versions.\n\n**Assumptions** (nobody could be asked)\n- Each provider and station request is retried three times before it is treated as failed, and dispatch five times. The timeouts are a few minutes, matching \"seconds to minutes\".\n- If a station can't be reached and fewer than two can still answer, the incident fails with `crews_unavailable`. You said stations never decline, so this is a safety net.\n- If one crew can't be dispatched after the retries, the incident ends as `dispatch_incomplete` and the failure is recorded for a person to follow up.\n- The user action is \"report an incident\". The spec lists no cancel or other action, so the controller has none.\n\n**To run it:** start `dexcli dev`, then run `uv run pytest -q` or `uv run python -m emergency_dispatch.controller --server <addr>`. The README has the exact commands.\n\nEverything is in `/private/tmp/dexskills-claude.qwmgUQ/run`. `emergency_dispatch/dispatch_flow.py` is the main file, and `emergency_dispatch/controller.py` is the controller.",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 75437,
+    "cache_read_input_tokens": 1109810,
+    "output_tokens": 25109,
+    "output_tokens_details": {
+      "thinking_tokens": 8319
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 75437,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1032,
+        "cache_read_input_tokens": 93971,
+        "cache_creation_input_tokens": 678,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 678
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.663887,
+  "num_turns": 18
+}

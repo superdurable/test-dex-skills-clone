@@ -1,0 +1,18 @@
+{
+  "run_id": "b5805657",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.py:35 flow_id_for); AwaitReminder.wait_for (flow.py:95-101) uses Timer.by_duration to FIRST_DUE_EPOCH for #1 and REMINDER_INTERVAL=3 days later; each send is one SendReminder execution that goes back to AwaitReminder (flow.py:130); no sleep or external scheduler. Weakness: the first delay subtracts datetime.now() (Worker clock) instead of context.first_attempt_at."},
+    "2": {"pass": true, "reason": "One end_reminders RPC with a reason (flow.py:166-174) plus one Channel END_SIGNAL is an equivalent design (one-Channel alternative); every wait is any_of(Timer, END_SIGNAL.for_one()) (flow.py:101); Execute checks ENDED_BY then has_timer_fired() (flow.py:108-112); the send decision is committed under the ENDED_BY lock shared with the RPC, and the SMS runs in the unlocked SendReminder (flow.py:117-130), design (2)."},
+    "3": {"pass": true, "reason": "SendReminder.execute sends with reference f\"{context.flow_id}:reminder:{input.number}\" (flow.py:127), stable across retries; no random or clock data."},
+    "4": {"pass": true, "reason": "SENT_COUNT is set by SendReminder after each send (flow.py:129); ENDED_BY holds refilled/stop_reply (flow.py:172); controller.get_state reads both with client.get_attributes (controller.py:81-90)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute parses the text (flow.py:79-83); when it is unreadable it sets SCHEDULE_STATUS=\"unreadable\" plus a note and goes straight to SendReminder(1), then the 3-day AwaitReminder loop; parse_first_reminder never raises (schedule.py:43), so the run neither fails nor retries."},
+    "6": {"pass": true, "reason": "schedule.py:36-39 builds ZoneInfo(parts[2]), attaches it to the local time, and converts to UTC; the parse uses only context.flow_started_at and calls no external system."},
+    "7": {"pass": true, "reason": "controller.py: start_reminders uses flow_id_for(prescription_id) with request_id, ignore_already_started and DISALLOW (44-54); refill/stop_reply invoke end_reminders (56-77); get_state reads sent count, ended_by and schedule status (79-94)."},
+    "8": {"pass": true, "reason": "AwaitReminder.wait_for reads only an Attribute and builds the Wait (flow.py:95-101); REMINDER_INTERVAL = timedelta(days=3) is a constant (flow.py:21); the tests use client.skip_timer and do not shorten it (tests/test_reminders.py:93-96)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of lists all six Attributes and END_SIGNAL (flow.py:161-164); the Registry has the single Flow PrescriptionReminderFlow (app.py:22)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

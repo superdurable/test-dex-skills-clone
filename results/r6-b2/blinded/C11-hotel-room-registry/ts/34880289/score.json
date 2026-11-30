@@ -1,0 +1,19 @@
+{
+  "run_id": "34880289",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:5 roomId hex-encodes hotel and room (hex has no '-', unambiguous); one RoomFlow per room, changes via RPC changeRoom writing Attributes (room.ts:64-73)"},
+    "2": {"pass": true, "reason": "room.ts:10-11 room (JSON with status/rateClass/notes/lastCleanedAt/keyCardResult) and revision syncToAttributeStore; controller.ts:13 configOverride.attributeStoreNames ['rooms']; attribute-store.yaml maps rooms to public.room_states, schema.sql flow_id PK + jsonb column"},
+    "3": {"pass": true, "reason": "No code reads room_states; controller.ts:21-24 read uses client.getAttributes on the Flow"},
+    "4": {"pass": true, "reason": "room.ts:19-24 RegisterRoom calls services.registrationNumber(`${flowId}:registration`) in Execute, sets room with number and revision=1 in one commit, goTo SetupKeyCards; controller.ts:18 waitForAttributeMatch(revision > 0) proves that commit, then reads the record"},
+    "5": {"pass": true, "reason": "room.ts:31-35 SetupKeyCards calls key-card fake with `${flowId}:keycards`, 10-min method and heartbeat timeouts, explicit 5 attempts/totalDuration; RecordKeyCards writes result (room.ts:43-48); AwaitRoomChanges keeps Flow open"},
+    "6": {"pass": true, "reason": "controller.ts:11-16 requestId = sha256 of all six details, ignoreAlreadyStarted, IdReusePolicy.DISALLOW; FlowAlreadyStartedError turned into Conflict refusal; no outside lookup"},
+    "7": {"pass": true, "reason": "room.ts:73 changeRoom declares lockAttributes [room.lock()] and also checks expectedRevision; controller.ts:31 RpcLockConflictError -> Conflict 'try again'"},
+    "8": {"pass": true, "reason": "revision incremented under room lock in changeRoom (room.ts:69) and RecordKeyCards (room.ts:47); controller.ts:34 waitForAttributeMatch(revision > after) then read. revision uses doubleCodec not int64, but the SDK supports numeric matches on finite numbers and +1 steps are exact, same guarantees"},
+    "9": {"pass": true, "reason": "room.ts:64-71 changeRoom only checks state, writes room/revision, returns; no external call"},
+    "10": {"pass": true, "reason": "room.ts:63 schema declares registration, room, revision, channel idle; types RoomFlow, RegisterRoom, SetupKeyCards, RecordKeyCards, AwaitRoomChanges are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

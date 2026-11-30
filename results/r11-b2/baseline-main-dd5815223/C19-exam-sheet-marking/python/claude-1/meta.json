@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C19-exam-sheet-marking/PROMPT.python.md",
+  "started_at": "2026-11-27T08:54:52Z",
+  "finished_at": "2026-11-27T09:06:25Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session app is built in Python on the Dex SDK (`dex-python-sdk` 1.45.17), under `/private/tmp/dexskills-claude.VZ9pne/run`. I ran the demo journey, a check script (`check_limits.py`) and a regrade against my own `dexcli dev` instance. All passed: at most 10 gradings at once, refusal when 2,000 sheets are waiting, and a clean session end.\n\n**How it works**\n- **Session:** each session is one long-lived `MarkingSessionFlow`, with Flow ID `marking-session-<n>`. A single counters record (accepted, grading, graded, failed, closed) is changed under one lock.\n- **Workers:** ten worker loops take sheets, which is how the license limit of 10 is enforced.\n- **Waiting count:** the number waiting is accepted minus grading, graded and failed. A sheet sent while 2,000 are waiting gets \"send again later\". The queue is split over two Channels because the Server caps one Channel at 1,000 messages.\n- **Ending:** the session ends inside the lock when graded plus failed equals accepted. Sheet submission takes the same lock and counts the sheet in the same commit that queues it. So a sheet accepted at that moment keeps the session open, and a later one is refused as \"session ended\".\n- **Grading:** each sheet is graded by its own top-level `GradeSheetFlow`, and its Flow ID is the grading number (`grading-<session>-<sheet>`). It calls a stand-in scoring function that returns 75. Each attempt may take 75 minutes, with two attempts and a 3-hour timeout. The session checks it on a 15-second durable Timer, so no Worker slot is held while a sheet grades.\n- **Controller:** `controller.py` has `start_session`, `submit_sheet`, `get_progress`, `get_grading` and `regrade`. It also has `wait_session_end`, which waits for a session to complete.\n\n**Assumptions**\n- Sheet IDs are unique within a session. A repeated send of the same sheet ID is counted twice, though it is graded only once. Characters that Flow IDs reject are escaped.\n- The first batch can hold at most 2,000 sheets; a larger one is rejected. An empty first batch ends the session immediately.\n- A sheet whose grading fails for good, by scoring error or timeout, counts as `failed` and frees its slot. It shows up separately in the progress counts.\n- If the session lock stays busy after a few retries, `submit_sheet` answers \"send again later\". An unknown session returns `SESSION_UNKNOWN`.\n\n`dexcli visualize` reports the session Flow as valid, with warnings only. Four warn that a locked Step \"calls an external service\". They are false alarms, since the calls are plain constructors. One says the start form type can't be resolved across files. One says the counters write has no declared lock requirement, which this SDK version can't declare.\n\nI started one `dexcli dev` (PID 60533, then PID 61799 on a fresh state directory), on ports 18931 and 18932. I stopped both by PID, and I did not touch the harness's processes. The README has the run steps and the model.",
+  "usage": {
+    "input_tokens": 104,
+    "cache_creation_input_tokens": 97929,
+    "cache_read_input_tokens": 4471697,
+    "output_tokens": 39366,
+    "output_tokens_details": {
+      "thinking_tokens": 13623
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 97929,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1051,
+        "cache_read_input_tokens": 115823,
+        "cache_creation_input_tokens": 1318,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1318
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2327537,
+  "num_turns": 54
+}

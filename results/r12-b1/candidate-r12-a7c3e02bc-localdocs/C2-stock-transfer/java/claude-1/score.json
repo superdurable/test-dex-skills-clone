@@ -1,0 +1,23 @@
+{
+  "run_id": "d5b51838",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StockTransferFlow.java:117-125 CheckStock is the start Step, only calls getStock, and on too few units sets REFUSED and forceComplete before any write or reversal"},
+    "2": {"pass": true, "reason": "StockTransferFlow.java:131-202 WriteDispatchNote -> RemoveFromSource -> WriteArrivalNote -> AddToDestination, one effect per Step chained with goTo, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "StockTransferFlow.java:66-74 stageOptions executeRetry totalDuration(STAGE_RETRY=1h) with 1s..1min backoff, used by every stage Step"},
+    "4": {"pass": true, "reason": "StockTransferFlow.java:114,135,153,175,193 each stage uses onExecuteFailureProceedTo(Reverse*.class, reversalOptions()); no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "StockTransferFlow.java:92-98 reverseStages undoes stages upTo..1 newest first, including the failed stage; WarehouseService.java:20-24 reverse is a no-op for a reference never applied, so no stock changes for undone-but-absent stages"},
+    "6": {"pass": true, "reason": "StockTransferFlow.java:100-105,230-232 reversal Steps set transfer-status FAILED and return forceFail"},
+    "7": {"pass": true, "reason": "StockTransferFlow.java:77-88 reversalOptions executeRetry totalDuration(REVERSAL_RETRY=1 day), used by every reversal Step and the proceed-to override"},
+    "8": {"pass": true, "reason": "StockTransferFlow.java:57-59,96 stage refs transferId/stage and reversal refs transferId/stage/reversal: stable across attempts, distinct per operation, no clock/random/attempt"},
+    "9": {"pass": true, "reason": "StockTransferFlow.java:21 transfer-status Attribute; IN_PROGRESS set at start (TransferController.java:47), COMPLETED :198, REFUSED :120, FAILED :102/:291; refused and failed are distinct"},
+    "10": {"pass": true, "reason": "TransferController.java:43-49 client.startFlow(flow, flowId(transferId), r, ...) and getStatus reads the same flowId(transferId) at :54"},
+    "11": {"pass": true, "reason": "TransferController.java:56-60 client.getAttributes(flowId, status, detail) plus describeFlow(flowId) status"},
+    "12": {"pass": true, "reason": "All warehouse calls are in execute methods (StockTransferFlow.java:118,139,158,179,197,96); no WaitFor"},
+    "13": {"pass": true, "reason": "No clock or randomness in Step code; retry budgets are RetryPolicy.totalDuration plus failure routes; controller requestId is a SHA-256 of the request (TransferController.java:67-77)"},
+    "14": {"pass": true, "reason": "StockTransferFlow.java:52-54 PersistenceSchema.of(status, detail, failureCause) covers every Attribute used; Main.java:23 registers the single StockTransferFlow"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C7-adoption-withdrawal/PROMPT.java.md",
+  "started_at": "2026-11-25T01:44:46Z",
+  "finished_at": "2026-11-25T01:50:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption process is built in Java on the released Dex SDK (`io.superdurable:dex-sdk:1.45.2`). A smoke test against a local `dexcli dev` server passed. It covered:\n- the approval path\n- a withdrawal after the decision (no change)\n- a withdrawal while the visit was running (visit stopped, visit number recorded)\n- a withdrawal while waiting for the counselor\n- a failed visit declining the application\n- a partner-started visit stopped by its number\n\nI did not test the 21-day limit. I also did not run `dexcli visualize`, because it only handles Go and Python source.\n\n**How it's built** (everything is under `src/main/java/shelter/adoption/`)\n- **`HomeVisitFlow`** has the visit number as its ID, so the visit team and partner shelters can look it up and stop it directly. It asks the visit service for the result, reports to its application, and ends itself after 21 days. Partner shelters start visits through the same `startVisit` method.\n- **`AdoptionApplicationFlow`** has the application number as its ID. It starts the visit as its own job, then waits for the visit result or a withdrawal. After a passed visit it waits for the counselor or a withdrawal. A failed visit declines the application.\n- **Withdrawal rules:** a withdrawal stops a visit that is still running and records its number. If it arrives together with a visit result or counselor decision, the withdrawal wins. After the counselor's decision it changes nothing.\n- **Controller:** `AdoptionController` starts applications, triggers withdraw and counselor decisions, and reads state. `Main` exposes it over plain JDK HTTP.\n- **Staff view:** `GET /applications/{n}` shows the status, the visit number, and `stoppedVisitNumber` after a withdrawal. `GET /visits/{n}` shows the visit's state.\n- **Stubbed service:** the visit service is replaced by a function that always returns PASSED (`VisitService.fixed()`).\n- **To run it:** `README.md` has the commands. The default server address is `127.0.0.1:8801`; the dev server picked 8804 here, so set `DEX_SERVER` if yours differs. The smoke test is `src/test/java/shelter/adoption/SmokeTest.java`.\n\n**Assumptions I made**\n- A visit that times out at 21 days, is stopped by the visit team, or fails inside the visit job counts as not passed, and the application is declined. The application notices a visit that ended without reporting by re-checking it every 6 hours.\n- `stoppedVisitNumber` is recorded only when the withdrawal actually stopped a running visit. If the visit had already finished, it stays empty.\n- The visit number for an application is `HV-<applicationNumber>`.\n- A decision attempt before the visit has passed, or after the application is final, is rejected or changes nothing. The caller gets a result code rather than an error.\n- A closed application can't be changed. A withdrawal or decision sent to it returns `NO_CHANGE` with the final status.\n- The visit job checks the visit service every 5 minutes. The stub answers at once, so that interval isn't exercised.\n- A withdrawal sent after the application flow starts but before it starts the visit may start the visit first and then stop it. In that case a visitor could technically be requested before the stop.\n- Authorization is not implemented; the controller trusts its caller. The task didn't mention it."
+}

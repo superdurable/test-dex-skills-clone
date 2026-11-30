@@ -1,0 +1,18 @@
+{
+  "run_id": "7f491903",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow (SheetGradingFlow.java:73-86) calls the scoring service in Execute; registered in the same Registry (MarkingApp.java:43); the session starts it per sheet via Client with stable Flow ID = grading number and DISALLOW (MarkingApp.java:58-67) and waits durably on the sheets-finished Channel fed by the job's callback RPC (MarkingSessionFlow.java:178,190,278-281): allowed top-level design"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<n> (MarkingSessionFlow.java:47-49); AdmitFirstBatch publishes the batch to sheets-waiting and moves to the dispatcher (154-161); controller refuses an empty batch and >2000 before start (MarkingController.java:67)"},
+    "3": {"pass": true, "reason": "DispatchSheets.waitFor takes sheets.range(1, 10 - active) (MarkingSessionFlow.java:174-181) and starts one grading per sheet (200-204): never more than 10, every free slot filled while sheets wait"},
+    "4": {"pass": true, "reason": "submitSheets RPC locks waiting-count and next-sequence, refuses at >=2000 and publishes (MarkingSessionFlow.java:255-275); DispatchSheets declares the same locks (234-235); lock conflict reported as SEND_LATER (MarkingController.java:124-127)"},
+    "5": {"pass": true, "reason": "Equivalent design (rule 2): the in-grading set active-gradings/grading-count is written only by DispatchSheets, a single self-looping Step (no second instance can exist), under the waiting-count lock; at zero it returns forceCompleteIfChannelsEmpty(sheets, finished) with fallback DispatchSheets (MarkingSessionFlow.java:212-219)"},
+    "6": {"pass": true, "reason": "submitSheets maps FlowNotActiveOrNotFoundException/FlowClosingException to SESSION_ENDED (MarkingController.java:131-132, 168-175); start uses IdReusePolicy.DISALLOW so no new run (93)"},
+    "7": {"pass": true, "reason": "graded-count, grading-count, waiting-count Attributes read through client.getAttributes (MarkingController.java:140-153); waiting kept as a locked counter instead of Channel size, equivalent"},
+    "8": {"pass": true, "reason": "MarkingController.startSession, submitSheets, getSessionProgress (MarkingController.java:63,114,140)"},
+    "9": {"pass": true, "reason": "No SubFlow Steps; RPCs validate, check counter, publish and update admission counters under lock (as the reference's sheetsAccepted); all Attributes/Channels in schema (MarkingSessionFlow.java:138-141, SheetGradingFlow.java:67-69); only DispatchSheets consumes sheets-waiting"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

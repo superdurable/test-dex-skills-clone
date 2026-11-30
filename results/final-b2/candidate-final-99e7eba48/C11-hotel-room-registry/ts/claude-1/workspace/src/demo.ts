@@ -1,0 +1,25 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startRoomApplication } from "./controller.js";
+
+const app = await startRoomApplication(process.env.DEX_SERVER ?? "127.0.0.1:8801", mkdtempSync(join(tmpdir(), "rooms-")));
+const hotel = "H" + process.argv[2];
+const details = { hotelCode: hotel, roomNumber: "101", status: "clean_vacant", rateClass: "STD", housekeepingNotes: "", lastCleanedAt: "2026-01-01T00:00:00Z" } as const;
+console.log("register", await app.registerRoom(details));
+console.log("repeat  ", await app.registerRoom(details));
+console.log("different", await app.registerRoom({ ...details, rateClass: "DLX" }));
+const ac = new AbortController();
+const seen: string[] = [];
+const watcher = (async () => { for await (const r of app.watchRoom(hotel, "101", ac.signal)) seen.push(`${r.version}:${r.status}:${r.keyCardResult}`); })();
+await new Promise((r) => setTimeout(r, 2000));
+const results = await Promise.all([1, 2, 3].map((i) => app.changeRoom(hotel, "101", { housekeepingNotes: `n${i}` })));
+console.log("concurrent", results.map((r) => r.result));
+console.log("occupy", (await app.changeRoom(hotel, "101", { status: "occupied" })).result);
+console.log("bad", await app.changeRoom(hotel, "101", { status: "bogus" as never }));
+console.log("missing", await app.changeRoom(hotel, "999", { status: "occupied" }));
+await new Promise((r) => setTimeout(r, 3000));
+console.log("final", await app.getRoom(hotel, "101"));
+ac.abort(); await Promise.race([watcher, new Promise((r) => setTimeout(r, 31000))]);
+console.log("watched", seen);
+await app.stop();

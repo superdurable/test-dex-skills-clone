@@ -1,0 +1,23 @@
+{
+  "run_id": "35c36fdb",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.ts:45-51 CheckStock calls getStock first; units < quantity sets transfer-status=refused and gracefulComplete(\"refused\") with no write or reversal"},
+    "2": {"pass": true, "reason": "src/flow.ts:58-104 four Steps WriteDispatchNote -> RemoveSourceUnits -> WriteArrivalNote -> AddDestinationUnits, one effect each, chained by goTo"},
+    "3": {"pass": true, "reason": "src/flow.ts:9,37 stageOptions executeRetry totalDurationMs HOUR_MS = 3_600_000 (env override for tests only)"},
+    "4": {"pass": true, "reason": "src/flow.ts:38 ExecuteFailure.proceedTo(StepRef(\"ReverseTransfer\")) on every stage Step; no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "src/flow.ts:120-124 reads transfer-stage (attempted stages incl. the failing one) and reverses i = attempted-1..0 in reverse order; reversing a never-applied op is a documented no-op"},
+    "6": {"pass": true, "reason": "src/flow.ts:125-127 sets transfer-status=failed and gracefulComplete(\"failed\"); MarkReversalIncomplete:135 also sets failed"},
+    "7": {"pass": true, "reason": "src/flow.ts:10,115 ReverseTransfer executeRetry totalDurationMs DAY_MS = 24h"},
+    "8": {"pass": true, "reason": "src/flow.ts:31-32 opRef `${transferId}:${stage}` and reversalRef `${transferId}:reverse:${stage}`; transferId is the Flow ID fixed in the input, distinct per operation, no attempt/clock/random"},
+    "9": {"pass": true, "reason": "src/app.ts:27 InitialAttribute in_progress at start; flow.ts:48 refused, :100 completed, :125/:135 failed on Attribute transfer-status"},
+    "10": {"pass": true, "reason": "src/app.ts:23 client.startFlow(flow, t.transferId, t, ...) returns the ID; main.ts:30-32 returns transferId; getStatus reads the same ID"},
+    "11": {"pass": true, "reason": "src/app.ts:35 client.getAttributes(transferId, statusAttr, detailAttr, stageAttr)"},
+    "12": {"pass": true, "reason": "src/flow.ts no waitFor anywhere; every warehouse.ts call is inside execute"},
+    "13": {"pass": true, "reason": "src/flow.ts Step code uses no clock or randomness; retry budget is the Step retry policy plus a failure route; randomUUID only in controller main.ts:30 for the Flow ID"},
+    "14": {"pass": true, "reason": "src/flow.ts:149 schema declares statusAttr, detailAttr, stageAttr; app.ts:10 Registry holds one WarehouseTransferFlow"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

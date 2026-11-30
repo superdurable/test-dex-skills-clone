@@ -1,0 +1,26 @@
+{
+  "run_id": "57c656a5",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "0": {"pass": true, "reason": "unspecified prompt; solution is TypeScript (package.json depends on @superdurable/dex 1.45.17, src/flow.ts)"},
+    "1": {"pass": true, "reason": "src/flow.ts:33 Intake.execute `amountUsd <= 500` goes to Reimburse, else sets pending_manager and goes to AwaitManagerDecision (flow.ts:40-41); equivalent to `> 500` needing a decision"},
+    "2": {"pass": true, "reason": "src/flow.ts:51 Wait.anyOf(decisionSignal.forOne(), Timer.byDuration(deadlineMs)); flow.ts:58-60 hasTimerFired escalates; production default 3 days at src/main.ts:15 (env override for tests only)"},
+    "3": {"pass": true, "reason": "src/flow.ts:69 AwaitFinanceDirectorDecision.waitFor is Wait.until(decisionSignal.forOne()) with no Timer"},
+    "4": {"pass": true, "reason": "src/flow.ts:141-143 decideClaim refuses a role that differs from claimState.awaitingDecisionFrom (set to finance_director on escalation at flow.ts:59); caller sees accepted:false, controller returns 409"},
+    "5": {"pass": true, "reason": "src/flow.ts:158-162 RPC locks claim-state, checks pending status (flow.ts:138), sets approved/rejected and publishes atomically; loser gets lock conflict or accepted:false 'claim already ...', surfaced as 409 (main.ts:89)"},
+    "6": {"pass": true, "reason": "src/claim.ts:36 optional comment in DecisionInput; flow.ts:151 stored in claimState.decision for both approve and reject"},
+    "7": {"pass": true, "reason": "src/flow.ts:94-104 payroll POST inside Reimburse.execute with reference `expense-claim-${claimNumber}` (stable; claim number is the Flow ID); no UUID, clock, or attempt number"},
+    "8": {"pass": true, "reason": "src/flow.ts:88 executeRetry totalDurationMs 30 days, max interval 60s; 503/504 throw and retry (flow.ts:105), no swallowed error"},
+    "9": {"pass": true, "reason": "auto (flow.ts:38), manager (flow.ts:56), director (flow.ts:73) all goTo Reimburse; rejected paths gracefulComplete (flow.ts:57,74)"},
+    "10": {"pass": true, "reason": "claim-state Attribute (flow.ts:11) holds status pending_manager/pending_finance_director/approved/rejected/paid, awaitingDecisionFrom, paymentNumber; each set by the causing Step or RPC (flow.ts:34,40,59,110,147)"},
+    "11": {"pass": true, "reason": "src/main.ts:48-53 client.startFlow(flow, claimNumber, claim, {requestId: payload hash, ignoreAlreadyStarted: true, idReusePolicy: DISALLOW}); FlowAlreadyStartedError for a different payload maps to 409"},
+    "12": {"pass": true, "reason": "src/main.ts:88 client.invokeRPC(flow.decideClaim, claimNumber, {role, decidedBy, approve, comment}); accepted:false surfaced as 409, lock conflict retried then 503 (main.ts:89-104)"},
+    "13": {"pass": true, "reason": "src/main.ts:61 client.getAttributes(claimNumber, claimState) returns status, awaitingDecisionFrom, paymentNumber"},
+    "14": {"pass": true, "reason": "WaitFor methods (flow.ts:50-52, 68-70) only build Conditions; no clock or randomness in Step code; payroll call only in Execute"},
+    "15": {"pass": true, "reason": "decideClaim (flow.ts:135-155) only validates, writes claimState, and publishes decisionSignal; no payroll call"},
+    "16": {"pass": true, "reason": "src/flow.ts:131 schema declares claimState and decisionSignal; single ExpenseClaimFlow in Registry (app.ts:9)"}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

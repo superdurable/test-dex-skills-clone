@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-30T04:41:43Z",
+  "finished_at": "2026-11-30T04:44:17Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The order process is built in Rust on Dex SDK 1.45.9. I tested it end to end against a `dexcli dev` I started myself, with the provided render service.\n\nThe test order had three photos, and I injected two 503 faults on the render service. The order retried through them, went from `rendering` to `ready`, and returned a packing summary with all three render results. I did not test a photo that keeps failing for a full hour or a 200-photo order.\n\n**How it works**\n- **Order process:** each order is one Dex process with ID `order-<number>`. It renders every photo at the same time, one Dex step per photo.\n- **Retries:** each photo has its own retry, with the delay growing from 2 seconds to a 60-second cap, for up to an hour in total. One photo's retry or failure never re-renders or holds up the others.\n- **Ready and summary:** the order is ready only when every photo has a render result. It then writes the packing summary (photo count plus each photo's result, once each, in input order) and finishes the order with it.\n- **Staff view:** `GET /orders/{number}` returns `state` (`rendering`, `ready` or `failed`) and `packing_summary`.\n- **Controller:** `POST /orders` starts an order with a JSON body containing `order_number` and a list of photos, each with `photo_id`, `print_size` and `paper_type`. It rejects empty orders and orders over 200 photos. The controller and the worker run in the same program.\n\n**To run it:** start `dexcli dev`, then `cargo run`. The program reads these environment variables:\n- `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`)\n- `CONTROLLER_ADDR` (default `127.0.0.1:8080`)\n- `BLOB_CACHE_DIR` (default `./.blob-cache`)\n- `DEX_TEST_SERVICES_URL` (the render service)\n\nAll runtime dependencies are in `Cargo.toml`, and the Dex flow graph tool (`dexcli visualize`) reports the process as valid.\n\n**Assumptions I made**\n- **Failed photos:** a photo that still fails after an hour of retries makes the whole order `failed`, never `ready`. The summary with every result stays readable.\n- **Permanent errors:** a 4xx answer from the render service counts as permanent and is not retried.\n- **Resubmitting:** posting the same order number again returns the existing order. If the existing order has different photos, the request is still accepted but the order is left unchanged.\n- **Timeout:** each order is cut off after 4 hours in total.\n- **Repeat renders:** the render service has no way to deduplicate requests, so a retried render may run again for that photo.\n\n**Processes:** I started two processes, `dexcli dev` on ports 18801/18802 and the application, and stopped both by PID. The harness's own `dexcli dev` and the test services were not touched. The project files, including `README.md`, are in the current directory.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 81027,
+    "cache_read_input_tokens": 1242376,
+    "output_tokens": 12377,
+    "output_tokens_details": {
+      "thinking_tokens": 1786
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81027,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 967,
+        "cache_read_input_tokens": 99479,
+        "cache_creation_input_tokens": 760,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 760
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5721876,
+  "num_turns": 20
+}

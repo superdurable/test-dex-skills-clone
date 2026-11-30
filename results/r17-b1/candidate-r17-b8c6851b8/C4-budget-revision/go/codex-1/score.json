@@ -1,0 +1,24 @@
+{
+  "run_id": "9f4f9c1c",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "revision/flow.go:155-161 StartRound GoToMany starts one CheckApproval branch per adjustment, each with its own approval call (flow.go:180-196)."},
+    "2": {"pass": true, "reason": "Alternative mechanism: a single consumer loop NextAdjustment(ForOne, flow.go:202-204) -> OpenDraft -> ComputeFigures -> SaveSheet -> RecordOutcome -> NextAdjustment (flow.go:364); only one such chain exists (StartRound, flow.go:156), so at most one adjustment is between open and save; durable, no Attribute lock, no polling flag."},
+    "3": {"pass": true, "reason": "OpenDraft, ComputeFigures, SaveSheet are separate Steps, each ExecuteRetry MaximumAttempts 2 (flow.go:241, 269, 301); a failed save retries only SaveSheet."},
+    "4": {"pass": true, "reason": "Every service Step in the section routes ExecuteFailure to RecordFailure (flow.go:242, 270, 302), which records failed and returns to NextAdjustment via RecordOutcome (flow.go:334, 364); the handoff NextAdjustment makes no failing external call."},
+    "5": {"pass": true, "reason": "ComputeFigures on HTTP 409 obsolete goes to RecordOutcome with withdrawn (flow.go:280-281), skipping SaveSheet; RecordOutcome records it and frees the loop in the next Step, a durable equivalent of record+release+deadEnd."},
+    "6": {"pass": true, "reason": "CheckApproval publishes to approval-results (flow.go:192) and NextAdjustment takes ForOne in arrival order (flow.go:203); no department chain."},
+    "7": {"pass": true, "reason": "Alternative join: RecordOutcome, run only by the single loop, decrements report.Remaining and GracefulComplete(report) at 0 (flow.go:357-363); approval failures also pass through the loop (flow.go:212-213, 329). Start time set when admitted to the section (flow.go:220), finish time at each exit (flow.go:281, 314, 334)."},
+    "8": {"pass": true, "reason": "Report is the RoundReport Attribute (flow.go:88, 112) and the completion output (flow.go:362); controller reads it with GetFlowRunAttributes (cmd/budgetctl/main.go:220)."},
+    "9": {"pass": true, "reason": "NextAdjustment WaitFor only waits on approvalResults.ForOne (flow.go:202-204); its Execute only updates the report and moves to OpenDraft (flow.go:206-229); the loop is freed only from RecordOutcome."},
+    "10": {"pass": false, "reason": "cmd/budgetctl/main.go:179 starts every round under the constant FlowID \"regional-budget\" (flow.go:13) with IDReuseAllowIfNotRunning, not a Flow ID per round; restarting the same round after it completes starts a new run that applies its adjustments again (SDK: use IDReuseDisallow to prevent that)."},
+    "11": {"pass": true, "reason": "cmd/budgetctl/main.go:243-251 WaitForFlow with the run ID, then reads the RoundReport Attribute (main.go:220); no RPC calls."},
+    "12": {"pass": true, "reason": "The only WaitFor (flow.go:202-204) waits on a Channel; all service calls are in Execute; decisions depend on inputs, service results, and Attribute state."},
+    "13": {"pass": true, "reason": "RoundReport and approvalResults are declared in GetPersistenceSchema (flow.go:110-115); there is no token Channel, and approval-results carries only approval results."},
+    "14": {"pass": true, "reason": "No WithCancelingSiblingSteps or cancel path in revision/flow.go; every branch ends by DeadEnd or the loop."},
+    "15": {"pass": true, "reason": "CheckApproval: ExecuteMethodTimeout 4h30s, heartbeats every 10s during the call with HeartbeatTimeout 45s, retry MaximumAttempts 2 / TotalDuration 9h (flow.go:171-177, services.go:18, 70-73, 85-110); ComputeFigures: method timeout 5m30s, same background heartbeat, MaximumAttempts 2 (flow.go:265-271); calls take the Dex ctx (services.go:61-63)."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 15
+}

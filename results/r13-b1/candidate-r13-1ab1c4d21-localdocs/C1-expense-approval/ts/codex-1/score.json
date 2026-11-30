@@ -1,0 +1,25 @@
+{
+  "run_id": "f0a199db",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense-claim-flow.ts:143 initialAttributes sets approved when amount_usd <= 500 (equivalent to > 500 pauses) atomically at start; RouteClaim (:30-39) branches to ReimburseClaim or EscalateReview. Comparison lives in Flow code stored with the start, not a Step, but same guarantee"},
+    "2": {"pass": true, "reason": "Different mechanism, same guarantees: EscalateReview.waitFor (:55-60) waits on a durable Timer to the stored 3-day deadline (MANAGER_WINDOW_MS :12, production 3 days); decide RPC cancels it (cancelingSteps :158,:164) and both share the claimReview lock with a hard-cutoff clock check (claim.ts:75), the skill's 'close a reply window' hard-cutoff pattern; no sleep or polling"},
+    "3": {"pass": true, "reason": "EscalateReview.execute (:62-67) sets pending_finance_director and dead-ends; afterwards only the decide RPC accepts finance_director with no Timer anywhere (claim.ts:76-77)"},
+    "4": {"pass": true, "reason": "decide (:150-154) compares decision.role with requiredReviewer(claimReview, now) from the locked Attribute and returns accepted:false wrong_reviewer; controller.ts:125 surfaces it as HTTP 409"},
+    "5": {"pass": true, "reason": "decide locks claimReview (:173), refuses non-pending status (already_decided :151) and sets approved/rejected in the same RPC; loser gets RpcLockConflictError (retried, controller.ts:88) then already_decided -> 409"},
+    "6": {"pass": true, "reason": "Decision.comment optional (claim.ts:14,66); rejection stores the full decision incl. comment in review Attribute (:157), shown by readClaim (controller.ts:72)"},
+    "7": {"pass": true, "reason": "Payroll call only in ReimburseClaim.execute (:89-97) with reference `${context.flowId}:payroll` (:92), Flow ID derived from claim number; services log shows one reference per claim and duplicates after timeout_after_apply"},
+    "8": {"pass": true, "reason": "executeRetry totalDurationMs 24h, backoff to 60s (:84), then ExecuteFailure.proceedTo WaitToRetryPayroll (:85,:109-115) which loops back to ReimburseClaim with the same reference; no swallow"},
+    "9": {"pass": true, "reason": "Auto path RouteClaim -> ReimburseClaim (:32-33); manager and director approvals both nextSteps ReimburseClaim (:165); reject only cancels (:158); RouteClaim dead-ends if a decision already landed (:32 !review.decision)"},
+    "10": {"pass": true, "reason": "review Attribute holds pending_manager / pending_finance_director / approved / rejected (claim.ts:17-21), set by start, EscalateReview.execute and decide; payroll-payment-number set by ReimburseClaim (:95)"},
+    "11": {"pass": true, "reason": "controller.ts:100-106 client.startFlow with flowId expense-claim-<sha256(claim number)> (:21-23), initial attributes, IdReusePolicy.DISALLOW + ignoreAlreadyStarted + requestId; FlowAlreadyStartedError mapped to 409 (:139)"},
+    "12": {"pass": true, "reason": "controller.ts:81 client.invokeRPCWithOptions(flow.decide, flowId, decision{role, decision, comment}, {requestId}); refusal returned as 409 (:125), lock conflict retried with bounded backoff"},
+    "13": {"pass": true, "reason": "controller.ts:58-60 client.getAttributes(flowId, claimData, claimReview, payrollPaymentNumber); no history parsing or local copy"},
+    "14": {"pass": true, "reason": "WaitFor (:55-60) only reads an Attribute; its Timer duration = stored deadline - Date.now(), deadline fixed in an Attribute so it cannot move (result-equivalent, noted); RPC clock check is the skill's hard cutoff; ReimburseClaim uses no clock or random"},
+    "15": {"pass": true, "reason": "decide (:149-167) only validates, writes claimReview, and returns cancelingSteps/nextSteps; payroll only in ReimburseClaim.execute"},
+    "16": {"pass": true, "reason": "getPersistenceSchema (:138-140) declares claim, review, payroll-payment-number (all Attributes used); no Channels; single Flow type ExpenseClaimFlow in Registry (main.ts:17)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

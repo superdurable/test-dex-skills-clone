@@ -1,0 +1,19 @@
+{
+  "run_id": "91a27c41",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "GoToMany(GeocodeAddress x3) at src/flow.rs:88 and cancel_sibling_step(&GeocodeAddress) at :124 are correct, but geocode(&input.provider, &input.incident.address) at :119/:223 does not get the cancellation signal. is_cancelled() is checked only after the call returns (:120), and the call has no short timeout of its own (only a 300s Step timeout), so a losing lookup stays open and keeps billing until the provider answers"},
+    "2": {"pass": true, "reason": "GeocodeAddress options at src/flow.rs:111-116: maximum_attempts(3) plus on_execute_failure_proceed_to(&AbandonGeocoder); AbandonGeocoder returns dead_end() at :134, so only that branch ends"},
+    "3": {"pass": true, "reason": "Only the winning Execute writes LOCATION.set (Location carries the provider field) at src/flow.rs:123, in the same decision as cancel_sibling_step at :124; a canceled attempt returns dead_end before the write"},
+    "4": {"pass": true, "reason": "RequestStations at src/flow.rs:145-161 calls RESPONSES.fork with five RequestCrew branches (nearest().take(5)) and the SelectCrews join Step; RequestCrew calls end_branch(c, &round, crew) with the station, crew, and arrival_minutes at :185"},
+    "5": {"pass": false, "reason": "SelectCrews waits for_branches(&r, 2) at src/flow.rs:195 and calls cancel_step(&RequestCrew) in the same decision that goes to DispatchCrews at :200 (Flow-wide cancel, which is the same here because there is one round). But roster(&input.station) at :181 does not get the cancellation signal and has no call timeout; it is checked only after return at :182, so a withdrawn station request is not ended at once (same gap as item 1)"},
+    "6": {"pass": true, "reason": "No for_remaining_branches and no round reset anywhere in src/flow.rs; SelectCrews goes straight to DispatchCrews at :200"},
+    "7": {"pass": true, "reason": "DispatchCrews.execute at src/flow.rs:213-214 calls dispatch with reference format!(\"{}:{}\", incident.number, crew.station); the incident number is the Flow ID, so the reference is the same on every retry"},
+    "8": {"pass": true, "reason": "LOCATION (with provider) and DISPATCHED Attributes at src/flow.rs:42-46; main.rs:92-93 reads them with client.get_attributes"},
+    "9": {"pass": true, "reason": "main.rs:75-83 calls start_flow_with_options with Flow ID input.number, a request_id hashed from the number and address, and IdReusePolicy::Disallow; the read command at :92 reads all four Attributes"},
+    "10": {"pass": true, "reason": "The only wait_for (SelectCrews :194) waits on a Join condition; PersistenceSchema at :70-77 declares all 4 Attributes and the Join; Steps have domain names; GeocodeAddress and RequestCrew have execute_method_timeout(300s) at :109/:172"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

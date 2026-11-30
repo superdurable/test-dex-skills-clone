@@ -1,0 +1,19 @@
+{
+  "run_id": "62884d8d",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/incident-flow.ts:63 StartLocating goToMany three Lookup Steps, each calling one provider in Execute (:82) with context.cancellationSignal passed to fetch (services.ts:28-43); winner returns withCancelingSiblingSteps(goTo(FindStations), ...others) at :86; uses the accepted alternative of three distinct provider Step types (Lookup-<provider>) with explicit sibling cancel; services-log shows the losers aborted_by_client"},
+    "2": {"pass": true, "reason": "src/incident-flow.ts:77-78 executeRetry maximumAttempts 4 / totalDurationMs 15 min plus ExecuteFailure.proceedTo(LookupGaveUp); LookupGaveUp :95-102 counts failures under a lock and deadEnds the branch (forceFail only when all three fail, not scored)"},
+    "3": {"pass": true, "reason": "src/incident-flow.ts:83-86 only the winning Execute writes locationAttr (Location carries provider) in the same decision as the sibling cancel; LookupGaveUp writes no location"},
+    "4": {"pass": true, "reason": "src/incident-flow.ts:112-118 stations from GET /stations/nearest (services.ts:51) fork five CrewRequest Steps plus AwaitCrews; each CrewRequest publishes one answer to Channel crew-answers (:131) and deadEnds; accepted shared-Channel alternative, one committed publish per station execution"},
+    "5": {"pass": true, "reason": "src/incident-flow.ts:140 AwaitCrews WaitFor crewAnswers.forN(2); Execute :142-149 reads the two results, moves to DispatchCrew x2 and cancels every CrewRequest via withCancelingSteps in the same decision; rostering call gets cancellationSignal (:130, services.ts:56); log shows the other requests aborted_by_client"},
+    "6": {"pass": true, "reason": "src/incident-flow.ts:137-192 no later Step waits on crew-answers again and nothing resets the round; AwaitDispatched waits only on the separate dispatch-done Channel"},
+    "7": {"pass": true, "reason": "src/incident-flow.ts:166-167 DispatchCrew Execute calls dispatch with reference `${incidentNumber}:${stationId}:${crewId}`, taken from the committed CrewAnswer input and stable across retries; log shows timeout_after_apply then duplicate with the same reference"},
+    "8": {"pass": true, "reason": "src/incident-flow.ts:44,48 Attributes location (with provider field) and AttributeMap dispatched, read by RPC getIncidentState (:210-223) invoked through the Client in controller.ts:27"},
+    "9": {"pass": true, "reason": "src/controller.ts:4,12-18 startFlow with Flow ID incident-<incidentNumber> and input {incidentNumber, address} (same Flow ID scheme as the reference); getState reads the Attributes via client.invokeRPC (:26-28)"},
+    "10": {"pass": true, "reason": "src/incident-flow.ts:140,187 WaitFor uses only Channel conditions; :203-206 schema declares all Attributes and both Channels; one Flow in app.ts:10 Registry; Lookup method/heartbeat 4 min > 3 min call (:75-76), CrewRequest 6 min > 5 min with bounded retry 5 attempts/30 min (:127); AbortSignal passed to every call"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

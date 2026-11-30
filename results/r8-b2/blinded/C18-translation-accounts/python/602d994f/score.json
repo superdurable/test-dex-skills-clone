@@ -1,0 +1,18 @@
+{
+  "run_id": "602d994f",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "translation.py:87 TranslationFlow is its own Flow type in the same Registry (controller.py:39-41); account.py:77 LaunchTranslation starts it via Client with stable ID translation-{number}-{attempt}, ObserveTranslation (account.py:94) durably polls its terminal state (skill allows parent polling); vendor called in Execute (translation.py:46)"},
+    "2": {"pass": true, "reason": "account.py:174-183 offer_document admits into INTAKE.active only while len<25 under INTAKE lock, else queues; ReleaseReservation (account.py:129-132) hands the freed slot to the waiting head, so all 25 slots stay used; equivalent durable bound, Flow ID vendor-account-N (model.py:44)"},
+    "3": {"pass": true, "reason": "account.py:180-181 returns Admission(\"full\") at 500 waiting; the waiting queue itself is the INTAKE list mutated only under its lock (no drifting counter), so size is exact"},
+    "4": {"pass": true, "reason": "close_intake (account.py:185-195) sets draining under the same INTAKE lock as offers, which then refuse (account.py:169); no new launch in draining, active ones observed to end, last release or CloseIdleIntake gracefully completes (account.py:126-128,139-145); dropped waiting tickets stay owned by their SubmissionFlow, which re-offers after the run ends (submission.py:53-60); no idle workers exist"},
+    "5": {"pass": true, "reason": "model.py:39-41 account_for = sha256(customer) % 4 + 1, called once in controller.py:83 and stored in Document.account"},
+    "6": {"pass": true, "reason": "controller.py:90-101 starts SubmissionFlow (ID submission-{number}) and returns at once; OfferDocument (submission.py:44-76) re-offers on refusal/draining/errors via WaitFor Timer + self go_to with backoff, unbounded and durable; equivalent to Step retry"},
+    "7": {"pass": true, "reason": "submission.py:85-103 on FlowNotActiveOrNotFound starts VendorAccountFlow with ALLOW_IF_NOT_RUNNING then offers via RPC in the same Execute (document stays in the SubmissionFlow, so not lost); translations are top-level Flows with IDs from the submission number and vendor key context.flow_id (translation.py:46), not reusable by a later document"},
+    "8": {"pass": true, "reason": "controller.py:177-187 reads INTAKE through the Client: waiting=len(intake.waiting), translating=len(intake.active), both maintained under the INTAKE lock by RPC and ReleaseReservation"},
+    "9": {"pass": true, "reason": "no SubFlows; RPCs offer_document/close_intake/request_stop only validate, write Attributes, publish or schedule Steps (account.py:166-195, translation.py:102-109); all Attributes/Channels declared (account.py:164, translation.py:100, submission.py:123); Flow types unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

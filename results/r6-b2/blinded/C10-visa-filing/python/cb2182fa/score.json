@@ -1,0 +1,20 @@
+{
+  "run_id": "cb2182fa",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_flow.py:50-55 SubmitApplication Execute submits with reference context.flow_id (derived from application number), RetryPolicy(maximum_attempts=5), on_execute_failure_proceed_to(SubmissionFailed); visa_flow.py:59-65 records 'submission failed' and notifies staff with stable key, repeat-safe"},
+    "2": {"pass": true, "reason": "visa_flow.py:72-81 PollCheck loops in one Execute: lookup with asyncio.wait_for(timeout=5), unchanged -> heartbeat + sleep(10), changed -> go_to(RecordCheck); not-ready is a normal branch"},
+    "3": {"pass": true, "reason": "visa_flow.py:80 heartbeat(status) each unchanged round; 10 s + 5 s <= 40 s - 10 s (visa_flow.py:71); checkpoint is the committed CHECK value read at visa_flow.py:73 and Stream writes happen only in RecordCheck, so retries never repeat a message (equivalent to lastHeartbeatValue)"},
+    "4": {"pass": true, "reason": "visa_flow.py:55 go_to_many starts CheckDeadline with PollCheck; visa_flow.py:104-113 Timer(3 days) watchdog records 'check overdue' + notify staff only while OUTCOME=='checking' under the shared CHECK lock; approval cancels it (visa_flow.py:95 with_canceling_steps), refusal closes the Flow; equivalent to AnyOf(Timer, Channel)"},
+    "5": {"pass": true, "reason": "visa_flow.py:96-98 refused sets CHECK and OUTCOME 'refused' and returns force_complete('refused'), no retry"},
+    "6": {"pass": true, "reason": "visa_flow.py:91-92 RecordCheck commits check-status and writes CHANGES once per observed change (received/in review included); controller.py:37-44 reads Attributes for a fresh screen and read_stream with resume_token"},
+    "7": {"pass": true, "reason": "visa_flow.py:150-156 RPC select_pickup publishes slot to PICKUP; visa_flow.py:127-135 AwaitPickup waits PICKUP.for_one(), records slot, graceful_complete"},
+    "8": {"pass": true, "reason": "controller.py:24-29 timeout=14 days + FlowTimeoutPolicy.HANDLER; visa_flow.py:157-161 handle_timeout withdraws by stable reference flow_id (idempotent, also covers an unrecorded submission), notifies traveler, records 'expired'"},
+    "9": {"pass": true, "reason": "controller.py:21 Flow ID 'visa-'+sha256(application number), controller.py:25 14-day timeout, controller.py:35 invoke_rpc(select_pickup), controller.py:38 get_attributes, controller.py:44 read_stream(..., resume_token, timeout)"},
+    "10": {"pass": true, "reason": "WaitFor only on Timer (visa_flow.py:105) and Channel (visa_flow.py:129); PollCheck options (visa_flow.py:71) take no lock; only short RecordCheck/CheckDeadline lock CHECK"},
+    "11": {"pass": true, "reason": "visa_flow.py:149 PersistenceSchema.of declares all Attributes, Channel 'pickup', Stream 'check-changes'; names are domain names (visa_flow.py:22-28)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

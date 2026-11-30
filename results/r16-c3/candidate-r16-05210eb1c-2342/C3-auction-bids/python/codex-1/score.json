@@ -1,0 +1,76 @@
+{
+  "run_id": "24d95231",
+  "case": "C3-auction-bids",
+  "objective": {
+    "compile": "fail",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:85 校验出价人非空、金额有限且为正；place_bid 在写入前返回具体拒绝原因，控制器也在进入锁队列前执行相同校验（dex_auction/controller.py:110）。"
+    },
+    "2": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:148 用 AUCTION 锁串行受理出价；队列满或等锁超时引发 RpcLockConflictError 时，控制器持续退避重试，并为同一次出价复用 request_id（dex_auction/controller.py:75、116）。"
+    },
+    "3": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:167 在同一持锁 RPC 中分配下一序号、写入对应记录并更新 latest_sequence，三者一起提交，受理顺序就是持久化顺序。"
+    },
+    "4": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:185 将卖家备注存入 AuctionEnd，随后调度 FinishAuction；该 Step 以已保存的结果结束运行（dex_auction/flow.py:132）。"
+    },
+    "5": {
+      "pass": true,
+      "reason": "出价、卖家关闭和超时关闭都持有 AUCTION 锁；先受理的出价已经入账，先提交的关闭会阻止后续出价（dex_auction/flow.py:110、148、156、168、172）。"
+    },
+    "6": {
+      "pass": true,
+      "reason": "dex_auction/controller.py:104 在启动时保存首个 30 天期限，dex_auction/flow.py:169 在受理时续期；旧 Timer 唤醒后，Execute 持锁核对最新期限，尚未到期就重新等待（dex_auction/flow.py:110、122）。"
+    },
+    "7": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:81 将序号映射到固定的环形槽位；每次追加只写一个 BIDS 实例和小型 AuctionState，属于等价的分区存储（dex_auction/flow.py:167）。"
+    },
+    "8": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:27、81 以 2,000 为模复用槽位，第 2,001 笔覆盖第 1 笔；最旧保留序号可由 latest_sequence 推导（dex_auction/controller.py:162）。"
+    },
+    "9": {
+      "pass": true,
+      "reason": "dex_auction/controller.py:153 按序号倒序读取最多 50 个目标槽位，以末笔序号作为下一页游标，并校验槽内序号；整页已淘汰时返回空页。"
+    },
+    "10": {
+      "pass": true,
+      "reason": "dex_auction/controller.py:147 从持久化的 AuctionState.end 返回开放或结束状态；结束记录区分 seller_closed 与 inactivity_unsold，并保留卖家备注（dex_auction/flow.py:31、103、185）。"
+    },
+    "11": {
+      "pass": true,
+      "reason": "dex_auction/controller.py:98 直接以 auction_id 作为 Flow ID，只调用一次 start_flow，并结合固定启动 request_id、ignore_already_started 和 IdReusePolicy.DISALLOW 处理重复启动。"
+    },
+    "12": {
+      "pass": true,
+      "reason": "dex_auction/controller.py:119、137 分别在指定 auction_id 上调用 place_bid 和 close_auction；CLI 输出包含拒绝原因的 BidResult，并为拒绝返回退出码 2（dex_auction/controller.py:276）。"
+    },
+    "13": {
+      "pass": true,
+      "reason": "dex_auction/controller.py:168 通过 AsyncClient.get_attributes 读取分页所需槽位，status 也通过 _state 从同一客户端读取 AUCTION（dex_auction/controller.py:147、183）。"
+    },
+    "14": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:38 的 AuctionState 仅保存期限、最新序号和结束信息；BIDS 的键固定在 2,000 个槽位内，历史记录数量有界（dex_auction/flow.py:78、81）。"
+    },
+    "15": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:112 的 wait_for 仅读取已保存的期限并计算 Timer 时长，没有外部轮询或写入；出价序号来自锁内读取的 latest_sequence（dex_auction/flow.py:167）。"
+    },
+    "16": {
+      "pass": true,
+      "reason": "dex_auction/flow.py:145 的 PersistenceSchema.of(AUCTION, BIDS) 声明了代码使用的全部持久化对象，即一个 Attribute 和一个 AttributeMap。"
+    }
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

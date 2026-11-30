@@ -1,0 +1,19 @@
+{
+  "run_id": "412ce440",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "dispatch/flow.py:101-112 forks three lookup branches (one Step type per provider, an accepted alternative) plus AwaitLocation; AwaitLocation waits FOUND_LOCATIONS.for_first_branch and cancels LocateWithGeo* as siblings at :186-187 (a Join first-1-of-n, allowed by the skill); async execute task is canceled by the SDK (_geocode :115-119), the SDK cancellation equivalent"},
+    "2": {"pass": true, "reason": "dispatch/flow.py:51-58,129 maximum_attempts=3 with on_execute_failure_proceed_to(GiveUpGeocoder); GiveUpGeocoder :163-166 records the give-up and dead_end()s, so only that branch ends"},
+    "3": {"pass": true, "reason": "dispatch/flow.py:183-187 only the first committed branch result is written to LOCATION (Location.provider, models.py:19) in the same decision as the sibling cancel; losers write no Attribute"},
+    "4": {"pass": true, "reason": "dispatch/flow.py:201-207 CREW_ANSWERS.fork with five RequestStationCrew branches plus AwaitFirstTwoCrews; each branch ends with CREW_ANSWERS.end_branch(round, offer) carrying crew and eta at :223"},
+    "5": {"pass": true, "reason": "dispatch/flow.py:237-261 waits CREW_ANSWERS.for_branches(round, 2), takes the first two branch_results, and in the same go_to_many cancels sibling RequestStationCrew (.with_canceling_sibling_steps) while starting DispatchCrew; station call is async so its task is canceled"},
+    "6": {"pass": true, "reason": "no for_remaining_branches anywhere; the CREW_ANSWERS round is never reset; CloseIncident :330-335 waits only on the separate CLOSING Join and withdrawal Channel"},
+    "7": {"pass": true, "reason": "dispatch/flow.py:278-284 DispatchCrew calls dispatch in Execute with dispatch_reference(incident_number, offer) = incident:station:crew (models.py:121-123), from the persisted Step input, stable across retries"},
+    "8": {"pass": true, "reason": "Attributes incident-location (with provider) and AttributeMap crew-status (status dispatched) at flow.py:30-33,282; read through AsyncClient.get_attributes in controller.py:72-81"},
+    "9": {"pass": true, "reason": "controller.py:24-25,54-66 Flow ID incident-<number> (same as the reference) with request_id hashed from number+address and IdReusePolicy.DISALLOW; get_incident reads STATUS, LOCATION, STATIONS_ASKED and crew-status instances"},
+    "10": {"pass": true, "reason": "wait_for methods only build Waits (flow.py:172,237,331); all 10 Attributes/Joins/Channels/AttributeMap declared at :88-92; domain type names; provider and station calls wrapped in asyncio.timeout(5 min) at :117,:220"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

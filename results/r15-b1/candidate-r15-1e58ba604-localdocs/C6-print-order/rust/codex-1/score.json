@@ -1,0 +1,20 @@
+{
+  "run_id": "81b3ea6c",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:171-196 DispatchPhotos 对每个 photo 用 RENDERS.fork 生成一个 RenderPhoto 分支并 StepDecision::go_to_many，按输入定长，每个分支独立重试"},
+    "2": {"pass": true, "reason": "src/flow.rs:297-299 FinishOrder.wait_for 等 RENDERS.for_all_branches(&round)；失败分支经 RecordRenderFailure 也上报，不会提前结束"},
+    "3": {"pass": true, "reason": "src/flow.rs:301-327 FinishOrder.execute 用 branch_results 构造 PackingSummary{photo_count, photos}，写 PACKING_SUMMARY 并 force_complete(summary)"},
+    "4": {"pass": true, "reason": "src/flow.rs:247-255 在结束分支的同一 Execute 里 report_branch_result 后 dead_end（SDK 1.45.8 join.rs:389 end_branch 即此组合）；FinishOrder 按 index 校验无重复（303-311）"},
+    "5": {"pass": true, "reason": "src/flow.rs:211-217 渲染在 Execute；retry total_duration 3600s；method/heartbeat timeout 315s > 5 分钟；HTTP 客户端超时 305s（flow.rs:11,121）；耗尽后 on_execute_failure_proceed_to RecordRenderFailure"},
+    "6": {"pass": true, "reason": "src/controller.rs:86-107 用 describe_flow 状态区分 rendering/ready，ready 时读 PACKING_SUMMARY Attribute；summary 同时是 run output（flow.rs:327）"},
+    "7": {"pass": true, "reason": "src/controller.rs:66-67 client.start_flow(flow, &order_number, order)，Flow ID 即订单号，输入为整单 photo 列表"},
+    "8": {"pass": true, "reason": "src/controller.rs:86 describe_flow 读状态，94 get_attributes(PACKING_SUMMARY) 读汇总（rubric 允许 Attribute read）；无 RPC"},
+    "9": {"pass": true, "reason": "src/flow.rs:83-94 RenderInput 只含 index、round 与本张 photo 加 order_number，不带整单"},
+    "10": {"pass": true, "reason": "src/flow.rs:171-196 分支集合只由输入 photos 派生；全文件无时钟或随机数参与分支或结果"},
+    "11": {"pass": true, "reason": "src/flow.rs:146-151 PersistenceSchema.join(&RENDERS)；main.rs:44 Registry 只注册一个 PhotoPrintOrder Flow type"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

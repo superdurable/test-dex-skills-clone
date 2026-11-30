@@ -1,0 +1,22 @@
+{
+  "run_id": "819c0909",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Mechanism swap (rule 2): one RPC submitActions with kind confirm/decline and note (purchase-order.ts:210-255) records the outcome under decision.lock(), the same lock as AwaitSupplierReply Execute (:98, :213); it returns early once decision is set (:216-217), so it never overwrites; outcome write, cancelingSteps and nextSteps commit together instead of a Channel publish; no external call."},
+    "2": {"pass": true, "reason": "Mechanism swap (rule 2): answers and cancel route via locked RPC cancelingSteps [AwaitSupplierReply] plus nextSteps (:238-253), not AnyOf; the Wait is Wait.until one 48h Timer (:104) with no WaitFor failure route, so Execute (:107-111) runs only on the Timer, never inferring from an unset outcome; first committed of RPC vs locked Timer Execute decides; clock-computed Timer judged in item 12."},
+    "3": {"pass": true, "reason": "submitActions refuses once decision is set (:216-217); the waiting Step is canceled in the deciding RPC commit; HandOffConfirmedOrder, RecordUnverifiedHandoff, ArchiveOrder only read decision and never change it (:135-180)."},
+    "4": {"pass": true, "reason": "Definition (a): every answer goes through submitActions under decision.lock() and the first committed answer closes the window by setting decision (:213-217), later ones get winner null; within a same-millisecond controller batch confirmation beats decline (:232-234, controller.ts:85-129)."},
+    "5": {"pass": true, "reason": "fulfilment.handOff runs only in HandOffConfirmedOrder.execute (purchase-order.ts:135-142), reached only from the confirm branch nextSteps (:237-243); body is the purchase order number (fulfilment.ts:16); never in an RPC."},
+    "6": {"pass": true, "reason": "decision Attribute (:81) is set by the RPC (item 1 variant) and by the Timer branch (:109), and ArchiveOrder returns gracefulComplete(outcome) (:179); controller.read uses client.getAttributes (controller.ts:74-82), plus a SQLite archive."},
+    "7": {"pass": true, "reason": "Timer branch sets cancelled/deadline (:108-110) then ArchiveOrder returns gracefulComplete(outcome) (:179), a normal completion, not a failure."},
+    "8": {"pass": true, "reason": "controller.place calls client.startFlow with id = purchase-order-<sha256(orderNumber)> (controller.ts:41-43, :56-67)."},
+    "9": {"pass": true, "reason": "act/submit call client.invokeRPC(flow.submitActions, flowId(orderNumber), actions) with the note (controller.ts:131-135); closed run: archive check (:132-133) and catch of FlowClosingError/FlowNotActiveOrNotFoundError returning the status (:136-142); http.ts:103-114 maps the rest."},
+    "10": {"pass": true, "reason": "read() returns the archive or client.getAttributes(placement, decision, handoff) (controller.ts:71-83); act reports the status recorded under the lock in the RPC result, not RPC success as the outcome."},
+    "11": {"pass": true, "reason": "Mechanism swap (rule 2): kind cancel in submitActions under decision.lock() (:246-253) records cancelled/buyer only while decision is unset, and in the same commit cancels AwaitSupplierReply and starts ArchiveOrder, so it takes effect at once (not a flag the wait never sees); controller sends it via invokeRPC (http.ts:90-93); no StopFlow; after a decision it changes nothing (:216-217)."},
+    "12": {"pass": true, "reason": "WaitFor makes no external call; Timer duration deadline_at_ms - Date.now() and skipImmediately (:102-104) are result-equivalent (fixed stored deadline, Worker and controller in one process per main.ts, RPC hard cutoff :219-221 on the same deadline), noted; Execute uses only the Timer (:107-111)."},
+    "13": {"pass": true, "reason": "No Channels; the combined status Attribute decision and placement/handoff are in getPersistenceSchema (:206-208); one Flow type PurchaseOrderFlow in the Registry (main.ts:17)."}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

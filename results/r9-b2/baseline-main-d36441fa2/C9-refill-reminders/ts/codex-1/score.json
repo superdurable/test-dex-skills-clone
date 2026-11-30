@@ -1,0 +1,18 @@
+{
+  "run_id": "b6ad3d8e",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.ts:64); AwaitReminder.waitFor uses Timer.byDuration to NextReminderAt (reminders.ts:115-119), first = parsed instant (reminders.ts:85), later = acceptance + 3 days (reminders.ts:137); each send is one Execute that goTo(AwaitReminder) (reminders.ts:138). Delay uses Date.now() instead of firstAttemptAt, within accepted lateness tolerance."},
+    "2": {"pass": false, "reason": "Wait is AnyOf(Timer, StopRequested) and Execute checks hasTimerFired (reminders.ts:119,123), but AwaitReminder.execute holds the StopReason lock (reminders.ts:105) that recordRefill/recordStopReply also take (reminders.ts:156) and calls sendSms in that same Execute (reminders.ts:131), the explicit fail case; visualize warns locked_method_external_call."},
+    "3": {"pass": true, "reason": "sendSms in Execute with reference `${context.flowId}:${occurrence}`, occurrence = RemindersSent+1 committed only after success, stable across retries (reminders.ts:127-136)."},
+    "4": {"pass": true, "reason": "RemindersSent set after each send (reminders.ts:136) and StopReason set by the RPC (reminders.ts:147); both read via client.getAttributes (controller.ts:49-58)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute parses, sets ScheduleWarning on unreadable input and sets NextReminderAt = flowStartedAt so the first Timer is 0 (reminders.ts:78-86); RangeError is caught so the run neither fails nor retries (reminders.ts:58-60); later reminders every 3 days."},
+    "6": {"pass": true, "reason": "Temporal.PlainDateTime.from(...).toZonedDateTime(zone from input, disambiguation reject) gives the absolute instant from the given zone; pure local parse, no external system (reminders.ts:51-62)."},
+    "7": {"pass": true, "reason": "ReminderController.start uses Flow ID prescription-refills-<digest(fillId)> (controller.ts:30-37,62-65); refill/replyStop invoke recordRefill/recordStopReply (controller.ts:40-46,74); status reads RemindersSent, StopReason, ScheduleWarning (controller.ts:48-60)."},
+    "8": {"pass": true, "reason": "WaitFor only reads an Attribute and the clock, no external call (reminders.ts:115-120); repeat interval is the constant 3 days with no override (reminders.ts:49)."},
+    "9": {"pass": true, "reason": "Schema declares ScheduleWarning, NextReminderAt, RemindersSent, StopReason and StopRequested (reminders.ts:175-179); Registry has one Flow PrescriptionReminders (main.ts:61)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

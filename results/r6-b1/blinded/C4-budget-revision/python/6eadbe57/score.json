@@ -1,0 +1,23 @@
+{
+  "run_id": "6eadbe57",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_round/flow.py:222-224 OpenRound returns go_to_many with one CheckApproval branch per adjustment, all checks run in parallel"},
+    "2": {"pass": true, "reason": "flow.py:52,221 the single-token Channel TOKEN is published once in OpenRound before the fork; EnterSection (flow.py:118-119) waits TOKEN.for_one(); SaveSheet (flow.py:190) publishes it back, so the lock covers OpenDraft->ComputeFigures->SaveSheet"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeFigures/SaveSheet are separate Steps (flow.py:130,150,174), each with RetryPolicy(maximum_attempts=2); a failed save only retries SaveSheet, compute is not rerun"},
+    "4": {"pass": true, "reason": "EnterSection/OpenDraft/ComputeFigures/SaveSheet all use on_execute_failure_proceed_to(ReleaseAsFailed) (flow.py:122,139,159,183); ReleaseAsFailed records failed and publishes TOKEN (flow.py:86-90)"},
+    "5": {"pass": true, "reason": "flow.py:165-168 when obsolete, ComputeFigures records withdrawn, publishes TOKEN in the same Execute, and returns dead_end, skipping SaveSheet"},
+    "6": {"pass": true, "reason": "flow.py:112 after its check passes each branch goes straight to EnterSection and competes for the token; there is no chain between departments"},
+    "7": {"pass": false, "reason": "the join is right (CollectReport waits OUTCOMES.for_n(count), flow.py:200, and completes with every outcome), but started_at is taken when CheckApproval passes (flow.py:112), before the token is held, not when the section starts; under contention the start time includes the wait for the token, so it is not when applying started"},
+    "8": {"pass": true, "reason": "flow.py:211-213 the report is written to the REPORT_TEXT Attribute and is also the graceful_complete output RoundReport; controller.py:57 reads it through the Client"},
+    "9": {"pass": true, "reason": "EnterSection.execute only does go_to(OpenDraft) (flow.py:125); its WaitFor only waits for the token; the token is published back only at the section exits (ReleaseAsFailed, the obsolete exit, SaveSheet)"},
+    "10": {"pass": true, "reason": "controller.py:42 client.start_flow(FLOW, round_id, RoundRequest(adjs), ...), one Flow ID per round, with the adjustment list as input"},
+    "11": {"pass": true, "reason": "controller.py:54-58 wait_for_flow, then reads the REPORT_TEXT Attribute through get_attributes; no RPCs"},
+    "12": {"pass": true, "reason": "the WaitFors of EnterSection and CollectReport (flow.py:118,197) only return Conditions built from inputs; external calls and now() appear only in Execute"},
+    "13": {"pass": true, "reason": "flow.py:247 PersistenceSchema.of(TOKEN, OUTCOMES, ROUND_STATUS, REPORT_TEXT); TOKEN carries only the string \"token\""},
+    "14": {"pass": true, "reason": "there is no canceling_sibling or stop path anywhere; every branch ends with dead_end, and only CollectReport uses graceful_complete"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

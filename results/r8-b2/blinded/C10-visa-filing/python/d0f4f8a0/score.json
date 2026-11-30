@@ -1,0 +1,20 @@
+{
+  "run_id": "d0f4f8a0",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa/visa_flow.py:90-103 submit in SubmitApplication.execute with application_number as portal reference, RetryPolicy(maximum_attempts=5) plus on_execute_failure_proceed_to(RecordSubmissionFailed); :116-130 records 'submission failed' and notifies staff with stable key, safe to repeat"},
+    "2": {"pass": false, "reason": "WaitFor Timer shape is correct (visa_flow.py:144-168), but the lookup is a synchronous Python call (services.py:11 portal_check_status(case_number)) whose fake has no client timeout parameter; the rubric requires its own timeout for a blocking call that cannot observe cancellation"},
+    "3": {"pass": true, "reason": "visa_flow.py:149-157 WaitFor Timer shape: one lookup per Execute within the default method timeout, change detected against committed CHECK_STATUS.get(context)"},
+    "4": {"pass": true, "reason": "visa_flow.py:108-111 CheckOverdueWatchdog started with polling; :183-195 durable Timer(3 days) in a non-reentered WaitFor, shares CHECK_STATUS lock with CheckSecurity (:142,:179), skips when check finished, records 'check overdue', notifies staff; approval cancels it (:161-163)"},
+    "5": {"pass": true, "reason": "visa_flow.py:164-167 refused sets APPLICATION_STATUS=refused and force_complete(REFUSED), no retry"},
+    "6": {"pass": false, "reason": "no Stream anywhere (grep stream finds none); controller.watch (controller.py:78-101) uses a change-count watermark with wait_for_attribute_match, which skills core/patterns.md 'Attribute match' says may skip intermediate values, so 'each change as it happens' lacks the Stream guarantee"},
+    "7": {"pass": true, "reason": "visa_flow.py:248-256 choose_pickup_slot RPC publishes SLOT_CHOSEN; :200-207 ChoosePickupSlot waits SLOT_CHOSEN.for_one() and completes"},
+    "8": {"pass": true, "reason": "visa_flow.py:272-279 timeout=14 days, FlowTimeoutPolicy.HANDLER; handle_timeout :258-269 withdraws only when case number exists, notifies traveler, records 'expired'; controller.py:57-63 uses start_options()"},
+    "9": {"pass": false, "reason": "controller.py:55-76 starts with Flow ID from application number and 14-day timeout, invokes RPC, reads Attributes, but never reads a Stream with a resume token"},
+    "10": {"pass": true, "reason": "WaitFor uses only Timers and a Channel (visa_flow.py:144-147,183-184,201-202); CHECK_STATUS lock is shared only by Steps, RPC locks only PICKUP_SLOT (:248)"},
+    "11": {"pass": true, "reason": "visa_flow.py:243-246 schema declares all Attributes and SLOT_CHOSEN; single Flow type VisaApplicationFlow in Registry (controller.py:36)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 11
+}

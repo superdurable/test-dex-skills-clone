@@ -1,0 +1,17 @@
+{
+  "run_id": "b666019a",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter/flow.go:34 FlowID is derived from the meter ID (sha256 of meterID); one Channel readings (flow.go:44) consumed only by takeReading with readings.ForOne() (flow.go:121)"},
+    "2": {"pass": true, "reason": "meter/flow.go:186-190 checkForLeaks (last Step of the per-reading chain; splitting into Steps is an allowed alternative) returns ForceCompleteIfChannelsEmpty([readings], fallback MovementOf(takeReading{}, Reading{})), which waits on ForOne again"},
+    "3": {"pass": true, "reason": "Consumption call in recordConsumption.Execute (flow.go:153) then leak check in checkForLeaks.Execute (flow.go:178); reference = meterID:sequence (flow.go:30, services.go:38-41); the RPC makes no service call"},
+    "4": {"pass": true, "reason": "controller/controller.go:122-146 invokes EnqueueReading first; on FlowNotActiveOrNotFoundError/FlowNotFoundError starts with IDReuseAllowIfNotRunning, RequestID start:<ref>, AlreadyStarted IgnoreError (controller.go:112-117,130); FlowAlreadyStarted/FlowClosing loop back to the RPC (controller.go:150-155); first Step skips WaitFor and handles the start input (flow.go:117-126)"},
+    "5": {"pass": true, "reason": "Consumption reference meterID:sequence is stable across retries and runs (flow.go:30); RPC RequestID enqueue:<ref> (controller.go:103,123) and FirstSequence check (flow.go:99-107) also suppress a resent start reading; services-summary.json applied_more_than_once is empty"},
+    "6": {"pass": true, "reason": "Attribute progress.Completed written by checkForLeaks (flow.go:181-183), read via client.GetAttributes in getProgress (controller.go:169)"},
+    "7": {"pass": true, "reason": "EnqueueReading (flow.go:92-109) validates, reads first-sequence (set only by start initial attributes, never written by a Step) and publishes; writes no Attribute; takeReading is the only consumer of readings"},
+    "8": {"pass": true, "reason": "GetPersistenceSchema (flow.go:68-73) declares first-sequence, progress and readings; one Flow type MeterReadingsFlow registered in cmd/watermeter/main.go:41"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "5b36ab3f",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<id> (controller.py:63-67), started in open_gym with no Flow timeout (controller.py:107-115); close_gym RPC -> CLOSE Channel -> AppendCheckIns drains and force-completes the whole run (gym_flow.py:162-167, 237-240); members and check-ins are data of that Flow"},
+    "2": {"pass": true, "reason": "Equivalent alternative: one MEMBERS instance per canonical card (gym_flow.py:117); RPC loads/locks exactly that instance via member_options (gym_flow.py:243-248, controller.py:144); lookup reads only MEMBERS.instance(card) (controller.py:163-168); no scan"},
+    "3": {"pass": true, "reason": "normalize_card (strip all whitespace, upper case; gym_flow.py:51-56) used by controller before choosing the instance (controller.py:137,165) and by every RPC as the key (gym_flow.py:186,206,234)"},
+    "4": {"pass": true, "reason": "Each member RPC locks only that member's instance (gym_flow.py:246); other members proceed; same-member conflict raises RpcLockConflictError, controller retries with backoff then returns busy/try again (controller.py:142-150); update applies only changed fields under the lock, so no change is lost (gym_flow.py:209-228)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "NEXT_SEQ state Attribute + CHECK_IN_CHUNKS current chunk; full chunk archived under zero-padded first seq in the same Step commit (gym_flow.py:149-161); RPC publishes to a Channel consumed by one writing Step, a skills-endorsed variant of the RPC append with the same atomicity"},
+    "7": {"pass": true, "reason": "get_check_in_page reads only the 1-2 chunk instances covering [before-100, before) plus current, newest first, returns next_before (controller.py:190-216); cursor is an absolute sequence over immutable entries, so a repeated older page is stable; no map enumeration"},
+    "8": {"pass": true, "reason": "Controller starts the gym (controller.py:107), invokes register/update with instance lock+load options (controller.py:135-161), looks up one instance (163), checks in (171-185), pages with selected chunk instances (190-216), closes (117-132); lookup/page are Client reads of selected instances instead of RPCs, same load guarantee"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, CHECK_IN_CHUNKS, NEXT_SEQ, CHECK_INS, CLOSE) declares all state (gym_flow.py:180); one Flow type GymFlow in Registry (controller.py:83)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C9-refill-reminders/PROMPT.python.md",
+  "started_at": "2026-11-24T21:53:45Z",
+  "finished_at": "2026-11-24T21:58:13Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built as a single Dex Flow per prescription, using Python and `dex-python-sdk` 1.45.17. I ran it end to end against a local `dexcli dev` server. The Flow analyzer reports no diagnostics. I did not write automated tests.\n\nI ran four prescriptions, then the refill and STOP actions:\n\n| Prescription | Result |\n| --- | --- |\n| Unreadable time (`garbage`) | First reminder sent right away. `schedule_problem` was set. |\n| Past time | First reminder sent right away. |\n| Time of 2026-12-01 09:00 Berlin | `SCHEDULED`, 0 sent. |\n| Time that doesn't exist (inside a DST gap) | Treated as unreadable, so it behaved like the first row. |\n| Refill, then STOP, on prescriptions with reminders pending | They ended as `REFILLED` and `STOPPED`, and the pharmacist sees which. |\n| STOP after the reminders had already ended | The controller returned `already-ended`. |\n\nI did not run the 3-day repeat or a gateway timeout. Those paths are written but untested.\n\nHow the requirements are met:\n- **First reminder and repeats:** the first wait runs from the Flow's start time to the chosen local time. After each send it waits another 3 days.\n- **Ending:** a refill or STOP ends the Flow for good. Both channels are checked again right before every send. A refill or STOP that arrives in the same moment as the timer wins over the send. `end_reason` records `REFILLED` or `STOPPED`.\n- **Unreadable times:** the first reminder goes out right away, the 3-day cycle follows, and `schedule_problem` records what was entered. The Flow never fails on a bad time.\n- **No duplicate texts:** the gateway reference is `<prescription>-reminder-<n>`, so a retry after a timeout reuses the same reference. If sending still fails after 8 attempts, the Flow sets `last_send_problem` and tries the same reminder again an hour later. It doesn't fail or get stuck.\n- **Counting:** `reminders_sent` is a single integer, so a prescription can keep reminding for months.\n\nThe gateway stub in `refill_reminders/services.py` always returns \"accepted\". It does not simulate a timeout.\n\nTo run it, start `dexcli dev`, then use `python -m refill_reminders.controller` with `worker`, `start ID PHONE \"<time> <zone>\"`, `refill ID`, `stop ID` or `state ID`. The README has the setup steps.\n\nFiles are in `/private/tmp/dexskills-claude.b9u34v/run`:\n- `refill_reminders/flow.py`\n- `refill_reminders/controller.py`\n- `refill_reminders/services.py`\n- `README.md`\n- `requirements.txt`"
+}

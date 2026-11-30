@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-24T18:22:40Z",
+  "finished_at": "2026-11-24T18:27:25Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process as a Dex Flow in Go, with a controller that starts it, triggers each user action and reads its state. I ran the controller's scripted tour and an integration test against a local `dexcli dev` server, and both worked. `dexcli visualize` reports the Flow as valid with no diagnostics.\n\n## What I ran\n\n- **Scripted tour** (`go run ./cmd/controller`): a small claim was auto-approved and paid. A large claim was decided by two people at once, and only one counted. A decision from the wrong person was refused, and so was a finance-director decision submitted too early. A manager rejection ended the claim as rejected.\n- **Integration test** (`go test ./controller`): the manager's 3-day timer was skipped through the client, with the business duration left at 3 days. The claim moved to the finance director, and a late manager decision was refused. The test's fake payroll was down on the first call and then paid but timed out on the answer. The claim was paid once, with one payment number.\n- **Not exercised:** the \"payroll still down after 24 hours\" path, where the Flow waits for a manual retry, is written but I didn't run it.\n\n## How it behaves\n\n- **Approval:** claims of 500.00 USD or less are approved automatically. Anything larger goes to the employee's manager. After 3 days with no decision it moves to the finance director, who has no deadline, and the manager's decision no longer counts.\n- **One decision per claim:** the decision call checks the stage, the deciding person and whether a decision is already recorded, then records one. The other caller gets `Accepted=false` and a reason. A manager decision accepted just before the deadline still wins over the timer.\n- **Reimbursement:** the payroll reference is `expense-claim-<claimNumber>`, the same on every retry, so repeated calls are one payment. Retries back off for up to 24 hours. After that the Flow waits for `RetryReimbursement`, which a finance operator triggers through the controller.\n- **Reading state:** `GetClaim` returns the status, who has to decide, the decision and who made it, and the payroll payment number once paid. It works for open and closed claims. The statuses are `PENDING_MANAGER`, `PENDING_FINANCE_DIRECTOR`, `APPROVED`, `REJECTED` and `PAID`.\n\n## Choices to check\n\n- **Amounts are in US cents** (`amountUsdCents`), so 500.00 USD is 50000.\n- **Identity checks live in the Flow.** Only the claim's manager can decide as manager, and only the configured finance director can decide as finance director. The finance director's name is passed in when the Flow is built. The controller doesn't authenticate anyone, so in a real deployment your own login layer has to supply the caller's identity.\n- **Payroll is a stand-in.** The tour uses a function that always returns a fixed `PAY-<reference>`.\n\nEverything is in the current directory. Start with `claims/flow.go`, `controller/controller.go` and `cmd/controller/main.go`."
+}

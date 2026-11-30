@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C19-exam-sheet-marking/PROMPT.ts.md",
+  "started_at": "2026-11-27T19:50:05Z",
+  "finished_at": "2026-11-27T20:06:53Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session application is built and works against a local `dexcli dev`. Both Flows render as valid FDG (`valid: true`, with two warnings, listed below).\n\n**Files (in `/private/tmp/dexskills-claude.SBMYSm/run`)**\n- `src/marking-session-flow.ts`: one long-lived Flow per session, with Flow ID `marking-session-<number>`.\n- `src/sheet-grading-flow.ts`: one grading job per sheet. Its Flow ID is the grading number, so markers can look it up and regrade it by that number. It calls the scoring service and reports back to the session.\n- `src/scoring-service.ts`: the fake scoring service, which returns a fixed result.\n- `src/controller.ts`: the minimal controller. It has `startSession`, `sendSheet`, `getSessionStatus`, `getGrading` and `regrade`.\n- `src/registry.ts`: wires the Worker and Client.\n- `src/main.ts`: demo script that starts a session through the controller.\n- `README.md`: the Flow model and the assumptions.\n- `definitions/`: the rendered FDG JSON.\n\n**How the rules are met**\n- **10 at once:** 10 grading slots per session.\n- **2,000 waiting:** `sendSheet` returns `full` (send again later) once 2,000 sheets are waiting. The waiting sheets are spread over 4 queues because one queue holds only 1,000 pending messages by default.\n- **Session end:** admitting a sheet and deciding to end the session happen under the same lock. A sheet accepted just before the end is graded. A sheet sent after the end gets `ended`.\n- **Status:** the controller reads graded, grading, waiting, failed and ended. It still works after the session has ended.\n\n**Verified against my own `dexcli dev`** (I stopped it by PID when done)\n- `verify` (`src/verify.ts`): 2,010 sheets graded, peak concurrency 10, the 2,001st waiting sheet told `full`, a resent sheet told `duplicate`, and a late send told `ended`.\n- `verify-race` (`src/verify-race.ts`): 5 rounds of 40 sheets sent while the session was ending. Every accepted sheet was graded, the rest were refused, and no sheet was lost.\n- The controller's `regrade` call returned `started` in `verify`, but I did not check the regraded run's result.\n- I did not run Dex Web or any UI.\n\n**Assumptions** (the README has the full list)\n- Stations supply a `sheetId` that is unique within a session. The grading number is `grading-<session>-<sheetId>`, and a resent sheet ID is answered `duplicate` instead of being graded twice.\n- The first batch must hold 1–2,000 sheets. An empty session would have nothing to end it.\n- A sheet whose grading fails after 3 attempts is counted as `failed`, not `graded`. It still frees its slot and counts toward ending the session.\n- A marker's regrade runs a new grading of the same sheet and does not change the session's counts.\n- I used four plain queues plus wake-up messages for idle slots rather than the SDK's graceful-completion wait. The FDG analyzer rejected that wait.\n\n**Warnings left in the analyzer output**\n- The start-input types live in `types.ts`, so the analyzer cannot build a start form from them.\n- `TakeSheet` holds the counters lock while it takes a sheet from the queues. It makes no external call there.\n\n**Reproduce:** `npm ci && npm run build`, then start `dexcli dev` on your own port and state directory. Set `DEX_FLOW_SERVICE_ADDRESS` to that server, then run `npm run demo`, `npm run verify` or `npm run verify-race`. `npm run fdg` re-renders the definitions.",
+  "usage": {
+    "input_tokens": 114,
+    "cache_creation_input_tokens": 120314,
+    "cache_read_input_tokens": 5582056,
+    "output_tokens": 48639,
+    "output_tokens_details": {
+      "thinking_tokens": 15497
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 120314,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1271,
+        "cache_read_input_tokens": 137785,
+        "cache_creation_input_tokens": 1741,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1741
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.5260796,
+  "num_turns": 58
+}

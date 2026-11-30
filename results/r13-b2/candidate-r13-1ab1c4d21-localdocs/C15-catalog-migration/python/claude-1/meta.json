@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C15-catalog-migration/PROMPT.python.md",
+  "started_at": "2026-11-28T07:12:57Z",
+  "finished_at": "2026-11-28T07:14:54Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration pipeline is built and ran end to end against the provided services. The local test branch exported 1,200 records, and all 1,200 were read and written. I did not exercise failure or retry paths.\n\nI last ran the `wait` command before changing it to print the typed result, so that final controller edit is unrun. The first `wait` printed `completed`, read 1200 and written 1200.\n\n**How it works**\n- **Flow:** `CatalogMigrationFlow` (in `migration/flow.py`) runs one migration. Its Flow ID is `migration-<number>`.\n- **Read and write run side by side.** `ReadPage` fetches one export page at a time and queues it. `AwaitPage` and `WriteChunk` take pages in queue order and write them to the new catalog one record per call, so write order matches export order.\n- **Back pressure:** the reader may run at most 20 pages ahead of the writer, which keeps the Flow's stored state bounded for a 2-million-record branch. The reader can only be held back this way, and it stalls only if the writer is slower than the old system.\n- **Progress:** `records-read` is updated per page and `records-written` per chunk of 100 records, so librarians see both counts move during the run.\n- **Finish:** the migration completes only after the last page is fully written. It returns `{records_read, records_written}`.\n- **Safe to repeat:** every write uses the record number as its reference, so retries and re-runs don't create duplicates. Page fetches are read-only.\n- **Controller:** `controller.py` has three commands: `start <number> <branch>`, `status <number>` and `wait <number> [seconds]`. Starting the same migration twice returns the existing run rather than failing.\n- **Setup:** `README.md` has the setup and run commands. The released SDK is `dex-python-sdk` 1.45.17, pinned in `requirements.txt`.\n\n**Assumptions**\n- Retries of a failing fetch or write continue for up to 24 hours before the migration fails.\n- A page is written in chunks of 100 records, so a failed chunk repeats at most 100 writes.\n- The `dexcli visualize` graph came back valid.\n\nI started my own `dexcli dev` and worker on ports 49843 and 49844, and stopped them by their recorded PIDs. A final check found nothing still running on those ports. I did not touch the harness's processes.",
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 62005,
+    "cache_read_input_tokens": 608479,
+    "output_tokens": 11755,
+    "output_tokens_details": {
+      "thinking_tokens": 3610
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 62005,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 773,
+        "cache_read_input_tokens": 80741,
+        "cache_creation_input_tokens": 476,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 476
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4264619,
+  "num_turns": 12
+}

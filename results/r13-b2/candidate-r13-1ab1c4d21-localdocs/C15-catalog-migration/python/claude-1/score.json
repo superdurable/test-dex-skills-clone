@@ -1,0 +1,18 @@
+{
+  "run_id": "4c4101a6",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "flow.py:82-85 GoToMany starts reader and writer, but the CREDITS gate (flow.py:20,80-81,99,155) lets the reader run only 20 pages ahead; writing a page (500 x 50ms-1s) is slower than fetching one (1s-1m), so reading waits for writing and cannot finish early before the old system is switched off"},
+    "2": {"pass": true, "reason": "flow.py:101-115 one export page per ReadPage Execute, next cursor in ReadInput via go_to(ReadPage); execute_method_timeout and heartbeat_timeout 10 min (flow.py:69,91-96); retry total_duration 24h bounded; sync urllib with 150s client timeout (catalog.py:9,29)"},
+    "3": {"pass": true, "reason": "single writer branch AwaitPage waits PAGES.for_one() (flow.py:122); WriteChunk writes the page's records sequentially in export order (flow.py:144-151); reader publishes pages in export order (flow.py:111)"},
+    "4": {"pass": true, "reason": "write_record in WriteChunk Execute passes record_number (flow.py:146, catalog.py:36); services-summary: 1200 applied, applied_more_than_once empty"},
+    "5": {"pass": true, "reason": "final Page has last=True on the same PAGES Channel (flow.py:109-111, end-flag alternative); reader dead_end (flow.py:114); writer graceful_complete only after the last page's last chunk (flow.py:150-154)"},
+    "6": {"pass": true, "reason": "graceful_complete(MigrationResult(records_read, records_written)) (flow.py:154); controller decodes it (controller.py:50)"},
+    "7": {"pass": true, "reason": "records-read set by ReadPage (flow.py:112), records-written set by WriteChunk (flow.py:149), both only zero-initialized in StartMigration before branches start (flow.py:78-79); controller reads via get_attributes (controller.py:33)"},
+    "8": {"pass": true, "reason": "Flow ID migration-<number> (controller.py:22); start_flow with stable request_id (controller.py:27-28); get_attributes for both counts (controller.py:33); wait_for_flow + completions decode (controller.py:45-50)"},
+    "9": {"pass": true, "reason": "WaitFors only wait on Channels CREDITS/PAGES (flow.py:99,122); schema declares 4 Attributes and both Channels (flow.py:172-174); Registry holds one Flow (app.py:9)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "eb234652",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:154-157 place_lot_bid calls validate_bid (flow.rs:113-121, blank bidder / amount_cents<=0) and returns BidReceipt::Refused{reason} before LOT_EVENTS.publish"},
+    "2": {"pass": true, "reason": "src/flow.rs:147 PLACE_LOT_BID registered with no lock or load; flow.rs:154-163 only reads LOT_ENDING (no history RMW) and publishes to LOT_EVENTS"},
+    "3": {"pass": true, "reason": "src/flow.rs:241-253 RecordBids is the only consumer of LOT_EVENTS and only writer of BID_CHUNKS, appends in Channel order with seq from cursor, loops back via record_movement (flow.rs:276); non-greedy consumption leaves later bids queued"},
+    "4": {"pass": true, "reason": "src/flow.rs:165-172 EndLot stores the note in LOT_ENDING and publishes LotEvent::End to reach RecordBids; flow.rs:269-274 completes with output \"ended-by-seller\" and the note recorded in lot-ending"},
+    "5": {"pass": true, "reason": "Alternative: one FIFO Channel puts End behind every earlier bid (flow.rs:170), the batch records all bids (flow.rs:241-251), and the end uses force_complete_if_channels_empty on LOT_EVENTS with fallback to RecordBids (flow.rs:270-274); same guarantee as declaration order plus drain"},
+    "6": {"pass": true, "reason": "src/flow.rs:219-224 Wait::any_of(LOT_EVENTS.range(1,100), Timer::by_duration(30 days)); each go_to RecordBids registers a new Timer; flow.rs:232-238 has_any_timer_fired -> \"unsold\" completion"},
+    "7": {"pass": true, "reason": "src/flow.rs:96-97,177-181 AttributeMap bid-chunks with 100-bid chunks c<N>; Execute loads only the current and next chunk instances and writes only touched chunks (flow.rs:243-254)"},
+    "8": {"pass": true, "reason": "src/flow.rs:257-267 deletes chunks older than newest-20 (keeps >=2,000 bids), loaded via record_options (flow.rs:182-188); oldest kept chunk is derived deterministically from bid-count/cursor instead of a separate field, same bound"},
+    "9": {"pass": true, "reason": "src/controller.rs:164-196 list_bids reads bid-count then at most two chunk instances via Client get_attributes, returns 50 newest first with older_before token; a dropped chunk reads None -> empty page"},
+    "10": {"pass": true, "reason": "src/controller.rs:147-160 lot_state combines lot-ending Attribute (seller + note) with describe_flow status (Completed without ending = Unsold); completion outputs \"unsold\"/\"ended-by-seller\" (flow.rs:235,271)"},
+    "11": {"pass": true, "reason": "src/controller.rs:88-102 start_flow_with_options with Flow ID = lot_id, IdReusePolicy::Disallow, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:106-145 invoke_rpc(lot_id, PLACE_LOT_BID / END_LOT); BidReceipt::Refused{reason} returned and printed by src/bin/controller.rs:35-41"},
+    "13": {"pass": true, "reason": "src/controller.rs:148-152,165,177-186 status and pages read through Client get_attributes (Attribute and AttributeMap instance) and describe_flow"},
+    "14": {"pass": true, "reason": "src/flow.rs:19-21,257-267 at most ~22 chunks of 100 bids kept; bid-count, lot-title, lot-ending and the Cursor input are small"},
+    "15": {"pass": true, "reason": "src/flow.rs:219-224 WaitFor only declares Channel and Timer; seq comes from Cursor.recorded (flow.rs:231,249); clock is used only in RPCs for accepted_at_ms, not for sequence"},
+    "16": {"pass": true, "reason": "src/flow.rs:136-143 persistence declares lot-title, bid-count, lot-ending, bid-chunks map and the single lot-events Channel (design uses one Channel for bids and end)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

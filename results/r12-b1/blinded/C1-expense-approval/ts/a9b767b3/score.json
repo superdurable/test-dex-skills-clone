@@ -1,0 +1,25 @@
+{
+  "run_id": "a9b767b3",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:110 ReceiveClaim.execute: amountUsd <= 500 -> goTo(PayClaim); else status pending-manager -> goTo(ManagerDecision) (:127), i.e. > 500 pauses"},
+    "2": {"pass": true, "reason": "src/expense-claim-flow.ts:142 Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(MANAGER_DEADLINE_MS)) with MANAGER_DEADLINE_MS = 3 days (:25); Execute (:147) escalates when status is still pending-manager instead of HasTimerFired; equivalent because the status Attribute is written under the same lock by decideClaim and held by executeLockAttributes (:139), so a decision and the escalation cannot both apply; no sleep or polling"},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:169 FinanceDirectorDecision.waitFor is Wait.until(financeDecisions.forOne()), no Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:281 decideClaim compares request.role with state.awaiting (set to finance-director at :152 on escalation) and returns accepted=false with a reason the caller sees; Decision.by records the role (:294)"},
+    "5": {"pass": true, "reason": "src/expense-claim-flow.ts:269-306 decideClaim locks claimState, checks state.awaiting, sets the decided status and clears awaiting, then publishes; the second caller gets RpcLockConflictError or accepted=false 'claim is already ...' (:279), surfaced by controller.ts:86-107"},
+    "6": {"pass": true, "reason": "src/expense-claim-flow.ts:63 DecisionRequest.comment optional; kept in ClaimState.decision.comment (:297-300) for both approval and rejection"},
+    "7": {"pass": true, "reason": "src/expense-claim-flow.ts:195 PayClaim.execute calls payroll.pay with reference payroll-${context.flowId}; flowId derives from claim number (controller.ts:10); no UUID, clock or attempt"},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:189 executeRetry totalDurationMs 3 days, max interval 5 min, plus ExecuteFailure.proceedTo(PaymentNeedsAttention) -> AwaitPaymentRetry -> PayClaim (:190,:216,:231); no swallowed error"},
+    "9": {"pass": true, "reason": "src/expense-claim-flow.ts:118,157,173 auto, manager and director approvals all goTo(PayClaim); rejected -> gracefulComplete('rejected')"},
+    "10": {"pass": true, "reason": "src/expense-claim-flow.ts:49,95 claim-state Attribute with status pending-manager / pending-finance-director / approved / rejected / paid, awaiting, and paymentNumber set by PayClaim (:201); each set by the Step or RPC that causes the change"},
+    "11": {"pass": true, "reason": "src/controller.ts:66-81 client.startFlow(flow, expense-claim-${claimNumber}, claim) with content-derived requestId + ignoreAlreadyStarted + IdReusePolicy.DISALLOW; a different submission with the same number raises FlowAlreadyStartedError -> 'duplicate-claim-number'"},
+    "12": {"pass": true, "reason": "src/controller.ts:89 client.invokeRPC(flow.decideClaim, flowIdFor(claimNumber), request) with role, actor, outcome, comment; returns accepted=false/reason, retries lock conflicts briefly, maps closed Flow to a refusal"},
+    "13": {"pass": true, "reason": "src/controller.ts:45 client.getAttributes(flowIdFor(claimNumber), claimState) for status and paymentNumber; no local copy or history parsing"},
+    "14": {"pass": true, "reason": "src/expense-claim-flow.ts:141,168,227 waitFor methods only return Conditions; Step code uses no clock or randomness; setTimeout only in controller retry loops (controller.ts:93,121)"},
+    "15": {"pass": true, "reason": "src/expense-claim-flow.ts:270-316 decideClaim and retryPayment only validate, write claimState, and publish to Channels; payroll only in PayClaim.execute"},
+    "16": {"pass": true, "reason": "src/expense-claim-flow.ts:258-262 schema declares claimState and the 3 Channels; Registry holds only ExpenseClaimFlow (controller.ts:30)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

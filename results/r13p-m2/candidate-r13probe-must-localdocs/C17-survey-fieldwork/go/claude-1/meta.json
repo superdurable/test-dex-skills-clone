@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-28T19:55:44Z",
+  "finished_at": "2026-11-28T20:02:26Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The Go application is built and works against a `dexcli dev` I started myself and the provided panel service. I ran a full study, a quick study that had to stop fieldwork, and the direct-fieldwork actions. I did not run the 30-day timeout, the 2-to-500 panel limits, or the `fieldwork_fails` fault.\n\n**What I built**\n- **Fieldwork job** (`internal/flows/fieldwork.go`):\n  - The fieldwork number is its Flow ID, so the fieldwork team can look it up, stop it and retry it by that number.\n  - It starts the panel service with a reference of Flow ID plus run ID. A repeated start applies once, and a retry after it ended starts again.\n  - It polls the status, backing off from 2 to 30 seconds, and records the response count, failed or stopped.\n  - A stop goes to the job, which stops the fieldwork at the panel service. A stop on ended fieldwork changes nothing.\n  - A 30-day Flow timeout handler stops the fieldwork at the panel service and records `timed_out`.\n  - If the job can't run its fieldwork, it stops it at the panel service and records `failed`.\n- **Study** (`internal/flows/study.go`): the study number is its Flow ID, and its fieldwork numbers are `FW-<study>-<panel>`.\n  - On start it starts one fieldwork job per panel. A fieldwork already running, for instance started by another team, is joined.\n  - It checks each job's run status on a Timer.\n  - A full study closes when every fieldwork has ended.\n  - A quick study closes at ceil(n/2). It asks every fieldwork still going to stop and waits up to about 10 minutes for them to end.\n  - The report is stored on the study and returned as its completion output.\n- **Controller** (`cmd/controller`): the table below lists the endpoints, and `README.md` has the full request shapes. Run it with `dexcli dev` plus `go run ./cmd/controller`. It reads `DEX_TEST_SERVICES_URL`, `DEX_ADDRESS` (default `localhost:8801`) and `LISTEN_ADDRESS` (default `127.0.0.1:8080`).\n\n| Action | Call |\n| --- | --- |\n| Start study | `POST /studies` |\n| Read study state and report | `GET /studies/{n}` |\n| Start fieldwork directly | `POST /fieldwork` |\n| Look up fieldwork | `GET /fieldwork/{n}` |\n| Stop fieldwork | `POST /fieldwork/{n}/stop` |\n| Retry fieldwork | `POST /fieldwork/{n}/retry` |\n\n**What I ran**\n- **Full study:** it closed with the response counts and one failed panel.\n- **Quick study:** I pre-started and stopped two panels, then started the study. It closed with those two as ended and listed the other two fieldwork numbers as stopped. The panel service showed all four stopped.\n- **Fieldwork actions:** a stop on ended fieldwork changed nothing, and a retry started a new run.\n- **Last fix:** after those runs I fixed the retry endpoint, which answered \"unknown fieldwork\" if retried while the new run was still starting. I rebuilt and vetted after the fix but didn't re-run the retry.\n- **Cleanup:** I stopped only my own `dexcli dev` and controller, by PID, and deleted the `.local` working files, so nothing of mine is still running. My first `dexcli dev` attempt hit a port that another process owns. I stopped my controller, which had attached to that Dex Server, and restarted everything on free ports.\n\n**Assumptions**\n- **Quick-study report:** a panel counts as stopped only if it was asked to stop and ended as `stopped`. If it finished on its own first, it goes under ended with its real result.\n- **Failure statuses:**\n  - A fieldwork ended by someone else shows as `stopped`.\n  - The 30-day timeout shows as `timed_out`.\n  - Any of these counts as \"ended\" for the study.\n- **Retention:** Dex keeps a closed study for 7 days by default, so researchers can read the report through the controller only for that long. Keep a copy elsewhere if it must last longer.\n- **Dex Web:** the analyzer still reports errors for the Summary and Display metadata, which I skipped because you asked for no UI. The Step annotations are fixed, and the Flows run fine without the metadata.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 110126,
+    "cache_read_input_tokens": 2781568,
+    "output_tokens": 35045,
+    "output_tokens_details": {
+      "thinking_tokens": 10538
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 110126,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1478,
+        "cache_read_input_tokens": 129351,
+        "cache_creation_input_tokens": 1269,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1269
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0692268,
+  "num_turns": 30
+}

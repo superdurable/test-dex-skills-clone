@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-24T18:51:24Z",
+  "finished_at": "2026-11-24T18:56:59Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built on Dex and runs end to end against a local `dexcli dev` stack. The demo shows the auto-approve path, the two-decision race and the 3-day hand-over to the finance director. A manager approval followed by payment was not shown: in the race the reject won, and the only payment shown was the auto-approved claim.\n\nI used Dex Go SDK v1.45.16 with `dexcli` v1.47.20. The Flow renders as valid FDG 2.0. I skipped the Dex Skills network version check.\n\n**What's in `/private/tmp/dexskills-claude.INDVLf/run`:**\n- `expense/flow.go` is one Flow per claim, with ID `expense-claim-<number>`.\n- `expense/controller.go` is the controller. It starts the Worker and Client, and has `SubmitClaim`, `DecideAsManager`, `DecideAsFinanceDirector` and `GetClaim`.\n- `cmd/demo/main.go` runs three scenarios with a stub payroll that returns the fixed payment number `PAY-1001`. It uses a 5-second manager deadline instead of 3 days.\n- `README.md` has the design and run commands.\n\n**How each requirement is met:**\n- **Auto-approval:** claims of 500 USD or less are approved at once and recorded as decided by \"automatic\". Amounts are stored in cents.\n- **Manager, then finance director:** the manager waits on a decision or a 3-day timer. After the timer the claim goes to the finance director, who has no deadline. Every decision records whether it came from the manager or the finance director.\n- **Racing decisions:** the decision call and the hand-over step both take a lock on the claim status and check it. Only the first decision counts. In the demo the second caller got `accepted=false` with \"claim already rejected\". A manager's decision after the hand-over is refused the same way.\n- **Payment exactly once:** the payroll call happens in one step, with the claim number as the payroll reference.\n  - A timeout after paying is retried with the same reference, so it is one payment. The stub times out on its first call and the claim still ended up paid once.\n  - If payroll is down, retries back off to 10 minutes apart for up to 7 days. A recovery step then starts another round.\n- **Visibility:** `GetClaim` returns the status (`pending_manager`, `pending_finance_director`, `approved`, `rejected` or `paid`), who has to decide, and the payroll payment number once paid. It needs no Worker and still works after the claim closes.\n\n**Things to know:**\n- Dex Web shows each claim's fields, but I did not add Dex Web Actions. Decisions go through the controller.\n- The Flow checks that a manager is the claim's manager and that the director matches the configured finance director ID. It also refuses an employee deciding their own claim. Authenticating who the caller is stays with the application around the controller.\n- The `dexcli dev` stack is still running in the background. Dex Web is at http://127.0.0.1:8802 and the server is at 127.0.0.1:8801.\n\nTo re-run:\n- Start the stack with `dexcli dev --flow-rendering-dir \"$PWD/fdg\" --open=false`.\n- Run `go run ./cmd/demo`."
+}

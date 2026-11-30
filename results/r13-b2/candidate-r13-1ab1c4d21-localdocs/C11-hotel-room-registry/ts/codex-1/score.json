@@ -1,0 +1,19 @@
+{
+  "run_id": "a1398f68",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived HotelRoom Flow per room; flowId = room-sha256(JSON [hotel_code, room_number]) (src/room.ts:80-82) is unambiguous; changes go through RPC editRoom writing Attributes (src/room-flow.ts:151-161); no direct room_states write."},
+    "2": {"pass": true, "reason": "Single JSON Attribute state (all room fields + key_card_setup) marked syncToAttributeStore (src/room-flow.ts:13); startFlow selects configOverride.attributeStoreNames ['rooms'] (src/controller.ts:58, src/main.ts:13); attribute-store.yaml maps rooms -> public.room_states, schema.sql exposes generated columns; different shape, same projection guarantee."},
+    "3": {"pass": true, "reason": "No code reads room_states; all decisions and screen reads use Flow Attributes via client.getAttributes (src/controller.ts:64,80,129)."},
+    "4": {"pass": true, "reason": "RegisterRoom (no lock; editRoom takes roomLock) calls PMS in Execute with reference ${flowId}:pms and saves state + revision=1 in one commit (src/room-flow.ts:40-47), then goTo SetupKeyCards; controller starts then waitForAttributeMatch(revision > 0), written in the same commit as the registration number, then returns the saved state (src/controller.ts:69-83)."},
+    "5": {"pass": false, "reason": "SetupKeyCards calls POST /key-cards/room-setups in Execute with ${flowId}:keys, 9m heartbeat/method timeouts, AbortSignal passed (src/room-flow.ts:74-88), but ExecuteFailure.proceedTo(RetryKeyCards) -> 60s Timer -> goTo(SetupKeyCards) (src/room-flow.ts:80,94-103) restarts the retry budget forever with no round limit or Flow timeout, so the effective retry never gives up."},
+    "6": {"pass": true, "reason": "Flow ID from room, requestId = registration-digest(full details), IdReusePolicy.DISALLOW + ignoreAlreadyStarted (src/controller.ts:53-59); FlowAlreadyStartedError branch reads the Flow's registration_details and refuses mismatches with 409 (src/controller.ts:60-67), the skill's read-and-verify pattern; no outside lookup."},
+    "7": {"pass": true, "reason": "editRoom declares lockAttributes [roomLock] plus expected_revision check (src/room-flow.ts:151-157); RpcLockConflictError and stale both map to 409 try again (src/controller.ts:118-120,144-146)."},
+    "8": {"pass": true, "reason": "revision Attribute (doubleCodec holding whole numbers; AttributeMatch supports finite numbers) set with state in the same commit by RegisterRoom, SaveKeyCards (under roomLock) and editRoom (src/room-flow.ts:17-20,108-119,158-159); controller waits greaterThan(after) then reads state (src/controller.ts:91-131)."},
+    "9": {"pass": true, "reason": "editRoom only validates, writes Attributes and returns (src/room-flow.ts:151-161); service calls only in Step execute."},
+    "10": {"pass": true, "reason": "Persistence schema declares registration_details, state, revision (src/room-flow.ts:147-149); single Flow type HotelRoom in Registry (src/main.ts:17)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "5e51897c",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "migration.py:79 BeginMigration returns go_to_many(ReadExportPage, AwaitExportPage); reader publishes to PAGES (:97), writer consumes PAGES.for_one() (:107)"},
+    "2": {"pass": true, "reason": "migration.py:89-101 one page per ReadExportPage execution, offset in ReadCursor input, go_to(ReadExportPage, next_offset); call_options() :67-70 execute_method_timeout=75s, heartbeat_timeout=75s, asyncio.wait_for 65s"},
+    "3": {"pass": true, "reason": "migration.py:107 single consumer AwaitExportPage with PAGES.for_one(); one message per page published in export order (:97), records written in index order via WriteCatalogRecord loop :130-133"},
+    "4": {"pass": true, "reason": "migration.py:122-126 write call in WriteCatalogRecord.execute passes the record (with record.number) and a deterministic reference hashed from migration number + record number, so a retried write is deduplicated"},
+    "5": {"pass": true, "reason": "migration.py:98-100 reader's last execution publishes QueuedPage([], end=True) after the last page on the same Channel then dead_end; writer completes only on the marker :111-112"},
+    "6": {"pass": true, "reason": "migration.py:112 graceful_complete(MigrationResult(records_read, records_written)); controller.py:82-85 prints both counts"},
+    "7": {"pass": true, "reason": "migration.py:14-15,95,129 records-read set only by ReadExportPage and records-written only by WriteCatalogRecord after the fork (BeginMigration :76-77 only initializes 0 before the fork, no race); controller.py:72 get_attributes"},
+    "8": {"pass": true, "reason": "controller.py:16-17 flow_id derived from migration number; :65 start_flow; :72 get_attributes(READ, WRITTEN); :79-85 wait_for_flow + single_output(MigrationResult)"},
+    "9": {"pass": true, "reason": "migration.py:106-107 only WaitFor waits on PAGES.for_one(), no external call; :146 PersistenceSchema.of(READ, WRITTEN, BRANCH, PAGES); domain names CatalogMigration/ReadExportPage/AwaitExportPage/WriteCatalogRecord"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

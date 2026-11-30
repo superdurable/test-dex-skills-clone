@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C9-refill-reminders/PROMPT.rust.md",
+  "started_at": "2026-11-28T07:44:32Z",
+  "finished_at": "2026-11-28T07:47:32Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built in Rust with the Dex SDK (`dex-sdk` 1.45.8). I ran it against a local `dexcli dev` and the provided SMS gateway, and the checks below passed.\n\n**What I checked**\n- A prescription with an unreadable time sent its first reminder right away and was flagged as unreadable.\n- A gateway timeout after sending, which I injected, did not cause a second text. The retry uses the same reference.\n- A refill ended a prescription, and a later STOP reply was reported as \"ended by refilled\". A STOP reply on another prescription ended it with `patient-replied-stop`.\n- `cargo test` passes for the time parsing, and `dexcli visualize` reports the flow as valid.\n\nI did not leave a long-running test, so I never saw a second reminder go out three days later.\n\n**How it works** (`src/flow.rs`)\n- Each prescription is one Flow with the ID `rx-<prescription id>`.\n- The first reminder time is read in the partner pharmacy's time zone. The reminders after it are due every 3 days from that first time.\n- Each reminder is one wait, so a prescription that reminds for many months stays small.\n- A refill or STOP reply calls one action, `EndReminders`. The first one to arrive wins, and that is what the pharmacist sees as the reason.\n- The step that approves each reminder shares a lock with that action. After the ending is recorded, no new reminder is approved, but one already being sent may still arrive.\n- The text reference is `rx-<id>-reminder-<n>`, so gateway timeouts are retried without a duplicate.\n- The state read shows reminders sent, reminders failed, who ended it, whether the time was unreadable, the next reminder time and the last message ID.\n\n**Controller** (`src/main.rs`): `worker`, `start <id> <phone> \"<time text>\"`, `refill <id>`, `stop-reply <id>` and `status <id>`. It reads `DEX_SERVER_ADDRESS` (default 127.0.0.1:8801) and `DEX_TEST_SERVICES_URL`. `README.md` has the run steps.\n\n**Assumptions**\n- The time text is `YYYY-MM-DD HH:MM` (seconds optional) followed by a time zone name.\n- A time that is malformed, has an unknown zone, or falls in a daylight-saving gap counts as unreadable. A time that occurs twice uses the earlier one.\n- For an unreadable time, the 3-day cadence counts from the moment of entry.\n- If the gateway keeps failing for 6 hours, that reminder is counted as failed and the next one carries on. It does not stop the prescription.\n- The controller's `refill` and `stop-reply` retry with backoff if they hit a lock conflict.\n\n**Processes:** I started a `dexcli dev` and a worker of my own and stopped both by PID. I deleted my temporary test files.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 93078,
+    "cache_read_input_tokens": 1212472,
+    "output_tokens": 16695,
+    "output_tokens_details": {
+      "thinking_tokens": 3585
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93078,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 960,
+        "cache_read_input_tokens": 111304,
+        "cache_creation_input_tokens": 986,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 986
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6605732000000001,
+  "num_turns": 18
+}

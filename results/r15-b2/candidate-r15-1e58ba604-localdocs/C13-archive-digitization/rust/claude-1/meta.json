@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C13-archive-digitization/PROMPT.rust.md",
+  "started_at": "2026-11-29T02:29:11Z",
+  "finished_at": "2026-11-29T02:37:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization process and a small HTTP controller in Rust on Dex SDK 1.45.8. I ran it against a `dexcli dev` I started on my own ports and the provided services, and a short test collection ran from start to finish.\n\n**What I tested**\n- A collection with 3 boxes finished with both kinds at 3 boxes done.\n- A stop request on OCR for a 5-box collection ended the OCR kind at once with 1 box done and \"stopped early\". Color correction kept going.\n- I restarted the application while the 3-box collection was running. It resumed from where it was.\n- I didn't test a restart that interrupts a box mid-request, a stop that arrives during a long box, or a box that keeps failing. I also didn't try the full 2,000-box size.\n\n**How it works** (all code in `src/`)\n- **One run per collection:** `DigitizationFlow`, with ID `digitization-<collection_id>`.\n- **Two independent kinds:** a start step launches the OCR kind and the color-correction kind in parallel, so neither waits for the other. Each processes one box per step, then moves to the next box.\n- **Pause:** before every box after the first, a durable 60-second wait. A stop request cuts it short.\n- **Restarts never repeat a box:**\n  - A box's \"done\" count is saved in the same step that moves to the next box.\n  - The reference sent to the service is `digitize-<collection>-<kind>-<box>`. It is the same on every retry and restart.\n  - A box interrupted mid-request is re-sent with that reference, and the service ignores the repeat.\n- **Stop:** the stop action takes `ocr`, `color` or `all`. The kind finishes the box in progress, then ends as \"stopped\". A stop on a run that has already ended is answered as a no-op.\n- **End of the run:** it completes when both kinds have ended.\n- **What archivists see:** per kind, `boxes_done`, a state (`running`, `completed`, `stopped` or `failed`) and `stopped_early`, plus the overall `finished` flag.\n\n**Controller** (the worker and controller run in one process)\n- Start: `POST /digitizations` with `{\"collection_id\": ..., \"box_count\": ...}`. Repeating the same start returns the existing run.\n- Stop: `POST /digitizations/{id}/stop` with `{\"kind\": ...}`. The kind defaults to `all`.\n- Read state: `GET /digitizations/{id}`.\n- Setup and run commands are in `README.md`. Set `DEX_TEST_SERVICES_URL` for the worker.\n\n**Assumptions**\n- **Stop scope:** I made stop per kind, because a quota running out hits one service. `all` stops both kinds.\n- **Failing box:** a box that fails 8 times, or keeps failing for 8 hours, ends only its own kind. That kind shows as `failed` and counts as stopped early. A stop issued while a box is being retried takes effect only once that box succeeds or gives up.\n- **Timeouts:** each call to a service may take up to 25 minutes. That covers the 20-minute maximum per box.\n- **Pause:** it is measured from the end of the previous box.\n- **Box limit:** the controller rejects collections over 2,000 boxes. A collection with 0 boxes completes immediately.\n- **Collection IDs:** a collection ID can't be digitized twice.\n\n**Process cleanup:** I stopped only my two processes (the application, PID 61565, and my `dexcli dev`, PID 45787). The harness's `dexcli dev` and the provided services were not touched.\n\nMy local `dexcli dev` state and a blob cache are in `data/`, next to a `target/` build directory.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 111981,
+    "cache_read_input_tokens": 2835766,
+    "output_tokens": 22948,
+    "output_tokens_details": {
+      "thinking_tokens": 5657
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 111981,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1216,
+        "cache_read_input_tokens": 130987,
+        "cache_creation_input_tokens": 206,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 206
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9610966,
+  "num_turns": 31
+}

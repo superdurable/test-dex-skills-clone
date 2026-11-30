@@ -1,0 +1,20 @@
+{
+  "run_id": "0c2e363a",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:115-131 StartRendering builds one RenderPhoto branch per photo from the input and returns PHOTO_DONE.fork(...) via StepDecision::go_to_many; each RenderPhoto retries alone (flow.rs:148-155)"},
+    "2": {"pass": true, "reason": "src/flow.rs:201-203 CollectRenderedPhotos.wait_for waits on PHOTO_DONE.for_all_branches(&input.round); no branch completes the run"},
+    "3": {"pass": true, "reason": "src/flow.rs:205-217 Execute builds PackingSummary{photo_count, photos} from branch_results, stores it in PACKING_SUMMARY and force_complete(summary)"},
+    "4": {"pass": true, "reason": "src/flow.rs:164-168 and 185-189 each branch reports once via PHOTO_DONE.end_branch in the Execute that ends it (success path or the RecordRenderFailure recovery Step); no shared read-modify-write"},
+    "5": {"pass": true, "reason": "src/flow.rs:143-163 render runs in RenderPhoto.execute with RetryPolicy total_duration 3600s (RENDER_RETRY_WINDOW), execute_method_timeout 600s and heartbeat_timeout 660s, longer than a few minutes"},
+    "6": {"pass": true, "reason": "src/flow.rs:52-55 ORDER_STATUS (rendering/ready/failed) and PACKING_SUMMARY Attributes, set at flow.rs:113,215-216; summary is also the run output (flow.rs:217)"},
+    "7": {"pass": true, "reason": "src/main.rs:71-79 start_flow_with_options with the PrintOrder as input and Flow ID print-order-<order_id> (main.rs:18-20), plus a content-derived Request ID"},
+    "8": {"pass": true, "reason": "src/main.rs:37-44 get_attributes reads ORDER_STATUS and PACKING_SUMMARY; main.rs:89 wait_for_flow_with_timeout then reads the summary Attribute; no RPCs"},
+    "9": {"pass": true, "reason": "src/flow.rs:85-90,123 PhotoJob carries only index, its own PhotoSpec and the JoinRound"},
+    "10": {"pass": true, "reason": "src/flow.rs:115-127 branch set derived only from order.photos; no clock or randomness in Step code (render_service.rs fixed results keyed on attempt inside Execute)"},
+    "11": {"pass": true, "reason": "src/flow.rs:77-82 persistence declares .join(&PHOTO_DONE) and both Attributes; main.rs:14-16 Registry registers only PrintOrderFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

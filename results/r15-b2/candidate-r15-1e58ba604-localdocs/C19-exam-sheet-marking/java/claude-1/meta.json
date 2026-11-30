@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C19-exam-sheet-marking/PROMPT.java.md",
+  "started_at": "2026-11-29T00:40:01Z",
+  "finished_at": "2026-11-29T00:46:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the marking-session app in Java on Dex SDK 1.45.2, and it works against a local Dex server. I did not wait for the 2,000-sheet burst to finish grading, but the session's self-ending was checked on a smaller session. Everything is in the current directory, and `README.md` has the run steps and endpoints.\n\nI stopped only the processes I started: my app (PID 18019) and my own `dexcli dev` (PID 17537, which took its server and connector children with it). The harness's processes were left alone.\n\n**How it works**\n- **Session:** each session is one Dex process, with the session number as its ID, that holds the waiting sheets and the 10 grading slots.\n- **Sheet arrival:** the first batch starts the session. Later bursts go to it by session number.\n- **Waiting limit:** waiting sheets sit in two queues of 1,000 each. A station that sends while both are full gets \"send again later\" (HTTP 429).\n- **Grading:** each sheet is its own grading job, with the grading number as its ID so markers can look it up. It makes one call to the scoring service and records the score. Ten slots give the 10-at-once limit.\n- **Ending:** a slot finishing its sheet ends the session only if nothing is waiting and nothing is being graded, checked in one step. A sheet accepted at that moment keeps the session open. A sheet sent afterwards is refused with HTTP 409.\n- **Controller:** it has four calls: start a session, send sheets, read a session's counts (graded, grading, waiting, plus failed and total), and look up one grading job. They are exposed over HTTP.\n\n**What I tested**\n- **Small session:** a session with 3 sheets graded all three and ended by itself. A duplicate send was acknowledged, a send after the end was refused, and reusing the session number was rejected.\n- **Burst:** 2,100 concurrent sends to one session gave exactly 5 graded + 10 grading + 2,000 waiting. The other 86 were told to send again later. I stopped before it finished grading, so the end of a full-size session is untested.\n\n**Assumptions**\n- The grading number is `grading-<session>-<sheetId>`, and a sheet ID is unique within a session. A re-sent sheet is acknowledged and not graded twice.\n- \"Waiting\" excludes the up-to-10 sheets being graded, so a session can hold up to 2,010 sheets at once.\n- If scoring fails for good after retries, the sheet counts as failed and the session can still end.\n- A session number can't be reused, even after the session ends.\n- There is no regrade endpoint. I assumed markers regrade by grading number through your existing tooling.\n\nI did not render the session graph with `dexcli visualize`. The Java source carries the `dex:` comment lines Dex Web reads.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 121228,
+    "cache_read_input_tokens": 2297845,
+    "output_tokens": 37053,
+    "output_tokens_details": {
+      "thinking_tokens": 18190
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 121228,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 914,
+        "cache_read_input_tokens": 140332,
+        "cache_creation_input_tokens": 108,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 108
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0853185,
+  "num_turns": 24
+}

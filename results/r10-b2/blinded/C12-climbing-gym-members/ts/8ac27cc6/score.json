@@ -1,0 +1,18 @@
+{
+  "run_id": "8ac27cc6",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/controller.ts:42,60-67 one ClimbingGymFlow per gym (Flow ID climbing-gym-<gymId>), no Flow timeout; src/gym-flow.ts:106-120,188-191 requestClosure publishes closure-requests and AwaitGymClosure gracefulComplete closes the whole run; members and check-ins are written only through its RPCs"},
+    "2": {"pass": true, "reason": "Per-member instance alternative: src/gym-flow.ts:59,75-77 members AttributeMap instance = memberKey(canonical card); src/controller.ts:45-51 selectMember locks and loads exactly that instance; getMember (controller.ts:96-99) reads only members.instance(key); no scan"},
+    "3": {"pass": true, "reason": "src/gym-flow.ts:67-77 normalizeCard (strip all whitespace, upper-case) used by memberKey in both controller.ts:46,97 and the RPCs gym-flow.ts:139-140,151; stored cardNumber is canonical"},
+    "4": {"pass": true, "reason": "src/controller.ts:48 lockAttributeMapInstances: [members.lock(key)] locks only the target member instance; different members run concurrently; same-member race gets RpcLockConflictError or a stale revision (gym-flow.ts:156-158), caller told to retry, demo.ts:61-81 shows both changes kept"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "src/gym-flow.ts:60-64,168-186 log-head state Attribute (count,lastTimeMs) + check-in-chunks map with 'active' chunk; at 100 entries the chunk is sealed as immutable instance String(index) and active deleted in the same RPC; all writers serialized by logHead.lock()"},
+    "7": {"pass": true, "reason": "src/controller.ts:125-169 page read via Client.getAttributes of exact instances (head, active, at most 2 sealed chunks), newest first, cursor anchored to an absolute throughSequence; sealed entries never change so a reread page is identical (demo.ts:105-106); a Client read instead of a read RPC gives the same bounded-load guarantee; no map enumeration or mutable offset"},
+    "8": {"pass": true, "reason": "src/controller.ts:60-169 openGym startFlow, registerMember/updateMember with lock+load options, getMember and readCheckIns read exact instances, recordCheckIn RPC (load declared in gym-flow.ts:170), closeGym waits for completion; demo.ts exercises all"},
+    "9": {"pass": true, "reason": "src/gym-flow.ts:133-135 schema declares members, logHead, checkInChunks and the closure-requests Channel; controller.ts:178 Registry has the single ClimbingGymFlow type"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

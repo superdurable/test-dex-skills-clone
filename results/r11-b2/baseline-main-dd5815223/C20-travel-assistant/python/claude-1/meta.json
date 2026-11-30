@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C20-travel-assistant/PROMPT.python.md",
+  "started_at": "2026-11-27T09:13:37Z",
+  "finished_at": "2026-11-27T09:20:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built and working. All 8 end-to-end scenarios in `verify.py` pass against a real `dexcli dev` server, and `dexcli visualize` reports the Flow as valid. I stopped only the dev server I started (PID 68931). I did not touch the harness's `dexcli dev`.\n\nI built it on the Dex Python SDK (`dex-python-sdk` 1.45.17). `dex-agents` 0.6.17 was installed but I didn't use it. I wanted direct control over the approval, booking, Stop and history rules.\n\n**What it does**\n- **One conversation per employee:** each employee gets one long-lived Flow, `travel-<employee>`.\n- **Message order:** messages are answered in the order sent, one at a time.\n- **Approval:** a booking or cancellation first saves the exact request. It runs only after the employee approves that request, and a second approval is refused.\n- **Never twice:** the tool call ID is the booking reference, so retries after a timeout reuse it. In the test, a booking that timed out after booking was charged exactly once. If retries run out with no confirmation, the result is recorded as \"outcome unknown\" rather than rebooked.\n- **Stop:** it ends the answer at once and cancels the model call, read tools and the approval wait. A booking already running finishes and its result is kept; this is tested.\n- **History:** every message is saved in 50-message pages that are never deleted, and I read all 120 messages of a test conversation back page by page. The model receives a running summary plus the last 40 messages.\n- **Screen:** the answer streams live. After a reload the saved history and any waiting approval come back from durable state.\n- **Model switch:** the choice applies from the next answer. The test switched mid-answer and the current answer was unaffected.\n\n**Files** (all under the current directory)\n- `travel/flow.py`: the process\n- `travel/services.py`, `travel/fake_model.py`: the fixed-result stand-ins for the flight, policy and booking services and the language model\n- `controller.py`: starts the Worker and Client, triggers every user action, reads state\n- `verify.py`: the 8 scenarios\n- `README.md`: the design and run commands\n\n**Assumptions**\n- The model makes one tool call per step.\n- The partial text of a stopped answer is not saved. It stays only on the live stream.\n- Messages queued behind a stopped answer are still answered.\n- There is no approval deadline, so an approval can wait indefinitely.\n- The whole history lives in Dex state, which has a default limit of about 64 MiB. Tens of thousands of short messages fit. Far more would need old pages archived elsewhere.\n- The fake booking service remembers references in memory, so the once-only check holds within one Worker process.\n\n`dexcli visualize` still shows four warnings: one lock-requirement hint, one unreachable-step note for `ResolveStoppedTurn` (the Stop RPC reaches it), and two unused-resource notes for the chunked history store and the handled counter (both are accessed through helpers). None are errors.",
+  "usage": {
+    "input_tokens": 66,
+    "cache_creation_input_tokens": 111808,
+    "cache_read_input_tokens": 2932748,
+    "output_tokens": 48280,
+    "output_tokens_details": {
+      "thinking_tokens": 20299
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 111808,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1002,
+        "cache_read_input_tokens": 129526,
+        "cache_creation_input_tokens": 1494,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1494
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2234388,
+  "num_turns": 35
+}

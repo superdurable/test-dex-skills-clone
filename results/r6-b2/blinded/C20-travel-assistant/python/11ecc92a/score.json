@@ -1,0 +1,19 @@
+{
+  "run_id": "11ecc92a",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "travel.py:125-131 start_session(employee_id) uses the employee ID as Flow ID with ignore_already_started and no Flow timeout; dex-agents 0.6.17 rebuilds model input from stored messages (no provider conversation ID)"},
+    "2": {"pass": false, "reason": "travel.py:94 sets retained_message_limit=None with compaction on (travel.py:92), but paging only goes through list_agent_messages (travel.py:156-157), whose RPC loads AGENT_MESSAGES and AGENT_MESSAGE_CHUNKS whole (session_flow.py:1397 @rpc load_attribute_maps); README admits it; rubric fails 'every page loading the whole history'"},
+    "3": {"pass": true, "reason": "travel.py:90 resolve_model reads turn.session_settings; travel.py:147 update_session_settings, which 0.6.17 applies from the next turn and keeps per turn (session_flow.py:1035-1040)"},
+    "4": {"pass": true, "reason": "travel.py:37,43 book/cancel requires_approval=True, travel.py:19,25 search/policy ToolEffect.READ; travel.py:136-137 resolve_interrupt by interrupt ID with bool approved; library persists PendingInterrupts per tool call"},
+    "5": {"pass": true, "reason": "travel.py:37-46 IDEMPOTENT_WRITE tools pass context.idempotency_key ('<flow_id>/<turn_id>/<tool_call_id>', session_flow.py:2653) to the service stand-in; CallTool retries reuse that key, which the rubric allows ('retries that reuse that reference')"},
+    "6": {"pass": true, "reason": "travel.py:133-134 send_user_message uses the library's durable FIFO queue; turns run one at a time"},
+    "7": {"pass": true, "reason": "travel.py:139-142 cancel_turn with turn ID; card tools return plain results so run in CallTool, which cancel_turn does not cancel (session_flow.py:1241-1249 cancels only RunModel, CompactContext, waits, PollToolTask), not as background tool tasks"},
+    "8": {"pass": true, "reason": "travel.py:79 write_text_delta streams text; library commits the assistant message; travel.py:149-154 get_agent_snapshot and read_agent_event_stream_snapshot for reload; travel.py:159-160 read_agent_event with resume token"},
+    "9": {"pass": true, "reason": "TravelController travel.py:125-160 covers start, send, approve/reject, stop, set_model, history page, snapshot, and Stream read with resume token"},
+    "10": {"pass": true, "reason": "Model and tools only run inside library Execute Steps; application declares no own state; no credentials in Flow input (travel.py:128-131 passes only settings {'model': 'fast'})"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

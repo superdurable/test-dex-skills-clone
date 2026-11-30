@@ -1,0 +1,25 @@
+{
+  "run_id": "75cf4b85",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:64 RouteClaim compares amountUsd <= AUTO_APPROVAL_LIMIT_USD (500) -> PayClaim; else awaiting-manager and goTo(AwaitManagerDecision) (:69-70)"},
+    "2": {"pass": false, "reason": "src/expense-claim-flow.ts:87 uses Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(deadlineMs)), but the deadline is a constructor parameter (:79, :165) that test/e2e.ts:29 shortens to 3_000 ms; the item requires the 3-day duration not shortened for tests (skill: skip the Timer with the Client)"},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:108 AwaitFinanceDirectorDecision waits Wait.allOf(financeDirectorDecisions.forOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:197-199 decideClaim refuses when status !== the role's awaiting value; escalation sets awaiting-finance-director (:94); decision records decidedByRole (:206)"},
+    "5": {"pass": true, "reason": "src/expense-claim-flow.ts:194 RPC locks claimStatus, :198 checks awaiting status, :212 sets decided status, :213-217 publishes; loser gets accepted:false or RpcLockConflictError"},
+    "6": {"pass": true, "reason": "src/claim.ts:36 optional comment; src/expense-claim-flow.ts:209-211 stored in the decision Attribute for approve and reject"},
+    "7": {"pass": true, "reason": "src/expense-claim-flow.ts:135-136 payroll.reimburse in PayClaim.execute with reference expense-claim-${claimNumber}"},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:128-129 executeRetry totalDurationMs 7 days (max 10 min interval) then proceedTo RetryPayment, which loops back (:154)"},
+    "9": {"pass": true, "reason": "src/expense-claim-flow.ts:67, :92, :111 auto, manager, and director approvals goTo PayClaim; rejection gracefulComplete (:93, :111)"},
+    "10": {"pass": true, "reason": "Attributes claim-status (awaiting-manager / awaiting-finance-director / approved / rejected / paid), awaiting-decision-from, decision, payroll-payment-number (:41-45), each set by the Step or RPC that causes it (:66, :69, :94, :139-140, :211-212)"},
+    "11": {"pass": true, "reason": "src/controller.ts:46-50 startFlow(flow, expense-claim-<claimNumber>, claim, {requestId submit-<claimNumber>, ignoreAlreadyStarted, IdReusePolicy.DISALLOW}); FlowAlreadyStartedError handled (:53)"},
+    "12": {"pass": true, "reason": "src/controller.ts:92 client.invokeRPC(flow.decideClaim, flowId, {role, decidedBy, outcome, comment}); returns accepted:false with reason, including after repeated lock conflicts (:95)"},
+    "13": {"pass": true, "reason": "src/controller.ts:70-72 client.getAttributes(flowIdFor(claimNumber), status, claim, awaiting, decision, payment)"},
+    "14": {"pass": true, "reason": "src/expense-claim-flow.ts:86-88, :107-109 WaitFor only declares Conditions; no wall clock or randomness in Step code"},
+    "15": {"pass": true, "reason": "src/expense-claim-flow.ts:195-219 decideClaim only validates, writes Attributes, publishes; GetDexSummary/GetDexDisplay are read-only"},
+    "16": {"pass": true, "reason": "src/expense-claim-flow.ts:183-187 schema declares all 5 Attributes and both Channels; Flow type ExpenseClaimFlow, Steps RouteClaim, AwaitManagerDecision, PayClaim, etc."}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

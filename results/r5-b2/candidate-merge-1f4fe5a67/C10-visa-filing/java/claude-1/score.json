@@ -1,0 +1,20 @@
+{
+  "run_id": "799a3da7",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:115-140 submit uses reference = applicationNumber (L133), maximumAttempts(5) (L120), onExecuteFailureProceedTo(RecordSubmissionFailure) (L126); recovery L161-165 sets SUBMISSION_FAILED and notifies staff with stable key <flowId>-submission-failed"},
+    "2": {"pass": false, "reason": "PollSecurityCheck.execute L198-232 loops and sleeps correctly, but portal.lookupCheckStatus(caseNumber) (L206) has no per-call timeout (Ports.java:25 / FixedPorts.java:27 take none); rubric requires each status call to have its own short timeout"},
+    "3": {"pass": true, "reason": "recordHeartbeat every round (L225), heartbeatTimeout 2 min (L183) vs 5 s interval (Main.java:18); resume state is the committed lastStatus in CheckPoll input (L199, L223), returned on every change; missing call timeout is counted in item 2"},
+    "4": {"pass": false, "reason": "AwaitCheckDeadline (L238-266) has a 3-day Timer from submission, but its lock on application-status is not shared by the writer of the result: PollSecurityCheck writes checkStatus/applicationStatus without any lock (L179-189, L211-221). The watchdog can read a stale non-final checkStatus (L259) and call notifyStaff check-overdue (L263) while the approval commits; cancel ordering keeps one decision but the false staff notice is already sent"},
+    "5": {"pass": true, "reason": "REFUSED branch L219-221 sets application-status REFUSED and returns forceComplete, no retry"},
+    "6": {"pass": true, "reason": "Stream write only on change (L210-212) with check-status committed in the same decision for every status; controller reads Attributes (VisaApplicationController.java:113) then readStream with resume token (L127-129); note: empty token starts at the retained head, so a late viewer briefly replays older statuses"},
+    "7": {"pass": true, "reason": "RPC selectPickupSlot (L86-97) checks AWAITING_PICKUP_SLOT under lock and publishes to pickup-slot-selections; AwaitPickupSlot (L271-288) waits forOne and completes"},
+    "8": {"pass": true, "reason": "controller starts with timeout(14 days)+FlowTimeoutPolicy.HANDLER (VisaApplicationController.java:60-61); handleTimeout (L298-307) withdraws by our reference (idempotent per Ports.java:27-31, case number may be null), notifies traveler with key, records EXPIRED, forceComplete"},
+    "9": {"pass": true, "reason": "Flow ID visa-application-<applicationNumber> (controller L44-46), 14-day timeout (L60), invokeRPC selectPickupSlot (L77), getAttributes status (L89), readStream with resume token (L127)"},
+    "10": {"pass": true, "reason": "WaitFor only Timer (L246) and Channel (L279); polling Step holds no Execute lock (L179-189); watchdog lock is short"},
+    "11": {"pass": true, "reason": "getPersistenceSchema (L77-81) declares all 6 Attributes, the Channel, and the Stream; domain names (application-status, pickup-slot-selections, check-status-changes)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

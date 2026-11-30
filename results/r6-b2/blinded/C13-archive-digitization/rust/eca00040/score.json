@@ -1,0 +1,56 @@
+{
+  "run_id": "eca00040",
+  "case": "C13-archive-digitization",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "src/flow.rs:177-180 BeginDigitization returns go_to_many([RecognizeTextInBox, CorrectColorsInBox]) with its own BoxWork input each; each kind then go_to itself independently"
+    },
+    "2": {
+      "pass": true,
+      "reason": "src/flow.rs:202-222 handle_box processes one box per Execute and returns Next(box_number+1); :250/:295 go_to(&Self, next)"
+    },
+    "3": {
+      "pass": true,
+      "reason": "src/flow.rs:236-245/281-290 WaitFor uses Wait::any_of(Timer::by_duration(60s), stop-wakeup Channel), box 1 skips; no sleep in Execute"
+    },
+    "4": {
+      "pass": false,
+      "reason": "src/flow.rs:88-96 RPC sets stop-requested, but BeginDigitization src/flow.rs:162 writes STOP_REQUESTED=false; a stop at 'any time' that commits before the start Step (e.g. Worker down at start) is overwritten; box 2's any_of then consumes the stop-wakeup message, Execute reads false and all boxes run, so the stop is lost (skill patterns.md Control Long-Running Work: apply the default at read time)"
+    },
+    "5": {
+      "pass": true,
+      "reason": "src/flow.rs:210-213 handle_box checks STOP_REQUESTED before the service call, sets <kind>-state=stopped and ends with graceful_complete; no Step cancellation anywhere"
+    },
+    "6": {
+      "pass": true,
+      "reason": "src/flow.rs:249/294 and failure Steps :265/:310 all end with graceful_complete, so the run closes only after both branches end; no force_complete"
+    },
+    "7": {
+      "pass": true,
+      "reason": "src/flow.rs:214-221 box number in committed Step input, done Attribute set with the box; key = flow_id-collection-kind-box passed to services (src/services.rs:13,18)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "src/flow.rs:68-71 per-kind ocr-boxes-done/ocr-state and color-boxes-done/color-state written only by that kind's Steps; read-only GetDigitizationStatus :98-115 derives stopped_early; no locks/effects so a retained closed run serves it (dex-sdk 1.45.8 client.rs:298-301)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "src/bin/controller.rs:35-43 start_flow_with_options with collection and box_count; :50 invoke_rpc_without_input(STOP_DIGITIZATION); :67-71 read-only GET_DIGITIZATION_STATUS shows both kinds"
+    },
+    "10": {
+      "pass": true,
+      "reason": "WaitFor src/flow.rs:236-245/281-290 only Timer and Channel; all Attributes and the ChannelMap declared in persistence() :129-138; names DigitizationFlow, RecognizeTextInBox, CorrectColorsInBox"
+    },
+    "11": {
+      "pass": true,
+      "reason": "src/flow.rs:184-193 box_options sets execute_method_timeout and heartbeat_timeout to 30 min and RetryPolicy maximum_attempts(3) + total_duration(100 min)"
+    }
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

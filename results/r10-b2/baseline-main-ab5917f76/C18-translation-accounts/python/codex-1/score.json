@@ -1,0 +1,18 @@
+{
+  "run_id": "e2b89725",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "translation.py:102 TranslationFlow is its own Flow type in the same Registry (controller.py:43); vendor called in StartVendorTranslation.execute (translation.py:60); account starts it as a top-level Flow with stable ID job.number (account.py:174) and durably polls its run in CheckTranslations (account.py:147-154) - the allowed top-level alternative"},
+    "2": {"pass": true, "reason": "one VendorAccountFlow per account ID (submission.py:123); ScheduleTranslations reserves only RUNNING_LIMIT - len(running) slots under STATE lock (account.py:100-114) and one dispatcher fills freed slots in FIFO order; bound is exact and durable, different mechanism from the reference worker pool but same guarantee (Timer only detects child completion, no racing counter)"},
+    "3": {"pass": true, "reason": "offer_document refuses with \"full\" when len(state.waiting) >= WAITING_LIMIT (account.py:237-240); the count is the durable queue itself under the same lock, not a separate counter that drifts"},
+    "4": {"pass": false, "reason": "close_intake records draining/closed under STATE lock (account.py:257-264) and running ones finish, but the account run never shuts down: after drain UpdateRunningTranslations only sets intake=closed and goes back to ScheduleTranslations waiting forever on WAKE (account.py:202,210,96) - the rubric's explicit fail \"the run never ends\""},
+    "5": {"pass": true, "reason": "account_for uses sha256(customer) % len(ACCOUNTS) over a fixed tuple, in one place (model.py:10,49-51), stored in Job at submit (controller.py:100)"},
+    "6": {"pass": true, "reason": "controller starts SubmissionFlow with ID submission-<number> and returns at once (controller.py:79-102); OfferDocument invokes offer_document, a refusal goes to RetryOffer with a durable 5s Timer loop without limit (submission.py:52-79), RPC/infra errors retry under CALL_RETRY 365 days (account.py:62)"},
+    "7": {"pass": true, "reason": "a closed account is reopened by the next offer (account.py:234-241) and its documents are translated in top-level Flows keyed by the document number (account.py:174), vendor key is the translation run_id (translation.py:61) that a later document cannot repeat; start of a missing account uses DISALLOW + request_id=account (submission.py:123, model.py:54) which is safe only because the run never ends"},
+    "8": {"pass": true, "reason": "account_status reads the account-state Attribute through the Client: waiting=len(waiting), running=len(running), both updated under STATE lock by RPCs and the Schedule/Update Steps (controller.py:170-180, account.py:114,205)"},
+    "9": {"pass": true, "reason": "no SubFlows; RPCs offer_document/acknowledge_offer/close_intake/request_stop only read, write Attributes and publish (account.py:225-264, translation.py:111-121); all Attributes/Channels declared (account.py:223, submission.py:139, translation.py:109); Flow types VendorAccountFlow/SubmissionFlow/TranslationFlow unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

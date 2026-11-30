@@ -1,0 +1,18 @@
+{
+  "run_id": "35314e9d",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "gym_flow.py:123 GymFlow per gym; controller.py:46-50,77-80 Flow ID gym-<id> started in join_gym with no timeout; close_gym RPC (gym_flow.py:184) publishes to CLOSE_REQUESTS and CloseGym graceful_complete (gym_flow.py:115-120) ends the whole run; members and check-ins are Flow data"},
+    "2": {"pass": true, "reason": "gym_flow.py:33-35,106 MEMBERS AttributeMap, instance = SHA-256(canonical) % 1024, value MemberBucket dict canon->Member; controller.py:92-95 locks+loads only that instance for RPCs; get_member (controller.py:121-127) reads only that one instance via Client get_attributes, same guarantee as an RPC with a load option"},
+    "3": {"pass": true, "reason": "gym_flow.py:25-30 canonical_card (remove whitespace, upper) used by controller.py:93,123 and RPCs gym_flow.py:138,152 before hashing and as dictionary key"},
+    "4": {"pass": true, "reason": "controller.py:94 lock_attribute_map_instances=(MEMBERS.lock(key),) locks only the target bucket; update_member merges only non-None fields (gym_flow.py:158-164); _rpc retries RpcLockConflictError with backoff then raises TryAgain (controller.py:182-193)"},
+    "5": {"pass": true, "reason": "gym_flow.py:18-19 PARTITION_COUNT = 1024 with comment 'Persisted layout: changing PARTITION_COUNT moves members to other buckets'"},
+    "6": {"pass": true, "reason": "gym_flow.py:107-108 LOG_NEXT_SEQ state Attribute + LOG_CHUNKS AttributeMap chunks c{index} of 100 (chunk_key, gym_flow.py:38); append_check_in (gym_flow.py:169-181) writes only chunk seq//100, a full chunk is never written again and stays immutable; chunk index is equivalent to naming by first sequence"},
+    "7": {"pass": true, "reason": "controller.py:153-170 get_check_in_page: cursor = absolute exclusive sequence bound, loads at most 2 chunk instances, newest first, returns next older cursor; entries keyed by immutable seq so a repeated page is identical (rubric allows stable two-chunk pages; Client exact-instance read instead of a paging RPC is equivalent)"},
+    "8": {"pass": true, "reason": "controller.py: join_gym start_flow (73), register/update RPCs with lock+load options (97-119), get_member one-instance read (121), check_in RPC with chunk load option (130-151), get_check_in_page (153), leave_gym close RPC (84)"},
+    "9": {"pass": true, "reason": "gym_flow.py:131 PersistenceSchema.of(MEMBERS, LOG_NEXT_SEQ, LOG_CHUNKS, GYM_CLOSED, CLOSE_REQUESTS) declares all; domain names GymFlow, CloseGym, MemberBucket, CheckInChunk"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

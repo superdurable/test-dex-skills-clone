@@ -1,0 +1,22 @@
+{
+  "run_id": "9da7f97b",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/purchase-order.ts:202-216 confirm/decline RPCs only publish the note to supplier-confirmations/supplier-declines, under orderOutcome.lock() shared with the waiting Step's Execute (:80); they write no outcome and make no external call"},
+    "2": {"pass": true, "reason": "src/purchase-order.ts:92-97 one AnyOf(confirmations.forOne, declines.forOne, cancellations.forOne, Timer 48h); chooseOutcome checks context.hasTimerFired() first (:112), then Channel results (:129-139), routing to HandOff or Close"},
+    "3": {"pass": true, "reason": "src/purchase-order.ts:102 Execute sets orderOutcome once under its lock; windowIsOpen (:65-67) refuses later RPC publishes once the outcome is set; HandOff/Close Steps consume no Channel"},
+    "4": {"pass": true, "reason": "definition (b): confirmations.forOne() declared before declines (:93-94) and chooseOutcome prefers confirmation in both the result branch (:129) and the Timer branch over pending messages (:115); verification 'tie' case confirmed"},
+    "5": {"pass": true, "reason": "src/purchase-order.ts:154-156 HandOffPurchaseOrder.execute calls services.fulfil(order.purchaseOrderId) (stable reference) only on the confirmed branch (:104-105); no RPC calls it"},
+    "6": {"pass": true, "reason": "src/purchase-order.ts:47,102 orderOutcome Attribute (confirmed/declined/cancelled) set by the deciding Execute; controller.ts:59 reads it with client.getAttributes; dex-server.yaml retains closed runs"},
+    "7": {"pass": true, "reason": "src/purchase-order.ts:123-126 Timer with no admitted reply gives {cancelled, deadline}; ClosePurchaseOrder returns gracefulComplete() (:173)"},
+    "8": {"pass": true, "reason": "src/controller.ts:17-21,32 startFlow with Flow ID purchase-order-<purchaseOrderId>, DISALLOW reuse and ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "src/controller.ts:40-55 client.invokeRPC(confirm/decline/cancel, flowId, note); :74-77 FlowNotActiveOrNotFoundError/FlowClosingError after close returns the recorded state instead of crashing"},
+    "10": {"pass": true, "reason": "src/controller.ts:81-85 after the RPC it calls client.waitForFlow and then reads the orderOutcome Attribute; RPC success is not taken as the outcome"},
+    "11": {"pass": true, "reason": "src/purchase-order.ts:218-224 cancelPurchaseOrder publishes to buyer-cancellations under the shared lock only while the window is open; its forOne is in the same AnyOf (:95); Execute routes to cancelled/buyer (:137-138); controller.ts:52-55 triggers it; no StopFlow"},
+    "12": {"pass": true, "reason": "waitFor makes no external call; Execute decides from hasTimerFired, Channel results, and locked pending-message snapshots (:111-141). Timer duration and RPC window use Date.now() against Dex-stamped flowStartedAt (:61-67,91): result-equivalent, noted"},
+    "13": {"pass": true, "reason": "src/purchase-order.ts:195-199 declares all three Channels and the orderOutcome lock Attribute; runtime.ts:8 Registry([flow]) with unique Flow type PurchaseOrder"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

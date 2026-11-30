@@ -1,0 +1,19 @@
+{
+  "run_id": "dcea576c",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomFlow.flowId (RoomFlow.java:50) = room_{hotel}_{room}; Main.register validates both parts against SAFE=[A-Za-z0-9-]+ (Main.java:33,104), so neither can contain the '_' separator; changes are the changeRoom RPC writing Attributes (RoomFlow.java:200-220)"},
+    "2": {"pass": true, "reason": "Room Attributes use syncToAttributeStore (RoomFlow.java:25-34); startFlow passes configOverride(storeConfig()) with attributeStoreNames(\"room_states\") (Main.java:124,226-231); db/attribute-store.yaml maps the store to public.room_states; no SQL is written by the Flow"},
+    "3": {"pass": true, "reason": "No code reads room_states; Main.view reads with client.getAttributes (Main.java:209)"},
+    "4": {"pass": false, "reason": "PMS call runs unlocked in Execute with reference flowId|pms (RoomFlow.java:101) and SaveRegistration writes the number and revision under the lock (RoomFlow.java:129-138), but register waits for revision>=1 (Main.java:133) while changeRoom accepts a change before the record is saved and sets revision to 1 itself (RoomFlow.java:81-84,217-218, no refusal at revision 0); a PATCH during the PMS call makes register return a record without its registration number, so the match does not prove the record is saved"},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls POST /key-cards/room-setups in Execute with reference flowId|keys (RoomFlow.java:162), heartbeatTimeout and method timeout of 10 min > 8 min, retry bounded by maximumAttempts(5)/totalDuration(2h) (RoomFlow.java:150-155); RecordKeyCards writes the result and returns deadEnd so the Flow stays open (RoomFlow.java:189-195); blocking Java HTTP has a 9-minute client timeout"},
+    "6": {"pass": true, "reason": "Main.register uses Flow ID from the room, requestId = sha256 of the full details, ignoreAlreadyStarted(true) and IdReusePolicy.DISALLOW (Main.java:119-125); FlowAlreadyStartedException becomes 409 refusal (Main.java:126-128); no outside dedup store"},
+    "7": {"pass": true, "reason": "changeRoom declares @RPC(lockAttributes={\"revision\"}) and applies a partial change to the latest state (RoomFlow.java:200-220); controller retries RpcLockConflictException up to 5 times, then answers 409 'try again' (Main.java:151-162); timeouts answer 'check the room and try again' (Main.java:169-171)"},
+    "8": {"pass": true, "reason": "revision is incremented under the revision lock by SaveRegistration, RecordKeyCards (key-card Step) and changeRoom (RoomFlow.java:137,194,218); watch waits with AttributeMatch.greaterThan(after) then reads (Main.java:191-201)"},
+    "9": {"pass": true, "reason": "changeRoom only validates, sets Attributes, and returns RPCResult (RoomFlow.java:201-220); no external call in an RPC"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of lists all ten Attributes (RoomFlow.java:60-62); the Registry holds the single RoomFlow type (Main.java:46)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C17-survey-fieldwork/PROMPT.python.md",
+  "started_at": "2026-11-26T20:35:37Z",
+  "finished_at": "2026-11-26T20:39:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork processes are built in Python on Dex. I ran `verify.py` against a local `dexcli dev` and every check passed.\n\nThe checks covered:\n- A full study that includes a failing panel.\n- A quick study (3 of 5 panels ended, so the other 2 were stopped).\n- An open study's progress.\n- Stopping and retrying fieldwork.\n- The 30-day limit. I ran that with the limit shortened to 15 seconds.\n\nThe FDG analyzer reports only warnings. They say the start-form input types can't be resolved in the same file, which doesn't matter since there is no UI.\n\nThe `dexcli dev` I started (PIDs 62179 and 62181) is stopped, and I touched no other processes.\n\n**What's there**\n- **Fieldwork** (`fieldwork_app/fieldwork_flow.py`):\n  - Its number is the Flow ID, so the fieldwork team can look it up, stop it or retry it by that number.\n  - It asks the fake panel service for the count, which returns a fixed 120 (`services.py`).\n  - Every starter sets a 30-day Flow timeout. A timeout handler turns the timeout into a recorded failure.\n  - It reports its ending to the study that started it, if any.\n- **Study** (`fieldwork_app/study_flow.py`):\n  - Its number is the Flow ID. It starts fieldwork `<study>-fw-NNN` on every panel.\n  - It closes when every panel has ended (full) or half, rounded up, have (quick).\n  - A quick study then stops the fieldwork still going.\n  - Reports arrive through a study RPC. If a fieldwork ends without reporting, an hourly check reads its state instead.\n- **Report:** `get_study_report` returns a `StudyReport`. Each panel is `responded` with its count or `failed` with a reason. A quick study also lists the stopped fieldwork numbers.\n- **Controller** (`fieldwork_app/controller.py`):\n  - `StudyController` starts the worker and the client.\n  - It exposes `start_study`, `get_study_state`, `get_study_report`, `wait_for_study`, `start_fieldwork`, `get_fieldwork`, `stop_fieldwork` and `retry_fieldwork`.\n  - Repeating the same `start_study` call attaches to the existing study. A different study under the same number is rejected.\n- **Other files:** `verify.py` is the check script. `README.md` repeats the assumptions below.\n\nTo re-run: start `dexcli dev` on a free port, then `python verify.py <host:port>` with the SDK from `requirements.txt` (`dex-python-sdk==1.45.17`).\n\n**Assumptions I made**\n- \"Ended\" means a response count, a failure, the 30-day timeout, or a stop by someone else. All of these count toward a quick study's half.\n- A panel counts as failed if the panel service errors on all 3 attempts, or on the 30-day timeout.\n- If a fieldwork number is already used by an unrelated request, that panel is recorded as failed in the study.\n- Retrying a fieldwork after its study has recorded its ending does not change the study's result.\n- If a fieldwork finishes while a quick study is stopping it, it is listed as ended rather than stopped.\n\n**One limit on testing:** I couldn't wait 30 real days, so the timeout check used the shortened limit. The production constant is `FIELDWORK_LIMIT` in `models.py`.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 83906,
+    "cache_read_input_tokens": 1226811,
+    "output_tokens": 31255,
+    "output_tokens_details": {
+      "thinking_tokens": 11704
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 83906,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1146,
+        "cache_read_input_tokens": 102090,
+        "cache_creation_input_tokens": 1028,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1028
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7709271000000001,
+  "num_turns": 19
+}

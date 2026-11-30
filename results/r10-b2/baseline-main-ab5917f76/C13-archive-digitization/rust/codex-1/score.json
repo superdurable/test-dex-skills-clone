@@ -1,0 +1,20 @@
+{
+  "run_id": "d1b36392",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.rs:122-125 BeginCollection returns go_to_many with two movements (AdmitOcrBox, AdmitColorBox), each with its own BoxWork; each kind has its own Step types (AdmitOcrBox/RecognizeText vs AdmitColorBox/CorrectColor) and its own Progress Attribute and stop Channel."},
+    "2": {"pass": true, "reason": "src/digitization.rs:175-193 RecognizeText processes one box per Execute and moves to AdmitOcrBox with work.next() (line 192); same for CorrectColor at 243-261; a two-Step loop per box is an equivalent self-move."},
+    "3": {"pass": true, "reason": "src/digitization.rs:142-150 and 210-218 the next box's admission WaitFor waits a durable Timer::by_duration(SERVICE_COOLDOWN=60s), box 1 skips; thread::sleep at 306/311 is only optional simulated service latency, not the pause."},
+    "4": {"pass": true, "reason": "src/digitization.rs:95,100-107 RPC RequestStop under STOP_REQUESTED lock durably sets stop-requested and publishes stop-ocr/stop-color Channels; it cancels nothing."},
+    "5": {"pass": true, "reason": "src/digitization.rs:136-160 AdmitOcrBox (execute_lock STOP_REQUESTED, shared with the RPC) checks stop-requested before routing to RecognizeText; if set it writes StoppedEarly and graceful_complete; running box Steps are never canceled (stronger admission boundary than required)."},
+    "6": {"pass": true, "reason": "src/digitization.rs:158,190,226,258 every branch end uses graceful_complete, so the run closes only after both kinds end; no force_complete."},
+    "7": {"pass": false, "reason": "src/digitization.rs:182,250 box number advances in committed BoxWork input, but mock_ocr(self.0)/mock_color_correction(self.0) (305-313) take no reference built from Flow ID, kind, and box number; README only says a real service 'would need to deduplicate', the call passes no idempotency key."},
+    "8": {"pass": true, "reason": "src/digitization.rs:13-16,28-32 per-kind Progress Attributes ocr-progress/color-progress with boxes_done and state StoppedEarly, written only by their kind's Steps; read via client.get_attributes in src/controller.rs:72-80."},
+    "9": {"pass": true, "reason": "src/controller.rs:28-45 start with collection and box count; 47-69 invoke_rpc_without_input(REQUEST_STOP); 71-95 status reads both kinds' Progress."},
+    "10": {"pass": true, "reason": "src/digitization.rs:142-150 WaitFor only waits Channel/Timer, no external call; 83-91 all four Attributes and both Channels declared; one Flow type Digitization registered at 59-64."},
+    "11": {"pass": true, "reason": "src/digitization.rs:297-303 box Steps set heartbeat_timeout 21 min and execute_method_timeout 22 min (> 20 min) and a bounded retry total_duration of 2 h; the blocking mock has no client timeout (recommended, not scored)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-24T07:28:59Z",
+  "finished_at": "2026-11-24T07:36:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built and its integration tests pass. I didn't run `cmd/demo` against a live server, and I didn't start a long-lived `dexcli dev` stack for Dex Web.\n\nEach test run starts its own `dexcli dev` server on free ports with temporary state. `go test ./...` takes about 36 seconds, mostly in the payroll-retry test. The flow's graph definition also renders as valid with `dexcli visualize` and no diagnostics.\n\nI used Dex Go SDK v1.45.16, the newest release, with `dexcli` v1.47.20. I skipped the Dex Skills version check because it needs network access.\n\n**What's there**\n- **`claims/expense_claim_flow.go`:** one Flow per claim, with Flow ID `expense-claim-<claimNumber>`.\n- **`claims/payroll.go`:** the payroll interface and a fixed-result replacement. This is the only external service replaced.\n- **`controller/controller.go`:**\n  - `SubmitClaim` starts the process.\n  - `DecideAsManager` and `DecideAsFinanceDirector` trigger the user actions.\n  - `GetClaim` reads state.\n  - It also has the Worker and Client setup.\n- **`cmd/demo`** walks one claim through the controller. `README.md` has the design and the run commands.\n\n**How the rules are met**\n- **Auto-approval:** claims of 500 USD or less go straight to payment. The amount is stored in cents.\n- **Escalation:** a larger claim waits for the manager's decision or a 3-day timer, whichever comes first. After the timer it waits for the finance director with no deadline. A manager decision that arrives late is refused.\n- **One decision counts:** the decision calls and the escalation step all take a lock on the claim's status. The first commits, and every other decision gets `Accepted: false` with a reason. A test fires 8 simultaneous manager decisions and exactly 1 is accepted.\n- **Who decided:** each decision records its role (manager, finance director or automatic) and the person.\n- **Pay once:** the payroll reference is `expense-claim-<claimNumber>` on every attempt. The test payroll times out after paying and is then down for two calls, and exactly one payment is recorded.\n- **Payroll outages:** retries back off to 15 minutes apart and run for up to 14 days. After that the claim stays `APPROVED` with a payment issue recorded and the flow fails. An operator can restart it from Dex Web with the same reference, so it can't pay twice.\n- **Visibility:** `GetClaim` returns the status, who must decide now, the decision details and the payroll payment number once paid. It works on open and closed claims.\n- **Submitting twice:** resubmitting the same claim does nothing. A different claim with the same number returns `ErrClaimConflict`.\n\n**Things to know**\n- **Authorization:** the controller expects an already-authenticated actor ID. The flow checks that a manager decision comes from that claim's manager and a director decision from the configured finance director ID. You'll need to connect real login and a real finance director ID.\n- **Decisions aren't Dex Web actions:** Dex Web requires an action to return nothing, so the second person couldn't be told their decision was refused. Decisions go through the controller only.\n- **Manager deadline in tests:** the 3-day timer is set by the flow's constructor. The escalation test skips it with `SkipTimer` instead of waiting.\n\nTo look at it in Dex Web, run `dexcli dev --flow-rendering-dir .dex/flows`. `README.md` has the full command sequence."
+}

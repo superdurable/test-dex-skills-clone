@@ -1,0 +1,18 @@
+{
+  "run_id": "4f213e56",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<gymId> (controller.ts:64), started by openGym with no Flow timeout (controller.ts:68-74), closed as one unit by the closeGym RPC -> AppendCheckIns gracefulComplete (gym-flow.ts:65-66,136-139); members and check-ins are Flow data written via RPCs"},
+    "2": {"pass": true, "reason": "AttributeMap member-buckets (gym-flow.ts:40), instance = FNV-1a % 4096 of the canonical card (layout.ts:22-33), value Record<card,Member>; controller loads only that instance for RPCs (controller.ts:170) and getMember reads one instance via client.getAttributes (controller.ts:104)"},
+    "3": {"pass": true, "reason": "Single canonicalCardNumber (strip whitespace, upper-case) in layout.ts:13, used by controller before hashing (controller.ts:85,91,102) and by RPCs as hash input and dictionary key (gym-flow.ts:106-112,119-125)"},
+    "4": {"pass": true, "reason": "register/update RPCs lock and load only the member's bucket instance (controller.ts:170) and read-modify-write a patch; RpcLockConflictError retried 5 times with backoff then try-again (controller.ts:171-183); other buckets stay concurrent"},
+    "5": {"pass": true, "reason": "MEMBER_BUCKET_COUNT = 4096 is a named constant with a persisted-layout comment that changing it moves members (layout.ts:3-4)"},
+    "6": {"pass": true, "reason": "Different but skill-endorsed mechanism: recordCheckIn publishes to Channel check-ins (gym-flow.ts:132), single AppendCheckIns Step drains up to 100 per commit into check-in-chunks current + immutable zero-padded archived chunks with CheckInMeta state, archiving in the same commit (gym-flow.ts:68-87); durable, ordered, no duplicate or lost append"},
+    "7": {"pass": true, "reason": "getCheckInPage pages by fixed sequence bounds (cursor = exclusive upper sequence), reads only current + at most two chunk instances, newest first, returns nextCursor (controller.ts:114-143); entries below nextSequence never change so a returned cursor re-reads the same page; uses Client reads instead of an RPC (allowed two-chunk span)"},
+    "8": {"pass": true, "reason": "Controller starts the gym Flow (openGym), invokes registerMember/updateMember with bucket lock+load options, recordCheckIn, reads member and check-in pages by exact instances, and closeGym (controller.ts:68-143)"},
+    "9": {"pass": true, "reason": "getPersistenceSchema declares member-buckets, check-in-chunks, check-in-meta, gym-closing and both Channels (gym-flow.ts:99-101); codec type names MemberBucket, CheckInChunk, CheckInMeta are domain names (gym-flow.ts:40-45)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

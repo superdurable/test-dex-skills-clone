@@ -1,0 +1,18 @@
+{
+  "run_id": "71448b11",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is top-level, Flow ID = fieldwork number (fieldwork.py:113-127, study.py:55); started in StartStudyFieldwork.execute with stable request_id study:<flow_id>:<number> + ignore_already_started (study.py:108); ALLOW_IF_NOT_RUNNING reopen rejects active runs; FlowAlreadyStartedError claims only when persisted PANEL_ID/QUESTIONNAIRE match, else status 'rejected' (study.py:110-118); results kept durably in REPORT via reconcile reads (study.py:75-89,137-149)"},
+    "2": {"pass": true, "reason": "Same Registry (app.py:19-20); StartFieldwork calls panel.start with reference <flow_id>:<run_id>, stable across Execute retries (fieldwork.py:61); MonitorFieldwork waits a durable Timer then polls status until not running, stores count or failed in RESULT (fieldwork.py:70-84); failure ends the job as a failed result rather than a Flow failure, an equivalent business outcome"},
+    "3": {"pass": true, "reason": "Every start goes through start_fieldwork with timeout=30 days and HANDLER policy (fieldwork.py:116-122); handle_timeout stops the panel and force_completes, no Timer Step and no GracefulComplete wait (fieldwork.py:98-102)"},
+    "4": {"pass": true, "reason": "MonitorStudy reconcile Timer reads each child via describe_flow/get_attributes; any non-running state (completed result, failed, stopped by RPC, terminated/canceled -> failed) is recorded (study.py:75-89); full closes only when len(ended)==n (study.py:143); failures listed, study not failed; rejected listed and not waited for"},
+    "5": {"pass": false, "reason": "Quick quorum is len(ended) >= ceil(n/2) where report.ended already contains the PanelOutcome entries the solution itself recorded as 'rejected' (study.py:121-123,141,146); README also says rejected 'counts as ended', so rejected admissions count toward the quorum; n is not min(ceil(n/2), admitted)"},
+    "6": {"pass": false, "reason": "Business behavior is met: CloseQuickStudy invokes stop_fieldwork RPC on every unfinished claimed child, child calls panel.stop (fieldwork.py:48-51,77-79), stopped numbers recorded before close (study.py:159-184); but the required 'Client comes in through the Flow constructor' is violated: the Client is a module global CLIENT.client set after construction by app wiring (study.py:68-72, app.py:33), against the skill's constructor-injection rule"},
+    "7": {"pass": true, "reason": "Report is the study-report Attribute (study.py:50), read via client.get_attributes in controller.py:45"},
+    "8": {"pass": true, "reason": "controller.py:36-38 starts StudyFlow with Flow ID study-<number> and a stable request id; controller.py:42-47 reads the report Attribute"},
+    "9": {"pass": true, "reason": "Both wait_for methods only return Waits (fieldwork.py:70-73, study.py:131-133); all panel and Client calls are in Execute or the timeout handler; no locks declared; all Attributes/Channel declared in schemas (fieldwork.py:95-96, study.py:196-197); Flow types StudyFlow and FieldworkFlow are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

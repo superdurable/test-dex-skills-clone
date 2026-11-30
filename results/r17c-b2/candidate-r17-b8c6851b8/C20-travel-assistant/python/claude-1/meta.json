@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C20-travel-assistant/PROMPT.python.md",
+  "started_at": "2026-11-30T03:22:52Z",
+  "finished_at": "2026-11-30T03:28:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built as a Dex Python Flow with a worker and a CLI controller. I ran it against my own `dexcli dev` and the provided test services, and every scenario below behaved as intended.\n\nI stopped every process I started: the worker (PID 70833), `dexcli dev` (PID 67223) and its server child (PID 67225). I did not touch any other process.\n\n**How to run it**\n- `README.md` has the commands. In short: install with `pip install -e .`, start the worker with `python -m travel_assistant.worker`, then drive it with `python -m travel_assistant.controller --employee NAME <command>`.\n- The controller commands are `start`, `send`, `stop`, `approve`, `decline`, `model`, `view`, `history [--page N]` and `live`.\n- The SDK (`dex-python-sdk==1.45.18`) and `httpx` are declared in `pyproject.toml`.\n- The controller needs the address of a Dex server in `DEX_SERVER_ADDRESS`, and the worker also needs `DEX_TEST_SERVICES_URL`.\n\n**What I checked**\n- **Order:** several messages sent while the assistant was busy were answered in the order sent.\n- **Booking:** a booking waited for approval, and a second approval of the same request was refused. A forced gateway timeout after the booking was applied produced exactly one booking.\n- **Stop:** Stop while an approval was waiting cancelled the request, and Stop during an answer ended it.\n- **Model switch:** switching to `careful` showed in `view` and applies from the next answer. I did not check which model each reply used.\n- **History:** 78 messages were summarised for the model while all of them stayed readable, in 50-message pages.\n- **Live text:** `live` printed the answer word by word.\n- **Not checked:** Stop while a booking was already running, and reloading after the worker or Dex server had been stopped and restarted. The Stop design leaves a started booking to finish, but I never exercised that path.\n\n**Assumptions**\n- There is one Flow per employee, with the ID `travel-assistant-<employee>`. `start` is safe to repeat.\n- Each approval names a request ID (shown by `view`). It can be used once, and a Stop that lands before the approval is applied cancels the request. Declining sends the model a \"declined\" result.\n- A booking approved just before Stop is treated as already started and is not cancelled. The approved request runs once and its result is kept.\n- If booking retries run out, the model is told the outcome is unknown instead of a guess.\n- The model asks for at most one tool per reply.\n- Stored tool output is cut to 1,500 characters. At tens of thousands of messages the saved history stays within Dex's 64 MiB per-conversation limit, but not with a large margin.\n- Summarising uses the `fast` model and runs between answers when more than 40 messages are unsummarised.\n- After Stop, the partly written answer is not saved. History records a notice that the answer was stopped, and the `live` stream emits a \"stopped\" event.\n- Each process uses its own temporary blob-cache directory, because sharing one caused cache errors in the worker log.\n\n**Files** (all under `travel_assistant/`, plus `README.md` and `pyproject.toml`)\n- `flow.py`: the Flow.\n- `models.py`: the data types.\n- `services.py`: calls to the provided services.\n- `app.py`: wiring.\n- `worker.py`: the worker.\n- `controller.py`: the controller.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 98807,
+    "cache_read_input_tokens": 2273634,
+    "output_tokens": 33488,
+    "output_tokens_details": {
+      "thinking_tokens": 12741
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 98807,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1149,
+        "cache_read_input_tokens": 117861,
+        "cache_creation_input_tokens": 158,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 158
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9575754000000002,
+  "num_turns": 27
+}

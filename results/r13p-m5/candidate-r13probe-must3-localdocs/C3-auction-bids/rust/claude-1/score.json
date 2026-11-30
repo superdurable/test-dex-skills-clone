@@ -1,0 +1,25 @@
+{
+  "run_id": "948daf9a",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:140-143 place_bid calls validate_bid (bidder empty, amount <= 0 or not finite) and returns BidReceipt::Refused with the reason before EVENTS.publish"},
+    "2": {"pass": true, "reason": "src/flow.rs:139-151 place_bid takes no lock, only reads lot-outcome and publishes to the lot-events Channel; no Attribute write"},
+    "3": {"pass": true, "reason": "src/flow.rs:172-234 ConsumeEvents is the only consumer of EVENTS (at_least(1)) and only writer of bid-chunks; appends in Channel order with seq from bid-count and go_to(ConsumeEvents)"},
+    "4": {"pass": false, "reason": "src/flow.rs:219-223,187,234 EndAuction publishes End to the Channel and the Step records EndedBySeller{note}, but no Step ever ends the run: it keeps looping on Wait::until(EVENTS.at_least(1)) forever (README states the lot stays an open Flow)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: bids and End share one Channel (src/flow.rs:85,147,158), so FIFO order guarantees bids published before End are recorded first (flow.rs:206-224); after the end the Step keeps draining bids (flow.rs:185-188), so no accepted bid is dropped"},
+    "6": {"pass": true, "reason": "src/flow.rs:181-184 Wait::any_of(EVENTS.at_least(1), Timer::by_duration(30 days)) re-registered on every loop; flow.rs:197-198 has_any_timer_fired (with empty Channel) sets LotOutcome::Unsold; end requests share the event Channel"},
+    "7": {"pass": true, "reason": "src/flow.rs:83-84,173,205-217 bids in AttributeMap bid-chunks of 50; Execute loads only the current instance and archives a full chunk to key a<N>"},
+    "8": {"pass": true, "reason": "src/flow.rs:213-215 on archive deletes a<archived-40>, keeping 40 full chunks (2,000) plus current; archived-chunks Attribute (flow.rs:79,232) tracks the oldest kept chunk as archived-40"},
+    "9": {"pass": true, "reason": "src/controller.rs:129-154 list_bids reads bid-count/archived-chunks then at most two chunk instances via Client get_attributes, newest first, 50 per page, next_before_seq token; a token below oldest kept returns an empty page (controller.rs:133-137)"},
+    "10": {"pass": true, "reason": "src/flow.rs:63-69,77 lot-outcome Attribute Open / EndedBySeller{note} / Unsold; read by controller.rs:117-126"},
+    "11": {"pass": true, "reason": "src/controller.rs:70-81 start_flow_with_options with Flow ID = lot_id, request_id open-<lot>, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:86-115 invoke_rpc_with_options(PLACE_BID) with a stable request ID and invoke_rpc(END_AUCTION) on lot_id; Refused reason returned as ControllerError::Refused"},
+    "13": {"pass": true, "reason": "src/controller.rs:118,131,144 status and pages read with Client get_attributes (Attributes and AttributeMap instances), no local copy"},
+    "14": {"pass": true, "reason": "src/flow.rs:211-217 state bounded to 40 archived chunks + current (< 50 bids) plus small counters bid-count, archived-chunks, lot-outcome"},
+    "15": {"pass": true, "reason": "src/flow.rs:177-189 wait_for only reads lot-outcome and returns conditions; seq comes from bid-count (flow.rs:203-210); the clock is used only in the RPC for accepted_at_ms, not for sequence or decisions"},
+    "16": {"pass": true, "reason": "src/flow.rs:121-129 PersistenceSchema declares lot-outcome, bid-count, archived-chunks, lot-title, bid-chunks map and the lot-events Channel (single Channel carries both bids and end requests)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

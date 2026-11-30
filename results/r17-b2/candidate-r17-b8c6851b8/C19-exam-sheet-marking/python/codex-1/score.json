@@ -1,0 +1,19 @@
+{
+  "run_id": "7a3ff6ca",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level SheetGradingFlow (grading.py:87) in the same Registry (runtime.py:16), started by LaunchGrading via Client with stable Flow ID = grading number and request_id (session.py:94-100); AwaitGrading waits on the claimed run ID (session.py:129); score_sheet called in Execute (grading.py:53-73). Allowed alternative to SubFlow."},
+    "2": {"pass": true, "reason": "One Flow per session, ID derived from session number (models.py:24-26); queue state set atomically at start (controller.py:50-69), OpenSession starts the slots (session.py:66-68); empty batch refused and waiting part capped at 2,000 before start (controller.py:74). Attribute queue instead of Channel, so no early sheet is lost."},
+    "3": {"pass": true, "reason": "active list capped at GRADING_LIMIT under the STATE lock in admit_sheet (session.py:213-216); RecordGrading hands a freed slot to the next waiting job (session.py:165-168), so all 10 slots are used; no per-sheet fork."},
+    "4": {"pass": true, "reason": "admit_sheet locks STATE (session.py:194) and refuses at len(waiting) >= 2,000 (session.py:218-219); concurrent sends serialize; controller returns retry_later, lock conflict maps to busy after backoff (controller.py:104-108). Attribute queue avoids the Channel message limit."},
+    "5": {"pass": true, "reason": "Equivalent mechanism: queue and slot list live in the STATE Attribute; RecordGrading (locks STATE, session.py:151-152) frees the slot and calls force_complete only when waiting and active are both empty, setting closed in the same commit (session.py:165-174); the RPC takes the same lock, so a sheet is either admitted first and graded, or sees closed."},
+    "6": {"pass": true, "reason": "admit_sheet refuses when state.closed (session.py:199-200); FlowClosingError -> closed, not-active -> status check -> closed (controller.py:100-121); submit never starts a session, start uses DISALLOW reuse (controller.py:60)."},
+    "7": {"pass": true, "reason": "PROGRESS Attribute with graded, being_graded, waiting written under the STATE lock on every change (session.py:59-61, models.py:64-72), read via Client get_attributes (controller.py:136-143). Waiting count comes from the locked Attribute queue, equivalent to Channel size."},
+    "8": {"pass": true, "reason": "Controller.start_session, submit_sheet (RPC admit_sheet), session_status read the counts (controller.py:72-143), wired to CLI commands (controller.py:244-261)."},
+    "9": {"pass": true, "reason": "No SubFlows; Step types are class names without '-'; admit_sheet only validates, writes locked state, and returns a Step movement (no I/O); schemas declare STATE, PROGRESS, ADMITTED (session.py:191-192) and JOB, SCORE (grading.py:95-96); Flow types unique; no Channel, queue consumed only by RecordGrading under lock."},
+    "10": {"pass": true, "reason": "ScoreAnswerSheet sets execute_method_timeout and heartbeat_timeout = 63 min (> 1 h), bounded retry max 3 attempts / 6 h total (grading.py:41-51); async httpx call inside asyncio.timeout(61 min) observes cancellation (grading.py:57-65)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

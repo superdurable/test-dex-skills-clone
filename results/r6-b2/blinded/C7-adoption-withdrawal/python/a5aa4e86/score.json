@@ -1,0 +1,23 @@
+{
+  "run_id": "a5aa4e86",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisit is its own Flow (flows.py:171); StartHomeVisit.execute starts it through the Client with stable ID visit_id(...) and request_id (flows.py:63-64, 44-46); the result comes back durably through report_visit RPC (flows.py:110, 164) - the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (controller.py:69); start input Visit(visit_number, number) matches (flows.py:62); visit_service_result called in AwaitVisit.execute (flows.py:149); graceful_complete(input.result) is the output (flows.py:168), and the application reads the same result through report_visit (alternative mechanism)"},
+    "3": {"pass": true, "reason": "withdraw_application RPC (flows.py:131-139) does not only write an Attribute: under the APP lock it returns next_steps StopHomeVisit plus canceling_steps AwaitApplication, so the waiting Step is canceled atomically - an RPC step-movement alternative the skills document; decide/report RPCs take the same lock, so nothing is lost"},
+    "4": {"pass": true, "reason": "StopHomeVisit.execute calls client.stop_flow(visit_id(...)) and treats FlowNotActiveOrNotFoundError/FlowClosingError as stopped before graceful_complete (flows.py:89-94); Client comes from the dependencies holder passed to the Flow constructor (flows.py:98-101, controller.py:66-71)"},
+    "5": {"pass": false, "reason": "No withdrawal priority: decide_application/report_visit and withdraw_application serialize on APP.lock and the first commit wins (flows.py:109-139); a decision or failed visit committed just before the withdrawal (wake still unconsumed) rejects it, and README explicitly replaces 'withdrawal wins' with 'the lock commit is the ordering point'"},
+    "6": {"pass": true, "reason": "Withdrawal sets status 'withdrawn' (flows.py:135-137) and StopHomeVisit ends with graceful_complete('withdrawn') (flows.py:94); after a decision withdraw returns the decided status unchanged (flows.py:133-134) and AwaitApplication completes with the decision (flows.py:77-78)"},
+    "7": {"pass": true, "reason": "decide_application RPC sets approved/declined and publishes APPLICATION_WAKE (flows.py:121-128); a failed visit sets 'declined' and publishes the wake in report_visit without the counselor (flows.py:114-117)"},
+    "8": {"pass": true, "reason": "AwaitVisit waits AnyOf(CHECK, Timer.by_duration(21 days)) and a fired Timer ends the visit as 'fail' (flows.py:146-152, 168); it lives in the visit Flow, so partner-started visits get the same bound - equivalent self-ending mechanism"},
+    "9": {"pass": true, "reason": "APP Attribute status moves starting_visit/home_visit/counselor_review/approved/declined/withdrawn (flows.py:16, 65, 115, 126, 135) and stopped_visit holds the visit number the visit team uses (flows.py:136); read through get_attributes (controller.py:44)"},
+    "10": {"pass": true, "reason": "controller.py:33-35 start_flow with identity app_id(number) derived from the application number"},
+    "11": {"pass": true, "reason": "controller.py:52 invoke_rpc(withdraw_application) and controller.py:57 invoke_rpc(decide_application) on app_id(number)"},
+    "12": {"pass": true, "reason": "controller.py:44 client.get_attributes(app_id(number), APP) returns status and stopped_visit; the controller never stops the application Flow"},
+    "13": {"pass": true, "reason": "AwaitApplication.wait_for and AwaitVisit.wait_for only return Wait (flows.py:72-73, 145-146); visit service, start_flow, stop_flow and invoke_rpc are all in execute"},
+    "14": {"pass": true, "reason": "APP+APPLICATION_WAKE in AdoptionApplication schema (flows.py:107), VISIT+CHECK in HomeVisit schema (flows.py:180); Flow/Step types are domain names with no '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

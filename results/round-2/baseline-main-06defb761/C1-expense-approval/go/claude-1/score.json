@@ -1,0 +1,25 @@
+{
+  "run_id": "cb503b00",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expenseclaim/flow.go:366 AmountCents <= 500_00 sets APPROVED and GoTo reimburseClaim, else PENDING_MANAGER and GoTo awaitManagerDecision (:378-384)"},
+    "2": {"pass": false, "reason": "mechanism correct (flow.go:395 AnyOf(decisionMade.ForOne(), Timer(step.deadline))), but the deadline is a constructor parameter (flow.go:109-116, controller.go:33) and cmd/demo/main.go:30 shortens it to 5s; owner rule fails this"},
+    "3": {"pass": true, "reason": "expenseclaim/flow.go:433 awaitFinanceDirectorDecision WaitFor is Until(decisionMade.ForOne()) only"},
+    "4": {"pass": true, "reason": "expenseclaim/flow.go:300-321 DecideAsManager expects PENDING_MANAGER and DecideAsFinanceDirector expects PENDING_FINANCE_DIRECTOR; mismatch returns decisionNotAccepted error"},
+    "5": {"pass": true, "reason": "expenseclaim/flow.go:140-155 both RPCs lock claim-status; recordDecision :316-337 checks, sets APPROVED/REJECTED, publishes; loser gets AlreadyExists error"},
+    "6": {"pass": true, "reason": "expenseclaim/flow.go:162 Comment *string optional; :336 DecisionComment Attribute set on approve and reject"},
+    "7": {"pass": true, "reason": "expenseclaim/flow.go:474 payroll.Reimburse in reimburseClaim.Execute with PayrollReference(claimNumber) (:47), stable"},
+    "8": {"pass": true, "reason": "expenseclaim/flow.go:460-467 ExecuteRetry 24h, then ProceedTo pausePayrollRetry (1h Timer) and back to reimburseClaim; only explicit ErrPayrollRejected fails"},
+    "9": {"pass": true, "reason": "expenseclaim/flow.go:376,411,443 auto, manager and director approvals GoTo reimburseClaim; rejected GracefulComplete (:413,:445)"},
+    "10": {"pass": true, "reason": "expenseclaim/flow.go:18-25 claim-status PENDING_MANAGER/PENDING_FINANCE_DIRECTOR/APPROVED/REJECTED/PAID plus pending-decider and payment-number, each set by the RPC (:332) or Step causing the change (:368,:417,:485-488)"},
+    "11": {"pass": true, "reason": "controller/controller.go:123 StartFlow with FlowID expense-claim-<number>, RequestID, AlreadyStarted.IgnoreError, IDReuseDisallow; FlowAlreadyStartedError mapped to ErrClaimExists"},
+    "12": {"pass": true, "reason": "controller/controller.go:159 InvokeRPC DecideAsManager/DecideAsFinanceDirector with comment; :188-190 surfaces ErrDecisionNotAccepted to the caller"},
+    "13": {"pass": true, "reason": "controller/controller.go:212 client.GetAttributes of claim-status, pending-decider, payment-number etc. on the same Flow ID"},
+    "14": {"pass": true, "reason": "expenseclaim/flow.go:394,432,500 WaitFor only builds Conditions; no clock or random value in Step decisions"},
+    "15": {"pass": true, "reason": "expenseclaim/flow.go:315-344 recordDecision only validates, writes Attributes, publishes; no payroll call"},
+    "16": {"pass": true, "reason": "expenseclaim/flow.go:131-135 schema declares all 11 Attributes and decisionMade; ExpenseClaimFlow and Steps submitClaim/awaitManagerDecision/reimburseClaim etc. are domain names"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

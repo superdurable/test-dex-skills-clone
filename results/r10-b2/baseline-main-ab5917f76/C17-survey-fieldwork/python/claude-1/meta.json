@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C17-survey-fieldwork/PROMPT.python.md",
+  "started_at": "2026-11-27T02:15:54Z",
+  "finished_at": "2026-11-27T02:19:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study process is built in Python with the Dex SDK (`dex-python-sdk` 1.45.17, sync surface). I ran it against my own `dexcli dev` and got these results:\n- **Full study:** with panels `north`, `south` and `bad-east`, it closed once all three fieldwork jobs had ended. The report showed 120 responses for each of the first two and a failure for `bad-east`.\n- **Quick study:** with four panels, it closed when `a` and `b` ended. It stopped `fw-t1-quick-hold-c` and `fw-t1-quick-hold-d` and listed them in the report.\n\nI did not test the 30-day timeout or the 6-hour check for silent fieldwork, because both depend on real time. `dexcli visualize` gives no errors, only warnings. The `dexcli dev` I started (PID 7449) is stopped, and I touched no other processes.\n\n**What's in `survey/`**\n- **`fieldwork.py`:** the fieldwork job. Its Flow ID is the fieldwork number.\n  - It asks the stand-in panel service for the count and reports back to its study.\n  - It retries twice, then records a failure.\n  - `start_fieldwork()` is the one start path. It sets the 30-day Flow timeout, and the timeout handler records a failure and reports it.\n- **`study.py`:** the study (Flow ID `study-<number>`). It starts fieldwork on every panel, waits for reports and closes by kind. A quick study stops the fieldwork still going, and the report is written either way.\n- **`controller.py`:** starts a study, reads its progress, status and report, and waits for the report. It also starts, looks up, stops and retries fieldwork.\n- **`services.py`:** the stand-in panel service. It always returns 120, except `bad-*` panels fail and `hold-*` panels answer only after `FIELDWORK_HOLD_SECONDS` seconds (default 20).\n- **`app.py`:** wires up the Dex worker and client.\n- **`README.md`:** the run steps.\n\nTo run the demo, start `dexcli dev`, then run `.venv/bin/python -m survey.controller 127.0.0.1:<dex-port> demo1`.\n\n**Assumptions**\n- A failed fieldwork counts as \"ended\" for closing a study.\n- A fieldwork number is `fw-<study>-<panel>`, and a study's Flow ID is `study-<study number>`.\n- The 30-day limit is only set by the shared start function, so a team that starts fieldwork some other way bypasses it.\n- A study checks every 6 hours for fieldwork that was stopped or closed elsewhere without reporting. Without this a full study could wait forever.\n- If a fieldwork number is already used by another request, that panel is listed as rejected in the report. It does not count toward closing.\n- A study must have 2–500 distinct panels. The controller rejects anything else before starting.\n- Reports are tied to the run that the study started. A fieldwork retried by the fieldwork team under the same number is a new run, and the study ignores its report.",
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 70740,
+    "cache_read_input_tokens": 863428,
+    "output_tokens": 27056,
+    "output_tokens_details": {
+      "thinking_tokens": 12352
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 70740,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1010,
+        "cache_read_input_tokens": 89337,
+        "cache_creation_input_tokens": 615,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 615
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6399227999999999,
+  "num_turns": 16
+}

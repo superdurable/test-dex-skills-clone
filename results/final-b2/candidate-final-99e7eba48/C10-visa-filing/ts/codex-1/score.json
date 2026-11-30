@@ -1,0 +1,20 @@
+{
+  "run_id": "1ba475a2",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa.ts:26-35 submit with reference = application number, maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailure); :38-46 records 'submission failed' and notifies staff keyed by the reference"},
+    "2": {"pass": false, "reason": "visa.ts:55-67 one Execute loops lookup/heartbeat/sleep(30 s), but portal.status(caseNumber) at :56 (and the self invokeRPC at :58) has no per-call timeout; rubric requires each status call to have its own short timeout"},
+    "3": {"pass": true, "reason": "visa.ts:62 recordHeartbeat(last) each round, checkpoint from getLastHeartbeatValue :54; 30 s interval within heartbeatTimeoutMs 60 s (:52); the missing call timeout is scored under item 2"},
+    "4": {"pass": true, "reason": "visa.ts:73-91 AwaitSecurityCheck started with polling at submission (:33) waits AnyOf(Timer 3 days, check-finished Channel) under the application lock shared with RPC recordCheckStatus (:155); on the Timer it re-reads checkStatus and records 'check overdue' only while unfinished; RecordCheckOverdue :94-103 notifies staff keyed"},
+    "5": {"pass": true, "reason": "visa.ts:87 (and :82) refused sets status 'refused' and gracefulComplete with polling canceled"},
+    "6": {"pass": true, "reason": "visa.ts:57-61 on change only: commits checkStatus via own RPC recordCheckStatus (:141-147) and writes the Stream; controller.ts:23-24 getAttributes and readStream with resumeToken. Self-RPC from Execute is unusual but durable"},
+    "7": {"pass": true, "reason": "visa.ts:148-153 RPC selectPickupSlot publishes to pickup-slot Channel; AwaitPickup :106-115 waits forOne and completes"},
+    "8": {"pass": true, "reason": "controller.ts:19 timeoutMs 14 days; timeoutPolicy omitted resolves to HANDLER because the Flow implements handleTimeout (SDK 1.45.16 client.js resolveFlowTimeoutPolicy); handleTimeout visa.ts:140 cancels every other Step and goes to ExpireApplication :118-128, which withdraws by reference, notifies the traveler keyed, records 'expired'"},
+    "9": {"pass": true, "reason": "controller.ts:17-20 Flow ID visa-<number> with 14-day timeout; :22 invokeRPC; :23 getAttributes; :24 readStream with resumeToken"},
+    "10": {"pass": true, "reason": "WaitFor only returns Timer/Channel waits (:77, :109); PollSecurityCheck holds no Execute lock"},
+    "11": {"pass": true, "reason": "visa.ts:139 declares the application Attribute, both Channels and the Stream; domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

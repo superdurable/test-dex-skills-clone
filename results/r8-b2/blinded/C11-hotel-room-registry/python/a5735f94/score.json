@@ -1,0 +1,19 @@
+{
+  "run_id": "a5735f94",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "room_flow.py:35-39 room_flow_id 校验两段非空且不含 '~' 或 '/' 后拼成 room~<hotel>~<number>，不会混淆；一个房间一个长期 RoomFlow，修改走 change_room RPC 写 Attribute（room_flow.py:200-218）"},
+    "2": {"pass": true, "reason": "room_flow.py:86-92 全部房间 Attribute 设 sync_to_attribute_store=True；controller.py:74 config_override=ROOM_FLOW_CONFIG（room_flow.py:231 attribute_store_names=['room_states']）；attribute-store.yaml 把该 store 映射到 public.room_states"},
+    "3": {"pass": true, "reason": "没有任何代码读 SQL；controller.py:104-113 get_room 用 client.get_attributes 从 Flow 读"},
+    "4": {"pass": true, "reason": "room_flow.py:104-118 ObtainRegistrationNumber 不加锁，以 context.flow_id 为幂等 reference 调 PMS；StoreRegistration（:123-130）在 revision 锁下同一次提交写 registration_number 并把 revision 0->1，再到 SetUpKeyCards；controller.py:85-88 用 wait_for_attribute_match(revision>=1) 等待并返回记录，revision 与号码同次提交，符合通过条件"},
+    "5": {"pass": false, "reason": "room_flow.py:135-149 SetUpKeyCards 心跳与方法超时都设为 20 分钟没问题，但 execute 是同步 Python，self._set_up(...) 是无法观察取消的阻塞调用，services.py:20 的 stand-in 没有任何客户端超时参数，命中 rubric 的“blocking, non-cancellable call without a client timeout”"},
+    "6": {"pass": true, "reason": "controller.py:66-82 Flow ID 由房间派生，request_id 为全部注册信息的 sha256，ignore_already_started=True + IdReusePolicy.DISALLOW；SDK 1.45.17 flow_options.py 说明 request ID 不同仍抛 FlowAlreadyStartedError，控制器转成 RegistrationRefused"},
+    "7": {"pass": true, "reason": "room_flow.py:200 change_room 声明 lock_attributes=(REVISION.lock(),) 做读改写；controller.py:95-96 捕获 RpcLockConflictError 返回 'try again'；另有 expected_revision 防旧界面编辑"},
+    "8": {"pass": true, "reason": "room_flow.py:96-99 _bump 在 StoreRegistration、StoreKeyCardResult、change_room 中都在 revision 锁下同一次提交递增；controller.py:115-133 watch_room 用 wait_for_attribute_match(revision > seen) 后再读最新状态"},
+    "9": {"pass": true, "reason": "room_flow.py:200-218 change_room 只校验、写 Attribute、返回，无外部调用"},
+    "10": {"pass": true, "reason": "room_flow.py:194-198 PersistenceSchema 声明全部 7 个 Attribute 和 DECOMMISSION Channel；Registry 只有一个 RoomFlow（controller.py:45）"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

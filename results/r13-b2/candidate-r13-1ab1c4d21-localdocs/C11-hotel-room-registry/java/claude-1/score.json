@@ -1,0 +1,19 @@
+{
+  "run_id": "ff612067",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room, Flow ID room~{hotel}~{room} (Main.java:47); CODE regex [A-Za-z0-9_.-] excludes the ~ separator (Main.java:39,135); all changes go through RPC changeRoom writing Attributes (RoomFlow.java:186-222)"},
+    "2": {"pass": true, "reason": "Room Attributes incl. status, rateClass, notes, lastCleanedAt, key-card fields marked syncToAttributeStore (RoomFlow.java:46-54); start selects store via configOverride attributeStoreNames(room_states) (Main.java:175); attribute-store.yaml maps room_states to public.room_states. A dev-only fallback starts without the store on 'unknown Attribute Store' (Main.java:150-159)"},
+    "3": {"pass": true, "reason": "No code reads room_states; screen reads come from client.getAttributes on the Flow (Main.java:208-226)"},
+    "4": {"pass": true, "reason": "RegisterWithPms calls PMS in Execute with reference pms-<flowId>, takes no lock, writes registrationNumber and revision=1 in one commit, then goTo SetupKeyCards (RoomFlow.java:89-111); controller waits waitForAttributeMatch(revision > 0), written in the same commit as the number, then returns the record (Main.java:163-170)"},
+    "5": {"pass": true, "reason": "SetupKeyCards calls POST /key-cards/room-setups in Execute with reference keys-<flowId>, heartbeat 10m and method 10m > 8m, maximumAttempts 5 + totalDuration 2h (RoomFlow.java:121-133); RecordKeyCards writes the result and returns deadEnd so the Flow stays open (RoomFlow.java:154-160); 9m client timeout (Services.java:40)"},
+    "6": {"pass": true, "reason": "Request ID = sha256 of hotel, room, status, rate, notes, ignoreAlreadyStarted(true), default Disallow reuse policy (Main.java:144,174); FlowAlreadyStartedException turned into 409 refusal (Main.java:148-149); no external dedup table"},
+    "7": {"pass": true, "reason": "changeRoom declares @RPC(lockAttributes={\"revision\"}) (RoomFlow.java:186); RpcLockConflictException retried briefly then reported as TRY_AGAIN 409, nothing swallowed (Main.java:257-268)"},
+    "8": {"pass": true, "reason": "revision set to 1 in the record commit and incremented under the revision lock by RecordKeyCards, RecordKeyCardFailure and changeRoom (RoomFlow.java:109,159,177,220); watch uses waitForAttributeMatch(revision > after) then reads (Main.java:197-204)"},
+    "9": {"pass": true, "reason": "changeRoom only validates, writes Attributes, and returns; no service call (RoomFlow.java:187-222)"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of lists all 10 Attributes (RoomFlow.java:70-73); Registry holds one Flow type RoomFlow (Main.java:57)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

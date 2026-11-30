@@ -1,0 +1,18 @@
+{
+  "run_id": "6af68fe7",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/controller.ts:28-41 one GymFlow per gym (Flow ID gym-<id>, no timeout) started on joinGym; leaveGym stopFlow FORCE_COMPLETE closes the run as one unit"},
+    "2": {"pass": true, "reason": "members AttributeMap of card -> Member buckets (gym-flow.ts:38), bucket = FNV-1a 32 % 1024 (model.ts:47-54); controller locks and loads only that bucket (controller.ts:101-103) and getMember reads only that instance (controller.ts:72); RPCs read only input.bucket (gym-flow.ts:108,119)"},
+    "3": {"pass": false, "reason": "canonicalCardNumber (model.ts:39-44) runs only in the controller (controller.ts:46,59,71); registerMember/updateMember take caller-supplied bucket and cardNumber as-is (gym-flow.ts:105-131) and never canonicalize or recompute the partition, so the RPC does not use the shared function"},
+    "4": {"pass": true, "reason": "Register/update lock only the partition instance (controller.ts:101-103); RpcLockConflictError retried with backoff then rethrown (controller.ts:106-115); updateMember applies only given fields (gym-flow.ts:122-129) so both edits land"},
+    "5": {"pass": true, "reason": "model.ts:34 PARTITION_COUNT = 1024 with comment 'persisted layout: do not change for an open gym'"},
+    "6": {"pass": true, "reason": "recordCheckIn publishes to pendingCheckIns (gym-flow.ts:134-146); AppendCheckIns locks logState and current, loads current, archives a full current chunk under archiveToken(index) when the next entry arrives and appends, in one commit (gym-flow.ts:52-78)"},
+    "7": {"pass": true, "reason": "getCheckInPage (controller.ts:81-99) reads logState plus one chunk instance (current or archived token), returns entries newest first and the next older token; archived chunks never change; the newest page is the live current chunk (allowed)"},
+    "8": {"pass": true, "reason": "main.ts:39-47 joins, registers, updates, looks up, records 230 check-ins, reads two pages, leaves; controller passes bucket lock/load options"},
+    "9": {"pass": true, "reason": "gym-flow.ts:99-101 declares gymInfo, members, logChunks, logState and Channel pendingCheckIns; domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

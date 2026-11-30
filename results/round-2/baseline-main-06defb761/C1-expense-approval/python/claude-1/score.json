@@ -1,0 +1,25 @@
+{
+  "run_id": "79712341",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "ReviewClaim.execute 用 amount_cents <= 500*100 走 PayClaim，否则 AwaitManagerDecision (expense_claim_flow.py:141-154)"},
+    "2": {"pass": false, "reason": "机制正确（AnyOf(DECISION_RECORDED, Timer)，expense_claim_flow.py:165），但时长是构造参数 manager_deadline (expense_claim_flow.py:229)，controller.py:137 的演示把它缩短为 3 秒；按 owner 规则不通过"},
+    "3": {"pass": true, "reason": "AwaitFinanceDirectorDecision.wait_for 只等 DECISION_RECORDED.for_one() (expense_claim_flow.py:184)"},
+    "4": {"pass": true, "reason": "submit_decision 按 request.source 比较 CLAIM.status，经理在升级后、董事在升级前都返回 accepted=False (expense_claim_flow.py:254-269)；decision_source 记录来源"},
+    "5": {"pass": true, "reason": "submit_decision 锁 CLAIM (expense_claim_flow.py:246)，检查 pending 状态并写 approved/rejected 后再 publish (expense_claim_flow.py:266-279)；后到者得到 accepted=False"},
+    "6": {"pass": true, "reason": "DecisionRequest.comment 默认 \"\" (expense_claim_flow.py:95)，写入 ClaimState.decision_comment (expense_claim_flow.py:276)，驳回时保留"},
+    "7": {"pass": true, "reason": "付款在 PayClaim.execute (expense_claim_flow.py:200-202)，reference 为 expense-claim-<claim_number>"},
+    "8": {"pass": true, "reason": "RetryPolicy maximum_attempts=0、total_duration=14 天 (expense_claim_flow.py:215-221)"},
+    "9": {"pass": true, "reason": "自动批准 (expense_claim_flow.py:151) 和 _route_after_decision 的批准 (expense_claim_flow.py:133-134) 都去 PayClaim；驳回 graceful_complete"},
+    "10": {"pass": true, "reason": "CLAIM Attribute 有 pending_manager / pending_finance_director / approved / rejected / paid 和 payment_number (expense_claim_flow.py:49-87)，由对应 Step/RPC 写入"},
+    "11": {"pass": true, "reason": "start_flow 用 claim_flow_id(claim_number) (controller.py:85-87)，start_options 设 ignore_already_started 和稳定 request_id (expense_claim_flow.py:126-129)"},
+    "12": {"pass": true, "reason": "invoke_rpc(submit_decision) 带 DecisionSource 角色和 comment (controller.py:89-100)，返回 DecisionResult 含 accepted=False 和原因"},
+    "13": {"pass": true, "reason": "get_claim 用 client.get_attributes(CLAIM) (controller.py:113)"},
+    "14": {"pass": true, "reason": "WaitFor 只声明条件 (expense_claim_flow.py:165, 184)，Step 中无墙钟或随机数"},
+    "15": {"pass": true, "reason": "submit_decision 只校验、写 CLAIM、publish (expense_claim_flow.py:246-280)"},
+    "16": {"pass": true, "reason": "PersistenceSchema.of(CLAIM, DECISION_RECORDED) (expense_claim_flow.py:244)；ExpenseClaimFlow 是领域名"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

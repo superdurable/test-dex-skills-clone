@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C11-hotel-room-registry/PROMPT.ts.md",
+  "started_at": "2026-11-28T07:37:47Z",
+  "finished_at": "2026-11-28T07:44:07Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built with Dex in TypeScript, and the register, change, read and watch paths work against a real local Dex server and your provided services. The SQL projection into `room_states` is untested, because PostgreSQL isn't provided here. The `dexcli visualize` run printed no error diagnostics. Of the processes I started, I stopped only the controller and my own `dexcli dev` by PID.\n\n**What I ran**\n- **Register:** the room is saved and the call returns with its PMS registration number. The key-card setup then finishes in the background and is added to the room (`keyCardState` goes from `pending` to `ready`).\n- **Duplicates:** the same details again returned the existing room, and the second request was answered at once from the existing room. Different details were refused with a 409.\n- **Concurrent changes:** I fired six note appends at once. One was applied and five were refused with a \"try again\" 409. Nothing was silently lost.\n- **Front-desk watch:** after a change, `watch` returned the new state with the new version.\n- **Cleaning an occupied room:** this was refused with a 422.\n\n**How it works**\n- **Flow:** each room is one long-lived `RoomFlow`, with Flow ID `room@<hotel>@<room>`. `:` isn't allowed in a Flow ID.\n- **Registration:**\n  - The start request ID is a hash of all the details.\n  - The PMS and key-card calls use stable references.\n  - The key-card step has a 10-minute method timeout and an 11-minute heartbeat timeout, and routes to `failed` if its retries run out.\n- **Changes:**\n  - All changes go through one RPC, `changeRoom`, on the room's own record. The registration and key-card steps take the same lock.\n  - If the room is busy, the person gets a 409 with `retry: true` and nothing is lost.\n  - A caller can send `expectedVersion` to reject edits made from an old view.\n  - A repeated call with the same `Idempotency-Key` header applies only once.\n- **Front desk:** every change raises the room's `version`. `watch?after=<version>` returns as soon as the version is higher, or after about 25 seconds unchanged. A screen that re-asks with its last version never stays on an old state.\n- **Analysts:** every attribute is projected to PostgreSQL through Dex's Attribute Store sync. `sql/room_states.sql` and `config/attribute-store.yaml` hold the table and the server config.\n\n**Assumptions**\n- **Register details:** hotel code, room number, rate class, and optionally status (default `clean_vacant`), notes and last-cleaned time. Statuses are `clean_vacant`, `occupied`, `needs_cleaning` and `out_of_order`.\n- **Business rule I added:** an occupied room can't be marked cleaned. Other status changes are unrestricted.\n- **SQL:** `last_cleaned_at` is stored as ISO text in the table.\n- **Missing store:** if the Dex server has no store named `room_states`, which is the case on a plain local dev server, the room starts without the SQL projection and logs a warning. Setting `ROOM_ATTRIBUTE_STORE_REQUIRED=1` makes that an error.\n- **Failed key cards:** if key-card setup fails after all retries, the room shows `keyCardState: failed`. There is no action to retry it.\n\nTo run it, see `README.md`. Start `dexcli dev`, then `npm start` with `DEX_TEST_SERVICES_URL` set. The controller listens on `PORT`.\n\nFiles are in the current directory:\n- `README.md`\n- `src/room-flow.ts`\n- `src/app.ts`\n- `src/controller.ts`\n- `src/model.ts`\n- `src/services.ts`\n- `sql/room_states.sql`\n- `config/attribute-store.yaml`",
+  "usage": {
+    "input_tokens": 68,
+    "cache_creation_input_tokens": 111287,
+    "cache_read_input_tokens": 3268325,
+    "output_tokens": 31343,
+    "output_tokens_details": {
+      "thinking_tokens": 9227
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 111287,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1263,
+        "cache_read_input_tokens": 129393,
+        "cache_creation_input_tokens": 1106,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1106
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0855465000000004,
+  "num_turns": 35
+}

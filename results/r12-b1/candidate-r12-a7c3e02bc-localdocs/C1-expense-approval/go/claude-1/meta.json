@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-27T21:49:48Z",
+  "finished_at": "2026-11-27T21:53:44Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built in Go on Dex and works end to end against a local Dex. I ran it through a controller backed by a fake payroll service that always returns `PAY-100001`.\n\nTested journeys:\n- **Auto-approval:** a 120.50 USD claim went straight to paid, with payment number `PAY-100001`.\n- **Manager decision:** an approval by the manager led to paid. In a race between an approval and a rejection, the first one counted and the second was told \"not accepted\".\n- **Escalation:** I skipped the 3-day timer through a test-only endpoint, not by waiting. After that, a manager decision was refused. The finance director's decision counted, and a later one was refused.\n- **Duplicates and bad requests:** resubmitting the same claim number with the same details is accepted without starting a second claim. With different details it returns 409. A decision from someone other than the employee's manager is refused. An unknown claim returns 404.\n\nNot tested:\n- **Payroll outage and timeout:** the retry path is written but I did not exercise it, because the fake payroll never fails.\n- **3-day deadline race:** the case where a manager decision lands just as the deadline fires was not tested.\n\nThe process is in `claims/flow.go`, the start and read operations are in `claims/app.go`, and the HTTP controller is in `cmd/controller/main.go`. The README lists the endpoints and run commands. The flow graph validates with `dexcli visualize` (valid, 2 lock warnings).\n\n- **Decisions:** the controller's decision endpoint answers 409 with `accepted: false` and a reason when a decision is not counted. Each decision records whether it came from the manager, the finance director or the system.\n- **Reimbursement:** the payroll reference is fixed per claim, so a repeat after a timeout maps to the same payment. Automatic retries back off up to 15 minutes and continue for 24 hours.\n- **State:** a claim read returns the status (pending manager, pending finance director, approved, rejected or paid), who has to decide, the decision, the payment state and the payroll payment number. It works after the claim has closed.\n\nThe two lock warnings are on the status and decision-window writes. I judged those writes can't actually overlap, so I left them.\n\nAssumptions:\n- **Auto-approval limit:** exactly 500.00 USD counts as automatic; anything above needs approval.\n- **Manager check:** only the manager named on the claim can decide at the manager stage. Any actor can decide as finance director.\n- **Stalled payment:** if payroll is still failing after 24 hours of retries, the claim stays approved with payment state \"stalled\", and finance can restart it with `POST /claims/{n}/payment-retry`. The 24-hour limit and this extra step are my addition.\n- **Authentication:** the controller does not authenticate callers. It trusts the `actor` and `role` in the request, which a real deployment must enforce at its own boundary.\n\nI stopped only the Dex stack and controller I started, by their PIDs, and left the harness's processes alone.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 97753,
+    "cache_read_input_tokens": 1883270,
+    "output_tokens": 27940,
+    "output_tokens_details": {
+      "thinking_tokens": 6780
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 97753,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1021,
+        "cache_read_input_tokens": 116394,
+        "cache_creation_input_tokens": 571,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 571
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8588390000000001,
+  "num_turns": 25
+}

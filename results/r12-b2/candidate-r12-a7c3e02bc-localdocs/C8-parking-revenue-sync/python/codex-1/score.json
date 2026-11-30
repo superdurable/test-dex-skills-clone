@@ -1,0 +1,21 @@
+{
+  "run_id": "674f5681",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingTreasurySync Flow per agreement; OpenAgreement validates export_count >= 1 (parking_sync.py:118); ScheduleExport.wait_for uses a durable Timer to due_at (flow_started_at + 6h, :124/:145); next_slot is None after the last number (:162), so the schedule is bounded"},
+    "2": {"pass": true, "reason": "ScheduleExport.execute returns go_to_many(ScheduleExport(next_slot), BookExport(export)) in one decision (:187-190); anchored schedule next due = cutoff + INTERVAL (:163), so export time causes no drift"},
+    "3": {"pass": true, "reason": "Different mechanism, same guarantees: one transactional RPC override_next (:283-300) records the run-now/skip choice in PROGRESS under lock and publishes to OVERRIDES, which the wait sees via AnyOf(OVERRIDES.for_one(), Timer) (:143-146); run-now exports with cutoff=now, skip counts and starts the next wait from now (:160-176); timer/override race handled (:151-156)"},
+    "4": {"pass": true, "reason": "Last slot starts no next wait (:185-186); explicit count Progress.complete = booked + skipped == export_count (:57-58) checked under PROGRESS lock in RecordBookedExport/ScheduleExport/resolve_failure leads to FinishAgreement graceful_complete (:262); pending failures keep the count short so the Flow stays open"},
+    "5": {"pass": true, "reason": "Reference f\"{context.flow_id}/export/{input.number}\" (:181) is carried in Export input and unchanged on operator retry (:311 only bumps round); booking call is in BookExport.execute (:212)"},
+    "6": {"pass": true, "reason": "BookExport RetryPolicy maximum_attempts=3, execute_method_timeout=2h, total_duration=6h1m covers 3x2h plus 1s/2s backoff (:200-208); on_execute_failure_proceed_to(RecordFailedExport) stores number, error_type and recovery_error.detail in FAILURES[number] (:209, :251-254)"},
+    "7": {"pass": true, "reason": "Different mechanism: no operator-wait Step; transactional RPC resolve_failure (:303-325) on retry starts BookExport for the same export (same reference) via next_steps, on skip increments skipped and only that export ends; DeadEnd keeps the Flow open for RPCs (skills core/step.md:85)"},
+    "8": {"pass": true, "reason": "RPC takes number+round (Resolution :80-83); checks FAILURES[number] round and deletes it in the same transactional commit under the PROGRESS lock that every FAILURES writer also holds (:245, :283/:302-309), exact instance load passed at invocation (controller.py:73); schedule branch keeps running in parallel"},
+    "9": {"pass": true, "reason": "Read-only RPC get_status (:327-332) returns Progress (booked, skipped counts, written under PROGRESS execute lock in every Step) and the FAILURES entries with reasons; controller prints done and awaiting_decision (controller.py:149-161)"},
+    "10": {"pass": true, "reason": "Controller.start uses flow_id parking-treasury-<agreement> and Agreement(count) (controller.py:38-58); run-now/skip-next/retry-failed/skip-failed go through client.invoke_rpc (:60-85, :185-192); state via client.get_attributes and get_status RPC (:97-112)"},
+    "11": {"pass": true, "reason": "ScheduleExport.wait_for only reads the clock and returns AnyOf (parking_sync.py:141-146), no external call; INTERVAL = timedelta(hours=6) (:17) with no shorter production override"},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(PROGRESS, AGREEMENT, FAILURES, OVERRIDES) covers every Attribute/AttributeMap/Channel (:98-101, :281); Registry holds the single ParkingTreasurySync Flow (controller.py:168)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

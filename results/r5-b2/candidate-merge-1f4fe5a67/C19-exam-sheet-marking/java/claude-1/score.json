@@ -1,0 +1,18 @@
+{
+  "run_id": "ed33a226",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level GradeSheetFlow (GradeSheetFlow.java:10, Flow ID = grading number) in the same Registry (DexRuntime.java:37); DispatchAndCollect Execute starts it via Client with stable ID/requestId/DISALLOW (DexGateway.java:22-30); ScoreSheet calls the scoring service in Execute (GradeSheetFlow.java:69-79); outcome (incl. scoring failure via onExecuteFailureProceedTo MarkSheetUngradable, :64) reported through reportSheetGraded RPC -> gradeReports Channel (SessionFlow.java:79-86), waited on durably (:130-138). Alternative design, limit and ending rule hold."},
+    "2": {"pass": true, "reason": "Flow ID session-<sessionNumber> (SessionFlow.java:19-21); QueueFirstBatch publishes the batch then goes to the dispatcher (:102-109); controller refuses empty or >2000 first batch before start and seeds accepted-count (MarkingController.java:28-44)."},
+    "3": {"pass": true, "reason": "waitFor computes free = 10 - inFlight and takes sheetQueue.range(1, free), only reports when full (SessionFlow.java:130-138); every free slot is filled on each loop."},
+    "4": {"pass": true, "reason": "submitSheet locks accepted-count, which QueueFirstBatch also locks (SessionFlow.java:61, :98); waiting = accepted - dispatched (dispatched only grows, stale read only over-counts) refused at 2000 (:66-71); controller maps SESSION_FULL and lock conflict to TRY_AGAIN_LATER (MarkingController.java:63-74)."},
+    "5": {"pass": true, "reason": "Counters written only by the single sequential DispatchAndCollect Step (no concurrent writer, equivalent to the lock); at inFlight==0 returns forceCompleteIfChannelsEmpty(sheetQueue, gradeReports) with fallback to itself (SessionFlow.java:169-177)."},
+    "6": {"pass": true, "reason": "FlowClosing/FlowNotActiveOrNotFound/FlowNotFound mapped to SESSION_ENDED/UNKNOWN_SESSION (MarkingController.java:75-77); start uses IdReusePolicy.DISALLOW so no new run (:42)."},
+    "7": {"pass": true, "reason": "graded-count, dispatched-count, ungradable-count, accepted-count Attributes read through Client getAttributes; beingGraded = dispatched-graded-ungradable, waiting = accepted-dispatched (MarkingController.java:83-98); equivalent to Channel size."},
+    "8": {"pass": true, "reason": "MarkingController.startSession / submitSheet / getSessionCounts (MarkingController.java:27, :52, :83); Main.java drives all three plus after-end refusal."},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, count, publish (SessionFlow.java:61-86); all Attributes/Channels in schema (:48-51); domain names; only DispatchAndCollect consumes sheet-queue."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

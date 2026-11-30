@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C10-visa-filing/PROMPT.java.md",
+  "started_at": "2026-11-28T07:24:21Z",
+  "finished_at": "2026-11-28T07:31:21Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in Java on Dex SDK 1.45.2, and it works against the provided services. I started my own `dexcli dev` on port 47801 and ran the controller against it. I stopped both processes by PID afterwards and left no other process of mine running.\n\n**What I tested** (each run started a fresh application):\n- **Normal path:** submit, check status changes live, approval, slot picked, application completed.\n- **Refused check:** the application ends as `refused`.\n- **Submission refused 5 times:** it ends as `submission failed`.\n- **Check overdue and expiry:** I shortened both limits for these two runs, using `-Dvisa.checkLimit` and `-Dvisa.legalLimit`. The check ended as `check overdue`, and an application waiting for a pickup slot ended as `expired`.\n- **Not verified:** the expiry run did not confirm the consulate withdrawal or the traveler notification, because I never checked the portal or notification side. A second `-Dvisa.checkLimit` run of the overdue case showed a check status of \"received\", not \"in review\", so check what the portal reports there.\n- **Not run:** the real 3-day and 14-day durations. The defaults are the documented ones.\n\n**How it works** (the code is in `VisaApplicationFlow.java`):\n- **Submission:** it uses the Flow ID as the portal reference, so retries count as one submission. After 5 failed tries it records `submission failed` and notifies staff.\n- **Security check:** it looks the status up with growing pauses, from 2 seconds up to 10 minutes. After 3 days without a result it records `check overdue` and notifies staff.\n- **14-day limit:** this is the Flow timeout. It withdraws the consulate case, notifies the traveler and records `expired`.\n- **Live status:** every visible change bumps a revision number, so a screen can wait for the next change. Anyone opening the screen later reads the current status.\n\n**Controller** (`VisaController.java`):\n- **Start:** `POST /applications` starts an application. Repeating it with the same number is safe.\n- **Read state:** `GET /applications/{n}`.\n- **Live updates:** `GET /applications/{n}/events` streams them, and `GET /applications/{n}/watch?after=<revision>` is the long-poll version.\n- **Pickup slot:** `POST /applications/{n}/pickup-slot` accepts a slot only after approval, and only once.\n\nRun it with `mvn -q compile exec:java`. It reads `DEX_TEST_SERVICES_URL`, `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`) and `PORT` (default 8080). `README.md` has the same details.\n\n**Assumptions**\n- `refused`, `submission failed` and `check overdue` end the application, and the consulate case is not withdrawn in those cases.\n- The check status reads \"received\" right after submission.\n- Notifications are at-least-once, because the notification service has no key to deduplicate on.\n\nThe `// dex:` comments on the Steps are in place, but I did not run `dexcli visualize` on the source.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 97517,
+    "cache_read_input_tokens": 1973738,
+    "output_tokens": 27019,
+    "output_tokens_details": {
+      "thinking_tokens": 8057
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 97517,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1026,
+        "cache_read_input_tokens": 115820,
+        "cache_creation_input_tokens": 909,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 909
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8577278,
+  "num_turns": 26
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C11-hotel-room-registry/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:15:23Z",
+  "finished_at": "2026-11-25T02:20:49Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room process is built and works end to end against a local `dexcli dev` server and PostgreSQL. A demo run showed registration, a repeat, a conflicting re-registration, concurrent changes and a front-desk watch, with the final rows in `room_states`.\n\nI did not run any automated tests. The Flow graph check (`dexcli visualize -flow RoomFlow`) reported no errors.\n\n**How each requirement is met**\n- **Register:** the room is one Dex Flow per room, with ID `room.<hotel>.<number>` (Dex rejects `:` in IDs). The start saves the room's status, rate class, notes and last-cleaned time, so the request returns at once. Key-card setup then runs as a separate step, and its result is added to the room when ready.\n- **Repeat or conflicting registration:** the request ID is a hash of all the details. Identical details attach to the existing room and key cards are set up once. Different details are refused.\n- **Concurrent changes:** each change takes the room's version lock, so no change is silently lost. A held lock makes the change fail fast. The controller retries up to three times (25 ms, then 50 ms) and then returns `try-again`. A change can also carry `expectedVersion`; if the room has moved on, it returns `try-again` too.\n- **Front-desk screen:** `watchRoom` yields the current state, then waits for the room's version to rise past the last one it delivered. It can skip intermediate versions but cannot stay on an old one. In the demo it saw versions 1 to 6.\n- **Analysts:** the room's fields are projected into `room_states` by Dex's PostgreSQL Attribute Store sync. Only the room's own record writes to it. The tables and `config/attribute-store.yaml` are in the project.\n\n**What I delivered**\n- **`src/room-flow.ts`:** the process.\n- **`src/controller.ts`:** a controller that starts the application and exposes register, change, read and watch.\n- **`src/demo.ts`:** a script that triggers every action.\n- **`src/services.ts`:** the key-card stand-in, which returns a fixed result.\n\n**Assumptions**\n- Hotel code and room number must be letters, digits, `_` or `-`.\n- Devices supply `lastCleanedAt`, because Flow code must not read the clock.\n- Registration status comes from the manager's request.\n- Rooms never close, because no retirement action was requested.\n- Re-registering identical details after later changes returns the room's current state, labelled `registered` in both cases.\n- The sync is eventual, and Dex does not backfill a write it dropped.\n- The server docs were not reachable offline, so I worked out the store config from the server's own error messages. Check `config/attribute-store.yaml` against your Dex server docs for production. The tables must exist before the server starts.\n\nThe README has the run steps. Run `dexcli dev` with `-attribute-store-config config/attribute-store.yaml`, then `node dist/demo.js <suffix>`."
+}

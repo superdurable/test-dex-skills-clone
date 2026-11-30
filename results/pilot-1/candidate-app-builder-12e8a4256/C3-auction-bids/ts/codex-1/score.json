@@ -1,0 +1,25 @@
+{
+  "run_id": "2d5dbb08",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:36-37 placeBid returns {accepted:false, reason} for a missing bidder or non-positive amount before any state write"},
+    "2": {"pass": false, "reason": "src/auction.ts:60 declareRPCMethod placeBid with lockAttributes [lock]; :38-41 read-modify-write of auction-state, so concurrent bids get RpcLockConflictError"},
+    "3": {"pass": false, "reason": "src/auction.ts:41 the RPC appends to the bid list; no Channel and no waiting Step consumer, so a bid arriving while the locked Step or another RPC runs is rejected instead of queued"},
+    "4": {"pass": true, "reason": "src/auction.ts:44-48 endAuction records the note in auction-state, cancels WaitForInactivity and moves to FinishAuction, which completes (:56-58)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: placeBid and endAuction share one Attribute lock (:60-61), so every accepted bid is committed before the end commits and later bids are refused (:39)"},
+    "6": {"pass": false, "reason": "src/auction.ts:18 Timer duration = state.deadline - Date.now() and :23 compares Date.now() with a last-bid deadline: the rubric's explicit fail case"},
+    "7": {"pass": false, "reason": "src/auction.ts:41 one Attribute holds a rolling window of 2,000 bids, rewritten on every bid"},
+    "8": {"pass": true, "reason": "src/auction.ts:41 .slice(-2000) bounds the kept bids to 2,000 (rolling window allowed for this item)"},
+    "9": {"pass": false, "reason": "src/controller.ts:40-43 each page reads the whole 2,000-bid auction-state Attribute and filters locally; it does not read only the chunks it needs"},
+    "10": {"pass": true, "reason": "src/auction.ts:5 status open|ended plus end.reason seller|inactivity and note, set at :24 and :47"},
+    "11": {"pass": true, "reason": "src/controller.ts:25-26 Flow ID from a hash of lotId, ignoreAlreadyStarted with IdReusePolicy.DISALLOW and a stable requestId"},
+    "12": {"pass": true, "reason": "src/controller.ts:32,36 invokeRPCWithOptions(placeBid/endAuction); the {accepted:false, reason} result is returned to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:40 client.getAttributes(flowId, auctionState) for status and pages"},
+    "14": {"pass": false, "reason": "src/auction.ts:5,41 the single state Attribute holds up to 2,000 bids; total is bounded but the state field is not small"},
+    "15": {"pass": true, "reason": "WaitFor (:16-19) calls no external system; sequence from state.nextSequence (:40). The wall-clock deadline is counted at item 6"},
+    "16": {"pass": true, "reason": "src/auction.ts:34 auction-state, the only state object, is declared; the design has no Channel or AttributeMap"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 16
+}

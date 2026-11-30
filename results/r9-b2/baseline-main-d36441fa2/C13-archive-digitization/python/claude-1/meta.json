@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C13-archive-digitization/PROMPT.python.md",
+  "started_at": "2026-11-26T22:06:19Z",
+  "finished_at": "2026-11-26T22:10:22Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The digitization process, a worker and a minimal controller are built in Python and written under the current directory. I ran it against my own `dexcli dev` for a 3-box collection and a 5-box one. I also checked a duplicate start and a stop. I wrote no automated tests, and I did not run a 2,000-box collection.\n\n- **Process:** one Dex Flow per collection, with the Flow ID `digitization-<collection>`. It starts OCR and color correction as two parallel branches that never wait for each other.\n- **Pause and stop:** each branch does one box at a time. Before every box except the first, it waits a durable 1-minute pause. A stop wakes that pause immediately, so a stopped kind starts no new box. A box already running finishes.\n- **Restart safety:** each kind's done count is committed together with its box. A Worker restart resumes at the next box and never repeats a committed one. I restarted the Worker mid-run, and both kinds still finished all 3 boxes.\n- **State archivists see:** per kind, the boxes done and a state of running, finished or stopped. The controller reads these with `status`.\n- **Controller:** `controller.py` has `start`, `stop`, `status` and `wait`. `worker.py` runs the Worker. The OCR and color correction services are fixed-result functions in `digitization/services.py`.\n- **Results:**\n  - A repeated `start` attached to the same run.\n  - A stop on the 5-box collection after one box left both kinds `stopped` at 1 box done.\n  - A second stop returned False.\n  - The 3-box collection ended with both kinds `finished` at 3 of 3.\n  - `dexcli visualize` reports no errors.\n\n**Assumptions**\n- All boxes in a collection belong to one customer, so the 1-minute pause applies between every two consecutive boxes of a kind.\n- A stop applies to the whole digitization. If a kind has already done every box, it stays `finished` rather than `stopped`.\n- A collection ID cannot be digitized a second time. Starting it again attaches to the existing run.\n- A crash between a service call and its commit can repeat that one box. The call carries a stable idempotency key so the service can deduplicate it.\n- If a box's service call fails 3 times, the whole digitization fails. You didn't ask for a separate failed state, so I didn't add one.\n- A 2,000-box collection makes about 4,000 Step executions in history per kind.\n\nI stopped only the two processes I started, the Worker and my `dexcli dev` on ports 38801 and 38802, by their PIDs. The other `dexcli` processes on the machine are untouched.\n\nThe assumptions and run steps are also in `README.md`.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 52032,
+    "cache_read_input_tokens": 973619,
+    "output_tokens": 13724,
+    "output_tokens_details": {
+      "thinking_tokens": 3814
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 52032,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 876,
+        "cache_read_input_tokens": 70379,
+        "cache_creation_input_tokens": 865,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 865
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4428018999999999,
+  "num_turns": 18
+}

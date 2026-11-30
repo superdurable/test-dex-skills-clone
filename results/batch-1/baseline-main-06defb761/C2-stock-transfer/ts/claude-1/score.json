@@ -1,0 +1,23 @@
+{
+  "run_id": "cef4123b",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:79-84 CheckStock reads getStock first; too few units sets status 'refused' and gracefulComplete, no stage runs"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:92-137 WriteDispatchNote -> RemoveFromSource -> WriteArrivalNote -> AddToDestination, one call per Step in order"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:42,47-52 stageRetryMs = 1 hour as executeRetry totalDurationMs on every stage"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:94,107,119,132 ExecuteFailure.proceedTo(StepRef) to the undo chain (first stage to MarkFailed since nothing was acknowledged)"},
+    "5": {"pass": false, "reason": "src/transfer-flow.ts:140-141 'The stage that failed is not reversed': a stage the warehouse applied but timed out on (stated in the request) is left in place, e.g. RemoveFromSource exhaustion only undoes the dispatch note, so stock is not as before"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:172,178-183 the undo chain ends in MarkFailed, which sets status 'failed' and gracefulComplete"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:42,147,158,169 every undo Step uses reversalRetryMs = 1 day (per-undo chain is an accepted alternative)"},
+    "8": {"pass": true, "reason": "src/transfer-flow.ts:55,62-65 ref = <flowId>:<stage> and <flowId>:<stage>:undo, stable and distinct per operation"},
+    "9": {"pass": true, "reason": "controller.ts:30 initial 'in_progress'; transfer-flow.ts:82 'refused', :135 'completed', :181/191 'failed'"},
+    "10": {"pass": true, "reason": "src/controller.ts:18-33 startFlow(this.flow, 'transfer-'+transferId, request, options); getTransferStatus derives the same Flow ID"},
+    "11": {"pass": true, "reason": "src/controller.ts:42-46 client.getAttributes(flowId, transferStatus, transferDetail)"},
+    "12": {"pass": true, "reason": "src/transfer-flow.ts all warehouse calls in execute; no waitFor"},
+    "13": {"pass": true, "reason": "src/transfer-flow.ts no clock or randomness in Step code"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:216-218 attributes [transferStatus, transferDetail] declare both; TransferFlow and Step types are domain names"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-28T07:27:57Z",
+  "finished_at": "2026-11-28T07:31:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built and works end to end against the provided services, except the \"check overdue\" path, which I couldn't test. I started a `dexcli dev` and a Worker of my own and stopped both by PID. I didn't touch the other processes on the machine.\n\n**What I ran**\n- **Approved path:** an application went through submission and the security check, then the traveler chose a slot. The slot was accepted once, a second choice was rejected, and the process finished as \"pickup scheduled\".\n- **Submission refused:** five refusals in a row gave \"submission failed\". Two refusals followed by success went through.\n- **Check refused:** recorded as \"refused\".\n- **Slot before approval:** rejected.\n- **Expiry:** I tested this with an 8-second timeout, not 14 days. The case was withdrawn, the traveler was notified, and the state became \"expired\".\n- **Not run:** I didn't run the 3-day \"check overdue\" path or an expiry after approval. Those use the same code as the paths above, but neither has run.\n\n**How it works**\n- **Flow:** `VisaApplicationFlow` in `visa/flow.py`, with Flow ID `visa-application-<number>`.\n- **Submission:** the portal reference is derived from the application number, so retries count as one submission. Up to 5 tries, then staff are notified.\n- **Check:** polls the portal at growing intervals (5s up to 120s), with a 3-day deadline measured from the committed submission.\n- **Pickup slot:** a `choose_pickup_slot` RPC. It is accepted only after approval and only once.\n- **Expiry:** a 14-day Flow timeout with a handler. It withdraws the case, notifies the traveler and records \"expired\".\n- **Live status:** each visible change bumps a `revision` attribute. The controller waits on it for changes and can also read the current status at any time.\n- **Controller:** `controller.py` has `worker`, `start`, `choose-slot`, `status`, `watch` and `result`. `README.md` has setup and run steps.\n- **SDK:** `dex-python-sdk` 1.45.17.\n\n**Assumptions**\n- Submission failed, check overdue, refused, expired and pickup chosen all end the process.\n- Notifications have no dedupe key, so a crash right after a send could repeat a message.\n- If the 14 days run out while the submission call is still in flight, there is no case number yet, so nothing is withdrawn.\n- I polled at 5s up to 120s so statuses show up quickly in the accelerated test environment. In production you may want a longer interval.\n- `dexcli visualize` reports two warnings. One is about `pickup-slot` being read and written in the RPC. The other says `revision` has no direct access in the file, because the update goes through a helper. I judged both harmless.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 85404,
+    "cache_read_input_tokens": 1627926,
+    "output_tokens": 19404,
+    "output_tokens_details": {
+      "thinking_tokens": 6447
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 85404,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 910,
+        "cache_read_input_tokens": 103899,
+        "cache_creation_input_tokens": 717,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 717
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6985326000000001,
+  "num_turns": 22
+}

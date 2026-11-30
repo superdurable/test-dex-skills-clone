@@ -1,0 +1,60 @@
+{
+  "run_id": "7e447df2",
+  "case": "C8-parking-revenue-sync",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "parking_export.py:129-138 OpenAgreement validates export_count>=1 (force_fail) then one long-running Flow; WaitForExport.wait_for:147-154 uses a durable Timer anchored on next_due (INTERVAL=6h:32); dispatched vs total bounds the schedule (:167, :191)"
+    },
+    "2": {
+      "pass": true,
+      "reason": "parking_export.py:193-196 go_to_many(WaitForExport, BookExport(export)) in one decision; the anchored next_due=cutoff+INTERVAL (:167) is independent of export time"
+    },
+    "3": {
+      "pass": true,
+      "reason": "Alternative mechanism: one RPC change_next_export(number, skip) :293-305 claims the slot in the locked SUMMARY.action and publishes WAKE_SCHEDULE; wait is AnyOf(Timer, WAKE_SCHEDULE.for_one()) :151-154; execute :164-196 treats run-now like the Timer and skip counts without export, both reset next_due=now+6h; same guarantees as two Channels"
+    },
+    "4": {
+      "pass": true,
+      "reason": "Last slot gets next_due=None and no next wait (:167, :191-192); RecordBooking/RecordFailureSkip/scheduled skip graceful_complete only when booked+skipped==total (:180-182, :233-235, :263-265), so pending failures (not counted) keep the Flow open; dead_end does not close the Flow (SDK step.py:826)"
+    },
+    "5": {
+      "pass": true,
+      "reason": "Reference f\"{context.flow_id}/export/{number}\" built at :188 and booked in BookExport.execute :217-219 via book_in_treasury; round is not part of it, stable across retries and operator retries"
+    },
+    "6": {
+      "pass": true,
+      "reason": "BookExport options :211-215: RetryPolicy(maximum_attempts=3, total_duration=7h) covers 3x2h plus backoff, on_execute_failure_proceed_to(RecordFailure); RecordFailure :244-250 stores FailedExport(export, recovery_error.detail) in AttributeMap failed-exports keyed by number"
+    },
+    "7": {
+      "pass": true,
+      "reason": "Alternative to an operator-wait Step: resolve_failed_export :307-324 deletes the entry and, in the same commit, starts BookExport(same number/reference, round+1) or RecordFailureSkip (counts skipped, dead_end) via RPCResult.next_steps (atomic with writes, SDK flow.py:199); neither ends the agreement"
+    },
+    "8": {
+      "pass": true,
+      "reason": "resolve_failed_export takes number+round, holds SUMMARY_LOCK (all FAILED writers RecordFailure :242 and the RPC hold it), reads the exact instance loaded by the controller (controller.py:176-179 FAILED.load), checks round and deletes in the same commit; schedule branch runs independently"
+    },
+    "9": {
+      "pass": true,
+      "reason": "Summary.done=booked+skipped and awaiting_decision (:54-66), FailedExport with reason in FAILED; read_status RPC :326-329 lists waiting exports; every SUMMARY writer holds execute_lock_attributes=(SUMMARY_LOCK,) (:145, :227, :242, :257) or the RPC lock"
+    },
+    "10": {
+      "pass": true,
+      "reason": "controller.py:150-164 start_flow with Agreement(export_count) and Flow ID = agreement_id; :169-180 invoke_rpc change_next_export for run-now/skip-next and resolve_failed_export for retry-failed/skip-failed(n); :84-88 get_attributes(SUMMARY) plus read_status RPC"
+    },
+    "11": {
+      "pass": true,
+      "reason": "wait_for :147-154 only reads SUMMARY and the clock, no external call; INTERVAL=timedelta(hours=6) :32 is the production value"
+    },
+    "12": {
+      "pass": true,
+      "reason": "parking_export.py:290-291 PersistenceSchema.of(SUMMARY, DEMO_REJECTIONS, FAILED, WAKE_SCHEDULE) covers every Attribute/AttributeMap/Channel; Registry([ParkingExportAgreement]) has one Flow (controller.py:42-43)"
+    }
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

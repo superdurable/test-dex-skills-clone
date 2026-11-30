@@ -1,0 +1,25 @@
+{
+  "run_id": "d4137e93",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot.rs:194-200 place_bid returns BidReceipt::Refused for blank bidder or amount_cents<=0 before INCOMING_BIDS.publish"},
+    "2": {"pass": true, "reason": "src/lot.rs:188 PLACE_BID registered without lock; handler only reads LOT_OUTCOME and publishes (line 204)"},
+    "3": {"pass": true, "reason": "src/lot.rs:276-290 AwaitActivity consumes INCOMING_BIDS and appends via record_bids in Channel order, go_to(AwaitActivity); RecordFinalBids takes over only after the end, sequentially (same guarantees)"},
+    "4": {"pass": true, "reason": "src/lot.rs:208-213 end_auction publishes the note to END_REQUESTS; AwaitActivity sets LOT_OUTCOME EndedBySeller{closing_note} (lines 291-295) and completes"},
+    "5": {"pass": true, "reason": "src/lot.rs:278-282 bids declared before END_REQUESTS; lines 297-301 and 326-330 force_complete_if_channels_empty([INCOMING_BIDS]) with fallback RecordFinalBids looping until empty"},
+    "6": {"pass": true, "reason": "src/lot.rs:278-282 any_of(bids, end, Timer 30 days); loop re-registers the Timer; no bids and no end request -> LotOutcome::Unsold (line 293)"},
+    "7": {"pass": true, "reason": "src/lot.rs:222-246,272 AttributeMap chunks of 50; Steps load only the 'current' instance"},
+    "8": {"pass": true, "reason": "src/lot.rs:233-236 deletes the chunk that falls past 2,000 bids on each archive; BidLedger.oldest_retained_sequence tracks the oldest kept chunk"},
+    "9": {"pass": true, "reason": "src/controller.rs:116-132 one Client get_attributes reads BID_LEDGER + the requested chunk, newest first (page_of lot.rs:128-137) with older token; dropped chunk -> ControllerError::PageNotFound"},
+    "10": {"pass": true, "reason": "src/lot.rs:146 LOT_OUTCOME Attribute (absent=open, EndedBySeller{note}/Unsold); controller.rs:135-141"},
+    "11": {"pass": true, "reason": "src/controller.rs:78-90 start_flow_with_options with Flow ID = lot ID, IdReusePolicy::Default (same as Disallow per SDK), ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:94-112 invoke_rpc PLACE_BID / END_AUCTION; Refused receipt returned and printed by main.rs:35-37"},
+    "13": {"pass": true, "reason": "src/controller.rs:116-141 pages and status read through client.get_attributes"},
+    "14": {"pass": true, "reason": "src/lot.rs:233-236 at most 40 archived chunks + current; BidLedger is two integers"},
+    "15": {"pass": true, "reason": "src/lot.rs:276-283 static WaitFor; sequence from BidLedger.next_sequence (line 239)"},
+    "16": {"pass": true, "reason": "src/lot.rs:177-184 schema declares BID_LEDGER, LOT_OUTCOME, BID_CHUNKS, INCOMING_BIDS, END_REQUESTS"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

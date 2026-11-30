@@ -1,0 +1,22 @@
+{
+  "run_id": "e6c7e656",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "purchase_order.py:91-99 confirm_order/decline_order only publish the note to CONFIRMATIONS/DECLINES; no state read by the Step, no external call"},
+    "2": {"pass": true, "reason": "purchase_order.py:40-59 one AwaitResponse waits Wait.any_of(channels..., Timer 48h); Execute checks channel results then context.has_timer_fired() before closing. Check order differs from rubric but is equivalent: only the AnyOf winner consumes (skills core/step.md:72), and expiry is confirmed via has_timer_fired, not inferred"},
+    "3": {"pass": true, "reason": "purchase_order.py:44-76 decision made once in AwaitResponse; FulfillOrder/CloseOrder read no Channel and only complete with the stored OUTCOME"},
+    "4": {"pass": true, "reason": "purchase_order.py:40 CONFIRMATIONS.for_one() is declared before DECLINES.for_one() in the any_of"},
+    "5": {"pass": true, "reason": "purchase_order.py:65-68 fulfill_order(input.order_id) runs only in FulfillOrder.execute, reached only from the confirmed branch; order_id is stable across attempts"},
+    "6": {"pass": true, "reason": "purchase_order.py:47-58 OUTCOME Attribute set to confirmed/declined/cancelled and returned as graceful_complete output (lines 68, 76); controller.py:55 reads it via client.get_attributes"},
+    "7": {"pass": true, "reason": "purchase_order.py:57-59 Timer branch sets Outcome('cancelled') and goes to CloseOrder, which graceful_completes (line 76); not a failure"},
+    "8": {"pass": true, "reason": "controller.py:48-50 client.start_flow(flow, args.order_id, Order(order_id), StartFlowOptions(request_id, DISALLOW)) with Flow ID = purchase order number"},
+    "9": {"pass": true, "reason": "controller.py:58-65 client.invoke_rpc(confirm_order/decline_order, order_id, note); FlowClosingError/FlowNotActiveOrNotFoundError caught and reported with the retained outcome"},
+    "10": {"pass": true, "reason": "controller.py:54-56 'read' uses client.get_attributes(order_id, OUTCOME); RPC result prints only 'submitted', README states the stored outcome is authoritative"},
+    "11": {"pass": true, "reason": "purchase_order.py:101-104 cancel_order publishes to CANCELLATIONS, whose for_one() is the third member of the same any_of (line 41); Execute moves to cancelled (53-56); controller.py:58-61 invokes it via invoke_rpc; no StopFlow; later cancels are never consumed"},
+    "12": {"pass": true, "reason": "purchase_order.py:39-42 wait_for builds only Conditions; execute (44-60) decides only from Channel results and has_timer_fired"},
+    "13": {"pass": true, "reason": "purchase_order.py:89 PersistenceSchema.of(OUTCOME, CONFIRMATIONS, DECLINES, CANCELLATIONS); type names PurchaseOrder, AwaitResponse, FulfillOrder, CloseOrder are domain names"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

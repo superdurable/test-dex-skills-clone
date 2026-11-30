@@ -1,0 +1,22 @@
+{
+  "run_id": "6e94863d",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "item 1 variant: purchase_order.py:194-208 submit_action holds DECISION.lock() (shared with AwaitDecision execute_lock_attributes, :125), records the admitted reply with its note only while status is waiting and publishes DECISION_RECORDED in the same commit; refuses when already decided; no external call"},
+    "2": {"pass": true, "reason": "purchase_order.py:131-134 one AnyOf of the answer/cancel Channel and a durable Timer; :137-146 routes by the locked recorded outcome and, when none, requires context.has_timer_fired() before expiring; Timer duration from the clock judged in item 12"},
+    "3": {"pass": true, "reason": "purchase_order.py:197-198 returns the existing decision once status != waiting; :138 Execute writes EXPIRED only while waiting; no later Step consumes the Channel or changes the outcome"},
+    "4": {"pass": true, "reason": "definition (a): purchase_order.py:194-207 every decision goes through one RPC under DECISION.lock(), first committed answer closes the window, later ones are refused; a both-notes submission picks confirmation (:65-66)"},
+    "5": {"pass": true, "reason": "purchase_order.py:162-180 HandOffToFulfilment.execute, reached only via go_to on confirmed (:144-145), posts the purchase order number (stable) with a stable Idempotency-Key; not in an RPC"},
+    "6": {"pass": true, "reason": "purchase_order.py:146,180 graceful_complete(OrderState(...)) output plus DECISION Attribute; controller.py:69-75 get_attributes and :98-102 single_output"},
+    "7": {"pass": true, "reason": "purchase_order.py:141-146 Timer fired with no admitted reply sets EXPIRED and graceful_complete as cancelled, not a failure"},
+    "8": {"pass": true, "reason": "controller.py:57-67 client.start_flow(self.flow, number, ...) with Flow ID = purchase order number"},
+    "9": {"pass": true, "reason": "controller.py:77-95 invoke_rpc(flow.submit_action, number, OrderAction(note)) for confirm/decline (:192-195); FlowClosingError/FlowNotActiveOrNotFoundError mapped to applied=False with the stored decision"},
+    "10": {"pass": true, "reason": "controller.py:98-102 wait_for_flow + single_output(OrderState) and :69-75 get_attributes read; RPC reply is reported as applied/decision, not used as run completion"},
+    "11": {"pass": true, "reason": "controller.py:196-197 cancel via submit_action(buyer_cancel=True); purchase_order.py:61-62,205-207 records cancelled under the shared lock only while waiting and publishes DECISION_RECORDED, a member of the same AnyOf (:131-134); Execute completes cancelled (:146); no StopFlow"},
+    "12": {"pass": true, "reason": "purchase_order.py:128-134 WaitFor makes no external call; Timer duration = flow_started_at+48h minus Worker now (result-equivalent, anchored to Dex start time, noted); Execute decides from has_timer_fired and the locked outcome; RPC clock cutoff anchored to flow_started_at (noted)"},
+    "13": {"pass": true, "reason": "purchase_order.py:192 PersistenceSchema.of(DECISION, FULFILMENT_NUMBER, DECISION_RECORDED); single PurchaseOrderFlow in Registry (controller.py:158)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

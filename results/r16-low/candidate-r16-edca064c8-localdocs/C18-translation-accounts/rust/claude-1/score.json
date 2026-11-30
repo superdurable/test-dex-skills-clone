@@ -1,0 +1,19 @@
+{
+  "run_id": "4c1fd6e6",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type (src/translation.rs:24) registered with AccountFlow in one Registry (src/lib.rs:26-30); StartTranslation starts it top-level with stable ID T-<submission> (src/account.rs:233-245) and WatchTranslation waits durably via Timer + run-ID status poll (src/account.rs:274-291); vendor call in Translate::execute (src/translation.rs:126)"},
+    "2": {"pass": true, "reason": "Flow ID intake-<account> (src/model.rs:66); OpenIntake forks exactly MAX_RUNNING=25 TakeDocument slots (src/account.rs:153-157); each slot takes WAITING.for_one, starts and watches one translation, then returns to TakeDocument (src/account.rs:190-291)"},
+    "3": {"pass": true, "reason": "SubmitDocument RPC under the intake-closed lock with WAITING loaded returns false at size >= 500, else publishes (src/account.rs:62-72,115-120); start input is only the account name, so no unpublished start document"},
+    "4": {"pass": true, "reason": "CloseIntake sets intake-closed under the same lock and publishes a close request (src/account.rs:74-80,121); ShutDown requests GracefulComplete (src/account.rs:169-175); TakeDocument waits AnyOf(WAITING, graceful completion) so idle slots DeadEnd and waiting documents (Channel wins over graceful completion) go to ReturnDocument, which starts a new SubmissionFlow (src/account.rs:190-211,308-326); running translations finish via WatchTranslation"},
+    "5": {"pass": true, "reason": "account_for_customer uses stable FNV-1a(customer_id) % 4 in one place (src/model.rs:52-59), called once by the controller (src/main.rs:156)"},
+    "6": {"pass": true, "reason": "Controller starts SubmissionFlow with ID from the submission number and returns 202 at once (src/main.rs:163-180); OfferDocument invokes SubmitDocument and on refusal loops with a durable 15 s Timer GoTo, never giving up, errors retry for 365 days (src/submission.rs:75-145) - a durable not-ready loop instead of error retry, same guarantees"},
+    "7": {"pass": true, "reason": "On FlowNotFound/NotActive the Step starts AccountFlow with AllowIfNotRunning and ignore_already_started, then re-offers the document by RPC, so the submission keeps it until accepted (src/submission.rs:104-124); translations are top-level Flows with IDs from the document and vendor key = T-<submission> (src/translation.rs:129), so a reopened run translates new documents"},
+    "8": {"pass": true, "reason": "Read-only GetAccountStatus RPC returns WAITING.size and the count of per-slot RUNNING map keys (derived from slot state) (src/account.rs:82-90,122-126); controller reads it through the Client (src/main.rs:254-274)"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types (OpenIntake, TakeDocument, StartTranslation, ...) have no '-'; RPCs only check, read sizes, set intake-closed, and publish (src/account.rs:62-90); all Attributes/Channels declared (src/account.rs:105-111, src/translation.rs:45-50); three distinct Flow types (src/lib.rs:26-30)"},
+    "10": {"pass": true, "reason": "Translate sets execute_method_timeout 6h30m (src/translation.rs:117), heartbeats every 15 s while a background thread makes the call (src/translation.rs:133-149), checks is_cancelled, bounds retry to 5 attempts / 48h (src/translation.rs:118-122), and sets a 6h15m ureq client timeout (src/translation.rs:76)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

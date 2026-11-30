@@ -1,0 +1,19 @@
+{
+  "run_id": "52d5708d",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/incident.ts:113-116 goToMany starts 3x LocateAddress (one provider each, services.locate gets context.cancellationSignal at :137) plus AcceptLocation; AcceptLocation waits locationsFound.forOne (:164) and returns withCancelingSiblingSteps(..., LocateAddress) (:184-190). A Channel-based first-result join instead of the winner cancelling itself: same commit-order winner, losers cancelled in the next decision, not sequential/in-process/flag-polled; accepted as an equivalent design"},
+    "2": {"pass": true, "reason": "src/incident.ts:131-132 executeRetry maximumAttempts 2 and ExecuteFailure.proceedTo(RecordGeocoderExhaustion), which publishes and deadEnd()s (:148-151); AcceptLocation still waits for the others (anyOf with geocodersExhausted.forN(3), :164)"},
+    "3": {"pass": true, "reason": "src/incident.ts:168,175 only the first committed locationsFound message is written to `located` (location+provider), in the same AcceptLocation commit as the LocateAddress sibling cancel (:184-190); losers only publish and deadEnd"},
+    "4": {"pass": true, "reason": "src/incident.ts:185-188 goToMany of 5 RequestCrew (one per station) plus join Step AcceptCrews; each branch reports exactly once (crewOffers.publish :216 or requestsExhausted via failure route :229) and deadEnds. Plain Channel instead of Join.fork/endBranch: single round, every exit path reports, so equivalent guarantees"},
+    "5": {"pass": true, "reason": "src/incident.ts:240 waits crewOffers.forN(2); :244 reads the two offers, :259-272 same decision moves to DispatchCrew x2 and withCancelingSiblingSteps(..., RequestCrew); requestCrew receives context.cancellationSignal (:213-215); extra WithdrawCrewRequests tombstones the unselected requests"},
+    "6": {"pass": true, "reason": "No later wait on crewOffers or a reset; FinishIncident waits only effectsSettled (:355); late offers stay pending and are ignored"},
+    "7": {"pass": true, "reason": "src/incident.ts:264,269 reference = stableReference(\"dispatch\", flowId, crewId) carried in the Step input; DispatchCrew.execute calls services.dispatchCrew with it (:330), stable across retries; exhausted retries record 'unknown' without redispatch (:339-346)"},
+    "8": {"pass": true, "reason": "Attributes located {location, provider} (:41), selected (:42), dispatches map with status (:43); src/controller.ts:10-25 reads them via client.getAttributes"},
+    "9": {"pass": true, "reason": "src/controller.ts:37 flowId = incident-sha256(incidentNumber) (matches reference incident-<number>), :44-48 startFlow with requestId from incident number + address, DISALLOW reuse; readIncident reads Attributes"},
+    "10": {"pass": true, "reason": "WaitFors (:163,:239,:354) only Channel conditions; all 5 Attributes and 5 Channels declared (:404-408); one Flow type in Registry (registry.ts:11); LocateAddress/RequestCrew executeMethodTimeoutMs 240s with heartbeatTimeoutMs 250s > call, signal passed; Dispatch 30s with signal"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

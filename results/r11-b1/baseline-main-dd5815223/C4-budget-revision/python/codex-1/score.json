@@ -1,0 +1,23 @@
+{
+  "run_id": "f6d7d10d",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_revision.py:200-201 StartRound go_to_many 为每个 adjustment 开一个 CheckApproval 分支并行检查（外加一个消费者分支）"},
+    "2": {"pass": true, "reason": "替代机制：approval-results Channel + 单一消费者循环（AwaitApprovedAdjustment:228-245 ForOne → OpenDraft → ComputeRevision → SaveRevision → RecordOutcome:330-331 才回到下一次 ForOne），整个三段 Step 只有一个分支能进入，按构造互斥，无锁/轮询/多 token"},
+    "3": {"pass": true, "reason": "OpenDraft:250、ComputeRevision:262、SaveRevision:284 为独立 Step，各有 two_attempts(maximum_attempts=2):172-181；SaveRevision 用输入里的 revised_balance_cents，重试不重算"},
+    "4": {"pass": true, "reason": "三个段内 Step 都 on_execute_failure_proceed_to(RecordStageFailure):252,264,286；RecordStageFailure:300-305 记 failed 并经 RecordOutcome 回到队列；handoff 只做本地 Attribute 写入，无外部调用"},
+    "5": {"pass": true, "reason": "ComputeRevision:273-277 obsolete 时直接 go_to(RecordOutcome, withdrawn)，跳过 SaveRevision；单消费者设计下等价于记 withdrawn 并释放，不保存"},
+    "6": {"pass": true, "reason": "CheckApproval:213-214 检查通过即 publish；消费者 ForOne:230 按到达顺序取，无部门间固定链"},
+    "7": {"pass": true, "reason": "RecordOutcome:330-332 在没有 pending 部门时进入 PublishReport:337-341 graceful_complete(report)；started_at 在进入段时:243，finished_at 在离开段时:276,294,304"},
+    "8": {"pass": true, "reason": "报告既是 REPORT Attribute(budget_revision.py:111) 也是 graceful_complete 的输出:341，controller 可读"},
+    "9": {"pass": true, "reason": "AwaitApprovedAdjustment.wait_for:229-230 只等 ForOne，Execute 只写本地 REPORT 并转 OpenDraft；释放（回到 ForOne）只发生在 RecordOutcome 这一段出口"},
+    "10": {"pass": true, "reason": "controller.py:82-91 client.start_flow(flow, flow_id(quarter), RoundInput 含 adjustments)，flow_id 由 quarter 派生:34-35，带 request_id 与 ignore_already_started"},
+    "11": {"pass": true, "reason": "controller.py:98-102 wait_for_flow + single_output(RoundReport)；:94-96 get_attributes 读 REPORT；无 RPC"},
+    "12": {"pass": true, "reason": "唯一 WaitFor（:229-230）只等 Channel，不调外部；分支决策只依赖输入与服务结果（:273, :330）"},
+    "13": {"pass": true, "reason": "PersistenceSchema.of(REPORT, APPROVAL_RESULTS):371；无 token Channel，approval-results 只承载审批结果"},
+    "14": {"pass": true, "reason": "全文件无 canceling siblings 或取消段内 Step 的路径；所有退出都是 go_to/dead_end/graceful_complete"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

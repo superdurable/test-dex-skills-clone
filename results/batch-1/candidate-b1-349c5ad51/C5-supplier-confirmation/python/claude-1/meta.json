@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C5-supplier-confirmation/PROMPT.python.md",
+  "started_at": "2026-11-24T19:39:06Z",
+  "finished_at": "2026-11-24T19:43:47Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the purchase order process in Python on the Dex SDK (`dex-python-sdk` 1.45.17), plus a small command-line controller. I ran it against a local `dexcli dev` stack and it works for confirm, decline, buyer cancel, a late answer, and the 48-hour timeout. The confirmation-beats-decline tie is in the code but I couldn't trigger it on a live run.\n\n**The process** is `purchase_order/flow.py`, a flow called `SupplierPurchaseOrderFlow`:\n- **Waiting step:** after the order opens, one step waits for the first of a confirmation, a decline, a buyer cancellation, or the 48-hour timer. The first to arrive decides the outcome, and nothing later changes it.\n- **Ties:** if several answers are ready when the step wakes, a confirmation beats a decline, a decline beats a cancellation, and the timer comes last.\n- **Confirmed orders:** they go to a stubbed fulfilment service that returns a fixed reference (`FUL-<id>`). The hand-off retries up to 5 times, and if it still fails the run is marked failed.\n- **Declined or cancelled orders:** they are closed, with the note stored.\n- **Reading the outcome:** the final result (`confirmed`, `declined` or `cancelled`) and its note stay readable after the run closes. An order still waiting shows as `awaiting_answer`.\n- **Late answers:** the answer calls refuse once the order is decided. They return `accepted=False` with the final status.\n\n**The controller** is `purchase_order/controller.py`. Its commands are `worker`, `start`, `confirm`, `decline`, `cancel` and `status`. The README has the run steps.\n\n**What I ran:**\n- **Checks:** the Dex source analyzer reports the flow as valid with no diagnostics.\n- **Journeys:** confirm, decline and buyer cancel each ended in the right status, and a decline sent to the already-confirmed order was refused. Order `a` also got its fulfilment reference.\n- **Timeout:** I skipped the 48-hour timer through the Client rather than shortening it, and that order ended as `cancelled` with the note \"No supplier answer within 48 hours.\"\n\nI did not build Dex Web actions or summary views, so the buyer's cancel is only available through the controller. Fulfilment is stubbed, as you asked."
+}

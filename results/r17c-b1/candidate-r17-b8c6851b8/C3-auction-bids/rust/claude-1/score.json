@@ -1,0 +1,25 @@
+{
+  "run_id": "18779276",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:124-126 place_bid calls validate_bid (flow.rs:78-86, empty bidder / non-finite or <=0 amount) and returns Outcome::Rejected{reason} before INCOMING_BIDS.publish"},
+    "2": {"pass": true, "reason": "src/flow.rs:116 PLACE_BID has no lock and only publishes to INCOMING_BIDS (flow.rs:131), so no contention refusal exists; controller.rs:173-180 bounded retry ending in Busy only covers Service/timeout (e.g. a full Channel), allowed as a note"},
+    "3": {"pass": true, "reason": "src/flow.rs:168,187-209 CollectBids is the only consumer of INCOMING_BIDS (at_least(1)) and only writer of BID_CHUNKS, numbers bids from BID_COUNT in Channel order, and go_to(&CollectBids) at flow.rs:222"},
+    "4": {"pass": false, "reason": "src/flow.rs:138-147 END_AUCTION only sets STATUS/END_REASON/END_NOTE under a lock and never reaches the waiting Step; CollectBids always returns go_to(&CollectBids) (flow.rs:222), so no Step ever ends the run"},
+    "5": {"pass": true, "reason": "src/flow.rs:171-174 after the end the Step keeps waiting on INCOMING_BIDS.at_least(1) forever, so every bid published before (or racing with) the unlocked status check in place_bid (flow.rs:127-134) is still recorded; achieved only because the run never completes"},
+    "6": {"pass": true, "reason": "src/flow.rs:167-170 Wait::any_of(INCOMING_BIDS.at_least(1), Timer::by_duration(idle)) re-registered on every go_to loop; flow.rs:179-185 has_any_timer_fired sets ended/unsold; idle = DEFAULT_IDLE_SECS 30 days from controller.rs:107 start input, not a stored timestamp"},
+    "7": {"pass": false, "reason": "src/flow.rs:160 execute_load_attribute_map(&BID_CHUNKS) loads every instance (dex-sdk 1.45.9 step_options.rs:270 'Loads every current instance'), and flow.rs:213 all_instance_keys needs that whole-map load, so each append loads ~41 chunks instead of only the current one"},
+    "8": {"pass": true, "reason": "src/flow.rs:211-219 deletes every chunk whose last seq <= count-2000, so the map stays at about 2,000 bids plus one partial chunk; the oldest kept chunk is derived from BID_COUNT instead of a separate field (equivalent bound)"},
+    "9": {"pass": true, "reason": "src/controller.rs:210-247 bids_page reads lot-bid-count then only the needed BID_CHUNKS.instance(chunk_key) via Client get_attributes, newest first, 50 per page, seq cursor; a dropped chunk breaks to an empty page (controller.rs:221)"},
+    "10": {"pass": true, "reason": "src/flow.rs:59-61 lot-status (open/ended) plus lot-end-reason (closed-by-seller / unsold) and lot-end-note; read in controller.rs:196-207; unsold status never returns to normal bidding (place_bid refuses at flow.rs:128)"},
+    "11": {"pass": true, "reason": "src/controller.rs:112-121 start_flow_with_options with Flow ID = lot_id, request_id open-lot-<lot>, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:136,143,162-167 invoke_rpc_with_options PLACE_BID / END_AUCTION on lot_id; Outcome::Rejected mapped to AuctionError::Refused(reason) at controller.rs:147-151"},
+    "13": {"pass": true, "reason": "src/controller.rs:197-200 Client get_attributes for status/reason/note/count and controller.rs:216-220 get_attributes on BID_CHUNKS.instance for pages; no local copy"},
+    "14": {"pass": true, "reason": "src/flow.rs:211-219 retention bounds BID_CHUNKS to ~2,000 bids; other state is four small scalar Attributes (flow.rs:59-62)"},
+    "15": {"pass": true, "reason": "src/flow.rs:164-175 WaitFor only reads STATUS; seq numbers come from BID_COUNT (flow.rs:190-193); now_ms() is only used in the RPC as message data (flow.rs:133)"},
+    "16": {"pass": true, "reason": "src/flow.rs:104-112 persistence declares STATUS, END_REASON, END_NOTE, BID_COUNT, BID_CHUNKS, INCOMING_BIDS, every resource used"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

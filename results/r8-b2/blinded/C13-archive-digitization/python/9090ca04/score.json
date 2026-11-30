@@ -1,0 +1,20 @@
+{
+  "run_id": "9090ca04",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StartDigitization returns go_to_many(ProcessOcrBox BoxJob(0), ProcessColorBox BoxJob(0)), two Step types with separate input, progress Attribute and idempotency key per kind (digitization_flow.py:93-96, 118, 146)"},
+    "2": {"pass": true, "reason": "One box per Execute, then go_to(ProcessOcrBox/ProcessColorBox, BoxJob(done)) to itself (digitization_flow.py:118-124, 146-152)"},
+    "3": {"pass": true, "reason": "WaitFor of boxes after 0 uses durable Timer.by_duration(PAUSE_BETWEEN_BOXES) (any_of with a stop Channel); no sleep in Execute (digitization_flow.py:105-108, 133-136)"},
+    "4": {"pass": true, "reason": "@rpc stop_digitization sets the stop-requested Attribute durably and publishes per-kind wake Channels; no StopFlow or Step cancellation (digitization_flow.py:169-175)"},
+    "5": {"pass": true, "reason": "Running Execute never canceled; next box Execute checks STOP_REQUESTED before the service call, records STOPPED_EARLY and returns graceful_complete (digitization_flow.py:115-118, 143-146)"},
+    "6": {"pass": true, "reason": "Every branch end uses graceful_complete, so the run ends only after both chains end (digitization_flow.py:114,117,122,142,145,150)"},
+    "7": {"pass": true, "reason": "Box number advances through BoxJob input with progress Attribute in the same commit; service reference f\"{context.flow_id}/ocr|color/{box_index}\" (digitization_flow.py:118-124, 146-152; services.py:16-21)"},
+    "8": {"pass": true, "reason": "ocr-progress and color-progress KindProgress(boxes_done, state incl. stopped_early) each written only by its own Step after start; read via get_attributes (digitization_flow.py:64-65, 111-123; controller.py:57-63)"},
+    "9": {"pass": true, "reason": "controller.py start(collection, customer, box_count) via start_flow, stop via invoke_rpc(stop_digitization), status reads both kinds' Attributes (controller.py:35-63)"},
+    "10": {"pass": true, "reason": "WaitFor uses only Timer/Channel, no external call; all Attributes and Channels in PersistenceSchema.of; single DigitizationFlow in Registry (digitization_flow.py:105-108, 164-167; composition.py:3-4)"},
+    "11": {"pass": false, "reason": "heartbeat_timeout 35m, method timeout 40m, bounded retry are set (digitization_flow.py:74-81), but Execute is sync Python calling a blocking service stand-in with no client timeout (services.py:16-21), which the item fails explicitly"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

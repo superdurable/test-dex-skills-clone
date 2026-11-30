@@ -1,0 +1,22 @@
+{
+  "run_id": "c03434fc",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:177-205 one submit_action RPC with kind+note under ORDER.lock() shared with AwaitAnswer Execute (flow.py:91); while status==waiting and before deadline it records confirmed/cancelled in the same commit as ACTION_RECEIVED.publish, decline writes the pending-decline window Attribute under that lock; never overwrites a recorded outcome (flow.py:182); no external call (item 1 variant)"},
+    "2": {"pass": false, "reason": "flow.py:113-125 Execute decides expiry and decline finalisation from time_ns() (now >= deadline_ns / tie_ends_ns), never from has_timer_fired() or the consumed Channel result; this is the rubric's 'deciding from the clock' failure"},
+    "3": {"pass": true, "reason": "ORDER status leaves 'waiting' once (RPC refuses at flow.py:182, Execute only sets it while waiting); AwaitAnswer skips when decided (flow.py:95) and later Steps ArchiveOutcome/HandOffToFulfilment consume no Channel"},
+    "4": {"pass": true, "reason": "flow.py:185-193 all answers serialize under ORDER.lock(); a decline is held pending until the end of its admission second and only a confirmation is admitted in that interval, so confirmation priority is kept (a stricter variant of definition (a), not dropped)"},
+    "5": {"pass": true, "reason": "flow.py:153-162 HandOffToFulfilment.execute, reached only when status=='confirmed' (flow.py:138), calls services.py:69-90 POST /fulfilment/purchase-orders with the purchase order number; not in an RPC"},
+    "6": {"pass": true, "reason": "flow.py:140,162 graceful_complete(OrderState) plus ORDER status Attribute set by the admitting RPC or Execute branches; controller.py:68-82 reads it via client.get_attributes (and the SQLite archive)"},
+    "7": {"pass": true, "reason": "flow.py:121-125 deadline sets status='cancelled' then ArchiveOutcome returns graceful_complete(state) (flow.py:140), a normal completion"},
+    "8": {"pass": true, "reason": "controller.py:31-34,63 client.start_flow with Flow ID 'purchase-order-'+sha256(purchase order number)"},
+    "9": {"pass": true, "reason": "controller.py:84-103 client.invoke_rpc(flow.submit_action, flow_id, Action(kind, note)); FlowNotActiveOrNotFound/NotFound/Closing are caught and reported as ActionResult(False, status)"},
+    "10": {"pass": true, "reason": "controller.py:68-82 status reads the ORDER Attribute (or archive); RPC result carries accepted plus the locked state and README tells callers to read status for the final decision"},
+    "11": {"pass": true, "reason": "flow.py:201-204 kind='cancel' records cancelled under the shared ORDER lock only while waiting and publishes ACTION_RECEIVED, whose for_one is in the same any_of as the Timer (flow.py:106); controller.py:184-185 triggers it via invoke_rpc; no stop_flow"},
+    "12": {"pass": false, "reason": "flow.py:102-106 WaitFor recomputes the Timer each round from Worker time_ns() against a deadline stamped with the controller's local clock (controller.py:55), and flow.py:113-125 Execute decides from time_ns() instead of the Timer/Channel results"},
+    "13": {"pass": true, "reason": "flow.py:175 PersistenceSchema.of(ORDER, DECLINE, ACTION_RECEIVED, FULFILMENT_NUMBER) declares the Channel and both window Attributes; controller.py:120,139 Registry([flow]) has one Flow type PurchaseOrderFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

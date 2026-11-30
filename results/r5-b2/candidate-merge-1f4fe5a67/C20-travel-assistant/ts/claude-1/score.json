@@ -1,0 +1,19 @@
+{
+  "run_id": "10477466",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flowIdFor -> travel-<employeeId>, startFlow timeoutMs 0, stable requestId (controller.ts:17,53-60); CallModel rebuilds input from conversation.summary + recentMessages each call (travel-conversation-flow.ts:208-211)"},
+    "2": {"pass": true, "reason": "historyChunks AttributeMap: 'current' + archived 50-message chunks keyed by index, never deleted (travel-conversation-flow.ts:52,85-103); getHistoryPage loads 'current' or one chunk instance (controller.ts:103-129); CompactHistory sets summaryThrough explicit seq and trims only recentMessages window (travel-conversation-flow.ts:489-505)"},
+    "3": {"pass": true, "reason": "modelPreference set by typed setModelPreference RPC (travel-conversation-flow.ts:584-590); AwaitUserMessage copies it into turnState.model (travel-conversation-flow.ts:185-186); CallModel uses turn.model"},
+    "4": {"pass": true, "reason": "RecordModelOutput commits the assistant message with call {callId t<seq>-c<n>, args} and pendingApproval{callId,digest,reference} before running (travel-conversation-flow.ts:253-270); resolveApproval checks callId+digest under TURN_LOCK (:593-608); approvalDecisions is a plain Channel but AwaitApproval drops decisions whose callId differs (:341-344), so one approval cannot release another call; read tools run without approval"},
+    "5": {"pass": true, "reason": "ExecuteWrite own Step, sync durability, 3 attempts reuse reference <flowId>:<callId> (travel-conversation-flow.ts:266,362-390); exhausted -> ReconcileWrite looks up reference, outcomeUnknown when lookup fails (:394-421)"},
+    "6": {"pass": true, "reason": "sendUserMessage publishes to userMessages Channel (travel-conversation-flow.ts:576-581); AwaitUserMessage takes forOne() between turns, FIFO, drops replayed messageId (:167-188)"},
+    "7": {"pass": false, "reason": "Stop RPC (TURN_LOCK, transactional) cancels only model/read-tool/approval Steps and leaves ExecuteWrite running (travel-conversation-flow.ts:614-634, 446-449), but closeStoppedTurn only appends a system note and clears pendingApproval (:106-110): a tool call that never started gets no canceled result"},
+    "8": {"pass": true, "reason": "CallModel writes delta events to answerStream while generating (travel-conversation-flow.ts:210-220); RecordModelOutput commits the message; getSnapshot returns pending approval, queued messages, newest page (controller.ts:86-100)"},
+    "9": {"pass": true, "reason": "TravelController: startConversation, sendMessage, stop, answerApproval, setModel, getSnapshot, getHistoryPage, readAnswerEvent with resume token (controller.ts:53-145)"},
+    "10": {"pass": true, "reason": "Model and tools only in execute; waitFor returns Conditions (travel-conversation-flow.ts:167,331); all Attributes/Channels/Streams in getPersistenceSchema (:567-573); domain type names; no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "f1b83f0e",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Alternative design: startStudy.Execute (flow.go:86-101) starts one top-level FieldworkFlow per panel via the Client with stable Flow ID fieldwork-<study>-NNN and Request ID; awaitResults (flow.go:115-117) waits durably on the results Channel fed by RecordFieldwork (:61-66) from finishFieldwork (:280-288); items 3-6 scored separately"},
+    "2": {"pass": true, "reason": "main.go:40 registers StudyFlow and FieldworkFlow in one Registry; start input Fieldwork matches flow.go:88; panelCount is called in waitFieldwork.Execute (flow.go:251); ends GracefulComplete(outcome) with status completed+count or failed (:252-256, :292)"},
+    "3": {"pass": true, "reason": "Every fieldwork start sets Timeout 30*24h (flow.go:90,96; main.go:104,109,144-145) with a HandleTimeout handler (flow.go:202-208) that records a failed outcome and reports it"},
+    "4": {"pass": true, "reason": "awaitResults (flow.go:118-174) collects outcomes from the Channel until len(Outcomes)==len(Panels) and only then GracefulCompletes; failed fieldwork stays in the report as status failed"},
+    "5": {"pass": true, "reason": "Quorum (len+1)/2 (flow.go:139) counted from the durable Channel by a self-loop; fieldwork Flow IDs are stable Client starts, so the SubFlow re-creation failure mode does not apply; no count-polling Timer"},
+    "6": {"pass": true, "reason": "At quorum, awaitResults sends StopFieldwork to every unfinished fieldwork (flow.go:139-162; not-active/closing tolerated); the fieldwork ends with status stopped (:258-263) and reports it; the study closes only after every outcome arrived (:163-168), so race-ended panels are listed as ended; an application stop RPC instead of StopFlow, same guarantee"},
+    "7": {"pass": true, "reason": "study-report Attribute (flow.go:38) holds outcomes with numbers and statuses; read via Client.GetAttributes in main.go:147-157"},
+    "8": {"pass": true, "reason": "main.go:85-88 starts StudyFlow with Flow ID study-<number> and a Request ID; `report` command reads the Attribute (main.go:149)"},
+    "9": {"pass": true, "reason": "No SubFlows; waitFieldwork.WaitFor only reads an Attribute and returns Channel/Timer Conditions (flow.go:237-244); every Attribute and Channel is in the schemas (:55-57, :184-186); Step names are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

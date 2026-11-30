@@ -1,0 +1,26 @@
+{
+  "run_id": "358f089c",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Chose TypeScript: package.json depends on @superdurable/dex 1.45.16; Flow in src/expense-claim-flow.ts."},
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:107 ReviewClaim `amountCents <= 50_000` goes to PayClaim, else AWAITING_MANAGER and goTo(AwaitManagerDecision) (:112-113); 500 USD exactly is auto-approved."},
+    "2": {"pass": false, "reason": "AnyOf(decisionAccepted.forOne(), Timer 3 days) at src/expense-claim-flow.ts:130 is right, but the business deadline is shortened for testing: src/demo.ts:19 passes managerDeadlineMs: 4_000 through controller.ts:41,63 instead of skipping the Timer (skill core/patterns.md:530); Execute also infers the deadline from status, not hasTimerFired (:133-137, cf. patterns.md:528)."},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:153-155 AwaitFinanceDirectorDecision waits on Wait.anyOf(decisionAccepted.forOne()) only, no Timer."},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:246 compares input.role with STATUS_FOR_ROLE against the claim-status Attribute and returns accepted:false with a reason; decision Attribute records role (:252)."},
+    "5": {"pass": true, "reason": "submitDecision locks claim-status (src/expense-claim-flow.ts:243), checks awaiting status, sets APPROVED/REJECTED and publishes (:253-254); loser gets accepted:false or RpcLockConflictError mapped to accepted:false (controller.ts:123-125). Output flag instead of a thrown error still tells the loser."},
+    "6": {"pass": true, "reason": "DecisionInput.comment is optional (src/expense-claim-flow.ts:42); stored in the decision Attribute on approve and reject (:252)."},
+    "7": {"pass": true, "reason": "Payroll call in PayClaim.execute (src/expense-claim-flow.ts:184-187) with reference `expense-claim-${claimNumber}` (:185); no UUID, clock, or attempt."},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:176-178 executeRetry totalDurationMs 30 days, max interval 10 min, then ExecuteFailure.proceedTo(RecordPaymentFailure) without marking paid."},
+    "9": {"pass": true, "reason": "Auto (:110), manager and director approvals (:139-140, :157-158) all goTo(PayClaim); REJECTED ends with gracefulComplete (:142, :160)."},
+    "10": {"pass": true, "reason": "claim-status has AWAITING_MANAGER/AWAITING_FINANCE_DIRECTOR/APPROVED/REJECTED/PAID (src/expense-claim-flow.ts:30-35), set by ReviewClaim, escalation, RPC, and PayClaim; payroll-payment-number set at :188."},
+    "11": {"pass": true, "reason": "src/controller.ts:89-93 startFlow with Flow ID expense-claim-<claimNumber>, requestId + ignoreAlreadyStarted + IdReusePolicy.DISALLOW; FlowAlreadyStartedError for a different claim is reported (:96-97)."},
+    "12": {"pass": true, "reason": "src/controller.ts:121 invokeRPC(flow.submitDecision, flowId, {actor, role, approve, comment}); returns DecisionOutcome with accepted:false to the caller (:104-131)."},
+    "13": {"pass": true, "reason": "src/controller.ts:139 client.getAttributes(flowId, claim, claimStatus, decision, payrollPaymentNumber)."},
+    "14": {"pass": true, "reason": "WaitFor methods only build Waits (src/expense-claim-flow.ts:129-131, :153-155); no Date.now or random in Step or RPC code (Date.now only in demo.ts:5 for claim numbers)."},
+    "15": {"pass": true, "reason": "submitDecision (src/expense-claim-flow.ts:244-256) only reads/writes Attributes and publishes; payroll only in PayClaim."},
+    "16": {"pass": true, "reason": "Schema declares all 5 Attributes and the decision-accepted Channel (src/expense-claim-flow.ts:232-236); ExpenseClaimFlow and domain Step names."}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 17
+}

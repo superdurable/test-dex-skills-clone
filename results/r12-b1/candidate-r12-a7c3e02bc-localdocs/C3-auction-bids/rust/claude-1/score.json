@@ -1,0 +1,25 @@
+{
+  "run_id": "ed0fca94",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot.rs:142-145 place_bid calls bid_problem (blank bidder, amount_cents <= 0) and returns HandlerError InvalidBid before LOT_QUEUE.publish"},
+    "2": {"pass": true, "reason": "src/lot.rs:142-158 PLACE_BID has no lock option (lot.rs:134); it only reads LOT_STATE and publishes to LOT_QUEUE; no RPC appends to the history"},
+    "3": {"pass": true, "reason": "src/lot.rs:204-277 AcceptBids is the only consumer of LOT_QUEUE (range(1..500)) and only writer of BID_PAGES/LOT_STATE; appends in Channel order with seq from state, go_to(&AcceptBids); unconsumed entries stay queued"},
+    "4": {"pass": true, "reason": "src/lot.rs:160-166 EndLot publishes LotEntry::Close to the queue; lot.rs:241-245,263,267-276 records closing_note in LOT_STATE and completes with LotOutcome{SellerClosed, closing_note}"},
+    "5": {"pass": true, "reason": "Alternative mechanism: one FIFO Channel (lot.rs:83) so every bid queued before the Close is consumed first, and bids after it in the batch are still recorded (lot.rs:239-261); ending uses force_complete_if_channels_empty with fallback to AcceptBids in drain mode (lot.rs:268-276, 206-208) - same guarantee as declaration order plus drain"},
+    "6": {"pass": true, "reason": "src/lot.rs:211-214 Wait::any_of([queue, Timer::by_duration(30 days)]) re-registered on every go_to(&AcceptBids); lot.rs:218 has_any_timer_fired leads to Unsold force_complete_if_channels_empty"},
+    "7": {"pass": true, "reason": "src/lot.rs:81-82,200,236,252-254 bids stored in AttributeMap bid-pages in 50-bid chunks; Execute loads only the 'tail' instance and writes the full chunk c<n> once"},
+    "8": {"pass": true, "reason": "src/lot.rs:255-257 deletes chunk index-40 when chunk index fills (bounded to 2,000-2,049 bids); the oldest kept chunk is derived exactly from LotState.total_bids instead of a separate field (controller.rs:187 page >= RETAINED_PAGES)"},
+    "9": {"pass": true, "reason": "src/controller.rs:176-226 read_bids uses Client get_attributes on LOT_STATE, tail and at most two chunk instances, returns 50 newest first with has_older_page; page >= 40 (dropped) returns an empty page; page token is an offset from the newest bid, not a stable chunk token"},
+    "10": {"pass": true, "reason": "src/controller.rs:149-172 read_lot uses describe_flow status plus LOT_STATE.closing_note while running and the LotOutcome completion output (reason SellerClosed/Unsold, closing_note)"},
+    "11": {"pass": true, "reason": "src/controller.rs:81-92 start_flow_with_options with Flow ID lot-<lot_id>, request_id, ignore_already_started(true), IdReusePolicy::Disallow"},
+    "12": {"pass": true, "reason": "src/controller.rs:95-127 invoke_rpc(PLACE_BID) maps InvalidBid to BidError::Invalid with the detail; controller.rs:130-146 invoke_rpc(END_LOT) on the same Flow ID"},
+    "13": {"pass": true, "reason": "src/controller.rs:151-153,183,197-205 page and status read via Client describe_flow, get_attributes (Attribute and AttributeMap instances), wait_for_flow result; no local copy"},
+    "14": {"pass": true, "reason": "src/lot.rs:255-257 retention deletion bounds BID_PAGES to 40 chunks + tail (<50); LotState holds only closing_note and total_bids (lot.rs:46-50)"},
+    "15": {"pass": true, "reason": "src/lot.rs:204-215 wait_for only builds Conditions, no external calls; seq = state.total_bids + 1 (lot.rs:250-251), not clock or random; clock only for display timestamp in the RPC"},
+    "16": {"pass": true, "reason": "src/lot.rs:124-130 PersistenceSchema declares lot-title, lot-state, attribute_map bid-pages and channel lot-queue - every Attribute, the map, and the single Channel the design uses"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

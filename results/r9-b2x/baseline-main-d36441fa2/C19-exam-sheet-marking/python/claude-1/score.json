@@ -1,0 +1,18 @@
+{
+  "run_id": "98d191ff",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow is its own Flow type (marking/grading_flow.py:80), registered in the same Registry (marking/app.py:29), scoring called in ScoreSheet.execute (grading_flow.py:42); session starts it as a top-level Flow via Client with stable ID grade-<session>-<sheet> and request_id (session_flow.py:99-109) and waits durably on DONE ChannelMap + reconcile Timer (session_flow.py:126-148); rubric-allowed alternative, limit and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID session-<no> (models.py:101); OpenSession publishes first batch to QUEUES then go_to_many 10 HandleRequest (session_flow.py:46-49); empty batch uses force_complete_if_channels_empty with StartSlots fallback (session_flow.py:51-55); controller caps first batch at 2,000 before start (controller.py:53)"},
+    "3": {"pass": true, "reason": "fixed pool of MAX_CONCURRENT_GRADINGS=10 HandleRequest slots (session_flow.py:49,62), each loops HandleRequest->StartGrading->AwaitGrade->RecordResult->HandleRequest (session_flow.py:85,117,134,171); at most 10 gradings, all slots take sheets while any wait"},
+    "4": {"pass": true, "reason": "send_sheets RPC locks COUNTS (session_flow.py:191) which HandleRequest/RecordResult also lock (session_flow.py:72,155); refuses as 'full' once both 1,000-queues are full (session_flow.py:206), tracked counts >= real Channel size so concurrent bursts cannot exceed 2,000; controller returns full ids and retries lock conflicts (controller.py:89-99)"},
+    "5": {"pass": true, "reason": "in-grading counter = started-graded-failed (models.py:41); +1 in HandleRequest and -1 in RecordResult, both under COUNTS lock (session_flow.py:72-83,155-163); at zero returns force_complete_if_channels_empty(QUEUES) with fallback HandleRequest (session_flow.py:165-170)"},
+    "6": {"pass": true, "reason": "controller.send_sheets maps FlowNotActiveOrNotFoundError/FlowClosingError/FlowNotFoundError to session_ended=True (controller.py:78-79); start uses IdReusePolicy.DISALLOW and never restarts on send (controller.py:61)"},
+    "7": {"pass": true, "reason": "Counts Attribute holds graded/failed/started/accepted with grading and waiting derived (models.py:28-42), maintained under the COUNTS lock and read via Client get_attributes in session_counts (controller.py:138-148); a locked waiting counter instead of a Channel-size RPC is an equivalent design"},
+    "8": {"pass": true, "reason": "MarkingController.start_session (controller.py:42), send_sheets via invoke_rpc send_sheets (controller.py:71-100), session_counts (controller.py:138)"},
+    "9": {"pass": true, "reason": "no SubFlows, Step types are class names without '-'; RPCs only validate/dedup, update admission counters under lock and publish (session_flow.py:191-221); all Attributes/Channels in PersistenceSchema (session_flow.py:189, grading_flow.py:90); Flow types SessionFlow/GradingFlow unique; only HandleRequest consumes QUEUES (session_flow.py:69)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

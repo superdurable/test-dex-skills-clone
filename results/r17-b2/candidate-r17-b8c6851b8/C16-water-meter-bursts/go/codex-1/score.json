@@ -1,0 +1,17 @@
+{
+  "run_id": "531e831c",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "internal/meter/flow.go:21 FlowID 由 meterID 派生（sha256）；flow.go:26 单一 readings Channel，只有 nextReading.WaitFor（flow.go:103）用 ForOne 消费，起始输入先处理"},
+    "2": {"pass": true, "reason": "flow.go:190 checkForLeaks 处理完返回 ForceCompleteIfChannelsEmpty([readings], MovementOf(nextReading{}, Reading{}))；flow.go:145 跳过已完成读数时同样如此，无 inactivity Timer"},
+    "3": {"pass": true, "reason": "两次调用都在 Execute，按序分两个 Step：recordConsumption.Execute（flow.go:148）-> checkForLeaks.Execute（flow.go:179）；RPC 不调用服务；reference = meterID:sequence（flow.go:17, services.go:36-40）"},
+    "4": {"pass": true, "reason": "controller.go:65-89 先 StartFlow（IDReuseAllowIfNotRunning + 由读数派生的 RequestID + IgnoreError），AlreadyStarted 时调用 EnqueueReading RPC，RPC 遇 NotActive/NotFound/Closing 时循环重新 start；顺序是 start 优先而不是 rubric 的 RPC 优先，但 SDK v1.45.17 options.go:569-572 确认 IgnoreError 只在 RequestID 匹配时生效，保证相同（不丢读数、重发报告为已接受、不吞 not-running 错误），按替代机制判通过"},
+    "5": {"pass": true, "reason": "consumption reference meterID:sequence 让重发无害（services.go:36-40）；另有 SQLite receipts 在 controller.go:58 与 recordConsumption（flow.go:136-147）跳过已完成读数；services-summary 无 applied_more_than_once"},
+    "6": {"pass": true, "reason": "Completed Attribute 由消费链上的 checkForLeaks 写入（flow.go:187），controller.go:123 用 GetFlowRunAttributes 读取并通过 GET /meters/{id}/progress 暴露"},
+    "7": {"pass": true, "reason": "EnqueueReading（flow.go:65-73）只校验 meter 归属并 Publish，不写任何 Attribute；readings 只被 nextReading 一个 Step 消费"},
+    "8": {"pass": true, "reason": "flow.go:58-63 PersistenceSchema 声明 readings Channel 与 Completed Attribute；cmd/smartwater/main.go:53 Registry 只注册一个 MeterReadingsFlow（领域命名）"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

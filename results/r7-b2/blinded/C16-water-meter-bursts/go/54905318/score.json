@@ -1,0 +1,17 @@
+{
+  "run_id": "54905318",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter/controller.go:13 FlowID(meterID)=\"meter-\"+meterID; single Channel Readings (flow.go:42) consumed only by addConsumption via Readings.ForOne() (flow.go:193); start input handled first via SkipWaitImmediately (flow.go:195)"},
+    "2": {"pass": true, "reason": "flow.go:262-266 checkLeak returns ForceCompleteIfChannelsEmpty([Readings]) with fallback MovementOf(addConsumption{}, Reading{}) back to the consumer (two-Step split is an accepted alternative); no Timer, no size check before completing"},
+    "3": {"pass": true, "reason": "AddReading in addConsumption.Execute (flow.go:219) passes meterID+sequence, then CheckLeak in checkLeak.Execute (flow.go:237); neither call is in the RPC"},
+    "4": {"pass": true, "reason": "controller.go:24-52 start-first variant (the skill's Drain an external Channel recipe): StartFlow with RequestID start:<meter>:<seq> + IgnoreError + IDReuseAllowIfNotRunning; on FlowAlreadyStartedError publishes with RequestID; on FlowNotActiveOrNotFound/FlowClosing loops back to start; same guarantees as publish-first (SDK options.go:536 IgnoreError only for matching RequestID)"},
+    "5": {"pass": false, "reason": "flow.go:215 skips any reading with sequence <= last-handled-sequence, not just readings already applied: a reading whose first send was never accepted and is resent after a later sequence was handled is skipped and never added to the consumption record (the consumption reference at flow.go:219 alone already made repeats harmless)"},
+    "6": {"pass": true, "reason": "readings-done Attribute (flow.go:44) written by checkLeak (flow.go:254), read via GetReadingProgress RPC (flow.go:100) and controller ReadProgress (controller.go:59)"},
+    "7": {"pass": true, "reason": "PublishReading (flow.go:90-98) only validates MeterID and publishes, writes no Attribute; only addConsumption waits on Readings"},
+    "8": {"pass": true, "reason": "flow.go:70-75 schema declares readings-done, last-handled-sequence, leaks-found and Channel readings; domain names (Reading, ReadingProgress, MeterReadingFlow)"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 8
+}

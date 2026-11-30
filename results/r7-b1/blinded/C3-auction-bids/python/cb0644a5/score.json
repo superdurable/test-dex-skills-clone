@@ -1,0 +1,25 @@
+{
+  "run_id": "cb0644a5",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:110-113 place_bid checks bidder and positive int cents and returns Admission(False, reason) before COMMANDS.publish (line 118)"},
+    "2": {"pass": false, "reason": "auction.py:108 @rpc(lock_attributes=(STATE.lock(),)) and line 114-117 read-modify-write of lot-state (holds highest/count); AwaitAuction also holds STATE execute lock (line 57), so concurrent bids get RpcLockConflictError (controller.py:41 busy-retries)"},
+    "3": {"pass": true, "reason": "auction.py:66-90 AwaitAuction is the only COMMANDS consumer and only writer of current-page/bid-pages; appends in Channel order with for_one and go_to(AwaitAuction); unconsumed messages stay queued"},
+    "4": {"pass": true, "reason": "auction.py:122-127 end_auction stores the note and publishes Command('close') to the Channel; auction.py:71-74 records ended/outcome with note and force_complete"},
+    "5": {"pass": true, "reason": "Alternative mechanism: single FIFO Channel plus end_auction flipping status to ended under the same lot-state lock (auction.py:115,126), so every accepted bid precedes the close message and is recorded first; no bid can be published after close. Guarantee holds, but relies on the lock that fails item 2"},
+    "6": {"pass": false, "reason": "auction.py:60-64 wait_for computes Timer from stored last_activity (set by RPC with datetime.now(), line 117) minus datetime.now(); rubric explicit fail: last-bid timestamp compared with the clock, not a fresh 30-day Timer per loop"},
+    "7": {"pass": true, "reason": "auction.py:77-82 append loads only current-page Attribute (max 50) and writes one bid-pages instance via PAGES.set; map instances are not loaded (no AttributeMapLoad)"},
+    "8": {"pass": true, "reason": "Alternative: ring buffer of 40 slots, key ((seq-1)//50)%40 (auction.py:80) overwrites the oldest chunk; oldest kept derived from count (controller.py:67); total bounded to 2,049 bids"},
+    "9": {"pass": true, "reason": "controller.py:59-86 Client get_attributes reads lot-state, current-page and only the needed bid-pages instances, returns 50 newest first with next_before cursor; cursor older than retention returns empty page (line 68-69)"},
+    "10": {"pass": true, "reason": "LotState.status open/ended and outcome sold/seller_unsold/inactivity_unsold (auction.py:35-41,72,94), read via controller.py:56-57"},
+    "11": {"pass": true, "reason": "controller.py:29-32 start_flow with Flow ID = lot, IdReusePolicy.DISALLOW, deterministic request_id, ignore_already_started=True"},
+    "12": {"pass": true, "reason": "controller.py:34-54 invoke_rpc place_bid/end_auction on the lot Flow ID; Admission(accepted, reason) returned and printed (line 123)"},
+    "13": {"pass": true, "reason": "controller.py:57 and 71 use client.get_attributes for status and pages, no local copy"},
+    "14": {"pass": true, "reason": "lot-state small fixed fields, current-page <=49 bids, bid-pages fixed 40 keys (auction.py:10,79-82)"},
+    "15": {"pass": true, "reason": "Sequence = state.count+1 from Flow state (auction.py:76); wait_for reads clock only to compute a Timer duration, no external polling or mutation"},
+    "16": {"pass": true, "reason": "auction.py:106 PersistenceSchema.of(STATE, CURRENT, PAGES, COMMANDS) declares every Attribute, the map, and the only Channel (single-Channel design)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "70795ac7",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/flow.go:165 evaluateClaim.Execute: AmountUSD <= 500 -> GoTo(payReimbursement), else awaiting_manager -> GoTo(awaitManagerDecision) (equivalent to > 500 escalating)"},
+    "2": {"pass": true, "reason": "claims/flow.go:189 AnyOf(DecisionWake.ForOne(), Timer(escalationAfter)), default 72h (flow.go:23, controller main.go:48, env override test-only); Execute (flow.go:198) escalates when the locked claim-state is still undecided instead of HasTimerFired: wake is published only with an accepted decision under the same lock, so equivalent guarantee"},
+    "3": {"pass": true, "reason": "claims/flow.go:220 awaitFinanceDirectorDecision.WaitFor = Until(DecisionWake.ForOne()), no Timer"},
+    "4": {"pass": true, "reason": "claims/flow.go:119 SubmitDecision refuses in.Source != view.AwaitingDecider (role kept in claim-state, switched to finance_director at flow.go:207 under lock); DecisionInput.Source names manager or finance_director"},
+    "5": {"pass": true, "reason": "claims/flow.go:93-139 RPC locks claim-state, checks AwaitingDecider, sets approved/rejected and clears it atomically; loser gets Accepted=false with reason, controller main.go:223 returns 409, lock conflicts retried (main.go:200)"},
+    "6": {"pass": true, "reason": "claims/types.go:56 optional Comment; flow.go:125 stored in DecisionRecord inside claim-state on reject too"},
+    "7": {"pass": true, "reason": "claims/flow.go:262-266 payroll call in payReimbursement.Execute with reference \"expense-claim-\"+ClaimNumber; non-200 (504) returns error and retries with same reference"},
+    "8": {"pass": true, "reason": "claims/flow.go:253-258 ExecuteRetry TotalDuration 30 days, MaximumInterval 5m; errors propagate, never marked paid"},
+    "9": {"pass": true, "reason": "claims/flow.go:147,172 auto, manager and director approvals all GoTo(payReimbursement); rejected -> GracefulComplete (flow.go:149)"},
+    "10": {"pass": true, "reason": "claims/types.go:8-15 + flow.go:17 claim-state holds status awaiting_manager/awaiting_finance_director/approved/rejected/paid, AwaitingDecider, PaymentNumber set by recordPayment (flow.go:287-288); each set by causing Step/RPC"},
+    "11": {"pass": true, "reason": "cmd/controller/main.go:156 StartFlow with Flow ID = claim number, content-derived RequestID + AlreadyStarted.IgnoreError; different claim under same number -> FlowAlreadyStartedError -> 409 (main.go:162)"},
+    "12": {"pass": true, "reason": "cmd/controller/main.go:201 InvokeRPCWithOptions(SubmitDecision) on claim Flow ID with Source, Decider, Comment; refusal surfaced as 409 (main.go:223)"},
+    "13": {"pass": true, "reason": "cmd/controller/main.go:238 GetAttributes(number, ReadAttribute(ClaimState)) on the same Flow ID"},
+    "14": {"pass": true, "reason": "claims/flow.go:188-190,219-221 WaitFor returns Conditions only; no clock or random in Step code; reference stable"},
+    "15": {"pass": true, "reason": "claims/flow.go:102-139 SubmitDecision only reads/writes claim-state and publishes decision-wake; no payroll call"},
+    "16": {"pass": true, "reason": "claims/flow.go:84-89 schema declares claim-state and decision-wake; Registry holds one ExpenseClaimFlow (main.go:67)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

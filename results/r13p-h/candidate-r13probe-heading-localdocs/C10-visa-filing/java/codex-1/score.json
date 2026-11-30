@@ -1,0 +1,20 @@
+{
+  "run_id": "49a59b0a",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplication.java:137-165 SubmitApplication Execute submits with reference context.getFlowId(), retry maximumAttempts(5), onExecuteFailureProceedTo(RecordSubmissionFailure); :170-206 records 'submission failed' when errorType is SubmissionRefused (SDK WorkerErrorMapper uses getClass().getName()), then NotifySubmissionFailure calls notifications/staff; both Steps only set status or notify, safe to repeat"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor Timer(pollInterval) (:215-220), Execute makes one services.check lookup and goes to ApplySecurityResult, which commits and returns to PollSecurityCheck (:223-270); not-ready is a normal branch; bounded by the watchdog and the 14-day Flow timeout; default 2h method timeout plus HTTP client timeout 8s (ConsulateServices.java:16,60)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup (8s HTTP timeout) fits the Execute method timeout; change detected against committed check-status in ApplySecurityResult (:257-260)"},
+    "4": {"pass": true, "reason": "WatchCheckDeadline started with PollSecurityCheck via goToMany at submission (:163-164), waits one durable Timer to the stored check-deadline (:283-291), and under the revision lock shared with ApplySecurityResult records 'check overdue' only while status is still checking (:294-300); NotifyCheckOverdue notifies staff (:306-320); ApplySecurityResult cancels it on a result"},
+    "5": {"pass": true, "reason": "ApplySecurityResult :265-267 sets status 'refused' and returns gracefulComplete(REFUSED), canceling the watchdog; no retry"},
+    "6": {"pass": true, "reason": "every observed status (received set at :159, in review/approved/refused at :257-259) is committed to check-status with a revision bump; VisaController.watch waits with waitForAttributeMatch(revision > seen) (:163-164) and read() returns current Attributes for a fresh screen (:139-146)"},
+    "7": {"pass": true, "reason": "RPC selectPickup (:120-133) under the revision lock checks 'awaiting pickup slot', records pickup-slot and returns StepMovement to CompletePickup, which completes (:338-345); a different mechanism than a Channel but atomic, durable, and race-free with the same guarantees"},
+    "8": {"pass": true, "reason": "VisaController.start sets timeout(14 days) and timeoutHandlerOptions (:115-116); the default policy resolves to HANDLER for an overridden handleTimeout (StartFlowOptions javadoc); handleTimeout (:107-118) records 'expired', cancels the check Steps, and moves to WithdrawCase (skips without case-number, :350-362) and NotifyExpiration (notify traveler, :366-375)"},
+    "9": {"pass": true, "reason": "VisaController: startFlow with flowId 'visa-'+sha256(applicationNumber) and 14-day timeout (:111-120), invokeRPC selectPickup (:124-137), getAttributes read (:139-146), waitForAttributeMatch change wait (:148-179)"},
+    "10": {"pass": true, "reason": "WaitFor methods use only Timers and an Attribute read (:215-220, :283-291); the RPC lock 'revision' is held only by short commit Steps (ApplySecurityResult, WatchCheckDeadline, RecordSubmissionFailure) that make no status call; SubmitApplication's case-number lock is not taken by any RPC"},
+    "11": {"pass": true, "reason": "getPersistenceSchema (:92-95) declares all eight Attributes; no Channels or Streams; one Flow type VisaApplication in the Registry (Main.java:43)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

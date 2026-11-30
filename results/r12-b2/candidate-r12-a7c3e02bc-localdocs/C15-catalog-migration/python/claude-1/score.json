@@ -1,0 +1,18 @@
+{
+  "run_id": "bf4d14e8",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "migration/flow.py:66 BeginMigration go_to_many(ReadPage, WritePage); ReadPage publishes to PAGES (flow.py:91), WritePage consumes PAGES.for_one() (flow.py:102); reading runs ahead of writing (20-page credit window, capacity trade-off not scored)"},
+    "2": {"pass": true, "reason": "flow.py:85-95 one export page per ReadPage execution, cursor in ReadInput, go_to(ReadPage, next_cursor); heartbeat_timeout and execute_method_timeout 5 min (flow.py:80-81); awaited via asyncio.to_thread (cancellable await, no client timeout on the sync call)"},
+    "3": {"pass": true, "reason": "single WritePage chain with PAGES.for_one() (flow.py:102), one message per page in export order (flow.py:91), records written sequentially in page order (flow.py:117-120)"},
+    "4": {"pass": true, "reason": "flow.py:118 write_record in WritePage.execute passes the record carrying record.number; services.py:34-36 dedups on record.number"},
+    "5": {"pass": true, "reason": "last Page carries is_last=True on the same FIFO Channel (flow.py:90-91, accepted end-flag alternative); reader returns dead_end (flow.py:94); writer graceful_complete only after the is_last page (flow.py:125-134)"},
+    "6": {"pass": true, "reason": "flow.py:134 graceful_complete(MigrationResult(read, written)); controller.py:61-63 single_output(MigrationResult)"},
+    "7": {"pass": true, "reason": "RECORDS_READ set only by ReadPage (flow.py:92) and RECORDS_WRITTEN only by WritePage (flow.py:124) after a zero init in the start Step before fan-out; controller.py:54 get_attributes during the run"},
+    "8": {"pass": true, "reason": "controller.py:33-47 Flow ID migration-<number> with start_flow; get_progress reads both counts (controller.py:51-59); wait_for_result uses wait_for_flow + single_output (controller.py:61-63)"},
+    "9": {"pass": true, "reason": "WaitFors only wait on internal Channels CREDITS/PAGES (flow.py:76,102); schema declares all Attributes and Channels (flow.py:167); one MigrationFlow in the Registry (app.py:18)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

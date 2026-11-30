@@ -1,0 +1,18 @@
+{
+  "run_id": "4f8ab4e6",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "MigrationFlow.java:66-68 StartMigration returns goToMany(ReadPage, TakePage); ReadPage publishes to Channel pages-to-write (:101), TakePage consumes it (:117), so reading never waits for writing"},
+    "2": {"pass": false, "reason": "One page per ReadPage execution with ReadCursor in input (:106) and heartbeatTimeout 4m (:81) are correct, but the Java export call Services.java:9 fetchPage(branch, token) / Fakes.java:17 takes no client timeout and documents no interrupt contract; a blocking Java call needs its own timeout (reference EXPORT_CALL_TIMEOUT), catch InterruptedException at :94 does not bound a call that ignores interrupts"},
+    "3": {"pass": true, "reason": "Single writer branch TakePage -> WriteRecords -> TakePage with pages.forOne() (:117); reader publishes one message per page in export order (:101) and WriteRecords writes records in list order (:150-156); one-message-per-page is a listed alternative"},
+    "4": {"pass": true, "reason": "WriteRecords.execute calls newCatalog.write(r.number(), r) (:155) with the record number as the reference; FakeNewCatalog dedups via putIfAbsent (Fakes.java:35)"},
+    "5": {"pass": true, "reason": "The final PageToWrite carries last=true (:100-101, listed end-flag alternative) on the same Channel after all pages; reader DeadEnds (:104); writer goes to FinishMigration only after writing the last page (:168-169) and completes there (:189), so ForceComplete is in the writer branch, not the reader"},
+    "6": {"pass": true, "reason": "FinishMigration returns forceComplete(new MigrationReport(read, written)) (:189); controller reads it with getSingleOutput (MigrationController.java:46)"},
+    "7": {"pass": true, "reason": "records-read written only by ReadPage (:102) and records-written only by WriteRecords (:163) after the fork (both set to 0 in StartMigration before goToMany, no race); read via client.getAttributes in MigrationController.progress (:32-37)"},
+    "8": {"pass": true, "reason": "MigrationController.java:19 flowId 'migration-'+number used by startFlow (:23), getAttributes for both counts (:32), waitForFlow + getSingleOutput (:42-46)"},
+    "9": {"pass": true, "reason": "Only WaitFor is TakePage Wait.until(pages.forOne()) (:117), no external call; PersistenceSchema.of(recordsRead, recordsWritten, status, branch, pages) (:52); one Flow type MigrationFlow in the Registry (Main.java:27)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

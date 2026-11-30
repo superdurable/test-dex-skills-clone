@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C8-parking-revenue-sync/PROMPT.ts.md",
+  "started_at": "2026-11-24T21:50:39Z",
+  "finished_at": "2026-11-24T21:57:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The sync process is built in TypeScript on the released `@superdurable/dex` 1.45.16. It works end to end on a local `dexcli dev` server with fixed-result stand-ins for the meters and the ledger. `dexcli visualize` reports no diagnostics. I ran a scenario that makes one export fail by rejecting its ledger reference. It covers the checks below; it did not test a Worker crash or the full 6-hour wait.\n\n**How it works**\n- **One agreement is one Flow.** The Flow ID is the agreement ID. Starting the same agreement twice attaches to the existing one.\n- **Rhythm.** Each slot waits for a 6-hour timer, \"export now\", or \"skip next\". When it fires, it starts that export together with the next slot's wait. A slow export therefore never shifts the rhythm. \"Export now\" and \"skip next\" each count as that export, and the next slot starts a fresh 6-hour wait.\n- **Export.** The takings are summed once, since the previous export. The sum travels with the export. The booking uses the fixed reference `<agreementId>:export:<n>`, so every retry books the same amount under the same reference. Each export gets 3 tries and a 2-hour limit per attempt.\n- **Failure.** After 3 failed tries, the export number and the reason are recorded. Each failed export waits for its own retry or skip decision, and later exports go on. Retry resumes at the stage that failed.\n- **End.** The agreement ends when every export is booked or skipped. A counter under a short lock tracks this.\n\n**Controller (`src/controller.ts`):** `startAgreement`, `exportNow`, `skipNextExport`, `retryFailedExport`, `skipFailedExport` and `getAgreementState`. The state shows total, done, booked and skipped counts, plus the failed exports waiting for a decision with their reasons.\n\n**What the scenario checked**\n- 4 exports: two \"export now\" requests, one timer-driven export, and a last \"skip next\".\n- Two exports failed at the same time; their reasons were visible.\n- One was retried and one skipped. A second decision on the same export was refused.\n- The agreement completed with 2 booked and 2 skipped.\n- The ledger held exactly one booking per booked reference.\n\n**Things to know**\n- **Skipping a failed export:** its takings are dropped, because the meter position has already moved on. I treated that as the operator's explicit choice.\n- **Timer drift:** the next 6-hour timer starts when the previous slot commits, so it can lag by milliseconds per slot.\n- **Operator requests:** only one \"export now\" or \"skip next\" request can be pending at a time. A second one is refused until the first is used.\n- **TypeScript version:** `dexcli visualize` crashes on TypeScript 7, so the project uses TypeScript 5.\n- **Timer skip:** the scenario fires the real 6-hour timer through the SDK's `skipTimer`, since waiting 6 hours isn't practical.\n\nTo try it, run `npm install && npm run build`, start `dexcli dev`, then run `DEX_FLOW_SERVICE_ADDRESS=<printed address> npm run demo`. The README has the design notes.\n\nEverything is in `/private/tmp/dexskills-claude.UZ4bIi/run`; start with `src/flow.ts`, and `src/demo.ts` holds the scenario."
+}

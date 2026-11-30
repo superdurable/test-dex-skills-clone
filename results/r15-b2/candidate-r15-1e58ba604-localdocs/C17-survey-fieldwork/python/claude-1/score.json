@@ -1,0 +1,18 @@
+{
+  "run_id": "184d1474",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with Flow ID = fieldwork number, started in StartPanels.execute with stable request_id (study.py:100-103) and durable tracking via REPORTS Channel + describe_flow reconcile, but a rejected admission is recorded as PanelRecord(status=\"failed\") (study.py:114-115) instead of its own state, which the rubric forbids"},
+    "2": {"pass": true, "reason": "Same Registry (wiring.py:33); StartFieldwork uses reference flow_id:run_id stable across Execute retries (fieldwork.py:93); PollFieldwork loops on a durable 10s Timer until status != running (fieldwork.py:104-122); panel failure ends with result status=failed and Attribute fieldwork-status (graceful_complete instead of force_fail, an equivalent recorded failure the study reads)"},
+    "3": {"pass": true, "reason": "fieldwork_start_options sets timeout=30 days with FlowTimeoutPolicy.HANDLER (fieldwork.py:66-68); handle_timeout stops the panel and force_complete (fieldwork.py:173-184)"},
+    "4": {"pass": true, "reason": "AwaitFieldwork closes only when ended == total (study.py:175); failed results are recorded not failing the study; team StopFlow/timeout covered by reconcile Timer reading describe_flow + STATUS Attribute (study.py:141-147, 179-194)"},
+    "5": {"pass": false, "reason": "Quorum counts every TERMINAL record (study.py:77-78, 159) including the rejected admission the solution detected and stored as \"failed\" (study.py:114), so a number owned by another request counts toward ceil(n/2); no min(ceil(n/2), admitted) on admitted fieldwork only"},
+    "6": {"pass": true, "reason": "After quorum, stop_fieldwork RPC to every non-terminal record with stable request_id (study.py:159-171), recorded as stop_requested; child PollFieldwork calls panel.stop on the channel wake (fieldwork.py:113-115); stopped numbers listed in CloseStudy (study.py:202); Client via Deps constructor holder"},
+    "7": {"pass": true, "reason": "REPORT Attribute set and graceful_complete(report) output (study.py:206-208), read by Controller.get_report / wait_for_study (controller.py:53-59)"},
+    "8": {"pass": true, "reason": "Controller.start_study uses Flow ID STUDY-<study_number> (common.py:21, controller.py:42); reads report Attribute or waits for the Flow (controller.py:53-59)"},
+    "9": {"pass": true, "reason": "Both wait_for methods only build Channel/Timer conditions (fieldwork.py:104-106, study.py:128-130); no locks declared; all Attributes and Channels in persistence schemas (fieldwork.py:163-165, study.py:220-221); FieldworkFlow and StudyFlow are distinct types"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

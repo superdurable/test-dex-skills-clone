@@ -1,0 +1,18 @@
+{
+  "run_id": "72171130",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StartMigration.execute (migration/flows.py:203-206) go_to_many starts the ReadExportPage and WriteRecords branches together; the reader publishes the page number to PAGE_READY (flows.py:134) as a reference to the page parked in a PageBufferFlow, and the writer consumes that Channel (flows.py:156-157). Reading never waits for writing. The per-page Flow is only a buffer, not per-page processing."},
+    "2": {"pass": true, "reason": "ReadExportPage fetches one page per Execute and moves to itself (flows.py:116,139); the cursor lives in the CURSOR Attribute committed with that Step, so a retry reuses its snapshot and the same page (same guarantee as cursor in input). execute_method_timeout and heartbeat_timeout are 10 min (flows.py:108-109); retry total_duration is bounded at 14 days (flows.py:26); urllib timeout 180s (services.py:40)."},
+    "3": {"pass": true, "reason": "Exactly one WriteRecords loop (go_to(self)) writes pages in page_number order and records strictly sequentially by offset (flows.py:177-189); no parallel writer consumes the pages."},
+    "4": {"pass": true, "reason": "services.write_record is called in WriteRecords.execute (flows.py:183) and sends record_number (services.py:54); services-summary.json shows 1200 applied writes and applied_more_than_once is empty."},
+    "5": {"pass": false, "reason": "No end marker on the Channel: the writer completes when the PAGES_WRITTEN/PAGES_READ Attribute comparison and the reader-written READING_DONE flag say so (flows.py:167-175), polled with a 30s IDLE_POLL Timer in WaitFor (flows.py:153-157). This is the rubric's named fail pattern; also a missing page record set reads as [] (flows.py:180) and counts the page as written with no records, so completion does not ensure every read record was written."},
+    "6": {"pass": true, "reason": "graceful_complete(MigrationResult(migration_number, records_read, records_written)) at flows.py:169-175 carries both counts."},
+    "7": {"pass": true, "reason": "RECORDS_READ is written only by ReadExportPage (flows.py:132) and RECORDS_WRITTEN only by WriteRecords (flows.py:185); controller.status reads both with client.get_attributes during the run (controller.py:22-31)."},
+    "8": {"pass": true, "reason": "controller.py:43-47 starts with Flow ID migration-<number> (flows.py:52-53); status reads both counts (controller.py:19-33); wait uses wait_for_flow and single_output(MigrationResult) (controller.py:55-60)."},
+    "9": {"pass": true, "reason": "WriteRecords.wait_for reads only its own Attributes and HoldPage.wait_for only waits on a Channel (flows.py:73-74,152-157), no external calls; every Attribute and Channel is in the two PersistenceSchemas (flows.py:87-88,218-222); Flow types CatalogMigrationFlow and PageBufferFlow are unique in the Registry (app.py:33)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

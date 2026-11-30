@@ -1,0 +1,18 @@
+{
+  "run_id": "8b7d6ef2",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "GymFlow (gym/flows.go:65-70) has no Steps or RPCs and owns nothing; the controller opens 16 MemberShardFlows one by one (gym/app.go:124-127), lazily starts monthly CheckInSegmentFlows (gym/app.go:325), and LeaveGym stops each Flow in a loop (gym/app.go:177-193): a split the caller opens and closes step by step; a check-in racing LeaveGym can reopen a segment after the gym left"},
+    "2": {"pass": true, "reason": "Per-member AttributeMap instance named by the canonical card (gym/keys.go:23, gym/flows.go:58); RegisterMember/UpdateMember lock and load exactly that instance via RPCInvokeOptions (gym/app.go:266-285); GetMember reads one instance (gym/app.go:300); no scan"},
+    "3": {"pass": true, "reason": "CanonicalCard (gym/keys.go:12) strips whitespace and upper-cases; used by InstanceKey/ShardOf in the controller (gym/app.go:242-246) and by the RPCs (gym/flows.go:89,101,109)"},
+    "4": {"pass": true, "reason": "Only the target member instance is locked (gym/app.go:268,283); UpdateMember applies only set fields (gym/flows.go:121-133); RPCLockConflictError (expired wait, immediate conflict) is retried with backoff until ctx ends, then reported as try again (gym/app.go:217-236)"},
+    "5": {"pass": false, "reason": "ShardCount = 16 (gym/flows.go:18) hashes cards to shard Flow IDs (gym/keys.go:32-42), but nothing in code says it is persisted layout and that changing it moves members to other Flows (skills self-check.md item 4)"},
+    "6": {"pass": false, "reason": "AppendCheckIn writes one AttributeMap instance per check-in keyed by sequence (gym/flows.go:162-166), not bounded chunks; millions of tiny records each pay per-instance overhead, against attribute.md 'group very small records into bounded chunks'; the monthly segment Flows are opened lazily by the caller"},
+    "7": {"pass": true, "reason": "ListCheckIns (gym/app.go:347-402) reads only the page's 100 entry instances in one GetAttributes call, newest first, with a {Month, Seq} sequence cursor; older pages from a Seq cursor never change because entries are append-only; not a full-map scan or mutable offset (edge: a Seq=-1 cursor reads a past month's live count)"},
+    "8": {"pass": true, "reason": "cmd/controller/main.go:78-133 drives join (start), register/update (InvokeRPCWithOptions with instance lock/load), get (single-instance Attribute read), checkin (InvokeRPCWithOptions), log paging (instance reads), and leave (StopFlow)"},
+    "9": {"pass": true, "reason": "GymJoinedMonth, Members, LogCount, LogEntries are each declared in their Flow's PersistenceSchema (gym/flows.go:68-70,77-79,144-146); GymFlow, MemberShardFlow, CheckInSegmentFlow are unique domain names in one Registry (gym/app.go:39)"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

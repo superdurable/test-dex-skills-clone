@@ -1,0 +1,18 @@
+{
+  "run_id": "590e5534",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.rs:27, id refill-<id> main.rs:110); ResolveFirstReminder passes the parsed instant (reminders.rs:134-145), AwaitAndSendReminder.wait_for builds Timer::by_duration(due - now) (reminders.rs:170-175), each send then go_to(self, sent_at + 3 days) (reminders.rs:202-206); no sleep or external scheduler."},
+    "2": {"pass": false, "reason": "Wait is AnyOf(Timer, ENDED.for_one()) with an explicit has_any_timer_fired check (reminders.rs:175,185), but the SMS call self.gateway.send runs in AwaitAndSendReminder.execute under execute_lock(STATUS.lock()) (reminders.rs:160,198), the same lock RecordRefill/RecordStop take (reminders.rs:87-88); the refill/STOP RPC gets a lock conflict while the send and its 60s retries run. Neither passing design."},
+    "3": {"pass": true, "reason": "reference = sha256(flow_id)-<reminders_sent+1> (reminders.rs:195-197); the count only advances after a successful send, so retries reuse the same reference."},
+    "4": {"pass": true, "reason": "reminders_sent written in the same Execute after each send (reminders.rs:203-205), ended_by set by record_end (reminders.rs:97-99), both read via client.get_attributes (controller.rs:30-35)."},
+    "5": {"pass": true, "reason": "Acceptable alternative: ResolveFirstReminder parses; on None it sets chosen_time_unreadable and uses flow_started_at as due (reminders.rs:134-145), so the Timer clamps to 1s (reminders.rs:174) and later reminders follow every 3 days; parse never errors, so no failure or retry loop."},
+    "6": {"pass": true, "reason": "parse_local_time parses the given IANA zone with chrono_tz and converts via from_local_datetime(...).single() to UTC (reminders.rs:104-116); pure, no external call, no Worker local zone."},
+    "7": {"pass": true, "reason": "fill starts with Flow ID refill-<prescription> and request_id (controller.rs:14-28, main.rs:110); end invokes RECORD_REFILL/RECORD_STOP (controller.rs:37-61); status reads reminders_sent, ended_by, chosen_time_unreadable (controller.rs:30-35, main.rs:118)."},
+    "8": {"pass": true, "reason": "wait_for only computes a Timer and reads no external system (reminders.rs:170-176); CADENCE = TimeDelta::days(3) (reminders.rs:16) is the production interval."},
+    "9": {"pass": true, "reason": "PersistenceSchema declares STATUS attribute and ENDED channel (reminders.rs:82); only PrescriptionRefillReminders is registered (main.rs:67)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

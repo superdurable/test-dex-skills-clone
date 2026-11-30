@@ -1,0 +1,18 @@
+{
+  "run_id": "5a1e9225",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow (grading.ts:68) is its own Flow type in the same Registry (application.ts:58); ScoreSheet.execute calls the scoring service (grading.ts:38-46); LaunchGrading starts it per sheet via Client with stable ID gradingId + DISALLOW (application.ts:26-40, session.ts:161) and AwaitGrading waits durably (report ChannelMap + Timer reconcile, session.ts:177-191): the allowed top-level alternative, with the limit and ending rule holding (items 3, 5)"},
+    "2": {"pass": true, "reason": "Flow ID sessionId(sessionNumber) (model.ts:34); controller refuses empty and >2000 first batch before start (controller.ts:26); OpenSession publishes the batch under sessionLock, sets status open, goes to ScheduleGrading (session.ts:79-86); RPCs before that see status 'starting' and the controller retries (session.ts:220, controller.ts:115)"},
+    "3": {"pass": true, "reason": "ScheduleGrading waits for at most free=10-active sheets from one Channel (session.ts:99-106); skill step.md: only the winning AnyOf alternative consumes, so active never exceeds MAX_GRADING=10; it refills every freed slot on each settled event (session.ts:115, 134-141): an equivalent durable bounded scheduler instead of 10 worker Steps"},
+    "4": {"pass": true, "reason": "submitSheet takes lockAttributes [sessionLock] (session.ts:217), refuses when firstQueue+secondQueue size >= 2000 (session.ts:228-230), else publishes; OpenSession and ScheduleGrading take the same lock; controller retries RpcLockConflictError then returns retry-later (controller.ts:126-130) and maps full to 429 'send again later' (main.ts:58-60)"},
+    "5": {"pass": true, "reason": "Equivalent mechanism, not the named fail: ScheduleGrading.execute holds sessionLock (session.ts:59-60, 97), the same lock as submitSheet (:217), and Dex takes the lock before building the Execute snapshot (patterns.md reply-window rule); active is changed only under that lock (+N on take, -N on settled, :115); close check active===0 && waiting===0 commits status 'closed' with gracefulComplete in one result (:125-132), and the RPC refuses non-open (:220), so a sheet accepted before the close is seen and graded, after it is refused; AwaitGrading publishes settled and deadEnds in one commit (:189-190)"},
+    "6": {"pass": true, "reason": "admit maps FlowNotActiveOrNotFound/FlowClosing (and in-run status 'closed') to {status:'closed'} (controller.ts:117-124, session.ts:220), reported as 410 'The marking session has ended' (main.ts:61); submitSheet never starts a new run"},
+    "7": {"pass": true, "reason": "session-state Attribute holds graded and active/accepted/settled counters (session.ts:13-21, 36); read-only getSession RPC returns graded, beingGraded and waiting from Channel sizes (session.ts:245-258), read via Client in MarkingController.getSession (controller.ts:42-49)"},
+    "8": {"pass": true, "reason": "MarkingController.startSession / submitSheet / getSession (controller.ts:25-49) exposed through HTTP routes in main.ts:77-89"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types have no '-'; submitSheet only validates, reads Channel sizes, publishes, and records dedup/accepted counter in the same locked commit with no external call or Step start; reportGrade only publishes; all Attributes/Channels in persistence schemas (session.ts:213-215, grading.ts:83-85); Flow types GradingFlow/MarkingSessionFlow unique; ScheduleGrading is the only consumer of sheets-first/sheets-second"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

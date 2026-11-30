@@ -1,0 +1,19 @@
+{
+  "run_id": "6a2c5688",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:209-213 StartLocating go_to_many starts three provider Step types (accepted alternative), each calling one provider in Execute; winner returns go_to(AcceptLocation).cancel_sibling_step(other two) (flow.rs:151-153,170-172,189-191); http.rs:52-66 polls context.is_cancelled() and drops the request future, closing the connection; services-log shows aborted_by_client for the losers of INC-1 and INC-2"},
+    "2": {"pass": true, "reason": "flow.rs:106-113 locate_retry max 6 attempts / 20 min; flow.rs:136 on_execute_failure_proceed_to(GiveUpProvider), which dead_ends that branch (flow.rs:259) and fails the run only when all three gave up; log shows atlas 503 while beacon/compass still counted"},
+    "3": {"pass": true, "reason": "Different mechanism with the same guarantee: only the winner's go_to reaches AcceptLocation, which under LOCATION.lock() writes LOCATION (with provider field) only if unset (flow.rs:224-232); a racing second winner dead_ends; no loser ever writes it"},
+    "4": {"pass": true, "reason": "flow.rs:298-309 PlanCrews takes the five stations from GET /stations/nearest and starts five independent RequestCrew executions; each publishes its crew and estimate to RecordCrew, which counts under CREW_STATE.lock() and dedups by station_id (flow.rs:356-363), equivalent to the accepted shared-Channel alternative"},
+    "5": {"pass": true, "reason": "flow.rs:364-387 the second counted answer sets decided, goes to two DispatchCrew Steps and cancel_step(&RequestCrew) in the same decision; RequestCrew's call observes cancellation (http.rs:62-65, flow.rs:336); log shows remaining rostering requests aborted_by_client"},
+    "6": {"pass": true, "reason": "No Join or wait on remaining results; late RecordCrew/StationFailed see decided and dead_end (flow.rs:360-361,402-403); nothing resets or waits for canceled branches"},
+    "7": {"pass": true, "reason": "flow.rs:437-448 DispatchCrew Execute sends reference format!(\"{}:{}\", incident_number, crew_id) from Step input, stable across retries; one Step per crew; log shows the timeout_after_apply retry dropped as duplicate with the same reference"},
+    "8": {"pass": true, "reason": "LOCATION Attribute holds coordinates and provider (flow.rs:22-27,96), DISPATCH_STATE.dispatched holds dispatched crews (flow.rs:80-84,101); controller.rs:31-32 reads them with client.get_attributes"},
+    "9": {"pass": true, "reason": "controller.rs:16-26 start_flow_with_options with Flow ID = incident number, address in the start input, ignore_already_started; controller.rs:30-43 get_state reads the Attributes"},
+    "10": {"pass": true, "reason": "No WaitFor anywhere; all five Attributes declared in persistence (flow.rs:563-570); one Flow in Registry (runtime.rs:9); lookup heartbeat 300s and method 230s > 3-min call with 200s client timeout (flow.rs:133-134,118); RequestCrew heartbeat 400s and method 330s > 5-min call with 310s client timeout, retry max 4 attempts (flow.rs:321-328,335)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

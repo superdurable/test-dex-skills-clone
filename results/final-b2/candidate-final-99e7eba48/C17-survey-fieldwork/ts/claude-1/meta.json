@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C17-survey-fieldwork/PROMPT.ts.md",
+  "started_at": "2026-11-25T01:21:49Z",
+  "finished_at": "2026-11-25T01:29:28Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork processes are built and checked against a local `dexcli dev`. A full study and a quick study each closed with the expected report. Directly started fieldwork was also stopped and retried.\n\n**How it works** (TypeScript, `@superdurable/dex` 1.45.16)\n- **Fieldwork:** `FieldworkFlow` is its own top-level job, and its Flow ID is the fieldwork number. It asks the panel service for the count and ends with a response count or a failure. It has a 30-day timeout that fails it if nobody stops it first. If it was started by a study, it reports its outcome back to that study.\n- **Study start:** `StudyFlow` (Flow ID `study-<studyNumber>`) starts fieldwork on every panel. Fieldwork numbers are `<study>-FW<n>`, and the Flow ID and request ID are stable, so a retried start doesn't create duplicates.\n- **Full study:** it closes when every panel's fieldwork has ended. The report lists each panel's response count or failure.\n- **Quick study:** it closes at half the panels, rounded up. It then stops the fieldwork still running and reads how each one ended. A fieldwork that finishes during the stop still counts as ended. The report lists the ended panels and the stopped fieldwork numbers.\n- **Silent endings:** a fieldwork can end without reporting, for example if someone stops it or it times out. The study checks the unreported ones every 6 hours.\n- **Controller:** `SurveyController` in `src/controller.ts` covers starting a study, reading its status and report, and waiting for the report. It also starts, reads, retries and stops fieldwork by number.\n- **Report reads:** a researcher reads the report with `getStudyReport(studyNumber)`, which works after the study has closed.\n- **Fixed panel service:** it returns 100 plus the panel name's length. Panels named `failing-*` fail. Panels named `pending-*` never end on their own, which is how I tested quick-study stopping. That last one is my addition to the \"fixed results\" rule.\n\n`dexcli visualize` accepts both flows. Its only warning is that the start input can't drive a form, and no UI was asked for. Run it with `npm run build`, then `npm start -- <runId>` with `DEX_FLOW_SERVICE_ADDRESS` set. The README has the details. The analyzer needed a TypeScript 5 compiler, because the TypeScript 7 in the project has no entry point it can load.\n\n**Assumptions**\n- A fieldwork that was stopped or timed out counts as ended in a full study, and is reported as failed.\n- A retry of fieldwork reuses its number and is not reported back to a study. Retrying is only allowed once the earlier run is no longer running.\n- Study input is validated in the controller: 2 to 500 panels, a kind of full or quick, and non-empty fields.\n- The study has no timeout of its own, since every fieldwork ends within 30 days.\n- The fieldwork polls the panel service once an hour, and the 30-day timeout is not shortened for tests.\n\nI didn't write an automated test suite; verification was the demo run in `src/main.ts`."
+}

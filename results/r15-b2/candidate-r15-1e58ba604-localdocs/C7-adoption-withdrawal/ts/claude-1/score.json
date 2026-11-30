@@ -1,0 +1,23 @@
+{
+  "run_id": "8b489611",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type; StartVisit.execute starts it through the Client with stable Flow ID visit-<n> (application-flow.ts:110-125) and AwaitVisit waits durably with a Timer-paced describeFlow/waitForFlow poll (application-flow.ts:155-181): the rubric's Client-start alternative."},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (app.ts:20); start input VisitInput matches (application-flow.ts:112-117); BookVisit books with reference flowId:runId (home-visit-flow.ts:90-100); PollVisit waits a durable Timer then looks up status until pass/fail (home-visit-flow.ts:127-145); application reads the output via waitForFlow singleOutput (application-flow.ts:172-176)."},
+    "3": {"pass": true, "reason": "withdraw RPC publishes to Channel withdrawals (application-flow.ts:338); AwaitVisit waits anyOf(withdrawals, visit-poll Timer) (:156) and AwaitDecision waits anyOf(withdrawals, decisions) (:223)."},
+    "4": {"pass": false, "reason": "Main path stops the visit by an equivalent mechanism (stopVisit RPC cancels BookVisit/PollVisit and runs CancelVisit -> POST /cancellation, home-visit-flow.ts:159-165,216-226; application waits for the run to close, application-flow.ts:259-280), but StartVisit.execute checks stage first (application-flow.ts:107-108): a retry after an attempt that already started the visit Flow (lost response or Worker crash before commit) while a withdrawal committed jumps to HandleWithdrawal with visitNumberAttr unset, and :256 skips the stop although the visit number is deterministic (visitNumberFor), so the visit stays booked and a visitor is sent; same class as the rubric fail 'not-yet-booked treated as nothing to cancel'."},
+    "5": {"pass": true, "reason": "Definition (a) variant: withdraw and decide share stage.lock() and record the outcome in the same commit as the publish (application-flow.ts:333-366), README.md:29 states commit order; against the visit result DecideAfterVisit holds stage.lock() and routes to HandleWithdrawal on withdrawn (:193-199), so the withdrawal wins even though the poll Timer ranks before the Channel in AwaitVisit."},
+    "6": {"pass": true, "reason": "HandleWithdrawal sets stage=withdrawn and gracefulComplete('withdrawn') (application-flow.ts:282-283); after a decision AwaitDecision completes (:230-231) and withdraw returns the final stage without effect (:341)."},
+    "7": {"pass": true, "reason": "decide RPC publishes to Channel decisions (application-flow.ts:352); a failed visit sets declined and completes without waiting (DecideAfterVisit, :206-208)."},
+    "8": {"pass": true, "reason": "Equivalent mechanism: PollVisit clamps its durable Timer to flowStartedAt+21 days and ends the visit (cancel at service, timed_out) when expired (home-visit-flow.ts:127-138, config.ts:33), with a Flow timeout backstop plus handleTimeout (DEFAULT policy calls it) via visitStartOptions (home-visit-flow.ts:61-68,206-210), also used by the partner start (controller.ts:178)."},
+    "9": {"pass": true, "reason": "Attribute stage (awaiting_visit, awaiting_decision, approved, declined, withdrawn; initial value via InitialAttribute, application-flow.ts:370) and stopped-visit-number (:78,275), read through client.getAttributes (controller.ts:107-119)."},
+    "10": {"pass": true, "reason": "controller.ts:84 client.startFlow(applications, input.applicationNumber, ...) with Flow ID = application number."},
+    "11": {"pass": true, "reason": "controller.ts:139 invokeRPC(applications.withdraw) and :160 invokeRPC(applications.decide) on the application Flow ID."},
+    "12": {"pass": true, "reason": "controller.ts:107-119 reads stage and stopped-visit-number with client.getAttributes; withdrawal only through the RPC, no StopFlow on the application."},
+    "13": {"pass": true, "reason": "WaitFor methods only build Waits (application-flow.ts:155-157,221-224; home-visit-flow.ts:127-130); booking, status, cancel, startFlow, and the stop RPC are all in Execute or an RPC that only moves Steps."},
+    "14": {"pass": true, "reason": "All 10 Attributes and 2 Channels declared (application-flow.ts:314-329), visit Flow's 4 Attributes declared (home-visit-flow.ts:201-203); Flow types ApplicationFlow and HomeVisitFlow unique; no Step type contains '-'."}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

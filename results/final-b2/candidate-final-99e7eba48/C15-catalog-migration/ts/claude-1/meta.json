@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C15-catalog-migration/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:03:16Z",
+  "finished_at": "2026-11-25T02:07:23Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration process is built and works end to end against a local `dexcli dev` server. The run read and wrote 1,234 of 1,234 fixed records, and the final report and progress counters agreed. The type check passes, and `dexcli visualize` reports a valid graph with no diagnostics. I ran only that one case and didn't test failures or retries.\n\n**Design**\n- There is one Flow per migration, with ID `catalog-migration-<number>`. Starting the same number twice attaches to the existing run instead of starting a second one.\n- **`ReadExportPage`** fetches one 500-record page at a time and puts each page on a queue. It keeps going without waiting for the writer, so reading finishes as early as possible. It retries up to 10 times, each attempt allowed about 105 seconds.\n- **`WriteRecordsToNewCatalog`** runs at the same time. It takes pages off the queue in the order they were read and writes one record per call, using the record number as the reference.\n- **Retries** resume from the last saved position, and a repeated write is harmless because the new catalog ignores it.\n- **Completion:** the writer completes the migration only after the last page. It returns `{migrationNumber, recordsRead, recordsWritten}`. If reading or writing runs out of retries, the migration fails.\n- **Progress:** the read and written counters are stored on the Flow. The read counter updates after each page fetched, and the written counter after each page written.\n\nThe controller (`src/controller.ts`) has three actions: `startMigration(number, branchId)`, `getProgress(number)` and `getFinalReport(number, timeoutMs)`. `src/services.ts` holds the fixed-result stand-ins for the old export and the new catalog. `src/main.ts` runs a demo against a server address you pass in.\n\n**Assumptions**\n- The written counter updates once per page, so librarians see it move in steps of 500 rather than per record.\n- Reading is not throttled, so a 2-million-record branch queues up to 4,000 pages ahead of the writer.\n- The export is read through an opaque next-page cursor.\n- A migration that fails after retries is not recovered automatically. An operator would restart it.\n- The SDK installed from npm is 1.45.16.\n- To run `dexcli visualize` on this code, I used a separate TypeScript 5 install. The TypeScript that npm installed in the project (a newer major version) made the analyzer fail.\n\nEverything is in `/private/tmp/dexskills-claude.5CRAFi/run`; `README.md` has the run steps."
+}

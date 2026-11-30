@@ -1,0 +1,21 @@
+{
+  "run_id": "8357446c",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSyncAgreement Flow per agreement; scheduleExport.WaitFor uses a durable dex.Timer toward an anchored due time (agreement/flow.go:207-209, interval 6h at :11); openAgreement rejects export_count<1 with ForceFail (:183-185); Dispatched<ExportCount bounds the schedule (:231-235)."},
+    "2": {"pass": true, "reason": "Timer or run-now returns GoToMany(scheduleExport(next), collectTakings(export)) in one decision (agreement/flow.go:255); next due is anchored on the previous due, so export time never shifts the rhythm (:222-230)."},
+    "3": {"pass": true, "reason": "Equivalent mechanism: one RPC ChangeNextExport with a skip flag stores Pending under the State lock and publishes scheduleWake (agreement/flow.go:118-142); the wait is AnyOf(Timer, scheduleWake.ForOne()) (:208); Execute applies run-now or skip and restarts the rhythm from action.At (:223-230, :236-253); the controller has run-now and skip-next (main.go:154-160)."},
+    "4": {"pass": true, "reason": "Last slot sets NextDue=nil and returns GoTo(collectTakings) only (agreement/flow.go:246-251); GracefulComplete fires only when Done==ExportCount (:243, :336), and Done excludes pending failures, so the run stays open (DeadEnd keeps the Flow running) until every failure is booked or skipped; no ForceComplete."},
+    "5": {"pass": true, "reason": "bookTakings.Execute calls the ledger (agreement/flow.go:304-310) with reference parking:<sha256(FlowID)>:<export number> (agreement/services.go:64), stable across retries, operator retries (Round not used), and restarts."},
+    "6": {"pass": true, "reason": "bookTakings: MaximumAttempts 3, TotalDuration 7h (3x~2h1m + backoff fit), ExecuteMethodTimeout and HeartbeatTimeout = 2h1m5s, ExecuteFailure -> recordFailure (agreement/flow.go:289-296, services.go:17); recordFailure records the export and RecoveryError().Detail in State.Failures (flow.go:352-366); ctx passed into http.NewRequestWithContext (services.go:81-91)."},
+    "7": {"pass": true, "reason": "Equivalent mechanism: instead of an operator-wait Step, ResolveFailedExport starts the next Step from the RPC result: retry -> bookTakings/collectTakings for the same export number (same reference), skip -> recordResolution{Skipped} which DeadEnds that branch (agreement/flow.go:144-170, :322-339); neither ends the agreement."},
+    "8": {"pass": true, "reason": "ResolveFailedExport takes export number and round, checks State.Failures[n] with a matching round, deletes it, and moves the Step in the same commit under the RPC lock on State (agreement/flow.go:93-95, :149-169); no Channel message left over; scheduling branch independent (GoToMany at :255)."},
+    "9": {"pass": true, "reason": "State Attribute holds Done/Booked/Skipped and Failures map with export number and reason (agreement/flow.go:49-59); every writer takes an Execute lock or RPC lock on State (:179, :204, :319, :349, :91, :94)."},
+    "10": {"pass": true, "reason": "main.go start uses StartFlow with ExportCount and Flow ID = agreement ID (main.go:143-153); run-now, skip-next, retry-failed, skip-failed via InvokeRPCWithOptions (:154-171, :176-190); state read via client.GetAttributes (:200-219)."},
+    "11": {"pass": true, "reason": "scheduleExport.WaitFor only builds AnyOf(Timer, Channel) with no external call (agreement/flow.go:207-209); production interval const is 6h (:11)."},
+    "12": {"pass": true, "reason": "GetPersistenceSchema declares State and scheduleWake (agreement/flow.go:81-86); Registry has one Flow type ParkingSyncAgreement (main.go:62)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

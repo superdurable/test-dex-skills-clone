@@ -1,0 +1,18 @@
+{
+  "run_id": "abd9b10e",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "catalog_migration.py:76 BeginMigration go_to_many(ReadExportPage, AwaitExportPage); reader publishes PAGE_READY at :114, writer consumes it via for_one at :125; reading never waits for writing"},
+    "2": {"pass": true, "reason": "ReadExportPage fetches one page per Execute and go_to itself with next cursor in ExportPosition (:118); heartbeat_timeout and method timeout 95s > 1 min, RetryPolicy(maximum_attempts=8) bounded (:90-95); async httpx under asyncio.timeout(80) (:103) so cancellation reaches the call; spool reuse on retry"},
+    "3": {"pass": true, "reason": "single writer chain AwaitExportPage -> WriteCatalogBatch, Wait.until(PAGE_READY.for_one(...)) one message at a time (:125), checks page number == input (:128); records written sequentially from the spooled page in export order (:155-165)"},
+    "4": {"pass": true, "reason": "write_record in WriteCatalogBatch.execute (:161) sends asdict(record) incl. record_number (catalog_services.py:97); services-summary: 1200 applied, 21 duplicate, applied_more_than_once empty"},
+    "5": {"pass": true, "reason": "alternative end marker: last page notification references the spooled page whose next_cursor is None; writer completes only after writing that last page (:171-177); reader returns dead_end (:117), no timer or ForceComplete; same ordering guarantee as a flagged last message on the same Channel"},
+    "6": {"pass": true, "reason": "graceful_complete(MigrationTotals(read, written)) at catalog_migration.py:177; controller.py:98 single_output(MigrationTotals)"},
+    "7": {"pass": true, "reason": "RECORDS_READ set only in ReadExportPage (:113), RECORDS_WRITTEN set only in WriteCatalogBatch (:163,:167); controller.py:71 get_attributes reads both during the run"},
+    "8": {"pass": true, "reason": "controller.py:47 flow ID catalog-migration-<sha256(migration_number)>; migration_state reads both counts (:68-83); wait_for_migration long-polls wait_for_flow and returns the totals (:86-99)"},
+    "9": {"pass": true, "reason": "AwaitExportPage.wait_for only waits on the ChannelMap (:124-125), no external call; PersistenceSchema.of declares all Attributes and PAGE_READY (:193-195); Registry([flow]) one Flow type CatalogMigration (controller.py:140)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "654ed760",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow (translation_job_flow.py:145) is registered in the same Registry (app.py:68-70); DispatchTranslations starts it through the Client with stable ID translation-<submission> (vendor_account_flow.py:126-139) and tracks its end durably via FINISHED_TRANSLATIONS + Timer reconcile; vendor call in StartVendorTranslation.execute (translation_job_flow.py:137)"},
+    "2": {"pass": true, "reason": "One Flow per account vendor-account-N (models.py:24); DispatchTranslations.wait_for arms WAITING_DOCUMENTS.for_one() only while len(running) < 25 (vendor_account_flow.py:80-85) and loops, an equivalent durable bound that fills all 25 slots"},
+    "3": {"pass": false, "reason": "offer_document refuses on state.waiting (vendor_account_flow.py:222), an Attribute counter that DispatchTranslations decrements (:108, :114), not the WAITING_DOCUMENTS Channel size; rubric names this as a fail"},
+    "4": {"pass": false, "reason": "Close RPC shares the ACCOUNT_STATE lock and stops new starts, but documents waiting at the close stay in the run and DispatchTranslations completes only when state.waiting == 0 (vendor_account_flow.py:116), so with a backlog the account never shuts down; a later offer reopens the same run (:215-221)"},
+    "5": {"pass": true, "reason": "account_for_customer uses sha256 % 4 in one place (models.py:15-21), called from OfferToAccount (document_submission_flow.py:65)"},
+    "6": {"pass": true, "reason": "Controller starts DocumentSubmissionFlow with the submission number as Flow ID and returns at once (controller.py:76-88); a refusal goes to a durable 5-minute Timer re-offer loop (document_submission_flow.py:42-47, 82-84), errors use Step retry; a duplicate offer is deduplicated by translation ID and start_flow DISALLOW + Request ID (vendor_account_flow.py:109, 130-139)"},
+    "7": {"pass": true, "reason": "Gateway starts the account with ALLOW_IF_NOT_RUNNING and offers in the same attempt, retrying on not-found/closing (gateway.py:64-82), so no document is lost; translations are top-level Flows with IDs from the submission (models.py:28) and the vendor key is the translation ID (vendor.py:24)"},
+    "8": {"pass": true, "reason": "get_account_load reads ACCOUNT_STATE through the Client: waiting counter and len(running), both written under the ACCOUNT_STATE lock (controller.py:103-109)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only read/write Attributes and publish (vendor_account_flow.py:209-239); all Attributes and Channels are declared (vendor_account_flow.py:204-207, translation_job_flow.py:159-161, document_submission_flow.py:95-96); domain names"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

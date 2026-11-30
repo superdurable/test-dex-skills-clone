@@ -1,0 +1,22 @@
+{
+  "run_id": "c214ca94",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:150-177 confirm/decline RPCs only read the outcome Attribute and publish the Answer note to supplier-confirmations / supplier-declines; no write the waiting Step reads, no external call"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:67-71 Wait.anyOf(Timer 48h, confirmations.forOne(), declines.forOne(), cancellations.forOne()); execute checks hasTimerFired first (:76), then each Channel's getConditionResults, three branches"},
+    "3": {"pass": true, "reason": "AwaitSupplierAnswer decides once and sets outcome; HandOffToFulfilment/RecordFulfilmentHandOffFailure never read the Channels; late RPCs return false (:152)"},
+    "4": {"pass": true, "reason": "PurchaseOrderFlow.java:69-70 confirmations.forOne() declared before declines.forOne()"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:124 fulfilment.handOff(context.getFlowId(), order) in HandOffToFulfilment.execute, reached only from the confirmed branch (:85)"},
+    "6": {"pass": true, "reason": "purchase-order-outcome Attribute set by the deciding Step (:77,:83,:89,:94) plus completion output CONFIRMED/DECLINED/CANCELLED; read via client.getAttributes (PurchaseOrderController.java:56)"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:76-79 timer branch sets status CANCELLED and returns StepDecision.gracefulComplete(\"CANCELLED\")"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:33 client.startFlow with flowId \"purchase-order-\" + purchaseOrderId"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:41,45 invokeRPC(stub::confirmPurchaseOrder/declinePurchaseOrder, answer); :71 catches FlowNotActiveOrNotFoundException|FlowClosingException and reports accepted=false"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:53-63 reads the outcome Attribute; act() polls the Attribute instead of treating RPC success as outcome (:74-89)"},
+    "11": {"pass": true, "reason": "cancelPurchaseOrder RPC publishes to buyer-cancellations (:175), fourth member of the same anyOf (:71); execute moves to CANCELLED (:93-96); controller invokes it (:49); late cancel returns false"},
+    "12": {"pass": true, "reason": "waitFor only builds Conditions; execute decides from hasTimerFired and getConditionResults only"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:52 PersistenceSchema.of(outcome, confirmations, declines, cancellations); domain names supplier-confirmations etc."}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

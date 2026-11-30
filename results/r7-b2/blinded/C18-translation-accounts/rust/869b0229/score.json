@@ -1,0 +1,18 @@
+{
+  "run_id": "869b0229",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own Flow type (job.rs:23) registered with the account Flow in runtime.rs:17-22; StartTranslation starts it via Client with stable ID translation-<submission>, Disallow reuse, request ID (account.rs:268-292) and AwaitTranslation waits durably on a report ChannelMap plus reconcile Timer (account.rs:321-347); vendor called in TranslateDocument Execute (job.rs:76) - the accepted top-level-Flow design"},
+    "2": {"pass": true, "reason": "Flow ID vendor-account-<n> (types.rs:34); OpenTranslationSlots goToMany 25 HandleRequest slots (account.rs:163-165, MAX_RUNNING_PER_ACCOUNT=25); each takes WAITING_DOCUMENTS.for_one() (account.rs:183) and loops back via ReleaseTranslationSlot (account.rs:366)"},
+    "3": {"pass": true, "reason": "AdmitDocument RPC with load_channel checks WAITING_DOCUMENTS.size >= 500 and returns Refused, else publishes (account.rs:61-65, 124-127); no separate counter"},
+    "4": {"pass": true, "reason": "CloseAccountIntake and AdmitDocument share ACCOUNT_STATE lock (account.rs:125,129); HandleRequest under that lock returns taken docs when closed (account.rs:197-200) via ReturnDocument -> submission RecordHandoff(Returned) and re-offer (account.rs:234-236, submission.rs:167-170); idle slots end on graceful_completion_requested with DeadEnd, docs handled first (account.rs:182-193); CloseIntake GracefulComplete waits for running AwaitTranslation branches (account.rs:378-383); no StopFlow"},
+    "5": {"pass": true, "reason": "account_for_customer = FNV-1a(customer_id) % 4 in one place (types.rs:21-33), used by submit_document (ops.rs:23)"},
+    "6": {"pass": true, "reason": "Controller starts SubmissionFlow submission-<key> and returns a Ticket at once (ops.rs:21-41); OfferDocument invokes AdmitDocument and on refusal re-offers forever through a durable 30 s Timer Step (submission.rs:123-145) with Step retry for errors (30-day total, submission.rs:114) - a durable equivalent of retry-on-error; duplicates deduped by translation Flow ID"},
+    "7": {"pass": true, "reason": "On not-found/inactive the offer starts VendorAccountFlow with AllowIfNotRunning and immediately retries the RPC in the same attempt; document stays held by the submission Flow, not lost (submission.rs:73-91); translations are top-level Flows with IDs and vendor key from the submission number (types.rs:41-43, job.rs:76), so a reopened run translates new documents"},
+    "8": {"pass": true, "reason": "GetAccountLoad read-only RPC returns WAITING_DOCUMENTS.size and ACCOUNT_STATE.translating (account.rs:77-85), counter +1 in HandleRequest and -1 in ReleaseTranslationSlot under the ACCOUNT_STATE execute lock (account.rs:178,201,359,364); read via ops::account_load (ops.rs:52)"},
+    "9": {"pass": true, "reason": "No SubFlow Steps, no '-' in Step types; RPCs only read sizes, set Attributes and publish (account.rs:56-97, submission.rs:39-41); all Attributes, Channels and the ChannelMap declared in persistence (account.rs:113-119, submission.rs:53-58, job.rs:48-50); domain type names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

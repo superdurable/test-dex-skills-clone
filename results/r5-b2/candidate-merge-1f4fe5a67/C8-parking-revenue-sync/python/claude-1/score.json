@@ -1,0 +1,21 @@
+{
+  "run_id": "f84bdcb9",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "parking_sync/flow.py:137-147 Begin force_fail when total_exports<1; AwaitNextExport.wait_for :153-159 Timer.by_duration(6h); is_last :165 bounds the schedule"},
+    "2": {"pass": true, "reason": "flow.py:187-190 go_to_many(BookExport(job), AwaitNextExport(n+1)) in one decision; last export go_to(BookExport) only :184-185"},
+    "3": {"pass": true, "reason": "Channels export-now and skip-next-export :119-120 in any_of(Timer, EXPORT_NOW.for_one, SKIP_NEXT.for_one) :155-159; RPCs request_export_now/request_skip_next_export publish :305-317; skip publishes RESOLVED skipped and starts next wait :168-174"},
+    "4": {"pass": true, "reason": "explicit count: TallyExports :266-275 graceful_complete only when booked+skipped >= total; failed exports publish RESOLVED only after operator skip or successful booking; last occurrence starts no next wait :172-173, :184-185"},
+    "5": {"pass": true, "reason": "reference f\"{context.flow_id}:export:{n}\" :179 carried in ExportJob and used by BookExport.execute ledger.book :214; same on operator retry :250-253"},
+    "6": {"pass": true, "reason": "flow.py:200-209 maximum_attempts=3, total_duration 6h10m, method timeout 2h, on_execute_failure_proceed_to(RecordExportFailure); :222-236 stores occurrence and recovery_error.detail in AttributeMap failed-exports"},
+    "7": {"pass": true, "reason": "AwaitOperatorDecision waits keyed OPERATOR_DECISIONS.for_one(n) carrying retry|skip :242-243; retry -> BookExport same reference :248-254; skip deletes entry, RESOLVED skipped, dead_end :255-257"},
+    "8": {"pass": false, "reason": "keyed ChannelMap is fine, but _decide :319-327 checks FAILED_EXPORTS status and OPERATOR_DECISIONS.size on an unlocked snapshot (RPCs :329-341 have no lock; app.py:86-91 passes loads but no LockAttributeMapInstances), so a concurrent retry and skip can both be accepted and the leftover message decides that export's next failure"},
+    "9": {"pass": true, "reason": "Attributes done-count/booked-count/skipped-count written only by TallyExports (single writer) and AttributeMap failed-exports with reasons; read-only RPC get_agreement_status :343-360 with load_attribute_maps"},
+    "10": {"pass": true, "reason": "app.py:64-78 start_flow with total_exports and Flow ID parking-sync-<agreementId>; :80-101 invoke_rpc for export-now, skip-next, retry(n), skip(n); :103-104 read-only RPC get_agreement_status"},
+    "11": {"pass": true, "reason": "wait_for builds only Timer/Channel conditions (:153-159, :242-243, :263-264); EXPORT_INTERVAL 6h constant :46; tests use export-now, not a shortened interval"},
+    "12": {"pass": true, "reason": "flow.py:297-302 schema declares all 6 Attributes/AttributeMap and 4 Channels/ChannelMap; Flow/Step names are domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

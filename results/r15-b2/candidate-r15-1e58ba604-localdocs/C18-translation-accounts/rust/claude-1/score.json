@@ -1,0 +1,19 @@
+{
+  "run_id": "524b628c",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow (src/job.rs:36) is its own top-level Flow with Flow ID = translation number, registered with AccountFlow in one Registry (src/runtime.rs:18-23); vendor call in TranslateDocument Execute (src/job.rs:156); the account gates it via BEGIN_TRANSLATION (src/account.rs:225) and waits durably in AwaitTranslation (src/account.rs:252), an equivalent top-level design"},
+    "2": {"pass": true, "reason": "OpenIntake go_to_many 25 HandleRequest slots (src/account.rs:156); each slot takes WAITING_LIST.for_one (src/account.rs:178), grants and holds the slot until the job ends (src/account.rs:252-268), then returns to HandleRequest (release_slot, src/account.rs:198)"},
+    "3": {"pass": true, "reason": "OFFER_DOCUMENT returns Full at 500 waiting (src/account.rs:119) before publishing (src/account.rs:123); the count comes from the per-document DOCUMENTS AttributeMap rather than the Channel size (skill parallel.md:182 prefers the Channel size), but entries change atomically with publish/consume under the INTAKE_CLOSED lock, so it does not drift"},
+    "4": {"pass": false, "reason": "close lock, refusal, no new start, idle slot exit via graceful_completion_requested are correct (src/account.rs:81-85,173-191,326-331), but a document handed back by ReturnDelivery gets delivery_id `<T>-return-<run>` (src/account.rs:291) while its TranslationJobFlow only accepts a grant with the original delivery_id (src/job.rs:89); the reopened run's slot grants it, the job ignores the grant and loops forever, AwaitTranslation polls forever, so the waiting document is never translated, a slot is lost, and that run can never close"},
+    "5": {"pass": true, "reason": "account_for_customer: stable FNV-1a hash % 4 over fixed account names (src/model.rs:60-67), computed once in Controller::submit (src/controller.rs:65)"},
+    "6": {"pass": true, "reason": "Controller starts one SubmissionFlow per document with Flow ID = submission number and returns at once (src/controller.rs:74,90-96); OfferToAccount refusal moves to itself with a durable Timer delay (src/submission.rs:70-75,105-107), errors retry 8 times then OfferRecovery loops back (src/submission.rs:125-139), so offers repeat durably without end; a Timer loop instead of Step retry gives the same durability"},
+    "7": {"pass": true, "reason": "on FlowNotActiveOrNotFound OfferToAccount calls open_account with AllowIfNotRunning (src/account.rs:336-349, src/submission.rs:112-116) and re-offers the document it still holds; new translations are top-level Flows with IDs from the submission and vendor idempotency_key = translation number (src/job.rs:116), so a reopened run translates new documents; starting without the document as input is equivalent because the submission keeps it"},
+    "8": {"pass": true, "reason": "read-only RPC GET_ACCOUNT_STATUS returns waiting and running counts derived from per-document state in DOCUMENTS (src/account.rs:135-143), read through the Client in Controller::account_status (src/controller.rs:209)"},
+    "9": {"pass": true, "reason": "no SubFlows, Step types are struct names without '-'; RPCs only validate, read, write Attributes and publish (src/account.rs:108-143, src/job.rs:66-68); all Attributes/AttributeMap/Channels declared (src/account.rs:70-76, src/job.rs:51-58); three distinct Flow types (src/runtime.rs:18-23)"},
+    "10": {"pass": true, "reason": "TranslateDocument sets method timeout 7 h (src/job.rs:145), runs the vendor call on a thread and records a heartbeat every 15 s while checking is_cancelled (src/job.rs:159-177), retry bounded by maximum_attempts(6) and 48 h total (src/job.rs:146-151); ureq client timeout 6.5 h (src/job.rs:110)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

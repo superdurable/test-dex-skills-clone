@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {mkdtemp, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Client, InitialAttribute, Registry, Worker, openBlobCache} from '@superdurable/dex';
+import {TransferFlow, status, type Stage, type Warehouse} from './transfer.js';
+const calls: Stage[] = [];
+let available = 100;
+const fake: Warehouse = {async available(){return available;}, async apply(stage){calls.push(stage);}, async reverse(){throw new Error('unexpected reversal');}};
+const flow = new TransferFlow(fake), registry = new Registry([flow]);
+const dir = await mkdtemp(join(tmpdir(),'dex-transfer-'));
+const cache = openBlobCache({directory:dir,maxBytes:64<<20});
+const worker = new Worker(registry,cache,{serverAddress:'127.0.0.1:29491'});
+const client = new Client(registry,cache,{serverAddress:'127.0.0.1:29491'});
+try {
+ await worker.start(); await worker.waitPullRegistered({timeoutMs:30_000});
+ const input = {source:'A',destination:'B',product:'P',quantity:5};
+ const id = randomUUID();
+ await client.startFlow(flow,id,input,{attributes:[InitialAttribute.of(status,'in progress')]});
+ assert.equal((await client.waitForFlow(id,30_000)).status,'completed');
+ assert.equal((await client.getAttributes(id,status))[0],'completed');
+ assert.deepEqual(calls,['dispatch','remove','arrival','add']);
+ available = 0; calls.length = 0;
+ const refused = randomUUID();
+ await client.startFlow(flow,refused,input,{attributes:[InitialAttribute.of(status,'in progress')]});
+ assert.equal((await client.waitForFlow(refused,30_000)).status,'completed');
+ assert.equal((await client.getAttributes(refused,status))[0],'refused');
+ assert.deepEqual(calls,[]);
+ console.log('Dex integration: completed and refused paths passed');
+} finally {await worker.close(); await client.close(); cache.close(); await rm(dir,{recursive:true,force:true});}

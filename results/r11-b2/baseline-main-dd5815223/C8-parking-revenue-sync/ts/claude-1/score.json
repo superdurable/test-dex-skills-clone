@@ -1,0 +1,21 @@
+{
+  "run_id": "cfc3762a",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSyncFlow per agreement; StartAgreement validates totalExports as a positive integer (parking-sync-flow.ts:142) and AwaitNextExport waits on durable Timer.byDuration(6h) in waitFor (:169-173); isLast = seq >= totalExports bounds it (:179)"},
+    "2": {"pass": true, "reason": "AwaitNextExport.execute returns goToMany(BookExport(run), AwaitNextExport) in one decision (parking-sync-flow.ts:192-194), so the export time never shifts the next wait"},
+    "3": {"pass": true, "reason": "RPCs exportNow/skipNextExport publish to Channels export-now/skip-next (:340-352); wait is anyOf(Timer, exportNowCommands.forOne(), skipNextCommands.forOne()) (:169-173); skip counts the slot and restarts the wait (:183-187), run-now exports like the Timer"},
+    "4": {"pass": true, "reason": "Last slot starts no next wait (goTo(BookExport) only, :193); MarkExportBooked/AwaitFailureDecision/skip of last return gracefulComplete (:187, :246, :301), which waits for pending operator branches; no ForceComplete"},
+    "5": {"pass": true, "reason": "BookExport.execute books with reference `${context.flowId}:export:${run.seq}` (parking-sync-flow.ts:224), stable across retries, operator retry, and Worker restarts"},
+    "6": {"pass": true, "reason": "executeRetry maximumAttempts 3 with totalDurationMs = 3*3h+10m (:213-216) covering three 2-hour attempts plus backoff; executeFailure proceedTo RecordExportFailure (:217) records seq and recoveryError.detail in the ledger Attribute (:262-269)"},
+    "7": {"pass": true, "reason": "AwaitFailureDecision waits on failureDecisions.forOne(seq) carrying retry|skip (:285); retry goTo(BookExport, run) with the same seq/reference (:290-292); skip records skippedAfterFailure and ends the branch with deadEnd (:294-301)"},
+    "8": {"pass": true, "reason": "ChannelMap failure-decisions keyed by export number (:124, :285); RPCs take seq and, under RPC lockAttributes [ledger.lock()], check the entry is undecided and set decision in the same commit before publishing (:355-379); whole-Attribute lock is an equivalent guarantee; schedule branch keeps running"},
+    "9": {"pass": true, "reason": "ledger Attribute holds booked/skipped counts and failed map with reasons, written only by Steps with executeLockAttributes [ledger.lock()] (:139,:165,:239,:258,:282); summarizeStatus gives done and awaitingDecision (:389-398)"},
+    "10": {"pass": true, "reason": "controller.ts:33 startFlow with flowIdFor(agreementId) and totalExports; :47-62 invokeRPC exportNow, skipNextExport, retryFailedExport(seq), skipFailedExport(seq); :69 client.getAttributes(ledger, schedule)"},
+    "11": {"pass": true, "reason": "waitFor only builds Conditions, no external calls (:167-174, :284-286); EXPORT_INTERVAL_MS = 6h production constant (parking-sync-flow.ts:31)"},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares attributes ledger, schedule and channels export-now, skip-next, failure-decisions (:331-336); Registry holds one ParkingSyncFlow (app.ts:9)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

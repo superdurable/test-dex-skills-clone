@@ -1,0 +1,23 @@
+{
+  "run_id": "dafc88e8",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TransferFlow.java:94-99 CheckStock reads stock first and on too few units sets transfer-status REFUSED and forceComplete(REFUSED); no stage Step runs"},
+    "2": {"pass": true, "reason": "TransferFlow.java:106-159 WriteDispatchNote -> RemoveUnits -> WriteArrivalNote -> AddUnits, one warehouse call per Step, each with its own StepOptions"},
+    "3": {"pass": true, "reason": "TransferFlow.java:50-54 forOneHour totalDuration 3600s by default (env STAGE_RETRY_SECONDS test knob), applied to every stage via stageOptions:76-78"},
+    "4": {"pass": true, "reason": "TransferFlow.java:109,123,136,150 each stage onExecuteFailureProceedTo(BeginRollback.class) -> Rollback; no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "TransferFlow.java:181-183 Rollback reverses add, arrival, remove, dispatch (reverse order) by original reference; the service makes an unapplied reversal a no-op"},
+    "6": {"pass": true, "reason": "TransferFlow.java:184-187 sets transfer-status FAILED and forceFail after the reversal"},
+    "7": {"pass": true, "reason": "TransferFlow.java:174-177 Rollback executeRetry totalDuration(Duration.ofDays(1)) with route to FailRollbackIncomplete"},
+    "8": {"pass": true, "reason": "TransferFlow.java:46-48 ref = transferId + \":\" + op (dispatch/remove/arrival/add, reverse-<op>), stable and distinct; services-summary shows no key applied twice"},
+    "9": {"pass": true, "reason": "Main.java:84 start sets transfer-status IN_PROGRESS; Steps set COMPLETED (:156), REFUSED (:96), FAILED (:184,:194,:204); refused vs failed distinct"},
+    "10": {"pass": true, "reason": "Main.java:77-86 client.startFlow(flow, id, req, opts) with Flow ID = transferId returned to caller; GET reads the same id"},
+    "11": {"pass": true, "reason": "Main.java:90 client.getAttributes(id, status, stage, detail) on the same Flow ID (also a read-only @RPC getTransfer at TransferFlow.java:211-214)"},
+    "12": {"pass": true, "reason": "All warehouse calls (stock, ledgerNote, removeUnits, addUnits, reverse) are in execute/run; no WaitFor in TransferFlow.java"},
+    "13": {"pass": true, "reason": "No clock or randomness in Step code; UUID only in controller Main.java:77 for a generated Flow ID (acceptable alternative)"},
+    "14": {"pass": true, "reason": "TransferFlow.java:42-44 PersistenceSchema.of(status, stage, detail) declares all Attributes; one Flow TransferFlow in Registry Main.java:29"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

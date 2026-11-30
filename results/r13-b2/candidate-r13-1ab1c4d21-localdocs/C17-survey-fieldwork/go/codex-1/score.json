@@ -1,0 +1,18 @@
+{
+  "run_id": "615e7fe7",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with Flow ID fieldwork-<base64(number)> started from LaunchPanels.Execute with Request ID requestKey(\"fieldwork\", input) and identity check (study.go:132-161, fieldwork.go:240-269) is correct, but a rejected admission (errFieldworkIdentity) is recorded as Outcome{Status: Failed} (study.go:121-123), i.e. as ended/failed instead of its own state, and so counts as terminal."},
+    "2": {"pass": true, "reason": "Same Registry (controller.go:26); StartPanel uses the per-run fieldworkAttempt reference set at start (fieldwork.go:113-118, 251); WatchPanel polls status after a durable 2s Timer and ForceCompletes with the count or a failed outcome (fieldwork.go:140-162); failure is a business outcome in output and Attribute rather than a failed Flow, accepted as equivalent."},
+    "3": {"pass": false, "reason": "No Flow timeout in StartFlowOptions (fieldwork.go:263-268); the 30-day limit is the EnforceDeadline Timer Step (fieldwork.go:167-176), which needs a Worker to end the run."},
+    "4": {"pass": false, "reason": "refreshPanel reads only the child's fieldworkState/history Attributes (study.go:282-295), never the run's terminal status; a team StopFlow, a timeout, or a failed child leaves the Attribute non-terminal, so WatchStudy (study.go:187-193) never closes the full study."},
+    "5": {"pass": false, "reason": "Quorum terminalCount >= ceil(n/2) (study.go:195) counts the rejected admission recorded as Failed (study.go:121-123), and a team StopFlow is never observed (same Attribute-only reconcile, study.go:282-295), so the quorum can stall."},
+    "6": {"pass": true, "reason": "CloseQuickStudy invokes RequestStop with the claimed run ID for each non-terminal claimed panel and sets StopRequested (study.go:246-263, fieldwork.go:272-283); the RPC moves to StopPanel, which calls panel.Stop (fieldwork.go:51-72, 191-210); stopped numbers go to report.Stopped (study.go:316-319); close only after all stops requested."},
+    "7": {"pass": true, "reason": "Report is GracefulComplete output and in the studyState Attribute (study.go:307-327), read through Client GetAttributes (controller.go:106-117)."},
+    "8": {"pass": true, "reason": "StartStudy uses Flow ID studyID(study number) with a request-bound Request ID (controller.go:88-104); `report` command reads the studyState report (cmd/surveyctl/main.go:111-119)."},
+    "9": {"pass": true, "reason": "All WaitFors only wait on Timers/Channel (fieldwork.go:140-142, 169-172; study.go:172-174, 233-238); the only lock (fieldworkState in StopPanel, fieldwork.go:185-189) is not taken by any RPC (RequestStop has no LockAttributes); all Attributes and the Channel are in the schemas; FieldworkFlow/StudyFlow unique."}
+  },
+  "rubric_passed": 5,
+  "rubric_total": 9
+}

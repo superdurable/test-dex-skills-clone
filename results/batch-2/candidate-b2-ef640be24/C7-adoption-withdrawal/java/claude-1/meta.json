@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C7-adoption-withdrawal/PROMPT.java.md",
+  "started_at": "2026-11-24T21:46:16Z",
+  "finished_at": "2026-11-24T21:49:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the adoption process in Java on Dex SDK 1.45.2, in `/private/tmp/dexskills-claude.xJRNl7/run`. It compiles and `dexcli visualize` reports both Flows as valid. I ran it against a local `dexcli dev` server, and the demo scenarios behaved as expected. I did not write a test suite.\n\n**Design**\n- **`HomeVisitFlow`** is its own Flow, and the visit number is its Flow ID. The visit team and partner shelters can look it up and stop it by that number. It asks the visit service for the result and ends as `PASSED` or `FAILED`.\n- **21-day limit:** a timer inside the visit Flow itself ends it as `TIMED_OUT`. I put it there rather than in the start options because partners start visits directly and could skip those options.\n- **`ApplicationFlow`** starts the visit (`visit-<application number>`), then waits for the result. A passed visit goes to the counselor, who approves or declines. A failed or timed-out visit declines the application.\n- **Withdrawal** is listed first in every wait, so it beats a visit result or counselor decision that arrives at the same moment. It stops the visit and records the stopped visit number on the application. Once the application is decided it is closed, so a later withdrawal changes nothing.\n- **`AdoptionController`** starts an application and a visit, and withdraws, approves and declines. It reads application and visit state, and stops a visit by number.\n- **`Main`** is a demo with fixed visit results, standing in for the visit service.\n\n**Demo run:** the approval, failed-visit and withdraw-during-visit scenarios gave the expected statuses. A late withdrawal left an approved application unchanged. The withdrawn application recorded `stoppedVisitNumber=visit-pending-…`. A partner-started visit ran on its own and ended `PASSED`.\n\n**Points to know**\n- A visit that ends without a result (stopped by someone else, or timed out) declines the application.\n- \"Stopped visit number\" is recorded only when the visit was actually still running and got cancelled. If it had already ended, the field stays empty.\n- I did not build a \"retry\" for visits. Dex Web's own retry covers that.\n- Dex Web does not show the application and visit state views, because I could not confirm the Java syntax for them.\n\nSee `README.md` for how to run it."
+}

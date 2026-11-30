@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C14-ambulance-dispatch/PROMPT.python.md",
+  "started_at": "2026-11-29T01:21:26Z",
+  "finished_at": "2026-11-29T01:24:10Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The dispatch process is built and tested end to end against the provided services. The one thing it can't do is surface a stuck request: a caller whose request hangs without erroring just waits.\n\nI ran one incident through a Dex server and worker I started myself. I injected an Atlas Geo outage and a dispatch timeout after apply. The incident still completed. Two crews were dispatched, each with its own dispatch number, so neither was dispatched twice. A first run failed with `no_crews`, which I fixed (the code read the wrong message list). I did not test a cancelled lookup closing its connection, a full give-up on a provider, or the case where fewer than two stations answer.\n\nI stopped only the two processes I started (the server and the worker) by their PIDs.\n\n**How it works** (`incident_flow.py`):\n- **Locate:** the three geocoding lookups run in parallel as separate steps. The first location returned is stored, and the other lookups are cancelled at once. Their HTTP connections are closed on cancel, which stops the billing.\n- **Failing providers:** a provider is given up on after 4 failed attempts. If all three give up, the incident fails with status `location_failed`.\n- **Crews:** the five nearest stations each get their own crew request. When two have answered, the other requests are cancelled and withdrawn, and any later answer is ignored.\n- **Dispatch:** each crew is dispatched in its own step, with the reference `<incident>:<station>:<crew>`. A 504 from the dispatch service is retried with the same reference, so the original result comes back and nothing is applied twice.\n- **What dispatchers see:** the status, the location used, the provider that found it, the stations asked, and the dispatched crews with their dispatch numbers. The controller prints all of this.\n\n**Controller** (`controller.py`):\n- `worker` runs the worker process.\n- `report <incident> <address>` starts the incident, which is the only user action.\n- `state <incident>` reads the current state.\n- `wait <incident>` waits for the incident to close and then prints its state.\n- The README has the commands to run it. It needs `DEX_TEST_SERVICES_URL` and `DEX_SERVER_ADDRESS` set. The default server address is 127.0.0.1:8801; I used port 38801.\n\n**Assumptions I made:**\n- The incident's flow ID is `incident-<number>`. Reporting the same incident again attaches to the running one instead of starting a second dispatch.\n- A station request or a lookup that fails 4 times in a row counts as no answer.\n- If four stations fail, the incident dispatches the one crew that did answer. If none answered, it fails with status `no_crews`.\n- The whole incident times out after 6 hours.\n- Each controller process uses its own blob cache directory, because sharing one between processes caused errors.\n- `dexcli visualize` passes with only two warnings, about unused attribute definitions.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 77800,
+    "cache_read_input_tokens": 1077999,
+    "output_tokens": 17748,
+    "output_tokens_details": {
+      "thinking_tokens": 6015
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 77800,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 945,
+        "cache_read_input_tokens": 96492,
+        "cache_creation_input_tokens": 520,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 520
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5965439,
+  "num_turns": 17
+}

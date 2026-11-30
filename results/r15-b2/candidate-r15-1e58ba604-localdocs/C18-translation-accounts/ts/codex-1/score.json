@@ -1,0 +1,19 @@
+{
+  "run_id": "9a2c45e1",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Translation is its own top-level Flow (src/translation.ts:86 TranslationFlow, vendor call in CallVendor.execute :48), registered with the account Flow in one Registry (src/main.ts:20); StartTranslation starts it by Client with stable Flow ID translationNumber (src/account.ts:136) and ObserveTranslation durably waits on the claimed run ID via a Timer polling loop (src/account.ts:157-177)."},
+    "2": {"pass": true, "reason": "One Flow per account vendor-<account> (src/account.ts:23); DispatchTranslation reserves a slot under the account-state lock only while running < 25 (src/account.ts:99-107), and admitDocument/ReleaseSlot reschedule dispatch whenever documents wait and a slot is free (scheduleDispatch :70-74, :192-194, :223-225); equivalent durable bound, no per-document fork or Timer-retried counter."},
+    "3": {"pass": true, "reason": "admitDocument refuses with \"full\" at maxWaiting=500 (src/account.ts:221, src/model.ts:7); the waiting list is the queue itself in one locked Attribute, changed only under that lock, so it cannot drift (different mechanism from a Channel size, same guarantee)."},
+    "4": {"pass": true, "reason": "closeIntake and admitDocument share accountLocks (src/account.ts:244-247); close sets phase draining so offers get \"draining\" (:220) and Dispatch reserves nothing more (:99); reserved slots finish; with no idle workers the run forceCompletes once running is empty (:94-96, :72); dropped waiting documents stay held by their submission Flows, whose AwaitDispatch re-offers after the run changes (src/submission.ts:97-101)."},
+    "5": {"pass": true, "reason": "accountFor uses SHA-256 of customerId modulo 4 over a fixed account list, in one place (src/model.ts:4,11-14), called by the controller (src/controller.ts:96)."},
+    "6": {"pass": true, "reason": "Controller starts DocumentSubmission with Flow ID = submission number and replies 202 at once (src/controller.ts:55-65,93-98); OfferDocument re-offers on refusal or Dex errors through a durable Timer loop (src/submission.ts:62-68), a skill-sanctioned not-ready loop that never drops the document, instead of a Step retry error."},
+    "7": {"pass": true, "reason": "openAccount starts a new account run with IdReusePolicy.ALLOW_IF_NOT_RUNNING and ignoreAlreadyStarted, then admits the document by RPC; a race failure loops back (src/account.ts:40-50, src/submission.ts:56-68); translations are top-level Flows with per-document IDs T-<uuid> and the vendor idempotency_key is that translation number (src/controller.ts:95, src/vendor.ts:17), so a reopened run translates new documents."},
+    "8": {"pass": true, "reason": "accountCounts returns waiting = waiting list length and running = running list length, maintained under the account-state lock, read with client.getAttributes (src/account.ts:27-29, src/controller.ts:67-75, GET /accounts)."},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; RPCs only validate, write Attributes, and start Steps (src/account.ts:217-241, src/translation.ts:97-113); all Attributes declared in each persistence schema (src/account.ts:215, src/translation.ts:95, src/submission.ts:121); Flow types VendorAccount, DocumentSubmission, Translation are unique."},
+    "10": {"pass": true, "reason": "CallVendor sets executeMethodTimeoutMs and heartbeatTimeoutMs to 6h+60s, bounded retry maximumAttempts 3 with totalDurationMs (src/translation.ts:38-45), and passes context.cancellationSignal combined with a client timeout into the HTTP request (src/translation.ts:49, src/vendor.ts:26-30)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

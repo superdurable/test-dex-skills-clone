@@ -1,0 +1,19 @@
+{
+  "run_id": "d397c697",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "domain.ts:71 roomFlowId is a plain `room-${hotel}-${room}` join; validateDetails runs only in registerRoom (controller.ts:48) and the start codec, while changeRoom/named actions/getRoom/watchRoom (controller.ts:77-78,106,138) pass unchecked text, so changeRoom(\"A-B\",\"C\") writes to room A/B-C's Flow room-A-B-C"},
+    "2": {"pass": true, "reason": "room-flow.ts:56-63 all room Attributes syncToAttributeStore(); controller.ts:58 configOverride.attributeStoreNames with default \"room_states\" (main.ts:19); config/attribute-store.yaml maps it to public.room_states"},
+    "3": {"pass": true, "reason": "no SQL reads anywhere; getRoom (controller.ts:105-129) reads via client.getAttributes from the Flow"},
+    "4": {"pass": true, "reason": "RequestRegistrationNumber (room-flow.ts:77-89) unlocked, calls PMS in Execute with reference context.flowId; RecordRegistration (room-flow.ts:101-112) under revision lock writes registrationNumber and revision in one commit, then goTo SetUpKeyCards; controller.ts:197-198 waits waitForAttributeMatch(revision > 0) after startFlow, same-commit clause satisfied"},
+    "5": {"pass": true, "reason": "SetUpKeyCards (room-flow.ts:141-154) executeMethodTimeoutMs and heartbeatTimeoutMs 20 min, reference `${flowId}:keycards`, passes context.cancellationSignal; RecordKeyCards writes keyCardResult and moves to HoldRoomOpen which waits on an unused Channel, so the Flow stays open"},
+    "6": {"pass": false, "reason": "controller.ts:57 idReusePolicy ALLOW_IF_PREVIOUS_FAILED admits a new run after a failed/canceled/terminated run even when the room record was already saved; registerRoom with different details then starts a second run (PMS and key cards again, record overwritten) instead of being refused; skill error-handling.md:78 requires a policy that rejects a new run even after the original closes"},
+    "7": {"pass": true, "reason": "changeRoom @rpc lockAttributes [revision.lock()] (room-flow.ts:260); RpcLockConflictError returned as \"try-again\" (controller.ts:166-167) after two short automatic re-sends (controller.ts:182-190); optional expectedRevision check under the same lock"},
+    "8": {"pass": true, "reason": "revision incremented under the revision lock by RecordRegistration, RecordKeyCards, RecordKeyCardFailure and changeRoom (room-flow.ts:111,173,194,282); watchRoom waits AttributeMatch.greaterThan(shown) then re-reads (controller.ts:137-158)"},
+    "9": {"pass": true, "reason": "changeRoom (room-flow.ts:261-284) only validates, sets Attributes, and returns; no external call"},
+    "10": {"pass": true, "reason": "getPersistenceSchema (room-flow.ts:246-252) declares all 8 Attributes and the retireRoom Channel; Registry has one RoomFlow (app.ts:26)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "04e7f60f",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:41-47 Flow ID travel-<employee>, startFlow without a Flow timeout, ignoreAlreadyStarted; flow.ts:82-87 modelInput rebuilds the input from the model-context Attribute every call; no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.ts:45-61 every message appended to AttributeMap history (current + immutable c<N>, 50 per chunk, never deleted); flow.ts:151-162 summary with explicit summarizedThrough; controller.ts:86-96 a page loads meta plus one chunk instance by key"},
+    "3": {"pass": true, "reason": "flow.ts:29,391-396 model-pref Attribute set by typed RPC setModel; flow.ts:112-113 AwaitMessage copies it into the turn and CallModel uses t.model (flow.ts:180)"},
+    "4": {"pass": true, "reason": "flow.ts:218-228 tool call committed with call ID and requestId=seq as pending in the turn Attribute before anything runs; decide RPC (flow.ts:399-408) under TURN_LOCK accepts only the matching undecided requestId and AwaitApproval re-checks it (flow.ts:267); a single Channel plus ID checks under lock gives the same binding as a keyed ChannelMap; read tools run without approval (flow.ts:219-221)"},
+    "5": {"pass": true, "reason": "flow.ts:284-307 RunWriteTool is its own Step, reference `${flowId}:${requestId}` is the same on every retry and unique across conversations; retries reuse it; exhausted retries go to WriteToolUnknown, which records an unknown outcome (flow.ts:311-319); services log shows 504 timeout_after_apply retries deduplicated by the same reference"},
+    "6": {"pass": true, "reason": "flow.ts:384-388 sendMessage only publishes to the durable inbox Channel; flow.ts:108-111 AwaitMessage takes inbox.forOne() FIFO only when idle; all turn exits converge on one AwaitMessage"},
+    "7": {"pass": true, "reason": "flow.ts:411-422 transactional stopAnswer under TURN_LOCK sets stopRequested, clears pending, cancels Summarize/CallModel/RunReadTool/AwaitApproval but not RunWriteTool, schedules ResolveStoppedTurn; flow.ts:331-336 a started write keeps its result then resolves; flow.ts:346-361 records Not run for an unstarted call and closes the turn exactly once; Flow keeps running"},
+    "8": {"pass": true, "reason": "flow.ts:180-181 each model delta is written to the answer Stream (Stream.write is immediate) and CommitModelResult commits the finished message (flow.ts:214,218); getState (flow.ts:425-436) returns pending approval and queued inbox messages, getHistoryPage current chunk gives recent history"},
+    "9": {"pass": true, "reason": "controller.ts:44-108 open, sendMessage, decide(approve/decline), stopAnswer, setModel, getHistoryPage, getState, readAnswer with resume token"},
+    "10": {"pass": true, "reason": "model and tool calls only in async execute (Summarize, CallModel, RunReadTool, RunWriteTool); waitFor only waits on Channels; flow.ts:375-381 schema lists every Attribute, AttributeMap, Channel, Stream; single Flow type TravelAssistantFlow; no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "8056d11a",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-running ParkingLedgerSyncFlow per agreement (controller.ts:23 flowId); AwaitNextExport waits on a durable Timer.byDuration (parking-ledger-sync-flow.ts:156-160); count comes from AgreementInput.totalExports and bounds it via isLast (flow.ts:164); positive-integer check is in controller.ts:32, not in StartAgreement"},
+    "2": {"pass": true, "reason": "flow.ts:200-207 goToMany(ExportTakings, AwaitNextExport(n+1)) in one decision; anchored schedule: next due = cadence.dueMs + 6h on timer (flow.ts:168-170), waitFor waits the remainder (flow.ts:155)"},
+    "3": {"pass": true, "reason": "exportNow/skipNextExport RPCs publish to export-now-requests/skip-next-requests Channels (flow.ts:373,388); wait is anyOf(exportNow.forOne, skipNext.forOne, Timer) (flow.ts:156-160); skip records skipped and starts next wait, both restart rhythm from now (flow.ts:168-191)"},
+    "4": {"pass": true, "reason": "Last export: goToMany(ExportTakings, FinishSchedule) with FinishSchedule returning gracefulComplete (flow.ts:198,223); skipped last returns gracefulComplete (flow.ts:184); no next wait started; graceful waits for pending AwaitOperatorDecision; no forceComplete"},
+    "5": {"pass": true, "reason": "BookInLedger.execute books with ledgerReference(context.flowId, job.exportNumber) = `${flowId}:export-${n}` (flow.ts:261,323); amount fixed before booking so retries book the same sum"},
+    "6": {"pass": true, "reason": "exportStepOptions: executeRetry {maximumAttempts: 3, totalDurationMs: 6.5h} with 2h method/heartbeat timeouts, executeFailure proceedTo RecordExportFailure (flow.ts:110-116,35); RecordExportFailure stores exportNumber, status failed and recoveryError.detail in AttributeMap exports (flow.ts:281-287) then goes to AwaitOperatorDecision"},
+    "7": {"pass": true, "reason": "AwaitOperatorDecision waits failureDecisions.forOne(n) carrying retry|skip (flow.ts:300); retry goes back to ExportTakings/BookInLedger for same export (same reference), skip records skipped and deadEnd (flow.ts:306-318); single keyed Channel with value is equivalent to AnyOf(retry, skip)"},
+    "8": {"pass": true, "reason": "ChannelMap failure-decisions keyed by export number (flow.ts:107,300); retryFailedExport/skipFailedExport take exportNumber; decideFailedExport checks status failed and claims (retry-requested/skip-requested) plus publishes in one commit (flow.ts:451-460) under the exact instance lock+load passed by the controller (controller.ts:71-72,84-85); schedule branch independent"},
+    "9": {"pass": true, "reason": "Read-only RPC getAgreementStatus loads exportRecords and returns done (booked+skipped) and awaitingDecision with exportNumber, failedStage, reason (flow.ts:408-439); done is derived from per-export entries, each written by its own export's Steps, so no shared counter needs a lock"},
+    "10": {"pass": true, "reason": "controller.ts: startAgreement(agreementId, totalExports) with flowId parking-ledger-sync-<id> (l.23-52); exportNow, skipNextExport, retryFailedExport(n), skipFailedExport(n) through client.invokeRPC/invokeRPCWithOptions (l.55-88); status via read-only RPC getAgreementStatus (l.91-93)"},
+    "11": {"pass": true, "reason": "waitFor methods only build conditions, no external calls (flow.ts:152-161,299-301); EXPORT_INTERVAL_MS = 6h production constant (flow.ts:33); tests skip Timers through client.skipTimer (controller.ts:104-122)"},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares total-exports, next-export, next-export-due-at-ms, exports AttributeMap, export-now-requests, skip-next-requests, failure-decisions ChannelMap (flow.ts:355-360); single Flow type ParkingLedgerSync in Registry (app.ts:19)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

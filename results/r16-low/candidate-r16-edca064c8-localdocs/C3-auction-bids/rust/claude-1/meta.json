@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r16/skills/candidate-r16-edca064c8-localdocs",
+  "prompt_file": "/tmp/tds-r16/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-29T17:09:14Z",
+  "finished_at": "2026-11-29T17:15:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built in Rust on Dex SDK 1.45.8 (`dex-sdk`, pinned in `Cargo.toml`) and it works against a local `dexcli dev` I started. I ran the demo and a second check against it.\n\n**Demo results**\n- **Concurrent bids:** 20 bidders placing 300 bids at the same moment were all accepted and recorded.\n- **Invalid bids:** a missing bidder, an amount of zero and a negative amount were each refused straight away with a reason.\n- **Paging:** the bids paged back newest first.\n- **Ending:** ending the lot closed it with the closing note, and a bid after that was refused.\n\n**Retention and idle check:** 2,400 bids were accepted and 2,050 were still readable. A lot with a 6-second idle period ended as unsold.\n\nI did not test the real 30-day wait. The idle period is a per-lot setting that defaults to 30 days. I stopped only my own `dexcli dev` (PID 50607).\n\nHow it works:\n- Each lot is one Dex Flow, and the lot ID is the Flow ID.\n- Bidders never block each other: bids are queued without locks. A single Step records them in order and gives each a sequence number.\n- Every new bid restarts the idle timer.\n- The seller's end command goes through the same queue. When it takes effect, the lot stops taking new bids but finishes recording every bid it already accepted.\n- Bids are stored in pages of 50. The newest 41 pages are kept, which is 2,000 to 2,050 bids.\n\nThe controller (`src/controller.rs`) has `open_lot`, `place_bid`, `end_auction`, `lot_status` and `list_bids`. `src/main.rs` is the demo that triggers each of them. `README.md` has the run command: `DEX_SERVER_ADDRESS=127.0.0.1:8801 cargo run`.\n\n**Assumptions**\n- **Amounts:** stored as whole cents. Dollar amounts are rounded to the cent, and a positive amount below half a cent is refused.\n- **Late bids:** a bid accepted just before the end takes effect still counts. A bid arriving after that is refused as ended.\n- **Idle timeout:** one bid that lands at the moment the 30 days run out restarts the clock instead of ending the lot.\n- **Retention after close:** an ended lot stays readable for Dex's default 7 days after it closes.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 99242,
+    "cache_read_input_tokens": 1759152,
+    "output_tokens": 26105,
+    "output_tokens_details": {
+      "thinking_tokens": 10321
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 99242,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 799,
+        "cache_read_input_tokens": 117740,
+        "cache_creation_input_tokens": 714,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 714
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8340171999999998,
+  "num_turns": 21
+}

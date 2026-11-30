@@ -1,0 +1,18 @@
+{
+  "run_id": "0b4ee2e5",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow (translation/job_flow.py:81) is its own Flow in the same Registry (translation/app.py:39); vendor called in TranslateDocument.execute (job_flow.py:39); account StartJob starts it as a top-level Flow with stable ID translation-<n> and request ID (account_flow.py:97-105) and waits durably via REPORTS ChannelMap + reconcile Timer (account_flow.py:118-135): the accepted top-level alternative"},
+    "2": {"pass": true, "reason": "One Flow per account account-N (model.py:28); OpenIntake go_to_many 25 HandleRequest workers (account_flow.py:39-40), each takes one doc via REQUESTS.for_one (account_flow.py:47), StartJob/AwaitJob/FinishJob then back to HandleRequest (account_flow.py:146): fixed pool of 25"},
+    "3": {"pass": true, "reason": "send_request refuses with False when REQUESTS.size >= 500, otherwise publishes (account_flow.py:178-184)"},
+    "4": {"pass": false, "reason": "Close under INTAKE_CLOSED lock, workers end via AnyOf(REQUESTS.for_one, graceful_completion_requested) + dead_end and running jobs finish (account_flow.py:46-63,151-156,186-193), but a hand-back (ReturnRequest, account_flow.py:79) resets Submission.attempt to 0, so its offer reuses request_id offer:<n>:0 (submission_flow.py:35) of the original accepted offer; while the closing run is still open (other translations run for hours) the locking send_request returns the recorded True reply without running the handler (dex rpc_invoke_options.py:48-56), the resubmission completes and the waiting document is lost"},
+    "5": {"pass": true, "reason": "account_for_customer = sha256(customer_id) % 4 in one place (model.py:41-48), used by the controller (controller.py:53)"},
+    "6": {"pass": true, "reason": "Controller starts SubmissionFlow submission-<n> and returns the number at once (controller.py:56-62); OfferToAccount re-offers on refusal/race via a durable Timer self-loop forever (submission_flow.py:25-28,60-63): equivalent durable mechanism to a Step retry policy, survives restarts, per-attempt RPC request IDs"},
+    "7": {"pass": true, "reason": "On FlowNotActiveOrNotFound/NotFound, starts VendorAccountFlow with the document as input and ALLOW_IF_NOT_RUNNING (submission_flow.py:43-54); OpenIntake publishes the input (account_flow.py:38); lost race raises FlowAlreadyStartedError (distinct request_id) and re-offers (submission_flow.py:55-63); translations are top-level Flows with IDs from the document number and vendor key = submission number (job_flow.py:39), so reopened runs never reuse old results"},
+    "8": {"pass": true, "reason": "get_stats RPC returns waiting = REQUESTS.size and running = RUNNING counter changed under its lock by HandleRequest (+1) and FinishJob (-1) (account_flow.py:51,62,142-145,199-207); read via controller.account_status (controller.py:83-93)"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; RPCs only validate, read size/attributes, write INTAKE_CLOSED and publish (account_flow.py:178-207); all Attributes/Channels declared (account_flow.py:176, job_flow.py:93); three distinct domain Flow types"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

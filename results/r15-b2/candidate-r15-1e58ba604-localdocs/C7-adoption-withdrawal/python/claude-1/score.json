@@ -1,0 +1,23 @@
+{
+  "run_id": "43e4e60a",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow 是独立 Flow 类型（home_visit_flow.py:88）；StartVisit.execute 用 Client start_flow 以稳定 Flow ID HV-<application number> 和 request_id 启动（adoption_application_flow.py:104-107），PollVisit 用 durable Timer 轮询 describe_flow 并读子 Flow 的 visit-result（:125-141），属于 rubric 允许的 Client 启动加持久等待方案"},
+    "2": {"pass": true, "reason": "两个 Flow 注册在同一个 Registry（composition.py:20），启动输入都是 HomeVisitRequest；BookVisit 用 `<visit number>/<run id>` 作 reference（home_visit_flow.py:53-56），Execute 重试时不变；PollVisit 在 Timer 之间查 GET 状态，直到不再是 scheduled（:64-74），以 pass/fail 完成并写 visit-result，申请方在 adoption_application_flow.py:140 读取"},
+    "3": {"pass": true, "reason": "没有用 Channel，换了一种等价机制：withdraw_application RPC 持 STATUS 锁写 withdrawn，在同一次 commit 里用 with_canceling_steps 取消 StartVisit/PollVisit/ApplyVisitResult 并启动 StopVisit（adoption_application_flow.py:223-239）；等顾问时用 dead_end 保持 Flow 运行（:156），由撤回 RPC 或决定 RPC 推进，两者是同一窗口里持久且互斥的两个选项，不是“只写 Attribute”"},
+    "4": {"pass": true, "reason": "StopVisit.execute 先对访视 Flow 调 cancel_visit RPC（它取消访视 Step，取消服务端预约后 force_complete；home_visit_flow.py:100-107,79-85），not found/not active/closing 都算已停止，然后无条件直接 POST cancellation（adoption_application_flow.py:171-180），最后才关闭申请；Client 通过构造函数传入的 DexServices holder 获得（:81-86,192）"},
+    "5": {"pass": true, "reason": "采用定义 (a)：withdraw_application、decide_application 和 ApplyVisitResult.execute 共用 STATUS.lock()（:148,209,223），RPC 在锁内检查窗口并在同一 commit 记录结果，已记录的结果不会被覆盖（:213,228,151）；README 第 16 行写明“wins whenever it commits first”"},
+    "6": {"pass": true, "reason": "撤回后 status=withdrawn，graceful_complete(WITHDRAWN)（adoption_application_flow.py:232,180）；决定后进入 CloseApplication 并 graceful_complete(final)（:220,187），之后的撤回因 status in DECIDED 被拒（:228）"},
+    "7": {"pass": true, "reason": "decide_application RPC 持锁记录 approved/declined 并转到 CloseApplication（:210-221），用 RPC 直接推进代替决定 Channel，持久性相同；访视失败时 ApplyVisitResult 直接 declined 并 graceful_complete，不等顾问（:157-161）"},
+    "8": {"pass": true, "reason": "home_visit_start_options 设 timeout=21 天 + FlowTimeoutPolicy.HANDLER（home_visit_flow.py:19,120-123），handle_timeout 会取消服务端预约并 force_complete（:109-116）；申请启动和伙伴直接启动都用这组选项（adoption_application_flow.py:106，controller.py:102）"},
+    "9": {"pass": true, "reason": "status 依次是 visit_pending（启动时的 initial attribute，:248）、awaiting_decision、approved、declined、withdrawn；stopped-visit-number 记录被停的访视号，即访视 Flow ID（:40,234），controller.get_state 通过 get_attributes 读取（controller.py:75-88）"},
+    "10": {"pass": true, "reason": "controller.start_application 用 client.start_flow 启动，Flow ID 是 application_number（controller.py:33-35）"},
+    "11": {"pass": true, "reason": "controller.withdraw 和 decide 在 application_number 上 invoke_rpc withdraw_application 和 decide_application（controller.py:53,62-64）"},
+    "12": {"pass": true, "reason": "get_state 用 client.get_attributes 读 status 和 stopped-visit-number（controller.py:75-88）；撤回只走 RPC，没有对申请调 StopFlow"},
+    "13": {"pass": true, "reason": "两个 wait_for 都只返回 Timer（adoption_application_flow.py:125-127，home_visit_flow.py:64-66）；预约、取消、start_flow、invoke_rpc 都在 Execute 或 handle_timeout 里"},
+    "14": {"pass": true, "reason": "申请 Flow 的 9 个 Attribute 全部在 PersistenceSchema 里声明（adoption_application_flow.py:203-207），访视 Flow 的 4 个也是（home_visit_flow.py:97-98），没有 Channel；两个 Flow 类型名唯一，Step 类型名都不含 `-`"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

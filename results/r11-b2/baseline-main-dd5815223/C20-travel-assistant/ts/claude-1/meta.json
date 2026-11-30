@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C20-travel-assistant/PROMPT.ts.md",
+  "started_at": "2026-11-27T09:14:45Z",
+  "finished_at": "2026-11-27T09:27:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built in `/private/tmp/dexskills-claude.UP0FxJ/run/travel`, and the end-to-end script passes against a real Dex server. That server was a `dexcli dev` I started on ports 18801/18802 with its own state directory. I stopped it by its PID (71939) and left the other processes on the machine alone.\n\nI used TypeScript with `@superdurable/dex` 1.45.16 and TypeScript 5.9, because the graph tool (`dexcli visualize`) fails on TypeScript 7.\n\n**What is delivered**\n- **The process:** `src/travel-conversation-flow.ts` holds one Dex Flow per employee, with Flow ID `travel-<employeeId>` and no timeout.\n- **The controller:** `src/controller.ts` has `startConversation`, `sendMessage`, `stop`, `respondToApproval`, `setModel`, `readHistory`, `getState`, the live answer-text and event stream reads, and `getLiveTail` (recent streamed text, for a screen that reloads mid-answer).\n- **HTTP:** `src/main.ts` wraps the controller in a small HTTP server.\n- **Fakes:** the services in `src/services.ts` return fixed results.\n- **Test and notes:** `scripts/e2e.ts` is the end-to-end script, and `README.md` has the model and assumptions.\n\n**What the script covers**\n- Streamed answers.\n- Queued messages answered in the order sent.\n- A model switch applying from the next answer.\n- A read-only tool call.\n- Booking only after approval of the exact request. A wrong id or fingerprint is refused, and a booking service that times out after booking is retried with the same reference, so it books once.\n- A declined approval running nothing.\n- Stop mid-answer, which ended and went idle in about 120 ms.\n- Stop while an approval is waiting, which withdraws the request.\n- Stop after approval, where the cancellation finishes and its result is kept.\n- A 116-message conversation with paged history and a summary.\n\n**Assumptions**\n- The text of a stopped answer shows only on the live stream and is not saved. The history gets a \"stopped by the employee\" message instead.\n- Once the employee has approved, Stop counts the action as started, even if the booking call hasn't begun yet.\n- The controller trusts `employeeId`. There is no authentication.\n- History is never deleted. Only the model's context shrinks, through the summary plus recent messages.\n- A queued message goes into the history when its turn starts. Until then it shows in `getState().queued`.\n- A Stop that hits a short internal lock is retried by the controller.\n\n**Not verified**\n- Only about 116 messages were tested, not tens of thousands. A single Flow run lasting years depends on the server's history pruning, which I did not test.\n- I did not test a Worker crash or restart.\n- `dexcli visualize` reports the graph as valid. It also gives five `locked_method_external_call` warnings, which I believe are false positives: those steps call only local helpers, and the external calls happen in steps without the lock.\n\nTo run it, start a Dex server and run `DEX_FLOW_SERVICE_ADDRESS=127.0.0.1:18801 npm run e2e`. The README has the exact commands.",
+  "usage": {
+    "input_tokens": 92,
+    "cache_creation_input_tokens": 154471,
+    "cache_read_input_tokens": 5269334,
+    "output_tokens": 64794,
+    "output_tokens_details": {
+      "thinking_tokens": 27985
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 154471,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1081,
+        "cache_read_input_tokens": 173500,
+        "cache_creation_input_tokens": 183,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 183
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.7929414000000001,
+  "num_turns": 46
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C9-refill-reminders/PROMPT.python.md",
+  "started_at": "2026-11-26T21:54:45Z",
+  "finished_at": "2026-11-26T21:57:09Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I've built the refill reminder process with Dex in Python (SDK 1.45.17). The 4 tests pass against a local `dexcli dev` I started on its own ports, and the Flow passes `dexcli visualize` as valid. The tests cover an unreadable time followed by STOP, a future time ended by a refill, a gateway timeout after sending, and a repeated start.\n\n**How it works**\n- **Identity:** each prescription is one Flow with ID `refill-reminder-<prescription_id>`. Starting it twice with identical details is a no-op. Different details for the same ID raise `PrescriptionConflictError`.\n- **First reminder:** the entered text is parsed as \"YYYY-MM-DD HH:MM Zone\". A readable time sets a durable timer for that moment. An unreadable one (bad date, unknown zone, wrong format) sends right away, and the pharmacist sees `schedule_status=UNREADABLE` plus the text that was entered. The Flow doesn't fail or get stuck.\n- **Repeats:** after each send, the next reminder waits 3 days.\n- **Ending:** the refill and STOP actions both end the Flow. If both arrive, the first one wins. `ended_by` shows `REFILLED` or `PATIENT_STOPPED`, and nothing is sent after that.\n- **No duplicates:** each SMS uses the reference `<flow_id>-reminder-<n>`. A retry after a gateway timeout reuses it, so the gateway drops the repeat. The test confirms exactly one delivery.\n- **Count:** `reminders_sent` is stored as state rather than counted from history, so long-running prescriptions stay cheap to read.\n- **Controller:** `reminders/controller.py` has `start_reminders`, `record_refill`, `record_stop_reply` and `get_state`.\n- **Fake gateway:** `reminders/gateway.py` returns a fixed result. A refill or STOP arriving after the Flow has closed returns the stored end reason.\n\n**Assumptions I made**\n- **Unique ID:** `prescription_id` is unique per fill. A new fill of the same prescription needs a new ID.\n- **Times:** a past time sends immediately. A local time skipped by a daylight-saving change moves forward, and a repeated one uses its first occurrence.\n- **Gateway failures:** the send retries up to 8 times. If the gateway still refuses, that reminder is skipped and counted in `send_failures`, and the 3-day cycle continues.\n- **STOP during a send:** a STOP that lands while a send is already in flight can't recall that one SMS. Nothing goes out after it. I didn't hold a lock across the gateway call, so patient replies never fail while the gateway is slow.\n\n**Process:** I started one `dexcli dev` (PID 10168) and stopped it by PID when done. I left the other `dexcli dev` processes alone.\n\nEverything is in the current directory. Start with `README.md`, then `reminders/refill_reminder_flow.py` and `tests/test_reminders.py`.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 61035,
+    "cache_read_input_tokens": 1043411,
+    "output_tokens": 18304,
+    "output_tokens_details": {
+      "thinking_tokens": 4933
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 61035,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1013,
+        "cache_read_input_tokens": 79357,
+        "cache_creation_input_tokens": 890,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 890
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5315971,
+  "num_turns": 19
+}

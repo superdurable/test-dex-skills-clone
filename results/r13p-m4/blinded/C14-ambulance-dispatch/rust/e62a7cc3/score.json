@@ -1,0 +1,19 @@
+{
+  "run_id": "e62a7cc3",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "One LocateAddress Execute races the three providers in-process with FuturesUnordered (src/services.rs:90-102, called from src/flow.rs:135); no GoToMany of one lookup Step type and no sibling cancel, an explicit fail case of the rubric."},
+    "2": {"pass": false, "reason": "Per-provider retry is an in-process 3-attempt loop (src/services.rs:104-129); there is no per-provider lookup Step with bounded Dex retry and an ExecuteFailure route that ends only that branch."},
+    "3": {"pass": true, "reason": "Only the first successful location (its provider field included) is written to INCIDENT in the same Execute that moves to FindNearestStations (src/flow.rs:140-144); losers are dropped in-process, so no other writer exists (mechanism failed under item 1)."},
+    "4": {"pass": false, "reason": "No Join fork with five station branches: SelectCrews runs all five rostering calls in one Execute via FuturesUnordered (src/services.rs:152-176, src/flow.rs:217-224); not the result-equivalent Channel shape either."},
+    "5": {"pass": false, "reason": "The first two answers are picked in-process inside one Execute (src/services.rs:163-169); there is no forBranches(round, 2) wait and no sibling cancel of station Steps, the in-process race is not the Dex join."},
+    "6": {"pass": true, "reason": "No Step waits for remaining station results and no round is reset; the remaining futures are dropped when select_crews returns (src/services.rs:168), so late answers are ignored."},
+    "7": {"pass": true, "reason": "DispatchCrew Execute calls the dispatch service (src/flow.rs:277-287) with a reference hashed from incident number and crew_id (src/flow.rs:386-392), computed once in SelectCrews and carried in the Step input, so it is stable across retries."},
+    "8": {"pass": true, "reason": "INCIDENT holds location (with provider) and selected_crews, DISPATCH_RECORDS holds each dispatched crew and receipt (src/flow.rs:14-17, 38-46); the controller reads them with client.get_attributes (src/controller.rs:56-63)."},
+    "9": {"pass": true, "reason": "controller::start derives the Flow ID from the incident number (src/controller.rs:15, 76-85) and uses the address hash as request_id; read_state reads the Attributes through the Client (src/controller.rs:49-73)."},
+    "10": {"pass": true, "reason": "FinishDispatch WaitFor waits only on a Channel (src/flow.rs:332-334); INCIDENT, DISPATCH_RECORDS, DISPATCH_RESULTS declared (src/flow.rs:113-118); one Flow type registered (src/main.rs:43); LocateAddress heartbeat/method 560s > 180s calls, SelectCrews 320s > 300s call, default bounded retry; cancellation passed via context.is_cancelled polling in run_http (src/services.rs:302-321) plus per-call client timeouts."}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 10
+}

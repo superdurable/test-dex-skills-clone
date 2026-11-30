@@ -1,0 +1,18 @@
+{
+  "run_id": "14511d7a",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "MigrationFlow.java:68-70 BeginMigration returns goToMany(ReadExportPages, WriteCatalogRecords); reader publishes to Channel export-pages (:101), writer waits pages.forOne() (:125); reading never waits for writing"},
+    "2": {"pass": true, "reason": "MigrationFlow.java:99-109 one fetchPage per Execute, goTo(ReadExportPages) with nextCursor in StepInput; :86-87 executeMethodTimeout 3 min and heartbeatTimeout 3 min, both above one minute"},
+    "3": {"pass": true, "reason": "Single writer Step WriteCatalogRecords waits pages.forOne() (:125) and loops via goTo; one message per page published in export order (:101), records written in list order (:148-149)"},
+    "4": {"pass": true, "reason": "MigrationFlow.java:149 catalog.writeRecord(migrationNumber, record) inside writer Execute; CatalogRecord carries recordNumber (Dtos.java:15); Services.java:16 documents idempotency per record number"},
+    "5": {"pass": true, "reason": "End marker is the last page's last=true flag on the same Channel (MigrationFlow.java:100-101, acceptable alternative); reader then deadEnd (:106); writer gracefulComplete only when it consumes the last page (:157-164)"},
+    "6": {"pass": true, "reason": "MigrationFlow.java:163-164 gracefulComplete(MigrationReport(migrationNumber, read, writtenNow)); Dtos.java:22 carries recordsRead and recordsWritten"},
+    "7": {"pass": true, "reason": "records-read set only by ReadExportPages (:103) and records-written only by WriteCatalogRecords (:156), besides the zero init in BeginMigration before the fan-out (:63-64); MigrationController.getProgress reads both via client.getAttributes"},
+    "8": {"pass": true, "reason": "MigrationController.java:36-45 startFlow with flowIdFor(migrationNumber); :54-60 getAttributes reads recordsRead/recordsWritten; :70-77 waitForFlow then getSingleOutput(MigrationReport)"},
+    "9": {"pass": true, "reason": "Only WaitFor is pages.forOne() (:125); PersistenceSchema.of lists all 4 Attributes and the Channel (:50); Flow/Step types MigrationFlow, BeginMigration, ReadExportPages, WriteCatalogRecords, MarkMigrationFailed are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

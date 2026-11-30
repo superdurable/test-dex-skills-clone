@@ -1,0 +1,19 @@
+{
+  "run_id": "b3a8da86",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "models.py:45-47 RoomIdentity.flow_id = room-sha256(json [hotel_code, room_number]), an unambiguous encoding; changes go through RPC edit_room writing Attributes (room_flow.py:179-190)."},
+    "2": {"pass": true, "reason": "room_flow.py:42 ROOM_STATE (status, rate_class, notes, last_cleaned_at, key_cards) sync_to_attribute_store=True; controller.py:75-77 config_override attribute_store_names=[\"rooms\"]; attribute-store.yaml maps rooms to public.room_states (one jsonb column plus generated columns in schema.sql)."},
+    "3": {"pass": true, "reason": "No code reads room_states; controller.get reads ROOM_STATE from the Flow (controller.py:104-113)."},
+    "4": {"pass": true, "reason": "RequestRegistrationNumber calls PMS in Execute, unlocked, with reference flow_id-registration (room_flow.py:88-95, 58); SaveRegisteredRoom saves room_state and revision=1 in one locked commit then goes to SetupKeyCards (room_flow.py:100-107); controller waits REVISION>0 (controller.py:91-93), written in the same commit; refused edits during save get a try-again (item 7 allows it)."},
+    "5": {"pass": false, "reason": "SetupKeyCards heartbeat 9 min and method timeout 9 min cover the 8-minute call with async httpx (room_flow.py:117-128), but on_execute_failure_proceed_to(RetryKeyCards) goes to a 1-minute Timer that go_to(SetupKeyCards) again (room_flow.py:121, 154-160) with no round counter, Flow timeout, or deadline: an unbounded re-entry loop that the rubric fails explicitly."},
+    "6": {"pass": true, "reason": "controller.py:71-89 Flow ID from room, request_id from digest of full registration, IdReusePolicy.DISALLOW, ignore_already_started only matches the same request ID (SDK flow_options.py:199-202); a different request ID raises FlowAlreadyStartedError, then compares the Dex Attribute original_registration and raises RoomConflict."},
+    "7": {"pass": true, "reason": "edit_room declares lock_attributes=(ROOM_LOCK,) with an expected-revision check (room_flow.py:179-190); controller maps RpcLockConflictError and timeouts to try-again messages (controller.py:150-159)."},
+    "8": {"pass": true, "reason": "save_snapshot writes ROOM_STATE and REVISION together (room_flow.py:47-49); revision increments in SaveRegisteredRoom (1), SaveKeyCards (+1, room_flow.py:148) and edit_room (+1) under ROOM_LOCK; watch waits wait_for_attribute_match(REVISION > last) then reads (controller.py:115-137)."},
+    "9": {"pass": true, "reason": "edit_room and sync_room only read, validate, write Attributes and return (room_flow.py:179-197); no external call."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(ORIGINAL_REGISTRATION, ROOM_STATE, REVISION) declares every Attribute (room_flow.py:176-177); Registry holds one HotelRoomFlow (controller.py:180-181)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "5fe81aa1",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.ts:85 flowId prescription-reminders-<fillId>); SendReminder.waitFor (prescription-reminders.ts:81-85) builds Timer.byDuration from the stored parsed instant nextAttemptAtMs (set in InitializeReminders.execute :52-57), later turns set nextAttemptAtMs = now + REMINDER_INTERVAL_MS (3 days, :100), one send per Step execution and goTo(SendReminder) (:103); no sleep or external scheduler. Delay uses the Worker clock, not firstAttemptAt, which is acceptable."},
+    "2": {"pass": false, "reason": "SendReminder options declare executeLockAttributes [stopReason.lock()] (prescription-reminders.ts:75) and its Execute calls this.sms.send (:96) while the endReminders RPC takes the same lock (:127); the RPC fails with a lock conflict during the send and its retries, the explicit Fail case (visualize also warns locked_method_external_call). Single Channel with reason and the explicit hasTimerFired check (:92) are otherwise fine."},
+    "3": {"pass": true, "reason": "SMS call in Execute with reference `${context.flowId}:${ordinal}` (prescription-reminders.ts:94-96), ordinal = remindersSent+1 from the committed Attribute, stable across retries and across the 60 s unconfirmed retry; 504 timeout_after_apply treated as sent (sms.ts:29); services-summary shows no key applied twice."},
+    "4": {"pass": true, "reason": "remindersSent field of Attribute reminder-schedule written after each confirmed send (prescription-reminders.ts:97-101) and reminder-stop-reason Attribute (:37, :133), read by client.getAttributes (controller.ts:105)."},
+    "5": {"pass": true, "reason": "Acceptable alternative: InitializeReminders.execute parses (prescription-reminders.ts:51), an unreadable time sets firstReminderTimeUnreadable and nextAttemptAtMs = now so the first wait is a zero Timer and sends at once (:52-57, :84), then 3-day turns; parse returns null instead of throwing (schedule.ts:14-16), so the run neither fails nor retries forever."},
+    "6": {"pass": true, "reason": "schedule.ts:12-13 uses Temporal PlainDateTime.toZonedDateTime(zone, disambiguation reject) with the given IANA zone to get epochMilliseconds; no Worker local zone, no external call. Case-insensitive zone regex is a not-scored edge."},
+    "7": {"pass": true, "reason": "controller.ts:95-100 startFlow with Flow ID from fillId, requestId, DISALLOW, ignoreAlreadyStarted; :62 invokeRPCWithOptions(flow.endReminders, ..., refilled|stop) for both user actions (one RPC with a reason argument, analogous to the accepted one-Channel alternative); :105-114 reads remindersSent, endedBy, firstReminderTimeUnreadable via getAttributes."},
+    "8": {"pass": true, "reason": "SendReminder.waitFor (prescription-reminders.ts:81-86) reads only an Attribute and the clock, no external call; REMINDER_INTERVAL_MS = 3 days constant (schedule.ts:3) with no override; DELIVERY_RETRY_MS 60 s is only an unconfirmed-delivery retry."},
+    "9": {"pass": true, "reason": "getPersistenceSchema declares schedule, stopReason and stopSignal (prescription-reminders.ts:123-125); one Flow type PrescriptionReminders in the Registry (main.ts:14)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

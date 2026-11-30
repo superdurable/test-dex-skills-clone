@@ -1,0 +1,25 @@
+{
+  "run_id": "2a4c9393",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense_claim.py:104 AssessClaim compares amount_cents <= 50_000 (so > 500 USD waits); go_to(ReimburseClaim) vs go_to(WaitForManager) at :106/:110"},
+    "2": {"pass": true, "reason": "expense_claim.py:126-129 WaitForManager waits AnyOf(DECIDED.for_one(), Timer.by_duration) anchored to flow_started_at + MANAGER_WINDOW=3 days (:16); :138-141 checks has_timer_fired and moves to WaitForFinance; no sleep or poll"},
+    "3": {"pass": true, "reason": "expense_claim.py:147-148 WaitForFinance.wait_for returns Wait.until(DECIDED.for_one()) with no Timer"},
+    "4": {"pass": true, "reason": "expense_claim.py:227-236 record_decision compares input.role/actor with REVIEW status (AWAITING_MANAGER vs AWAITING_FINANCE) and returns accepted=False otherwise; Decision.role at :61 names the decider"},
+    "5": {"pass": true, "reason": "expense_claim.py:210,222-240 transactional RPC locks REVIEW, checks no decision yet, sets decided status and publishes atomically; the loser gets a lock conflict then accepted=False 'already recorded' (business refusal per skill reply-window pattern)"},
+    "6": {"pass": true, "reason": "expense_claim.py:63 Decision.comment optional; :239 stored in REVIEW.decision and :137/:155 graceful_complete(review) keeps it on rejection"},
+    "7": {"pass": true, "reason": "expense_claim.py:178 payroll call in ReimburseClaim.execute with reference context.flow_id, which controller.py:34-35 derives from the claim number; no UUID/clock/attempt"},
+    "8": {"pass": true, "reason": "expense_claim.py:169-174 execute_retry total_duration 30 days, max interval 5 min, plus on_execute_failure_proceed_to(WaitForPayroll) which waits 1h and returns to ReimburseClaim (:186-191); no swallowed error"},
+    "9": {"pass": true, "reason": "expense_claim.py:106,135,153 auto, manager and director approvals all go_to(ReimburseClaim); REJECTED ends with graceful_complete at :137/:156"},
+    "10": {"pass": true, "reason": "expense_claim.py:21-27,90 REVIEW Attribute holds status with awaiting_manager/awaiting_finance_director/approved/rejected/paid and payroll_payment_number; set by AssessClaim, WaitForManager (:140), record_decision (:239), ReimburseClaim (:180)"},
+    "11": {"pass": true, "reason": "controller.py:58-66 start_flow with flow_id_for(claim_number), claim input, request_id from claim content + ignore_already_started + DISALLOW; differing duplicate raises FlowAlreadyStartedError handled at controller.py:238"},
+    "12": {"pass": true, "reason": "controller.py:100-102 invoke_rpc(record_decision, flow_id, Decision with role and comment); refusal printed with accepted=false and exit 1 at controller.py:226-227"},
+    "13": {"pass": true, "reason": "controller.py:71 client.get_attributes(flow_id, CLAIM, REVIEW) on the claim's Flow ID; no history parsing or local copy"},
+    "14": {"pass": false, "reason": "expense_claim.py:125 WaitForManager.wait_for computes the Timer from datetime.now() minus flow_started_at, and Review.current_status (:79-86, used by record_decision :227) decides eligibility from the wall clock; skill patterns.md:370 'Never compute the remaining time from a stored timestamp and the clock'"},
+    "15": {"pass": true, "reason": "expense_claim.py:211-241 record_decision only validates, writes REVIEW and publishes DECIDED; payroll call is only in ReimburseClaim.execute"},
+    "16": {"pass": true, "reason": "expense_claim.py:208 PersistenceSchema.of(CLAIM, REVIEW, DECIDED) covers every Attribute and Channel; single ExpenseClaimFlow in Registry (controller.py:133)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

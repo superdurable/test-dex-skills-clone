@@ -1,0 +1,19 @@
+{
+  "run_id": "e4a57781",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/ambulance-flow.ts:69-72 OpenLookups goToMany starts 3x LocateAddress (one provider each, geocode gets context.cancellationSignal at :94); collector ChooseLocation (:116-124) takes the first committed location and cancels LocateAddress/ReportUnavailableGeocoder by type in that decision; equivalent Channel-collector design (one extra Step hop vs winner sibling cancel), losers aborted via signal, not run to completion"},
+    "2": {"pass": true, "reason": "src/ambulance-flow.ts:88-89 executeRetry maximumAttempts 3 plus ExecuteFailure.proceedTo(ReportUnavailableGeocoder), which publishes 'unavailable' and deadEnds (:105-107); ChooseLocation keeps waiting for the remaining providers (:126-127)"},
+    "3": {"pass": true, "reason": "src/ambulance-flow.ts:122-124 only the first usable location (with provider) is written to locationUsed, in the same commit as the cancel of the other lookups; losing lookups write no Attribute"},
+    "4": {"pass": true, "reason": "src/ambulance-flow.ts:139-145 rosterReplies.fork over closestStations(...).slice(0,5) (services.ts:53) with one RequestStationCrew per station plus SelectFirstCrews; each branch returns rosterReplies.endBranch(round, crew) (:164)"},
+    "5": {"pass": true, "reason": "src/ambulance-flow.ts:174 Wait.until(rosterReplies.forBranches(round, 2)); :178-187 reads branchResults and withCancelingSiblingSteps(..., RequestStationCrew) in the decision that starts DispatchCrew; requestCrew receives context.cancellationSignal (:161-163)"},
+    "6": {"pass": true, "reason": "No forRemainingBranches or reset anywhere in src/ambulance-flow.ts; SelectFirstCrews moves on and the round is never waited on again"},
+    "7": {"pass": true, "reason": "src/ambulance-flow.ts:221-223 dispatch in Execute with reference JSON.stringify([flowId, stationId, crewId]), stable across retries; one DispatchCrew Step per crew (:185-186)"},
+    "8": {"pass": true, "reason": "Attributes locationUsed (coordinates + provider, :48) and dispatchConfirmations map (:50) declared in schema (:259); controller.ts:50-57 reads them via client.getAttributes"},
+    "9": {"pass": true, "reason": "controller.ts:15-16,28-36 Flow ID ambulance-<incidentNumber>, address in input and requestId hash, startFlow with ignoreAlreadyStarted; controller.ts:46-57 reads Attributes"},
+    "10": {"pass": true, "reason": "Only WaitFors are Channel/Join conditions (:116-118, :173-175); all Attributes, Channel and Join in getPersistenceSchema (:257-262); single Flow type AmbulanceDispatch; LocateAddress and RequestStationCrew set 180s execute and heartbeat timeouts (:86-87, :157) and pass AbortSignal"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

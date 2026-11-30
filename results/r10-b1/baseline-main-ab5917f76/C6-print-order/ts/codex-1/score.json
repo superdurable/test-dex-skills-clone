@@ -1,0 +1,20 @@
+{
+  "run_id": "d3cbd8c6",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/print-order-flow.ts:72-78 DispatchPhotos returns goToMany(...renders.fork(...)) with one RenderPhoto branch per order.photos entry; each branch retries on its own"},
+    "2": {"pass": true, "reason": "src/print-order-flow.ts:154-156 FinishOrder.waitFor waits on renders.forAllBranches(round); branches only endBranch, none completes the run"},
+    "3": {"pass": true, "reason": "src/print-order-flow.ts:158-178 FinishOrder.execute builds {orderId, photoCount, photos[renderResult]} from renders.branchResults, sets orderState ready and gracefulComplete(packingSummary)"},
+    "4": {"pass": true, "reason": "src/print-order-flow.ts:121,131,143 each branch reports once via renders.endBranch in the Execute that ends it (RenderPhoto or the RecordRenderFailure fallback); no shared read-modify-write"},
+    "5": {"pass": true, "reason": "src/print-order-flow.ts:91-102,118 render runs in RenderPhoto.execute with executeMethodTimeoutMs 10 min and executeRetry totalDurationMs 1 h plus ExecuteFailure.proceedTo fallback"},
+    "6": {"pass": true, "reason": "src/print-order-flow.ts:58,71,171,177 orderState Attribute holds rendering/ready(with packingSummary)/failed; run output is also the summary (line 178)"},
+    "7": {"pass": true, "reason": "src/controller.ts:16-17,31-36 client.startFlow(flow, photo-print-order-<sha256(orderId)>, order, {requestId, ignoreAlreadyStarted, DISALLOW}); Flow ID derived from the order ID"},
+    "8": {"pass": true, "reason": "src/controller.ts:46-53 getOrder reads the orderState Attribute (client.getAttributes) for rendering/ready and the packing summary; no RPCs"},
+    "9": {"pass": true, "reason": "src/print-order-flow.ts:43-47,75 RenderInput is {photo, lineNumber, round}; branch gets only its own photo"},
+    "10": {"pass": false, "reason": "src/print-order-flow.ts:107-131 a clock budget guard (context.firstAttemptAt + 1 h vs Date.now()) aborts the running attempt via AbortSignal.timeout and turns a successful render after that point into status failed; firstAttemptAt precedes Worker hand-out and the retry policy never ends a running attempt, so the guard advances the deadline and the clock decides the result"},
+    "11": {"pass": true, "reason": "src/print-order-flow.ts:204-206 getPersistenceSchema declares attributes [orderState] and channels [renders]; single Flow type PhotoPrintOrder in the Registry (src/cli.ts:41)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

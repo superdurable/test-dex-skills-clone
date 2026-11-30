@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C11-hotel-room-registry/PROMPT.java.md",
+  "started_at": "2026-11-27T10:00:35Z",
+  "finished_at": "2026-11-27T10:05:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built in Java on Dex SDK 1.45.2 and works end to end. I ran it against my own local Dex server and PostgreSQL.\n\n- **Register:** the register call returned in about 130 ms. It returned the saved room with its registration number while the key-card setup (6 seconds in the demo) was still running. The key-card result was added to the room afterwards.\n- **Repeat and conflicting register:** registering the same details again returned the existing room, and the fake key-card system was called once. Registering the same room with different details was refused.\n- **Concurrent changes:** I sent two changes to the same room at once from the same view. One was applied and the other came back \"try again\". A change based on an out-of-date revision also came back \"try again\".\n- **Front-desk refresh:** the screen watcher updated on every change, including the key-card result arriving later.\n- **SQL:** the `room_states` row in PostgreSQL matched the room's state within a few seconds.\n- **Flow graph:** `dexcli visualize` reported no errors on `RoomFlow.java`.\n\nThe code is in `src/main/java/hotel/`, with `RoomFlow.java` as the process and `RoomController.java` as the controller. `RoomDemo.java` triggers every action. The table schema and Dex's Postgres sync config are in `infra/`, and `README.md` has the model and run steps. The PMS and key-card services are fixed-result functions in `Services.java`.\n\n**Assumptions**\n- **Changes need the revision the person last saw.** A missing or old revision, or a change that collides with another one in progress, is not applied and the person is told to try again. Fields left empty stay unchanged.\n- **Cleaned time:** setting a room to clean and vacant, or marking it cleaned, records the server's current time as the last-cleaned time.\n- **Default status:** a new room starts as clean and vacant if no status is given.\n- **Flow ID format:** the Dex Flow ID for a room is `room~{hotel}~{room}`. Dex rejects `:` in a Flow ID, so hotel codes must not contain `~`.\n- **PMS outage:** the register call keeps waiting up to 60 seconds and then gives up. Repeating it is safe, because the same reference returns the same number.\n- **Key-card failure:** if setup fails after its retries, the room shows `FAILED`. Staff can restart it with the `retryKeyCards` action.\n- **Not built:** rooms are never closed or deleted, and there is no login or permission check, since neither was requested.\n\n**Processes I started** (all stopped by PID, none by name):\n- PostgreSQL on port 54329, PID 1980. It was stopped with `pg_ctl`, and its data is in `.local/pgdata`.\n- My own `dexcli dev` on ports 58801/58802, PID 2010, started with `$!` and stopped with `kill`. Its state is in `.local/dex-state`.\n\nI did not touch any other process on the machine.",
+  "usage": {
+    "input_tokens": 68,
+    "cache_creation_input_tokens": 110162,
+    "cache_read_input_tokens": 2887669,
+    "output_tokens": 26954,
+    "output_tokens_details": {
+      "thinking_tokens": 7080
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 110162,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 969,
+        "cache_read_input_tokens": 128010,
+        "cache_creation_input_tokens": 1364,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1364
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9990908999999998,
+  "num_turns": 36
+}

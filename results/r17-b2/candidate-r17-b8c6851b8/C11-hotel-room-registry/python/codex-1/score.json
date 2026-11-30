@@ -1,0 +1,19 @@
+{
+  "run_id": "dbc89c82",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:63-66 room_id = 'room-' + sha256(json [hotel_code, room_number]), an unambiguous encoding; one long-lived RoomFlow per room, changes go through RPC edit_room writing Attributes (room_flow.py:229-258)"},
+    "2": {"pass": true, "reason": "room_flow.py:84 ROOM (status, rate_class, notes, last_cleaned_at, key_cards) sync_to_attribute_store=True; controller.py:89 FlowConfig(attribute_store_names=['rooms']); attribute-store.yaml maps 'rooms' to public.room_states, schema.sql defines the jsonb room column"},
+    "3": {"pass": true, "reason": "No SQL read anywhere in room_flow.py or controller.py; screen reads come from get_attributes on the Flow (controller.py:158-162)"},
+    "4": {"pass": true, "reason": "RegisterRoom (room_flow.py:119-145) calls PMS unlocked in Execute with reference 'pms:<flow_id>'; SaveRegistration (150-159) writes ROOM and room_revision=1 in one commit under ROOM lock, then go_to SetupKeyCards; controller.py:109 waits wait_for_attribute_match(room_revision > 0), same-commit Attribute; edit RPC refused at room None returns 'try again'"},
+    "5": {"pass": false, "reason": "SetupKeyCards timeouts are fine (room_flow.py:170-171 method and heartbeat 9 min, reference 'key-cards:<flow_id>'), but on_execute_failure_proceed_to RetrySetup (173) waits a 1-minute Timer and go_to SetupKeyCards again (202-209) with no round counter, Flow timeout, or deadline: an unbounded re-entry loop the rubric fails"},
+    "6": {"pass": true, "reason": "controller.py:85-104 Request ID = 'register-' + sha256(all details), IdReusePolicy.DISALLOW, ignore_already_started; same details attach to the existing run; FlowAlreadyStartedError for different details is turned into RoomConflict refusal by comparing the registration_request Attribute in Dex, no outside lookup"},
+    "7": {"pass": true, "reason": "room_flow.py:229 @rpc(lock_attributes=(ROOM.lock(),), lock_wait=2s) plus expected_revision check (234-235); controller.py:125-126 maps RpcLockConflictError to 'Room is busy. Refresh and try again.'"},
+    "8": {"pass": true, "reason": "save_room (room_flow.py:89-91) writes room_revision with ROOM in the same commit from SaveRegistration, RecordKeyCards (196, revision+1 under ROOM lock) and edit_room (256-257); controller.py:139-156 watch waits greater_than(last_seen) then reads the room"},
+    "9": {"pass": true, "reason": "edit_room (room_flow.py:229-258) only validates, writes Attributes, and returns; no HTTP call in any RPC"},
+    "10": {"pass": true, "reason": "room_flow.py:227 PersistenceSchema.of(REGISTRATION, ROOM, REVISION) declares every Attribute; Registry holds one Flow type RoomFlow (controller.py:179)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

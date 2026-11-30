@@ -1,0 +1,18 @@
+{
+  "run_id": "0551615a",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/refill-flow.ts:144-187 one Flow per fill; SendReminder.waitFor builds Timer.byDuration(nextReminderAtMs - now) reaching the parsed instant (L164-166), Execute sends once and goTo(SendReminder) with nextReminderAtMs = now + 3 days (L180-186); no sleep or external scheduler"},
+    "2": {"pass": true, "reason": "endReminders RPC (L235-248) sets endReason under progress lock and publishes Channel ended (one Channel with reason payload, accepted); every wait is AnyOf(Timer, ended.forOne()) (L166); locked Execute rechecks endReason before sending (L171-172); SMS call runs under the RPC-shared lock but one attempt bounded by 10 s (L153-156) and the controller retries the idempotent RPC with a stable requestId on RpcLockConflictError for 12 s on top of lockWaitMs 12 s (controller.ts:48-66), so the refused caller recovers"},
+    "3": {"pass": true, "reason": "SMS call in Execute with reference sha256([context.flowId, remindersSent]) (refill-flow.ts:174-178), unchanged across the RetryReminder path; 504 treated as applied (sms.ts:26)"},
+    "4": {"pass": true, "reason": "Attribute reminder-progress holds remindersSent and endReason, written by SendReminder after each send (refill-flow.ts:180-185); read via client.getAttributes (controller.ts:98)"},
+    "5": {"pass": true, "reason": "Acceptable alternative: ScheduleReminder.execute parses and on null sets scheduleStatus unreadable with nextReminderAtMs = now (refill-flow.ts:126-138), so first send is immediate, then 3-day loop; parse errors return null (L91-93), nothing fails or retries forever"},
+    "6": {"pass": true, "reason": "reminderTime uses Temporal PlainDateTime.toZonedDateTime(zone, disambiguation reject) with the given IANA zone (refill-flow.ts:84-95); deterministic, no external call"},
+    "7": {"pass": true, "reason": "controller.ts:75 Flow ID prescription-refill-<fillId>, startFlow with ignoreAlreadyStarted and DISALLOW (L88-92); refill and STOP routes invoke endReminders with reason (L103-115); GET reads sent count, end reason and scheduleStatus via getAttributes (L97-100)"},
+    "8": {"pass": true, "reason": "SendReminder.waitFor only reads an Attribute and builds Wait (refill-flow.ts:160-167); REMINDER_INTERVAL_MS is a 3-day constant (L25)"},
+    "9": {"pass": true, "reason": "getPersistenceSchema declares progress, fill and Channel ended (refill-flow.ts:231-233); single Flow type PrescriptionRefillFlow in Registry (main.ts:15)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

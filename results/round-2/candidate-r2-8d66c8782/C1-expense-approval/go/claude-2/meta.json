@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-24T18:22:40Z",
+  "finished_at": "2026-11-24T18:27:14Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built in Go with the released Dex SDK (`sdk-go` v1.45.16). It passes a real `dexcli dev` Dex Server, and `dexcli visualize` reports `valid: true`.\n\nAmounts are whole US cents, so 500 USD is 50000. Those are the only checks I ran. I didn't run the build or tests a second time after the last small cleanup edits.\n\nEach claim is one Flow, with the ID `expense-claim-<claimNumber>`.\n\n- **Auto approval:** the Flow's first step sets the status. A claim of 500 USD or less is approved with the role `automatic`. A larger claim goes to the employee's manager.\n- **Deadline:** one waiting step races the manager's decision against a 3-day timer. When the timer fires, the claim moves to the finance director, who has no deadline. After that move the manager's decision is refused.\n- **One decision counts:** decisions go through `DecideAsManager` or `DecideAsFinanceDirector`. The first accepted decision closes the gate, and anyone else gets `DecisionReceipt{Accepted:false, Reason}`. Each accepted decision records whether it came from the manager or the finance director. A test with 8 simultaneous decisions got exactly one accepted.\n- **Payment exactly once:** the payroll reference is the claim number, so every retry is the same payment. This includes a retry after a timeout that followed a real payment. Retries back off up to 10 minutes for 48 hours while payroll is down. After that the claim waits for finance to call `RetryPayment`, and a payment issue shows on the claim.\n- **State:** `GetClaim` returns:\n  - the status: `awaiting-manager`, `awaiting-finance-director`, `approved`, `rejected` or `paid`;\n  - who has to decide;\n  - the decision's role, approver and comment;\n  - the payroll payment number once paid.\n\n  It also works after the claim has closed.\n\nThe controller is `SubmitClaim`, `ManagerDecide`, `FinanceDirectorDecide`, `RetryPayment` and `GetClaim`. It retries when two decisions arrive at the same moment. Payroll is replaced by `FixedPayroll`, which always returns `PAY-<reference>`.\n\nThe tests cover auto approval, rejection, the simultaneous-decision race, escalation, a payroll timeout after paying, and payroll down then recovering. The 3-day timer is skipped through the Client in the escalation test, not shortened. Running `cmd/controller` against a local Server printed the expected states for an auto-approved claim and a manager-approved claim.\n\n- **Not Dex Web Actions:** the decision RPCs return a receipt, and Dex Web Actions must return nothing. They aren't registered as Dex Web Actions.\n- **Authorization:** nothing here authenticates callers. Authentication and permission checks belong in front of the controller. The Flow only checks that a manager decision names the claim's manager. It doesn't check who the finance director is.\n\nEverything is in `/tmp/dexskills-claude.CwEkDe/run`:\n- `claims/flow.go`\n- `claims/controller.go`\n- `claims/payroll.go`\n- `claims/app.go`\n- `claims/claims_test.go`\n- `cmd/controller/main.go`\n- `README.md`"
+}

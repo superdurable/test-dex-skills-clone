@@ -1,0 +1,19 @@
+{
+  "run_id": "74107b2f",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:29 flow_id_for -> travel-<employee>, start_flow at controller.py:74 sets no Flow timeout; flow.py:120-122 ModelCall rebuilds the request from SUMMARY + RECENT every call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.py:36/55-80 every message appended to AttributeMap history-chunks (50-message immutable chunks keyed by first seq + current), never pruned; controller.py:116-125 history_page reads HISTORY_META plus one chunk instance by key; flow.py:312-324 CompactContext folds into Summary(text, through_seq) and the model sees summary + recent"},
+    "3": {"pass": true, "reason": "flow.py:360-366 typed set_model RPC writes model-config; flow.py:102-103 AwaitMessage copies it into TurnState.model at turn start, ModelCall uses turn.model (flow.py:122)"},
+    "4": {"pass": true, "reason": "flow.py:143-145 CommitModelReply stores the calls (call_id, name, args) before any tool runs; flow.py:172-175 PendingApproval(call_id, request_hash) in turn-state; decide_approval (flow.py:369-379) and AwaitApproval (flow.py:209-212) both require matching call_id and hash; approved is an explicit bool; READ_TOOLS go straight to ReadTool (flow.py:168-170)"},
+    "5": {"pass": true, "reason": "flow.py:166 reference = <flow_id>:<call_id>, passed to book_flight/cancel_booking in its own ExecuteWriteTool Step (flow.py:224-244); retries reuse the same reference; exhausted retries go to RecoverWriteTool (flow.py:249-266) which looks up by reference or records failed, never a new reference"},
+    "6": {"pass": true, "reason": "flow.py:352-358 send_message only publishes to the FIFO user-messages Channel (deduped by RPC request_id, controller.py:97-99); AwaitMessage (flow.py:90-105) takes one message only when the loop returns from the previous turn, so no second concurrent turn"},
+    "7": {"pass": true, "reason": "flow.py:381-394 stop RPC holds TURN_LOCK, sets stop_requested, cancels only ModelCall/AwaitApproval/ReadTool and schedules ResolveTurn, never StopFlow; in write_tool phase nothing is canceled and RecordToolResult keeps the effectful result (flow.py:280-286); ResolveTurn (flow.py:297-307) marks unstarted calls canceled, clears approvals, adds a stopped message; all turn-state writers take TURN_LOCK"},
+    "8": {"pass": true, "reason": "flow.py:124-125 ModelCall writes tokens to the answer-text Stream via buffered_text, CommitModelReply commits the full message (flow.py:143); controller.py:127-129 screen() = get_state (pending approval, queued via load_channels, flow.py:396-406) + latest history chunk"},
+    "9": {"pass": true, "reason": "controller.py: ensure_conversation, send_message, decide_approval(approved True/False), stop, set_model, history_page(token), screen/state, answer_stream(resume_token) read_stream at controller.py:131-142"},
+    "10": {"pass": true, "reason": "model, tools and summarizer are called only in execute (flow.py:125/190/239/322); wait_for only returns Wait; PersistenceSchema (flow.py:347-349) lists all 6 Attributes/AttributeMap, 2 Channels and 2 Streams; single Flow type TravelConversation; Flow input is None, no credentials"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

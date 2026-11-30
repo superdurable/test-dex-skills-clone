@@ -1,0 +1,19 @@
+{
+  "run_id": "832ef646",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomFlow.java:58-70 one long-lived Flow per room, ID room-{hotel}.{room}; hotel code may not contain '.', so splitting at the first '.' is unambiguous; changes go through RPC changeRoom (RoomFlow.java:100) writing Attributes; nothing writes room_states"},
+    "2": {"pass": true, "reason": "RoomFlow.java:31-41 every room Attribute uses syncToAttributeStore(); startOptions selects store 'rooms' via configOverride attributeStoreNames (RoomFlow.java:81); attribute-store.yaml maps rooms -> public.room_states"},
+    "3": {"pass": true, "reason": "No Flow code reads SQL; RoomController.readRoom (RoomController.java:116-136) reads through client.getAttributes"},
+    "4": {"pass": true, "reason": "Unlocked RequestRegistrationNumber calls pms with reference context.getFlowId() (RoomFlow.java:208-210); RecordRegistration saves the number and bumps revision 1->2 under the revision lock in one commit (RoomFlow.java:224-231), then goes to SetUpKeyCards; controller waits with waitForAttributeMatch(revision > 1) (RoomController.java:69), which is the alternative the rubric allows: revision is written in the same commit as the number, and changeRoom does not write before registration (RoomFlow.java:103-105)"},
+    "5": {"pass": true, "reason": "SetUpKeyCards (RoomFlow.java:237-264) calls keyCards in Execute with a Flow ID reference, heartbeat and method timeout 20 min, no lock; RecordKeyCards writes keyCardResult and deadEnd keeps the Flow open; the Java SDK interrupts canceled handlers and the fake's Thread.sleep observes the interrupt and restores the flag (FakeServices.java:32-37); borderline: the KeyCardSystem interface has no client timeout"},
+    "6": {"pass": true, "reason": "requestId = SHA-256 of all details (RoomDetails.java:23-33) + ignoreAlreadyStarted(true) + default reuse policy (RoomFlow.java:75-76); SDK 1.45.2 returns the existing run only on a matching request ID, else FlowAlreadyStartedException, turned into RegistrationRefusedException (RoomController.java:63-65)"},
+    "7": {"pass": true, "reason": "@RPC changeRoom lockAttributes={\"revision\"} (RoomFlow.java:100); controller maps RpcLockConflictException to TRY_AGAIN (RoomController.java:89-91); optional expectedRevision check also returns TRY_AGAIN"},
+    "8": {"pass": true, "reason": "revision incremented under the revision lock by changeRoom (RoomFlow.java:128), RecordRegistration, RecordKeyCards and RecordKeyCardFailure (bumpRevision); awaitChange uses waitForAttributeMatch(revision > shown) then reads (RoomController.java:144-153)"},
+    "9": {"pass": true, "reason": "changeRoom (RoomFlow.java:101-130) only validates, writes Attributes, and returns; no external call"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of declares all 7 Attributes (RoomFlow.java:93-94); one Flow type RoomFlow in the Registry (Main.java:21)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "a18878f8",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "MigrationFlow.java:61-63 StartMigration returns goToMany(ReadPage, WritePage); ReadPage publishes to the export-pages Channel (:93), WritePage consumes it via pages.forOne() (:111)"},
+    "2": {"pass": true, "reason": "MigrationFlow.java:91-99 one fetchPage per ReadPage execution, goTo(ReadPage) with nextCursor in ReadInput; :76-77 executeMethodTimeout and heartbeatTimeout 3 min (> 1 min); Java blocking fetchPage has no client timeout (recommended, not scored)"},
+    "3": {"pass": true, "reason": "MigrationFlow.java:111 single WritePage chain waits on pages.forOne(); :134-138 writes each page's records in order; reader publishes pages sequentially in export order (:93)"},
+    "4": {"pass": true, "reason": "MigrationFlow.java:137 catalog.writeRecord(migration, record) in WritePage.execute; CatalogRecord.recordNumber is the reference (Services.java:15-16, Dtos.java:13)"},
+    "5": {"pass": true, "reason": "End marker is the last flag on the final PageMessage (acceptable alternative): ReadPage publishes last=true then deadEnd (:92-97); WritePage goes to FinishMigration only on page.last() (:142-143), which forceCompletes (:164)"},
+    "6": {"pass": true, "reason": "MigrationFlow.java:164 forceComplete(new MigrationReport(number, read, written)); Dtos.java:25"},
+    "7": {"pass": true, "reason": "records-read set only by ReadPage (:94-95), records-written only by WritePage (:140-141), both zeroed once in StartMigration before branches start; MigrationController.progress reads them via getAttributes (:72)"},
+    "8": {"pass": true, "reason": "MigrationController.java:57-65 Flow ID migration-<number> with requestId + ignoreAlreadyStarted; :69-76 getAttributes for both counts; :79-85 waitForFlow and getSingleOutput(MigrationReport)"},
+    "9": {"pass": true, "reason": "Only WaitFor is WritePage.waitFor returning Wait.until(pages.forOne()) with no external call (:110-112); PersistenceSchema.of(recordsRead, recordsWritten, status, pages) (:47); one Flow type MigrationFlow in Registry (MigrationController.java:31)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "64f6fe2c",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with Flow ID = fieldwork number and a stable Request ID from Execute (study-flow.ts:66-77), but on FlowAlreadyStartedError StartAllFieldwork just 'joins' the existing run (study-flow.ts:78-81) with no check of a persisted business identity and no rejected-admission state, so a number owned by another request is tracked and counted"},
+    "2": {"pass": true, "reason": "Same Registry (main.ts:17); StartFieldwork calls panel start with reference flowId:runId (fieldwork-flow.ts:57-60); MonitorFieldwork loops on a durable Timer + status lookup and completes with the count, or records a failed outcome Attribute (fieldwork-flow.ts:86-110); completing with a failed outcome instead of failing the Flow still answers 'failure' by fieldwork number"},
+    "3": {"pass": false, "reason": "No startFlow sets timeoutMs (study-flow.ts:68-77, main.ts:65-69); the 30-day end is a deadlineMs Attribute checked inside the MonitorFieldwork poll Step (fieldwork-flow.ts:55,87-103), which needs a Worker to end the run instead of a 30-day Flow timeout"},
+    "4": {"pass": true, "reason": "AwaitFieldwork reconciles every unended child by describeFlow on a Timer (study-flow.ts:88-114,122-132); any non-running status (failed, cancelled, terminated, team stop) is recorded, a failed fieldwork is listed as failed, and the full study closes only when every panel has a result"},
+    "5": {"pass": true, "reason": "Quick study moves on when results (keyed by panelId, so counted once) reach ceil(n/2) (study-flow.ts:129-134); every terminal status counts via the reconcile read, including team StopFlow"},
+    "6": {"pass": true, "reason": "StopRemaining invokes the child's stopFieldwork RPC for every panel without a recorded result and records the numbers (study-flow.ts:146-161); the child's MonitorFieldwork then calls the panel stop endpoint (fieldwork-flow.ts:97-100); Client via constructor provider; not-active/closing tolerated"},
+    "7": {"pass": true, "reason": "CloseStudy writes the study-report Attribute and completes with the report (study-flow.ts:205-207); controller reads it via getAttributes (main.ts:51-56,102-104)"},
+    "8": {"pass": true, "reason": "POST /studies starts StudyFlow with Flow ID = study number and a stable Request ID (main.ts:42-49); GET /studies/:n/report reads the report Attribute (main.ts:102-104)"},
+    "9": {"pass": true, "reason": "WaitFor methods only return Timers/Channel waits (study-flow.ts:122-124,171-173; fieldwork-flow.ts:86-90); no locks anywhere, all panel and Client calls are in Execute; every Attribute and Channel declared (fieldwork-flow.ts:126-128, study-flow.ts:226-228); Flow types unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

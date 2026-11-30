@@ -1,0 +1,18 @@
+{
+  "run_id": "4b0e1876",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow (marking.py:59) is its own Flow type in the same Registry (controller.py:28); ScoreSheet.execute calls scoring_service (marking.py:53-57); GradeInSession starts it as a top-level Flow via the Client with stable ID grading_id + stable request_id + ignore_already_started (marking.py:89-93) and waits by a heartbeating poll loop with retries (marking.py:97-102, step.md polling shape), so restart-safe; accepted alternative design"},
+    "2": {"pass": true, "reason": "Flow ID session_id(number) (marking.py:38, controller.py:48); first batch set as STATE at start (controller.py:46) and OpenSession dispatches up to 10 (marking.py:72-77); controller refuses empty or >2000 batches before start (controller.py:43); a send before OpenSession is appended to waiting under the lock (marking.py:151) and picked up later, so nothing is lost"},
+    "3": {"pass": true, "reason": "Bounded by len(active) under the STATE lock: OpenSession takes waiting[:LIMIT] (marking.py:75), RecordGrade refills one slot per finished sheet (marking.py:118-123), send_sheet dispatches directly only if active < 10 (marking.py:146-148); invariant waiting non-empty => 10 active; equivalent durable mechanism to the fixed worker pool"},
+    "4": {"pass": true, "reason": "send_sheet locks STATE (marking.py:138) and refuses with 'full' at len(waiting) >= 2000 (marking.py:149-150), so check and append are serialized; controller retries RpcLockConflictError with bounded backoff and reports 'retry' (controller.py:60-64)"},
+    "5": {"pass": true, "reason": "In-progress set STATE.active changed under one lock by starters (marking.py:76,120,147) and the finisher (marking.py:116); RecordGrade force_complete only when waiting and active are empty (marking.py:124-127) under the same lock send_sheet declares, so a send either commits first (seen as non-empty) or is rejected as not active; equivalent to ForceCompleteIfChannelsEmpty"},
+    "6": {"pass": true, "reason": "controller maps FlowNotActiveOrNotFoundError/FlowClosingError to 'ended_or_not_found' (controller.py:57-59); restart blocked by IdReusePolicy.DISALLOW and FlowAlreadyStartedError -> 'session_exists' (controller.py:46-51)"},
+    "7": {"pass": true, "reason": "SessionState.graded, active, waiting in Attribute session_state (marking.py:24-30), read through client.get_attributes and reported as graded/being_graded/waiting (controller.py:67-70)"},
+    "8": {"pass": true, "reason": "controller actions start (controller.py:41-51), send via invoke_rpc(send_sheet) (controller.py:52-64), status reads counts (controller.py:65-70)"},
+    "9": {"pass": false, "reason": "send_sheet does more than validate, read sizes and publish: it rewrites the whole session_state and dispatches GradeInSession itself via next_steps (marking.py:146-148), and the waiting queue of up to 2,000 sheets is a list in one Attribute instead of a Channel (marking.py:25, channel.md: Channel for queued intent, Attributes for current state); visualize also warns lock_requirement_not_declared on session_state"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

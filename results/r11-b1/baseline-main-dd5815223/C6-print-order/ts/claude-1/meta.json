@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-27T11:21:27Z",
+  "finished_at": "2026-11-27T11:25:34Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The order process is built, and it ran correctly against a local Dex server I started and then stopped. I did not get a clean `dexcli visualize` check, and I did not test the case where a photo's retries run out.\n\n**What was built**\n- **Flow:** `PrintOrderFlow` in `src/order-flow.ts` starts one render step per photo, all at once. Once every photo is rendered, `PackOrder` writes the packing summary (photo count and each photo's render result) and finishes the order.\n- **Retries:** each photo retries on its own for up to an hour, so a retry never re-renders the other photos.\n- **Staff reads:** the order state is `rendering` or `ready`, with the packing summary once it is ready. A separate read gives each photo's state: `rendering`, `rendered` or `needs-retry`.\n- **Controller:** `src/controller.ts` has `submitOrder`, `retryPhoto`, `getOrder`, `getPhotoStates` and `waitUntilReady`. `src/main.ts` wires the worker and client and runs a demo.\n- **Fake service:** `src/fake-services.ts` replaces the render service with a function that returns a fixed result per photo.\n\n**What I checked**\n- **Run:** a three-photo order where one photo failed twice and another was slow ended `ready` with three results in the summary.\n- **Retries:** the failing photo was called three times and the other two photos once each.\n- **Duplicate start:** submitting the same order twice attached to the same run.\n- **Dev server:** I ran my own `dexcli dev` on ports 58301 and 58302 (PID 76551) and stopped it by that PID. The harness's `dexcli dev` was left alone. I also stopped two `dexcli visualize` processes I had started.\n\n**What did not pass or was not tested**\n- **`dexcli visualize`:** it fails with an analyzer error (`Cannot read properties of undefined (reading 'Latest')`), so the flow graph is unchecked. I could not tell whether the cause is my source or the tool. The code compiles with `tsc`.\n- **Retries running out:** this takes an hour, so I did not test it. That path (failed photo, then `retryPhoto`, then re-render) is untested.\n\n**Assumptions**\n- **Photo IDs and orders:** photo IDs must be unique within an order, and an order has 1 to 200 photos. The order ID is the business key and gives the Flow ID `print-order-<id>`.\n- **Retries running out:** the photo is marked `needs-retry`, and the order stays `rendering` until staff call `retryPhoto` for that photo. Only that photo is rendered again. I chose this because an order is ready only when every photo is rendered.\n- **Summary order:** photos in the summary are in the order their renders finished, not the order they were listed in the order.\n\nThe notes are in `README.md`.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 63053,
+    "cache_read_input_tokens": 1440006,
+    "output_tokens": 13859,
+    "output_tokens_details": {
+      "thinking_tokens": 2988
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 63053,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 937,
+        "cache_read_input_tokens": 81699,
+        "cache_creation_input_tokens": 566,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 566
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5348986,
+  "num_turns": 25
+}

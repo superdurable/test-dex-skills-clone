@@ -1,0 +1,18 @@
+{
+  "run_id": "7fb6ceeb",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Members and check-ins live in 8 DirectoryShardFlow runs plus one LogSegmentFlow run per month, not in the gym Flow (gym/keys.go:3-11, gym/service.go:37-41); the close is a non-atomic fan-out of StopFlow calls (gym/gym_flow.go:187-207) with a race: RegisterLogSegment is accepted (gym_flow.go:66-88), closeGym stops the not-yet-started segment and ignores not-found (gym_flow.go:210-212), then ensureSegment starts it (service.go:333,361-369), leaving an open log run after the gym left"},
+    "2": {"pass": true, "reason": "Accepted alternative: one Members instance per member named memberKey(canonical card) (keys.go:66), locked and loaded by exact name in invokeMember (service.go:254-256), lookup reads only that instance (service.go:280-281); no scan"},
+    "3": {"pass": true, "reason": "NormalizeCard (keys.go:57-63, trim all whitespace + upper-case) is applied once at the service boundary before shardIndex and memberKey (service.go:193,223,275,307); the RPCs receive the canonical card and key by it (directory_flow.go:74,94); they do not re-canonicalize, but a mismatched key fails as not-loaded rather than splitting a member"},
+    "4": {"pass": true, "reason": "RegisterMember/UpdateMember lock only the member's instance (service.go:255); different members never conflict; same-member conflict retried up to 8 times then ErrBusy (service.go:258-261); UpdateMember applies only set fields so both edits survive (directory_flow.go:93-117)"},
+    "5": {"pass": true, "reason": "Not applicable for the per-member instance alternative; DirectoryShardCount is also a documented persisted-layout constant (keys.go:23-24)"},
+    "6": {"pass": true, "reason": "LogNextSeq state Attribute plus LogChunks AttributeMap with 100 entries per instance keyed by zero-padded chunk index (log_flow.go:9-15, keys.go:80); AppendCheckIn appends under the next-seq lock and full chunks are never written again (log_flow.go:63-86)"},
+    "7": {"pass": true, "reason": "ListCheckIns reads only the 1-2 chunk instances covering [upper-101, upper) via Client map-instance reads (service.go:388-469), newest first, cursor month@seq is an exact position so older pages are stable; no map enumeration (cross-month late appends are a narrow edge)"},
+    "8": {"pass": true, "reason": "Controller demo/HTTP opens the gym, registers, updates, looks up, checks in (with chunk load options, service.go:346-350), pages twice and re-reads, and closes (cmd/controller/main.go:196-260)"},
+    "9": {"pass": true, "reason": "Every Attribute/AttributeMap/Channel is in its Flow's schema (gym_flow.go:43-48, directory_flow.go:55-60, log_flow.go:42-47); GymFlow, DirectoryShardFlow, LogSegmentFlow are unique domain names in one Registry (service.go:37-41)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

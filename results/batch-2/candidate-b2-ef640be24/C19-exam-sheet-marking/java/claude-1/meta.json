@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C19-exam-sheet-marking/PROMPT.java.md",
+  "started_at": "2026-11-24T22:40:08Z",
+  "finished_at": "2026-11-24T23:06:17Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session process is built in Java (Maven project in `marking/`, Dex SDK 1.45.2, `dexcli` 1.48.0). I tested it against a local `dexcli dev` stack, and every check passed.\n\n**How it works**\n- **Session:** `MarkingSessionFlow` is one durable run per session, with Flow ID `marking-session-<number>`. It starts with the first batch (1 to 2,000 sheets).\n- **Grading job:** `SheetGradingFlow` is a separate Flow per sheet, and its ID is the grading number, so markers can look it up. It calls the scoring service, stores the marks, then tells the session it is done. Regrade is not built; I assumed your existing tool handles it by grading number.\n- **Station bursts:** stations send sheets with the `submitSheets` call. Each accepted sheet gets a grading number back. Once 2,000 sheets are waiting, the rest of a batch get `SEND_LATER`.\n- **10 at a time:** one looping step hands waiting sheets to grading, never more than the free slots, so at most 10 per session are graded at once.\n- **Session end:** the session ends itself when nothing is waiting or being graded. The end is atomic with the waiting queue. A sheet accepted at that moment keeps the session open and is graded. A sheet sent afterwards gets `SESSION_ENDED`, or `UNKNOWN_SESSION` if the number never existed.\n- **Counts:** waiting, grading, graded and failed are Flow attributes, so they show in Dex Web. `getSessionProgress` reads them in one request.\n- **Controller:** `MarkingController` has `startSession`, `submitSheets`, `getSessionProgress` and `getGrading`. `MarkingApp.FIXED_SCORING` always returns 42/50.\n\n**What I tested**\n- **Concurrency limit:** with scoring blocked, 10 sheets graded and the rest waited. The maximum in flight was exactly 10.\n- **Waiting cap:** 8 concurrent stations accepted exactly 1,995 sheets on top of 5 waiting, never above 2,000. Then `SEND_LATER` was returned.\n- **Drain and end:** 180 sheets drained and the session ended, with counts correct and a late sheet refused as `SESSION_ENDED`.\n- **End race:** 25 sessions had 8 stations sending at random moments around the end. Every accepted sheet was graded, and some sheets were refused as ended. None were lost.\n- **FDG:** `dexcli visualize` reports `valid: true` with no diagnostics for both Flows.\n\n**Things to know**\n- **Failed scoring:** a sheet that fails scoring 5 times, or over 12 hours, is marked `FAILED` and counted separately, so the session can still end. I added that failed count because you didn't specify what should happen then.\n- **Lock contention:** stations contending on one session can hit lock conflicts. The controller retries for about 1.5 seconds, then answers `SEND_LATER`, which is safe but sometimes early.\n- **Resent sheets:** sheets have no duplicate key, so a station that resends a sheet after a timeout gets it graded twice.\n- **Dev-stack speed:** `dexcli dev` grades about 6 sheets per second with instant scoring.\n- **Managed Dex App:** I built it to run locally and didn't set it up as a Managed Dex App for Dex Cloud.\n\nCommands to build, run the demo and render the graphs are in `marking/README.md`. `MarkingDemo` runs one session end to end against a local server."
+}

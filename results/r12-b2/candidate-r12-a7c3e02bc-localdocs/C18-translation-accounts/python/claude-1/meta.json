@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C18-translation-accounts/PROMPT.python.md",
+  "started_at": "2026-11-27T19:04:21Z",
+  "finished_at": "2026-11-27T19:32:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the translation job, the vendor-account process and a controller in Python on `dex-python-sdk` 1.45.17. It ran against a local `dexcli dev`. I did not test the 500-waiting refusal, restart or crash recovery, or a failing vendor.\n\n**What it does**\n- **Translation job:** `TranslationJobFlow` has the translation number as its Flow ID, so operators look it up, stop it and read it by that number. It calls the fake vendor functions in `translation/vendor.py`, which return fixed results. The first status poll says \"running\" and the second says \"done\". It polls on a durable Timer.\n- **Vendor accounts:** `VendorAccountFlow` is one long-lived run per account (`vendor-account-0` to `3`). It keeps a waiting list of at most 500 and refuses new documents when it is full. It has 25 worker slots, so at most 25 translations run at once.\n- **Customer routing:** the account is a stable hash of the customer id modulo 4, so one customer always goes to the same account.\n- **Submission:** `TranslationSubmissionFlow` gives the customer the number at once. It then keeps offering the document to its account on a timer until the account accepts it. If the account has no open run, the document opens one.\n- **Close intake:** it stops new starts, running translations finish, and the run shuts down. Documents still waiting are not dropped; they are handed back and re-offered.\n- **Operator view:** `get_status` returns waiting and translating counts, and the numbers being translated, for each account.\n\n**Controller (`controller.py`)**\n- It starts the process (`serve`) and submits documents (`submit`).\n- It closes an account's intake (`close`) and reads all four accounts' status (`status`).\n- It looks up a translation (`job`) and stops one (`stop`).\n- `demo` runs a worker and a few documents in one process.\n- `README.md` has the commands and setup.\n\n**What I ran**\n- The demo: 6 documents completed, and closing the accounts shut them down.\n- 540 documents for one customer: the account never showed more than 25 translating.\n- Close with about 290 documents waiting, then 120 of 120 documents completed after hand-back and reopen.\n- An idle account shut down about 1 second after close, and a later document reopened it.\n- `dexcli visualize` shows no errors, only warnings that the start-input types can't drive a start form.\n\n**Assumptions**\n- The submission number, the translation number and the job's Flow ID are the same value.\n- Documents waiting at close time are re-offered, so they reopen the account once the old run has drained. A document sent during the drain waits and retries every 15 seconds by default.\n- A stopped or timed-out job (72-hour limit) never reports back. Its account notices on a check every 10 minutes and frees the slot. An operator retry of a job runs outside the account's 25-slot count.\n- Only a document reference travels through Dex, not the document itself.\n- Status reads need a running worker, because they are RPCs.\n- Changing the number of accounts would remap customers to different accounts.\n\nI stopped only the processes I started: the `dexcli dev` (PID 80842) and my worker. I removed the dev state directory and blob caches.\n\nEverything is in `/private/tmp/dexskills-claude.qfYd5f/run`; the flows are in `translation/`.",
+  "usage": {
+    "input_tokens": 100,
+    "cache_creation_input_tokens": 125115,
+    "cache_read_input_tokens": 4902919,
+    "output_tokens": 50979,
+    "output_tokens_details": {
+      "thinking_tokens": 24246
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 125115,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1094,
+        "cache_read_input_tokens": 143731,
+        "cache_creation_input_tokens": 1541,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1541
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.5007418999999997,
+  "num_turns": 52
+}

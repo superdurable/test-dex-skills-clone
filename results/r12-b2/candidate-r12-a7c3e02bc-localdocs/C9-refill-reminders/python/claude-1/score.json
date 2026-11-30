@@ -1,0 +1,18 @@
+{
+  "run_id": "e89d4157",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.py:13-28); AwaitReminderTime.wait_for (refill_reminders.py:89-92) uses a durable Timer whose delay reaches anchor + n*3 days (parsed instant for n=0, about 3 days later); Execute sends once and loops via SendReminder -> go_to(AwaitReminderTime) (L118); no sleep or external scheduler. Delay uses the Worker clock datetime.now() instead of a Dex-supplied time, which is acceptable."},
+    "2": {"pass": true, "reason": "Design (2): RPCs record_refill/record_stop_reply (L153-159) take the ENDED_BY lock, write ended-by and publish END_SIGNAL; every wait is AnyOf(END_SIGNAL.for_one(), Timer) (L92); the locked AwaitReminderTime.execute (L94-102) checks the persisted ending, and the SMS runs in the unlocked SendReminder (L107-118). One Channel with a reason payload is an accepted alternative."},
+    "3": {"pass": true, "reason": "SendReminder.execute L115: reference f\"{context.flow_id}:reminder:{input.number}\", stable across retries; the fake gateway drops repeats (sms_gateway.py:11-17)."},
+    "4": {"pass": true, "reason": "REMINDERS_SENT incremented after each send (refill_reminders.py:117), ENDED_BY holds REFILL/STOP (L145-151); controller.state reads both via get_attributes (controller.py:45-55)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute (L75-83) parses and, on failure, sets time-unreadable and uses flow_started_at as the anchor, so the first wait delay is 0 and later reminders follow every 3 days; parse_local_time catches every exception (L54-65), so the run never fails."},
+    "6": {"pass": true, "reason": "parse_local_time (L54-65) applies ZoneInfo(parts[2]) to the local wall time and converts it to UTC, with no Worker local zone and no external call; it runs inside Execute."},
+    "7": {"pass": true, "reason": "controller.py: start with Flow ID refill-reminder-<rx>, request_id, ignore_already_started, DISALLOW (L23-28); invoke_rpc record_refill / record_stop_reply with bounded lock-conflict retry (L31-39); get_attributes reads ended-by, reminders-sent, time-unreadable (L42-59)."},
+    "8": {"pass": true, "reason": "WaitFor only computes a delay and touches no external system (L89-92); INTERVAL = timedelta(days=3) constant (L18), not shortened."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of declares all six Attributes and END_SIGNAL (L139-143); one Flow type RefillReminderFlow in Registry([r.FLOW]) (controller.py:19)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

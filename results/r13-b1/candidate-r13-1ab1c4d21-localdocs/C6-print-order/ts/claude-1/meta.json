@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-28T09:10:22Z",
+  "finished_at": "2026-11-28T09:12:00Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built and works against the provided render service. I ran one 5-photo order through a `dexcli dev` I started on its own ports. I injected two render 503s first, and the order still finished with status `ready` and a correct packing summary.\n\nI did not test a photo that exhausts its retries, an order of 200 photos, or a Worker crash. `npm run typecheck` is clean. I stopped only my own `dexcli dev`, by its saved PID.\n\n**How it works**\n- **Parallel renders:** a start Step fans out one `RenderPhoto` Step per photo, so all photos render at the same time. Each photo has its own retries, so retrying one never re-renders the others.\n- **Retries:** each render call times out after 5 minutes, and a photo retries for up to an hour in total.\n- **Ready check:** a wait Step becomes ready only when every photo has reported.\n- **Packing summary:** it holds the photo count and each photo's render result. Results are deduplicated by photo position in the order, so each photo appears exactly once.\n- **Staff view:** `getOrder(orderNumber)` returns the status (`rendering`, `ready` or `failed`) and, once ready, the packing summary.\n- **Controller (`src/main.ts`):** `startApp()` gives you `startOrder`, `getOrder` and `waitForOrder`. `npm start [orderNumber]` runs a demo order.\n\n**Assumptions**\n- **Failed photo:** if one photo still fails after its hour of retries, the other photos finish normally. The order then ends as `failed` with no packing summary, because it is ready only when every photo is rendered.\n- **Order identity:** the Flow ID is `order-<orderNumber>`. Starting the same order number again is ignored rather than starting a second run.\n- **Order size:** an order must have 1 to 200 photos, and anything else is rejected at start.\n- **Repeated renders:** the render service has no idempotency key, so a retry of the same photo may render it again. I treated that as harmless because the result is the same file path.\n\nFiles are in `/private/tmp/dexskills-claude.d0Zrvz/run`:\n- `src/order-flow.ts`\n- `src/main.ts`\n- `README.md`",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 66299,
+    "cache_read_input_tokens": 1359926,
+    "output_tokens": 10162,
+    "output_tokens_details": {
+      "thinking_tokens": 1101
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 66299,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 730,
+        "cache_read_input_tokens": 85147,
+        "cache_creation_input_tokens": 364,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 364
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5028925999999999,
+  "num_turns": 23
+}

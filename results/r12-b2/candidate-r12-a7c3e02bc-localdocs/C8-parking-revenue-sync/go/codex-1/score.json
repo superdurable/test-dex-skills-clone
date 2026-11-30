@@ -1,0 +1,21 @@
+{
+  "run_id": "9d65ecb3",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreement Flow per agreement; ScheduleExport.WaitFor uses a durable dex.Timer (agreement/parking.go:175-180); StartInput.Validate rejects Exports<1 (parking.go:119-121) and n<p.Total bounds the schedule (parking.go:212)"},
+    "2": {"pass": true, "reason": "ScheduleExport.Execute returns GoToMany(ScheduleExport(nextDue), BookExport(export)) (parking.go:234-237); anchored schedule nextDue=cutoff+6h, export time never shifts it"},
+    "3": {"pass": true, "reason": "Equivalent mechanism: TriggerNow/SkipNext record Pending under the progress lock and publish schedule-wake, which the wait AnyOf(Timer, scheduleWake.ForOne()) sees (parking.go:338-358, 176-179); Execute treats run-now as the Timer and skip as a counted occurrence, rhythm restarts at now+6h (parking.go:189-237); export number arg plus shared lock closes the Timer race"},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (parking.go:231-232); GracefulComplete only when booked+skipped==Total (parking.go:226-227, 324-325), so pending failures (DeadEnd, Flow stays open) block completion; no ForceComplete"},
+    "5": {"pass": true, "reason": "Book is called in BookExport.Execute with Reference \"parking/\"+FlowID+\"/\"+n fixed in the Export input (parking.go:204, 262); unchanged by Round, retries, or restarts"},
+    "6": {"pass": true, "reason": "ExecuteRetry MaximumAttempts 3, TotalDuration 7h with 2h method timeout (3x2h+backoff fits) and ExecuteFailure -> RecordFailure, which stores export and RecoveryError Detail in failed-exports AttributeMap (parking.go:247-254, 281-290)"},
+    "7": {"pass": true, "reason": "Equivalent to AnyOf(retry,skip): RetryFailed returns NextSteps BookExport with the same Export/Reference; SkipFailed routes to RecordOutcome(Skipped) which ends that branch (parking.go:361-381); neither ends the agreement"},
+    "8": {"pass": true, "reason": "Decisions take ResolveInput{Number,Round}; takeFailure reads and deletes failed-exports/<n> in the same commit under the progress lock that every failures writer declares, with the exact instance loaded at invocation (parking.go:107-112, 383-399; client.go:19-22); schedule branch independent"},
+    "9": {"pass": true, "reason": "Read-only Status RPC returns Done (booked+skipped) and Failed list with Reason (parking.go:401-427); all count writers declare ExecuteLockAttributes progress (parking.go:139, 170, 306)"},
+    "10": {"pass": true, "reason": "cmd/parking/main.go: StartFlow with Exports and Flow ID = agreement ID (main.go:123); InvokeRPC for TriggerNow/SkipNext (main.go:136-144), RetryFailed/SkipFailed(n,round) via Resolve (client.go:12-23); Status RPC read (main.go:85-88)"},
+    "11": {"pass": true, "reason": "WaitFor only waits on Timer and Channel, no external call (parking.go:175-180); interval const is 6*time.Hour (parking.go:14)"},
+    "12": {"pass": true, "reason": "All Attributes (progress, fakeFailures, failures) and the Channel scheduleWake are in GetPersistenceSchema (parking.go:99-104); single Flow type ParkingAgreement in the Registry (main.go:50)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

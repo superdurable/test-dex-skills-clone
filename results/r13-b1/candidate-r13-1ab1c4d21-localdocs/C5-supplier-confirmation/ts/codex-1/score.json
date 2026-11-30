@@ -1,0 +1,22 @@
+{
+  "run_id": "2fe336af",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One RPC submitAction with an action field (purchase-order-flow.ts:168-198) locks orderOutcome (line 204), the same lock as the waiting Execute (line 24); while the window is open it records the outcome or a provisional pendingDecline in the same commit as decisionWake.publish, never overwrites a recorded outcome (line 171), makes no external call: the item 1 variant of (a)."},
+    "2": {"pass": true, "reason": "AwaitSupplierResponse.waitFor returns Wait.anyOf(durable deadline Timer, decisionWake.forOne()) (lines 42-47); Execute routes by the window-admitted outcome/pendingDecline, and cancels only after an explicit context.hasTimerFired() check, otherwise throws (lines 50-61); no polling and no inference from an unset outcome."},
+    "3": {"pass": true, "reason": "Decision made once under the orderOutcome lock; RPC refuses once orderOutcome is set (line 171); SettleDecline only lets a confirmation from the same admission millisecond win before settling (lines 72-88, 177); no later Step consumes Channels or changes a recorded outcome."},
+    "4": {"pass": true, "reason": "Definition (a) plus a stricter tie: a confirmation committed first closes the window and every later decline is refused (lines 171, 189-190); a decline is provisional and a confirmation admitted in the same millisecond replaces it (lines 175-182), so confirmation priority is never dropped."},
+    "5": {"pass": true, "reason": "HandOffToFulfilment.execute calls service.handoff(number) (purchase-order-flow.ts:119-136), reached only when outcome.status === 'confirmed' (line 103); reference is the purchase order number plus a stable Idempotency-Key derived from it (fulfilment.ts:17-21); not in an RPC."},
+    "6": {"pass": true, "reason": "orderOutcome status Attribute set by the admitted RPC and the Timer/SettleDecline branches (lines 60, 84, 180-193) and read with client.getAttributes (controller.ts:39-43); completion output gracefulComplete(orderState(...)) (lines 106, 135)."},
+    "7": {"pass": true, "reason": "Timer branch sets {status:'cancelled', reason:'deadline'} (line 60) and FinalizePurchaseOrder returns gracefulComplete (line 106), a normal completion, not a failure."},
+    "8": {"pass": true, "reason": "controller.ts:24-33 client.startFlow with flowId `purchase-order-${sha256(number)}` (line 76), IdReusePolicy.DISALLOW and ignoreAlreadyStarted."},
+    "9": {"pass": true, "reason": "controller.ts:58-60 client.invokeRPCWithOptions(flow.submitAction, flowId, {action, note}); FlowNotActiveOrNotFoundError/FlowClosingError after close map to accepted:false (lines 66-69), HTTP 409 (http.ts:76)."},
+    "10": {"pass": true, "reason": "act() returns this.read(number), which reads the orderOutcome Attribute (controller.ts:37-50, 71); the RPC's boolean is only the admission answer, not the outcome."},
+    "11": {"pass": true, "reason": "submitAction {action:'cancel'} under the shared lock records cancelled only while the window is open and publishes decisionWake (lines 192-196), whose forOne is in the same AnyOf as the Timer (line 45); refused after a decision or a pending decline (lines 171, 177); controller triggers it via act(number,{action:'cancel'}) (http.ts:65-67); no StopFlow."},
+    "12": {"pass": true, "reason": "No external call in any WaitFor; Execute decides from hasTimerFired and the locked window Attributes; the RPC hard cutoff compares the clock with a deadline stored once at start (controller.ts:28, flow line 171) as the skill's hard-cutoff pattern allows; Timer duration recomputed from Date.now() against that fixed anchor (lines 29-32, 44) is result-equivalent (noted)."},
+    "13": {"pass": true, "reason": "getPersistenceSchema declares decisionWake and orderNumber, responseDeadline, orderOutcome, pendingDecline, fulfilmentNumber (lines 161-166); single Flow type PurchaseOrder in the Registry (main.ts:24)."}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

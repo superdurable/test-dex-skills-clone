@@ -1,0 +1,25 @@
+{
+  "run_id": "51d68b24",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:89-99 bid_details checks bidder and positive finite amount; submit_bid (auction.py:208-212) returns Admission(refusal) before ACTIONS.publish"},
+    "2": {"pass": true, "reason": "submit_bid/_queue (auction.py:207-226) declare no lock_attributes (Registry shows locks=()), only read LEDGER and ACTIONS.publish; no Attribute write"},
+    "3": {"pass": true, "reason": "AwaitAuctionAction is the only consumer (auction.py:107-118) and hands the batch durably to RecordAuctionActions, the only writer, which appends in Channel order and go_to(AwaitAuctionAction) (auction.py:149-182); queued bids stay for the next wait; equivalent to a single waiting Step since Steps run sequentially"},
+    "4": {"pass": true, "reason": "close_by_seller publishes Action(closing_note) to the same Channel (auction.py:215-219); RecordAuctionActions force_complete(Ending('seller', ..., closing_note)) (auction.py:150-153,181)"},
+    "5": {"pass": false, "reason": "single FIFO Channel orders bids before the close, but the seller close ends with force_complete (auction.py:181), not ForceCompleteIfChannelsEmpty: bids after the close in the batch (break at auction.py:153) and bids still queued are discarded although submit_bid returned no refusal"},
+    "6": {"pass": true, "reason": "WaitFor AnyOf(ACTIONS, Timer) re-registered on each loop (auction.py:110-113), has_timer_fired -> CloseIdleAuction unsold (auction.py:116-117,187-192); remaining computed from Ledger.deadline reset to accepted_at+30d on each bid batch (auction.py:179), which skills polling-and-timers.md:203 allows and which does not move the deadline"},
+    "7": {"pass": true, "reason": "bids in AttributeMap bid-pages chunks of 50 keyed by chunk index (auction.py:73,77-78); the Step loads only the chunks it appends to or trims via execute_load_attribute_map_instances (auction.py:122-128,144-176)"},
+    "8": {"pass": true, "reason": "oldest_retained(last) (auction.py:81-82) trims bids older than the newest 2,000, deletes emptied chunks and their receipts (auction.py:161-176); oldest kept chunk derived from Ledger.last_sequence"},
+    "9": {"pass": true, "reason": "controller.py:166-186 bids() Client get_attributes of LEDGER plus at most two chunk instances, newest first, 50 per page, next_before cursor; cursor past retention returns empty page (controller.py:173-175)"},
+    "10": {"pass": true, "reason": "status() describe_flow for open, else completion output Ending with reason seller/inactivity and sold flag (controller.py:157-164, auction.py:61-68)"},
+    "11": {"pass": true, "reason": "start_flow(AUCTION, lot, ...) with Flow ID = lot ID, IdReusePolicy.DISALLOW and ignore_already_started=True (controller.py:61-70)"},
+    "12": {"pass": true, "reason": "invoke_rpc(AUCTION.submit_bid / close_by_seller, lot, ...) (controller.py:72-93); admission.refusal returned as Decision('refused', detail) (controller.py:114-115)"},
+    "13": {"pass": true, "reason": "page and receipt reads via client.get_attributes, status via describe_flow/wait_for_flow (controller.py:135,145,158-163,169,178); no local copy"},
+    "14": {"pass": true, "reason": "Ledger is three small fields (auction.py:54-58); chunks capped at 50 and total at 2,000; RECEIPTS entries deleted with trimmed bids (auction.py:170)"},
+    "15": {"pass": true, "reason": "wait_for (auction.py:105-113) calls no external system; sequence numbers from Ledger.last_sequence (auction.py:139,154), not clock or randomness"},
+    "16": {"pass": true, "reason": "PersistenceSchema.of(ACTIONS, LEDGER, PAGES, RECEIPTS) (auction.py:205) declares the one Channel (bids and closes share it), the Attribute, and both AttributeMaps"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-24T18:33:48Z",
+  "finished_at": "2026-11-24T18:39:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as one Dex Flow per lot, and it ran correctly against a local `dexcli dev` server. The run used a lot with 2,130 concurrent bids, plus a second lot that nobody bid on. I tested it only through `controller.py`, with no separate test suite.\n\n**What I saw in the run**\n- **Invalid bids:** an empty bidder, a zero amount and a negative amount were each refused straight away with a reason.\n- **Concurrent bids:** all 2,130 bids submitted at once were accepted, and all 2,130 were recorded.\n- **Retention and paging:** the lot kept the newest 2,030 bids, which is at least the 2,000 required. Pages are 50 bids, newest first, and paging back reached the oldest kept bid.\n- **Seller ends the lot:** the lot showed as ended with the closing note. A second end request and a bid after the end were both refused with a reason.\n- **Unsold:** the quiet lot ended as unsold after I skipped its 30-day timer. The timer is a real 30 days in the code; only the test skips it. A bid on it was then refused.\n\n**How it behaves**\n- **Recording is asynchronous:** a bid is accepted at once and recorded a moment later, in the order accepted. Your UI will briefly show a lot status of \"open\" right after the seller ends it, so the controller waits for the final status.\n- **Rare race:** a bid that lands in the instant the 30 days expire can reopen the lot with a fresh 30 days. The status can flicker to unsold and back.\n- **Amounts are floats:** amounts are stored as plain dollar floats, not cents.\n- **Closing note:** an empty closing note is accepted.\n- **Long-lived lots:** I didn't test a lot that stays open for years with hundreds of thousands of bids, and I found no documented limit on how big a Flow's history can get.\n\n`dexcli visualize` reports no errors. It gives three warnings that the bid-storage attributes have no direct access in the source file, which I left alone.\n\nNo external services were needed, so none are stubbed. Run it by installing `requirements.txt`, starting `dexcli dev`, then running `.venv/bin/python controller.py 127.0.0.1:8801`. I stopped my dev server afterwards.\n\nFiles are in `/private/tmp/dexskills-claude.juedeZ/run`:\n- `auction/flow.py`\n- `auction/service.py`\n- `auction/app.py`\n- `controller.py`\n- `requirements.txt`\n- `README.md`"
+}

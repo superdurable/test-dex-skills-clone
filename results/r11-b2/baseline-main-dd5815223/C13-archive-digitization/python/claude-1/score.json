@@ -1,0 +1,20 @@
+{
+  "run_id": "e9502816",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization.py:84-87 BeginDigitization returns go_to_many(ProcessOcrBox(BoxCursor(0)), ProcessColorBox(BoxCursor(0))); two distinct Step types with separate inputs, Attributes (OCR_*/COLOR_*), keys and stop Channels per kind"},
+    "2": {"pass": true, "reason": "digitization.py:111-117 and 151-157: one service call per Execute, then go_to(ProcessOcrBox/ProcessColorBox, BoxCursor(index+1)); no loop over boxes"},
+    "3": {"pass": true, "reason": "digitization.py:99-102/139-142 wait_for returns Wait.any_of(Timer.by_duration(1 min), <kind>_STOP.for_one()) for box > 0; durable Timer, no sleep in Execute"},
+    "4": {"pass": true, "reason": "digitization.py:189-196 @rpc stop_digitization sets STOP_REQUESTED Attribute and publishes OCR_STOP/COLOR_STOP; no StopFlow, no canceling_steps"},
+    "5": {"pass": true, "reason": "digitization.py:107-110/147-150 Execute checks STOP_REQUESTED before the service call, sets <kind>-status=stopped and graceful_complete; running box is never canceled"},
+    "6": {"pass": true, "reason": "digitization.py:110,119,127,150,159,167 every branch end is graceful_complete, so the run completes only after both kinds end; no force_complete"},
+    "7": {"pass": true, "reason": "digitization.py:112-117 box index travels in committed Step input and OCR_DONE/COLOR_DONE commit with the box; service key f\"{flow_id}/ocr|color/{box}\" (services.py:15-20 fakes return fixed results)"},
+    "8": {"pass": true, "reason": "digitization.py:58-61 ocr-done/ocr-status and color-done/color-status written only by their own Step (status 'stopped' = stopped early); read via get_attributes in controller.py:55-69"},
+    "9": {"pass": true, "reason": "controller.py:29-44 start_flow with collection, customer, box count; 47-52 invoke_rpc(FLOW.stop_digitization); 55-69 get_attributes for both kinds' done count and stopped flag"},
+    "10": {"pass": true, "reason": "wait_for (digitization.py:99-102,139-142) makes no external calls; PersistenceSchema.of at 183-187 declares all 7 Attributes and both Channels; Registry([FLOW]) has one Flow type (controller.py:84)"},
+    "11": {"pass": true, "reason": "digitization.py:27-28,66-71 execute_method_timeout=30 min, heartbeat_timeout=30 min (> 20 min silent call), RetryPolicy(maximum_attempts=5, total_duration=3h); async service call is cancellable by the method timeout"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

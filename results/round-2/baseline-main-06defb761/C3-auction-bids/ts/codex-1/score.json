@@ -1,0 +1,25 @@
+{
+  "run_id": "64f94164",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:35-36 placeBid returns {accepted:false, reason} for a missing bidder or non-positive amount before any write"},
+    "2": {"pass": false, "reason": "src/auction.ts:50 placeBid declared with lockAttributes:[auctionState.lock()] and does read-modify-write of the bid list (line 37-40); concurrent bids get lock conflicts that the controller retries (controller.ts:11-14)"},
+    "3": {"pass": false, "reason": "src/auction.ts:40 the RPC appends to the auction-state Attribute; there is no bid Channel and no waiting Step that consumes and records bids"},
+    "4": {"pass": false, "reason": "src/auction.ts:43-48 endAuction only writes end into state; no Step ends the run, which stays open until the inactivity Timer fires (AwaitInactivity line 22-26)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: each bid is recorded synchronously under the same auction-state lock as endAuction (line 50-51), so every bid accepted before the end is already in state"},
+    "6": {"pass": false, "reason": "src/auction.ts:12-14,21,37 uses a stored deadline compared with Date.now(); WaitFor computes the Timer from deadline - Date.now() instead of AnyOf(bids, end, Timer(30 days)) re-registered per loop"},
+    "7": {"pass": false, "reason": "src/auction.ts:6,40 all bids live in one auction-state Attribute rolling window (slice(-2000)), rewritten on every bid"},
+    "8": {"pass": true, "reason": "src/auction.ts:40 slice(-2000) bounds the kept bids to the newest 2,000 (rubric allows a rolling window to pass item 8)"},
+    "9": {"pass": false, "reason": "src/controller.ts:30-33 read loads the whole 2,000-bid state Attribute and slices on the client instead of reading only the needed chunk"},
+    "10": {"pass": true, "reason": "src/auction.ts:5-6 state.end holds seller (with note) or inactivity/unsold; controller read returns status open/ended plus end (controller.ts:34)"},
+    "11": {"pass": true, "reason": "src/controller.ts:16 startFlow with the lot ID as Flow ID, requestId, ignoreAlreadyStarted:true and IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "src/controller.ts:20,25 invokeRPCWithOptions for placeBid and endAuction; the refusal result is returned to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:30 status and pages come from client.getAttributes(auctionState)"},
+    "14": {"pass": false, "reason": "src/auction.ts:6,40 the state Attribute itself holds up to 2,000 bids, so the state field is not small"},
+    "15": {"pass": false, "reason": "src/auction.ts:21 WaitFor reads Date.now() to size the Timer, so it is not deterministic across retries"},
+    "16": {"pass": true, "reason": "src/auction.ts:33 the only persistent value, auction-state, is declared (no AttributeMap or Channels exist; their absence fails items 3 and 7)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 16
+}

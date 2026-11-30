@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C14-ambulance-dispatch/PROMPT.python.md",
+  "started_at": "2026-11-26T21:21:32Z",
+  "finished_at": "2026-11-26T21:25:05Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the dispatch process as a Dex Flow in Python, plus a controller that starts it, triggers the user action and reads its state. I ran it against my own `dexcli dev` on port 57801. The happy path and two failure scenarios passed, and `dexcli visualize` reports the Flow as valid. I haven't tested Worker crashes or result loss.\n\n**What the Flow does** (`dispatch_app/flow.py`, one run per incident):\n- **Locating:**\n  - The three geocoding lookups run in parallel.\n  - The first location to commit is kept, and the other two lookups are cancelled so their requests close.\n  - A provider is given up on after 3 failed attempts; if all three are given up on, the Flow fails with status `address-not-located`.\n- **Crews:**\n  - The five nearest stations are asked at once.\n  - The first two answers are kept and the open requests to the rest are cancelled.\n  - The three other stations are then withdrawn, and a late answer is ignored.\n- **Dispatch:** each crew is sent with the reference `<incident>/<crew-id>`. If the dispatch service times out after dispatching, the retry reuses that reference, so no crew goes out twice.\n- **What dispatchers see** (`controller.get_view`): status, the location used and which provider found it, the dispatched crews with arrival estimates, and notes.\n\n**What the checks showed** (`scenarios.py`, with fake services):\n- **Happy path:** the incident ends as `dispatched` with two crews.\n- **Failing provider:** one failing and one slow provider; the slow one is cancelled.\n- **Station answers:** slow stations are cancelled, and exactly the three unchosen stations are withdrawn.\n- **Dispatch timeout:** after a timeout the retry still dispatches each crew once.\n- **Duplicate start:** the same incident number and address attaches to the existing run, and a different address raises `IncidentConflictError`.\n- **Every provider failing:** ends in `address-not-located`.\n\n**Assumptions I made** (also in `README.md`):\n- The Flow ID is `incident-<number>`.\n- Each provider and station call is limited to 5 minutes, with 3 attempts.\n- Fewer than two reachable stations fails the Flow with `crews-unavailable`.\n- Dispatch that still fails after 5 attempts ends as `dispatch-failed`.\n- \"Two stations have answered\" means the first two answers to commit.\n- I didn't build Dex Web Summary or Display views.\n\nI stopped only the `dexcli dev` I started, by its PID.\n\n**Run it:** `pip install -r requirements.txt`, start `dexcli dev`, then `python -m dispatch_app.controller <dex-server-address> <incident> \"<address>\"`.\n\nEverything is in `/private/tmp/dexskills-claude.VrhbwD/run`:\n- `dispatch_app/flow.py`\n- `dispatch_app/services.py`\n- `dispatch_app/controller.py`\n- `scenarios.py`\n- `README.md`",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 82105,
+    "cache_read_input_tokens": 1678480,
+    "output_tokens": 25404,
+    "output_tokens_details": {
+      "thinking_tokens": 6418
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 82105,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1007,
+        "cache_read_input_tokens": 100058,
+        "cache_creation_input_tokens": 1259,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1259
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7504000000000001,
+  "num_turns": 25
+}

@@ -1,0 +1,68 @@
+{
+  "run_id": "b8c3c403",
+  "case": "C7-adoption-withdrawal",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "HomeVisitFlow is its own Flow type (src/flows.ts:33); StartHomeVisit starts it through the Client with stable ID visit-<n> and request ID (flows.ts:46-48), then AwaitApplicationEvent polls its terminal state with a durable Timer plus describeFlow (flows.ts:58-66), the skill's top-level child Flow polling variant"
+    },
+    "2": {
+      "pass": true,
+      "reason": "Registry([app,visit]) in src/main.ts:11; StartHomeVisit passes VisitInput matching HomeVisitFlow input (flows.ts:47); visitService() runs in AskVisitService.execute and completes with pass/fail plus visit-result Attribute in the same commit (flows.ts:26-30); the application reads that result via readVisitResult after a terminal status (flows.ts:62-64), an equivalent durable read of the visit's result"
+    },
+    "3": {
+      "pass": true,
+      "reason": "withdrawApplication sets withdrawal=true under the appState lock and publishes to Channel application-wake (flows.ts:111-115); both the visit wait and the counselor wait are AwaitApplicationEvent with Wait.anyOf(wake, Timer) (flows.ts:58), so a withdrawal wakes either stage; one shared wake Channel plus a locked Attribute flag is a different but sound mechanism"
+    },
+    "4": {
+      "pass": true,
+      "reason": "ResolveApplicationEvent routes a withdrawal to StopWithdrawnVisit (flows.ts:78), whose Execute calls client.stopFlow(visit-<n>) and treats FlowNotActiveOrNotFoundError/FlowClosingError as stopped before gracefulComplete (flows.ts:96-102); the Client arrives through a Dependencies holder passed to the Flow constructor (flows.ts:107), not a global, assigned at main.ts:14 before worker.start() at main.ts:28, the same late binding as a () => Client provider"
+    },
+    "5": {
+      "pass": true,
+      "reason": "Arbitration is by Attribute, not AnyOf order: both RPCs write appState under its lock and ResolveApplicationEvent, holding the same lock, checks s.withdrawal first (flows.ts:75-78), so a withdrawal admitted before that commit beats a visit result or decision even when the reconcile Timer wins the AnyOf"
+    },
+    "6": {
+      "pass": false,
+      "reason": "withdrawApplication rejects only closed statuses, not an already accepted decision (flows.ts:113): after decideApplication returns accepted and AwaitApplicationEvent has consumed its wake, a withdrawal during Await's describeFlow/getAttributes Execute (flows.ts:60-63, longer under retries) is accepted and ResolveApplicationEvent closes the run as withdrawn (flows.ts:78), so a withdrawal after the counselor's decision can overturn it"
+    },
+    "7": {
+      "pass": true,
+      "reason": "decideApplication stores the decision in appState and publishes to the wake Channel (flows.ts:116-120); a failed visit goes straight to declined without waiting for the counselor (flows.ts:80)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "visitOptions sets timeoutMs 21 days with FlowTimeoutPolicy.CANCEL (flows.ts:18), used for both the application-started visit (flows.ts:48) and the direct partner start (main.ts:45)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "appState Attribute holds status starting/home_visit/counselor/approved/declined/withdrawing/withdrawn, set at each stage (flows.ts:7,78-85,101) with an initial value in start options (flows.ts:124), and visitStopRequested holds the stopped visit Flow ID (flows.ts:101); read via client.getAttributes (main.ts:44)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "client.startFlow(app, appId(applicationNumber), i, applicationOptions(i)) in src/main.ts:37"
+    },
+    "11": {
+      "pass": true,
+      "reason": "client.invokeRPC(app.withdrawApplication, appId(...)) and client.invokeRPC(app.decideApplication, appId(...), decision) in src/main.ts:39,42"
+    },
+    "12": {
+      "pass": true,
+      "reason": "state command reads appState (status and visitStopRequested) through client.getAttributes (main.ts:44); the controller never calls stopFlow on the application, only visit-stop on a visit ID (main.ts:47)"
+    },
+    "13": {
+      "pass": true,
+      "reason": "The only WaitFor (flows.ts:58) just declares Conditions; visitService() runs in AskVisitService.execute (flows.ts:27) and stopFlow in StopWithdrawnVisit.execute (flows.ts:98)"
+    },
+    "14": {
+      "pass": true,
+      "reason": "appState and wake are declared in AdoptionApplicationFlow's schema (flows.ts:110) and visitResult in HomeVisitFlow's (flows.ts:37); Flow and Step types are domain names without '-' (StartHomeVisit, AwaitApplicationEvent, ResolveApplicationEvent, StopWithdrawnVisit, AskVisitService)"
+    }
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

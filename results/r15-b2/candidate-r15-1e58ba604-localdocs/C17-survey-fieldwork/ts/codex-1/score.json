@@ -1,0 +1,18 @@
+{
+  "run_id": "f5ce5ff0",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with Flow ID from the fieldwork number (domain.ts:72-78), started in StartStudyPanel.execute with stable Request ID study:<studyRunId>:<number> (fieldwork-access.ts:24) and identity check, but a mismatched owner throws (fieldwork-access.ts:30-33) and RetryStudyPanelStart retries forever (study.ts:108,168-176): no rejected-admission state is ever recorded; the FW-S- prefix is only a controller reservation (controller.ts:130)."},
+    "2": {"pass": true, "reason": "Same Registry (main.ts:28), start input undefined plus InitialAttribute definition matches (fieldwork.ts:36-45); StartWithPanel sends reference dex:<runId>, stable across Execute attempts (panel-service.ts:11, fieldwork.ts:90); InspectFieldwork polls with a durable Timer until terminal (fieldwork.ts:114-123); a panel failure ends the run with a recorded failed outcome, business-equivalent to failing."},
+    "3": {"pass": true, "reason": "fieldworkStartOptions sets timeoutMs 30 days with HANDLER policy on every start and retry (fieldwork.ts:14,41-42); handleTimeout publishes to the stop channel and the stop path cancels polling, calls panel stop, and forceCompletes (fieldwork.ts:151,184-186,246-249); no Timer Step, no GracefulComplete."},
+    "4": {"pass": true, "reason": "CoordinateStudy closes only when every panel has an outcome (study.ts:209-215); failed, timed-out, and StopFlow-ed runs are recorded via the ObserveStudyPanels reconcile Timer reading the claimed run through the Client (study.ts:139-163, fieldwork-access.ts:45-63) and listed as failed in makeReport (study.ts:67-68)."},
+    "5": {"pass": true, "reason": "Quorum counts distinct panels with any terminal outcome, ended >= ceil(n/2) (study.ts:209,219); each panel's outcome is set once from the reconcile read, so failed, timed-out, and stopped runs count once; the missing rejected-admission path is scored in item 1 only."},
+    "6": {"pass": true, "reason": "At quorum CoordinateStudy marks stopRequested and fans out StopStudyPanel for every claimed unfinished run, including late starts (study.ts:218-229); requestStop RPC moves the child to StopPanelFieldwork, which calls POST /panel/fieldwork/{n}/stop (fieldwork-access.ts:66-74, fieldwork.ts:177); the report lists stopped numbers by outcome reason quick (study.ts:63-64); Client comes in through the Flow constructor (study.ts:274-278)."},
+    "7": {"pass": true, "reason": "studyReport Attribute is set and returned as the forceComplete output (study.ts:212-215); controller reads it through client.getAttributes (controller.ts:118)."},
+    "8": {"pass": true, "reason": "POST /studies starts StudyFlow with studyFlowId(studyNumber) and a Request ID from the request digest (controller.ts:91-98); GET /studies/{n}/report reads the studyReport Attribute (controller.ts:116-124); fieldwork Flow ID is the fieldwork number."},
+    "9": {"pass": true, "reason": "Every WaitFor waits only on a Timer or Channel (fieldwork.ts:114,146,197; study.ts:139,173,185,199,259); all panel and Client calls are in Execute; no locks declared; all Attributes and Channels are in both persistence schemas (fieldwork.ts:226, study.ts:289); Flow types FieldworkFlow and StudyFlow are unique."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

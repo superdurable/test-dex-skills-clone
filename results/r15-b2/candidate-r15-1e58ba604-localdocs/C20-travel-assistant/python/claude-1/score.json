@@ -1,0 +1,19 @@
+{
+  "run_id": "9d037515",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:24 flow_id travel-<employee>, start_flow with ignore_already_started and no Flow timeout (controller.py:43); model input rebuilt from CONV summary + RECENT each call in model_messages (travel/flow.py:115), no provider conversation ID"},
+    "2": {"pass": true, "reason": "append_messages archives every message into AttributeMap history-chunks keyed seq//50 plus history-tail, never deleted (travel/flow.py:87-107); controller.history loads CONV+TAIL+1-2 chunk instances by key (controller.py:95-110); model gets summary + messages with seq >= summarized_upto (flow.py:115-132, Conversation.summarized_upto models.py:37)"},
+    "3": {"pass": true, "reason": "set_model RPC writes model-choice Attribute (flow.py:507-511); WaitUserMessage copies it into Turn.model at turn start (flow.py:166-170) and CallModel uses current_turn().model (flow.py:237)"},
+    "4": {"pass": true, "reason": "CommitModelResult stores the ToolCall with stable id <flowId>-t<turn>-r<round> in the transcript and Turn.call status awaiting_approval before anything runs (flow.py:296-327); decide_approval under the TURN lock requires decision.call_id == call.id and bool approved (flow.py:513-527); WaitApproval re-checks the bound call and ignores stale tokens (flow.py:379-393); read tools go straight to RunReadTool (flow.py:321-324). A single unkeyed Channel plus a call-ID-bound state record under one lock gives the same guarantee as a keyed ChannelMap"},
+    "5": {"pass": true, "reason": "RunBooking is its own Step with reference = call.id (includes Flow ID, stable on every retry) (flow.py:398-427); retries reuse that reference; after retries RecordToolFailure records an UNKNOWN outcome with the reference (flow.py:358-367); services log shows timeout_after_apply then duplicate with the same reference, applied once"},
+    "6": {"pass": true, "reason": "send_message RPC only publishes to Channel inbox (flow.py:500-504); WaitUserMessage takes INBOX.for_one() only after finish_turn returns to it, so one turn at a time in FIFO order (flow.py:155-178, 110-112)"},
+    "7": {"pass": true, "reason": "stop_turn (TURN lock) cancels only Summarize, CallModel, RunReadTool, WaitApproval and schedules ResolveStoppedTurn (flow.py:529-540); a running booking only gets stop_requested, RunBooking is never canceled and CommitToolResult keeps its result then ends the turn (flow.py:442-445); ResolveStoppedTurn records unstarted calls as canceled, clears the pending call and logs Stopped (flow.py:452-466); every turn-state writer locks TURN and checks still_current"},
+    "8": {"pass": true, "reason": "CallModel writes each content delta to Stream answer (flow.py:256) and CommitModelResult commits the assistant message (flow.py:293-295); controller.state reads recent messages, pending approval from TURN, and queued messages via get_queued_messages RPC with load_channels (controller.py:75-93, flow.py:542-545)"},
+    "9": {"pass": true, "reason": "Controller has start, send, approve/decline, stop, set_model, history page, state snapshot, and watch with read_stream resume token (controller.py:41-123)"},
+    "10": {"pass": true, "reason": "Model and tool calls only in async execute of Summarize/CallModel/RunReadTool/RunBooking; WaitFor only waits on Channels (flow.py:159-160, 376-377); PersistenceSchema declares all 10 resources (flow.py:494-496); one Flow type TravelConversationFlow; no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

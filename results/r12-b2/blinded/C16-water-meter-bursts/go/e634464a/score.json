@@ -1,0 +1,17 @@
+{
+  "run_id": "e634464a",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.go:24 flowID derived from meter ID (sha256); one Channel pendingReadings with single consumer RecordConsumption using pending.ForOne() (flow.go:99-104); start input handled first via SkipWaitImmediately"},
+    "2": {"pass": true, "reason": "flow.go:143-144 CheckForLeaks (second Step of the consuming chain, acceptable two-Step split) returns ForceCompleteIfChannelsEmpty([pending]) with fallback MovementOf(RecordConsumption{}, Reading{}) back to the consumer"},
+    "3": {"pass": true, "reason": "flow.go:118 record and flow.go:132 check run in Execute of two sequential Steps, not in the RPC; ServiceCall receives the full Reading carrying MeterID+Sequence as the consumption reference (flow.go:23, main.go recordConsumption comment); reference is implicit, not a separate argument"},
+    "4": {"pass": true, "reason": "controller.go:40-49 start-first variant (the skill's Drain an external Channel controller): StartFlow with IDReuseAllowIfNotRunning, RequestID start:<seq>:<volume> scoped by Flow ID, IgnoreError; on FlowAlreadyStartedError invokes EnqueueReading; FlowNotActiveOrNotFound/FlowClosing/FlowNotFound loop back to start (controller.go:70-75), bounded by the 20s ctx; resend of a completed run's start reading returns that run; same guarantees as publish-first"},
+    "5": {"pass": true, "reason": "consumption reference is meter ID + sequence (flow.go:23, main.go recordConsumption) and the service ignores repeats; enqueue also uses a stable RequestID enqueue:<key> on a transactional RPC (controller.go:47-48), so in-run resends are deduplicated"},
+    "6": {"pass": true, "reason": "Done Attribute incremented by CheckForLeaks (flow.go:135-142), read through the Client in Controller.Progress via GetAttributes (controller.go:82-86) and shown in GetDexDisplay"},
+    "7": {"pass": true, "reason": "EnqueueReading (flow.go:58-63) only publishes and returns RunID, writes no Attribute; only RecordConsumption consumes pending; validation lives in the controller (controller.go:31, http.go:22)"},
+    "8": {"pass": true, "reason": "flow.go:43-48 declares Channel pending and Attribute Done; Registry holds one Flow type MeterReadingsFlow (main.go dex.NewRegistry)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

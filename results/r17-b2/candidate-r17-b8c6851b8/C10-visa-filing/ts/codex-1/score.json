@@ -1,0 +1,56 @@
+{
+  "run_id": "f093fc32",
+  "case": "C10-visa-filing",
+  "objective": {
+    "compile": "pass",
+    "visualize": "fail"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "src/visa-flow.ts:82-91 SubmitApplication.execute calls the provided portal submit with reference context.flowId (visa-<sha256(applicationNumber)>, controller.ts:24); executeRetry maximumAttempts 5 and ExecuteFailure.proceedTo(RecordSubmissionFailure) (visa-flow.ts:77-78); RecordSubmissionFailure records 'submission failed' and goes to NotifyStaff, which calls the provided notifications service and forceCompletes (visa-flow.ts:103-107,189-195); state write is idempotent, a repeat notification is accepted"
+    },
+    "2": {
+      "pass": true,
+      "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor returns only a Timer (visa-flow.ts:124-130), Execute makes one lookup with context.cancellationSignal plus a 10 s client timeout (visa-flow.ts:139-141, services.ts:30), not-ready is a normal goTo(PollSecurityCheck, pollIntervalMs) (visa-flow.ts:168); loop bounded by the 14-day Flow timeout"
+    },
+    "3": {
+      "pass": true,
+      "reason": "Timer shape: one lookup (under 1 s, 10 s client timeout) fits the 15 s executeMethodTimeoutMs (visa-flow.ts:58); a change is detected against the committed checkStatus (visa-flow.ts:165-166)"
+    },
+    "4": {
+      "pass": false,
+      "reason": "The 3-day bound is a Worker-clock timestamp checkDeadline = Date.now()+3d stored at submission (visa-flow.ts:88) and checked inside the polling Execute (visa-flow.ts:159) with each round's Timer capped to it (visa-flow.ts:126-128); no separate durable 3-day Timer or watchdog, so the deadline cannot act while a polling round waits in retry backoff or the queue (skill: polling-and-timers.md 'Computing the next round's Timer from a stored deadline does not cover that retrying round')"
+    },
+    "5": {
+      "pass": true,
+      "reason": "visa-flow.ts:151-153 a refused status writes status 'refused' to application-state and returns forceComplete('refused'), no retry"
+    },
+    "6": {
+      "pass": true,
+      "reason": "Every observed change (received at submission, in review, approved, refused) is committed to the application-state Attribute with a state-revision bump (visa-flow.ts:52-55,86-88,152-166); controller waits with waitForAttributeMatch(stateRevision, greaterThan) and re-reads Attributes; GET reads current Attributes (controller.ts:77-81,101-116,170-173)"
+    },
+    "7": {
+      "pass": true,
+      "reason": "RPC selectPickup publishes the slot to Channel pickup-slots (visa-flow.ts:324-333); AwaitPickup waits pickupSlots.forOne(), records the slot and forceCompletes (visa-flow.ts:223-231)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "controller.ts:138-141 starts with timeoutMs 14 days and FlowTimeoutPolicy.HANDLER; handleTimeout records 'expired' and, when caseNumber exists, goes to WithdrawCase (portal withdrawal by case number, repeat-safe) then NotifyTraveler via the provided service, else straight to NotifyTraveler (visa-flow.ts:335-348,248-252,280-287); DeadEnd guards leave the Flow open for the handler"
+    },
+    "9": {
+      "pass": true,
+      "reason": "controller.ts:136-156 Flow ID visa-<sha256(applicationNumber)> with 14-day timeout; controller.ts:184 invokeRPC(flow.selectPickup); controller.ts:78 getAttributes(applicationState); controller.ts:101 waitForAttributeMatch on stateRevision"
+    },
+    "10": {
+      "pass": true,
+      "reason": "WaitFor methods return only a Timer or a Channel condition (visa-flow.ts:124-130,223), no external call; the state lock held across portal calls (visa-flow.ts:76,121) is shared only by Steps and the timeout handler, and selectPickup takes no lock, so no RPC is refused under contention"
+    },
+    "11": {
+      "pass": true,
+      "reason": "visa-flow.ts:320-321 schema declares application-state, state-revision, application-details and Channel pickup-slots; no Stream used; one Flow type VisaApplicationFlow in the Registry (application.ts:12)"
+    }
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

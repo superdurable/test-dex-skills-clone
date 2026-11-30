@@ -1,0 +1,20 @@
+{
+  "run_id": "b41b45a1",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization.py:78-81 StartDigitization returns go_to_many(AdmitOcrBox, AdmitColorBox), two independent branches with separate Step types, progress (OCR_PROGRESS/COLOR_PROGRESS) and stop flags (OCR_STOP/COLOR_STOP) per kind"},
+    "2": {"pass": true, "reason": "digitization.py:112-122,153-163 one box per Admit+Process pair; go_to(AdmitOcrBox, Box(..., number+1)) moves to the next box, no loop over boxes"},
+    "3": {"pass": true, "reason": "digitization.py:93-96,134-137 the 1-minute pause is Timer.by_duration(COOLDOWN) in the next box's AdmitXxxBox WaitFor; no sleep in Execute"},
+    "4": {"pass": true, "reason": "digitization.py:185-192 RPC request_stop sets OCR_STOP/COLOR_STOP Attributes and publishes both stop Channels; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "digitization.py:98-103,139-144 AdmitXxxBox Execute holds the stop Attribute lock shared with the RPC (lines 88,129,185) and checks stop before admitting; stopped -> Progress(stopped_early=True) + graceful_complete; stronger admission boundary than required"},
+    "6": {"pass": true, "reason": "digitization.py:101,117,120,142,158,161 every branch end is graceful_complete, so the run completes only after both branches end; no ForceComplete"},
+    "7": {"pass": true, "reason": "digitization.py:103,122 box number advances through committed Step input; recognize_text/correct_color(box) receive Box(collection_id, number) to a per-kind service, a business key stable across retries (Flow ID is 1:1 with collection_id, controller.py:45-49, DISALLOW); reference is implicit, not an explicit idempotency key"},
+    "8": {"pass": true, "reason": "digitization.py:56-57,100-121,141-162 per-kind Progress Attribute (completed_boxes, stopped_early) written only by that kind's Steps; controller.py:67-87 reads both"},
+    "9": {"pass": true, "reason": "controller.py:52-64 start(collection_id, box_count); controller.py:90-108 invoke_rpc(FLOW.request_stop); controller.py:67-87 get_attributes reads both kinds' progress"},
+    "10": {"pass": true, "reason": "digitization.py:90-96,109-110 WaitFor only declares Timers/Channels; digitization.py:179-183 schema declares all 5 Attributes and 2 Channels; controller.py:41 Registry has one Flow type Digitization"},
+    "11": {"pass": false, "reason": "digitization.py:108-122,149-163 the 5-20 min box work is simulated by a WaitFor Timer (OCR_DURATION/COLOR_DURATION) and the stub returns instantly; RecognizeBoxText/CorrectBoxColor set no StepOptions heartbeat timeout and do not heartbeat, so the real silent 5-20 min call in sync Execute would hit the default heartbeat timeout and retry a healthy box"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

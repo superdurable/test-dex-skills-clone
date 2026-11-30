@@ -1,0 +1,18 @@
+{
+  "run_id": "37937c12",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with ID fieldwork-<number>, started from StartStudyFieldwork.Execute with a sha256 Request ID of the full input (controller.go:108-124, 154-165), results tracked via panelNotices + reconcile; but there is no identity check or rejected-admission path: a run under study.X.N started by another request returns FlowAlreadyStartedError (IgnoreError applies only to a matching Request ID), StartStudyFieldwork returns the error (study.go:170-172) and retries forever, stalling the study; the reserved study. prefix is enforced only by this controller (controller.go:64-66), not a guarantee against other teams' direct starts"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (runtime.go:20-23), input FieldworkInput matches the study start, CollectPanelCount.Execute calls the panel service (fieldwork.go:170-178), FinalizeFieldwork ForceComplete with the count or ForceFail (fieldwork.go:230-233)"},
+    "3": {"pass": true, "reason": "Every start sets Timeout = 30 days with TimeoutFail in flows.startFieldwork (controller.go:159-161; FieldworkDeadline fieldwork.go:13); no Timer Step limit"},
+    "4": {"pass": true, "reason": "Full study closes only at ledger.Ended == len(panels) (study.go:218); failed outcomes recorded as failure in the report (study.go:320-325); 15-minute reconcile Timer reads each child's stored outcome or terminal status (incl. StopFlow and timeout) via getFieldwork (study.go:186-190, 227-252; controller.go:212-246)"},
+    "5": {"pass": true, "reason": "Quick closes at ledger.Ended >= ceil(n/2) (study.go:221, 247); ledger.record counts each index once (study.go:52-57) and every terminal state counts via report or reconcile; all n fieldwork are admitted (no rejection path, scored in item 1)"},
+    "6": {"pass": true, "reason": "StopOutstandingFieldwork invokes the StopFieldwork RPC (ends the run through FinalizeFieldwork, cancels the collect Steps, fieldwork.go:129-157) for every index without an outcome, records stop or already-ended outcome before PublishStudyReport (study.go:261-295); stopped numbers listed via StoppedBy (study.go:315-317); Client reaches Steps through the flows struct passed to StudyFlow at construction"},
+    "7": {"pass": true, "reason": "studyReport Attribute set in PublishStudyReport (study.go:328), read by Controller.GetReport through Client GetAttributes (controller.go:196-206)"},
+    "8": {"pass": true, "reason": "Controller.StartStudy uses Flow ID study-<number> with a stable Request ID (controller.go:126-137); GetReport and wait-study read the report (cmd/survey/main.go:131-141)"},
+    "9": {"pass": true, "reason": "WaitFors only wait on Timer/Channel (fieldwork.go:166-168, study.go:186-191); the only RPC lock (fieldworkOutcome on StopFieldwork) is shared with RecordPanelOutcome, which makes no external or Client call; Client calls run in unlocked Steps; all Attributes and panelNotices declared in schemas (fieldwork.go:98-100, study.go:89-94); StudyFlow/FieldworkFlow unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

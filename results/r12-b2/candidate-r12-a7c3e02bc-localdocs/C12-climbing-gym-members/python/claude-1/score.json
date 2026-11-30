@@ -1,0 +1,18 @@
+{
+  "run_id": "bd2452d7",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Two Flows per gym (GymDirectoryFlow gym-<id>-directory and GymCheckInLogFlow gym-<id>-log, climbing/flows.py:126,183); service.py:68-91 open_gym chains two start_flow calls and close_gym two sequential close RPCs in the caller, so a crash leaves a half-open or half-closed gym; not one Flow closed as one unit"},
+    "2": {"pass": true, "reason": "MEMBERS AttributeMap of Bucket dict keyed by canonical card, instance p%04d = sha256(card)[:8] mod 1024 (flows.py:33-35,108); service.py:102-107 locks+loads only that instance, get_member reads one instance via get_attributes (service.py:126-137); RPCs read only MEMBERS.get(context, part)"},
+    "3": {"pass": true, "reason": "normalize_card (flows.py:25-30) strips all whitespace and upper-cases; used by partition_of, both RPCs (flows.py:139,151) and the controller service (service.py:128) as hash input and dict key"},
+    "4": {"pass": true, "reason": "register/update RPCs run under MEMBERS.lock(part) only (service.py:104-106); update_member applies a field patch read-modify-write (flows.py:149-165); RpcLockConflictError retried with backoff then Busy (service.py:57-65)"},
+    "5": {"pass": true, "reason": "PARTITION_COUNT = 1024 fixed constant with comment 'Persisted layout: changing this moves members to other partitions' (flows.py:17-19)"},
+    "6": {"pass": true, "reason": "LOG_STATE next_seq + CHUNKS instances c<index> of 100 entries (flows.py:109-110,193-205); append locks LOG_STATE and the expected chunk, rejects stale_chunk, full chunks are never written again (equivalent to newest chunk named by first sequence)"},
+    "7": {"pass": true, "reason": "log_page (service.py:156-176) reads entries seq in [before_seq-100, before_seq) from at most two chunk instances, newest first, returns next_before_seq; anchored to absolute sequence of append-only entries, so older pages are stable; no map enumeration (Client read instead of RPC is equivalent)"},
+    "8": {"pass": true, "reason": "controller.py:52-84 opens the gym, registers, looks up in another case, concurrently updates, checks in 251 times, pages newest and older, closes; RPCs pass lock/load instance options (service.py:102-107,148-150), reads load single instances"},
+    "9": {"pass": true, "reason": "GYM_STATUS, MEMBERS, CLOSE_DIRECTORY in GymDirectoryFlow schema (flows.py:134); GYM_STATUS, LOG_STATE, CHUNKS, CLOSE_LOG in GymCheckInLogFlow schema (flows.py:191); Flow types unique in Registry (controller.py:35)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

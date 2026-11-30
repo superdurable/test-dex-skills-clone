@@ -1,0 +1,18 @@
+{
+  "run_id": "8dd7d6ac",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.ts:20-37); WaitForReminder.waitFor uses Timer.byDuration(dueAt - Date.now()) toward the parsed instant (reminder-flow.ts:85-91), and SendReminder sets dueAt = now + 3 days and loops back (reminder-flow.ts:132-135); no sleep or external scheduler. Wait/decide and send split into two Steps, as design (2) of item 2 allows."},
+    "2": {"pass": true, "reason": "Every wait is anyOf(Timer, stopped.forOne()) (reminder-flow.ts:88-91); Execute sends only if context.hasTimerFired() and no stopReason, under the stopReason lock the endReminders RPC also takes (reminder-flow.ts:81-99,160-168); the SMS runs in the unlocked SendReminder Step: design (2). One RPC with a reason input plus one Channel is the accepted single-Channel alternative; the reason is persisted in stopReason."},
+    "3": {"pass": true, "reason": "The SMS is sent in SendReminder.execute with reference `${context.flowId}:${occurrence.number}` (reminder-flow.ts:126-130); number comes from remindersSent+1 committed in the earlier Step input (reminder-flow.ts:98-99), stable across retries."},
+    "4": {"pass": true, "reason": "SendReminder writes remindersSent = occurrence.number after each send (reminder-flow.ts:133); stopReason holds the ending reason; both read with client.getAttributes (controller.ts:51-58)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute parses; on undefined it sets unreadableTime=true and dueAt=Date.now(), so the first Timer is 0 seconds, then 3-day loop (reminder-flow.ts:65-70); parsePartnerTime returns undefined on RangeError instead of failing (services.ts:10-15)."},
+    "6": {"pass": true, "reason": "Temporal.PlainDateTime.from(...).toZonedDateTime(zone, {disambiguation: \"reject\"}) uses the given IANA zone, a local library with no external call (services.ts:11-12)."},
+    "7": {"pass": true, "reason": "startFlow with flowId prescription-reminder-<sha256(fillId)> (controller.ts:20-37); refill() and replyStop() invoke endReminders with \"refilled\"/\"stop_reply\" (controller.ts:41-47,67-84); status reads stopReason, unreadableTime, remindersSent through getAttributes (controller.ts:49-65)."},
+    "8": {"pass": true, "reason": "WaitFor only computes a delay and builds the Wait (reminder-flow.ts:85-92); THREE_DAYS_MS is a constant 3 days with no override (reminder-flow.ts:30)."},
+    "9": {"pass": true, "reason": "getPersistenceSchema declares all 4 Attributes and the stopped Channel (reminder-flow.ts:156-158); a single Flow type PrescriptionReminder in the Registry (main.ts:25-26)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

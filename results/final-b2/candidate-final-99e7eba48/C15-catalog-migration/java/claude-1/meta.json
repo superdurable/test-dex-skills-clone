@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C15-catalog-migration/PROMPT.java.md",
+  "started_at": "2026-11-25T01:58:56Z",
+  "finished_at": "2026-11-25T02:04:05Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration is built in Java on the released Dex SDK 1.45.2 and works end to end against a local `dexcli dev` stack. With the fixed stubs, 1,200 records were read and written. Starting the same migration again returned the same run, and an unknown migration number returned 404.\n\nI only ran the happy path. Failure handling, retries and the 2-million-record scale are untested. The Flow graph is valid under `dexcli visualize --lint app`.\n\n**How it works**\n- One run per migration, with Flow ID `migration-<number>`, so a repeated start is accepted without creating a second run.\n- Two parallel Steps in `MigrationFlow.java`:\n  - **Reader:** fetches a 500-record page, hands it to the writer through a Channel, updates the read count and schedules the next page, all in one commit. It never waits for the writer.\n  - **Writer:** takes pages in first-in-first-out order and writes records one per call, in export order, using the record number as the reference. On the last page it checks that written equals read, then finishes with a report of migration number, records read and records written.\n- If a read or write still fails after its bounded retries, the status is set to `failed: …` and the Flow fails. Re-running is safe because writes are idempotent.\n- `MigrationController.java` uses the JDK's built-in HTTP server:\n  - `POST /migrations` with `{\"migrationNumber\":7,\"branchId\":\"north\"}` starts a migration. It is the only user action.\n  - `GET /migrations/{n}` returns status, records read, records written and whether reading is complete. It reads committed values, so it works while the migration runs.\n- The old export and the new catalog are fixed stubs (`OldCatalogExport`, `NewCatalog`). The export returns 1,200 records, so three pages.\n\n**Assumptions**\n- Pages are addressed by page index. The real cursor format isn't specified.\n- Reading is never held back, so up to about 4,000 pages can sit queued at once for 2 million records. Very large records could hit Channel message-size limits; I didn't check those limits.\n- The written count updates once per page of 500, not per record, because a Step's writes commit only when it finishes.\n- A migration that fails after its retries needs a manual restart. I added no retry or skip user action.\n- I used Dex SDK 1.45.2, the released version available in this environment.\n\nTo run it, start `dexcli dev` and then the controller. `README.md` has the exact command.\n\nEverything is in the current directory (`/private/tmp/dexskills-claude.nARYxG/run`):\n- `pom.xml`\n- `README.md`\n- `src/main/java/com/library/migration/MigrationFlow.java`\n- `src/main/java/com/library/migration/MigrationController.java`\n- `src/main/java/com/library/migration/OldCatalogExport.java`\n- `src/main/java/com/library/migration/NewCatalog.java`"
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "691baca1",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StockTransferFlow.java:88-100 CheckStock is the start Step, reads get_stock before any write, and on too few units sets transfer-status=refused and forceComplete(REFUSED); no stage or reversal runs"},
+    "2": {"pass": true, "reason": "StockTransferFlow.java:103-142 four separate Steps WriteDispatchNote -> RemoveUnits -> WriteArrivalNote -> AddUnits, chained by goTo in the stated order, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "StockTransferFlow.java:62-74 stageOptions() executeRetry totalDuration 3600s (default of a system-property override), maximumInterval 60s"},
+    "4": {"pass": true, "reason": "StockTransferFlow.java:72 onExecuteFailureProceedTo(Compensate.class) on every stage Step via Stage.getStepOptions; no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "StockTransferFlow.java:166-174 Compensate reads transfer-progress and calls reverse for stages last..0 newest first, including the in-flight stage whose undo is a no-op when not applied; never reverses a stage that was not attempted"},
+    "6": {"pass": true, "reason": "StockTransferFlow.java:175-177 sets transfer-status=failed and returns forceFail"},
+    "7": {"pass": true, "reason": "StockTransferFlow.java:153-158 Compensate executeRetry totalDuration 86400s (1 day), then routes to CompensationAbandoned which also marks failed"},
+    "8": {"pass": true, "reason": "StockTransferFlow.java:43-49 ref = transferId:<stage>, revRef = transferId:reverse:<stage>; transferId is carried in the Flow input, stable across attempts and distinct per operation; Warehouse.java:60-66 passes original_reference"},
+    "9": {"pass": true, "reason": "transfer-status Attribute: in_progress set at start (App.java:112 addAttribute), refused (StockTransferFlow.java:93), completed (:137), failed (:175, :189); all four distinguishable"},
+    "10": {"pass": true, "reason": "App.java:109-113 client.startFlow(flow, flowId(id), req, requestId(id)); App.java:119 reads the same StockTransferFlow.flowId(id)"},
+    "11": {"pass": true, "reason": "App.java:117-125 client.getAttributes(flowId, status, detail, progress) on that Flow ID"},
+    "12": {"pass": true, "reason": "All warehouse calls are inside Step execute methods (StockTransferFlow.java:91,106,116,125,135,173); no WaitFor is defined"},
+    "13": {"pass": true, "reason": "No clock or randomness in Step code; UUID.randomUUID only in controller App.java:107 to pick a transfer ID before start"},
+    "14": {"pass": true, "reason": "StockTransferFlow.java:58-60 PersistenceSchema.of(status, detail, progress) declares every Attribute used; App.java:41 Registry holds one Flow type StockTransferFlow"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

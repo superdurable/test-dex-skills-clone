@@ -1,0 +1,23 @@
+{
+  "run_id": "2ea055cb",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow type; StartVisit.execute starts it via client.startFlow with stable Flow ID adoption-<n> and requestId, checks visit-application identity on FlowAlreadyStartedError, then AwaitVisit waits durably (Timer reconcile + Client read) (applicationFlow.ts:74-93,121-135) - the accepted top-level alternative"},
+    "2": {"pass": true, "reason": "Same Registry (main.ts:27); start input VisitInput matches (applicationFlow.ts:67-74); BookVisit books with reference flowId:runId stable per run (homeVisitFlow.ts:52-58); PollVisit loops durable Timer + status lookup until not scheduled and completes with pass/fail (homeVisitFlow.ts:76-87); application reads visit-status (applicationFlow.ts:124)"},
+    "3": {"pass": true, "reason": "Different mechanism: withdrawApplication sets phase=withdrawn under phase lock and in the same commit schedules Withdraw with nextSteps and cancels StartVisit/AwaitVisit/AwaitDecision with cancelingSteps (applicationFlow.ts:251-263); the waiting Step is cancelled atomically, so nothing stays stuck - same guarantee as a withdrawal Channel in both waits"},
+    "4": {"pass": true, "reason": "Withdraw.execute invokes the visit Flow's stopVisit RPC, which cancels BookVisit/PollVisit and runs CancelVisit that unconditionally POSTs the cancellation (homeVisitFlow.ts:92-103,136-147), then waits for the visit Flow to close before gracefulComplete; not found/not active/closing ignored (applicationFlow.ts:182-201,108-111); Client provider via constructor (main.ts:26). Equivalent to StopFlow+cancel; narrow crash window when StartVisit is cancelled mid-Execute noted in grader notes"},
+    "5": {"pass": true, "reason": "Withdraw RPC shares the phase lock with AwaitVisit/AwaitDecision Execute (applicationFlow.ts:119,160,271-272); a committed withdrawal cancels the waiting Step before its Execute consumes the visit result or decision, and each Execute checks phase first (applicationFlow.ts:139,165); withdrawal wins every tie as under definition (b)"},
+    "6": {"pass": true, "reason": "Withdraw ends with gracefulComplete(\"withdrawn\") and phase=withdrawn (applicationFlow.ts:201,257); after the decision AwaitDecision completes and withdrawApplication returns ignored-already-decided (applicationFlow.ts:168-170,254-256)"},
+    "7": {"pass": true, "reason": "recordDecision publishes to counselor-decisions Channel (applicationFlow.ts:246); a non-pass visit goes straight to declined gracefulComplete (applicationFlow.ts:149-151)"},
+    "8": {"pass": true, "reason": "Visit Flow started with timeoutMs VISIT_TIMEOUT_MS = 21 days and HANDLER policy (homeVisitFlow.ts:21, applicationFlow.ts:78-79); direct partner start uses the same bound (main.ts:105); handleTimeout cancels at the service (homeVisitFlow.ts:128-133)"},
+    "9": {"pass": true, "reason": "phase Attribute: starting-visit (initial), visit-in-progress, awaiting-decision, approved, declined, withdrawn (applicationFlow.ts:103,146,149,168,257,276); stopped-visit-number set in Withdraw (applicationFlow.ts:199) and read via client.getAttributes (main.ts:48-50)"},
+    "10": {"pass": true, "reason": "client.startFlow(applicationFlow, input.applicationNumber, ...) with requestId and DISALLOW reuse (main.ts:66-71)"},
+    "11": {"pass": true, "reason": "client.invokeRPC(applicationFlow.withdrawApplication, ...) and client.invokeRPC(applicationFlow.recordDecision, ...) on the application Flow ID (main.ts:81,92)"},
+    "12": {"pass": true, "reason": "applicationState reads phase and stoppedVisitNumberAttr through client.getAttributes (main.ts:47-55); withdraw goes through the RPC, no StopFlow on the application (main.ts:79-88)"},
+    "13": {"pass": true, "reason": "Booking in BookVisit.execute, cancel in CancelVisit.execute and handleTimeout, visit stop via stopVisit RPC from Withdraw/StartVisit Execute; AwaitVisit.waitFor only does read-only Dex reads (getAttributes/describeFlow) and PollVisit.waitFor only a Timer (applicationFlow.ts:121-135, homeVisitFlow.ts:76-78)"},
+    "14": {"pass": true, "reason": "All Attributes and the counselor-decisions Channel declared in both schemas (applicationFlow.ts:224-230, homeVisitFlow.ts:123-125); Flow types AdoptionApplicationFlow and HomeVisitFlow unique; Step types contain no '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

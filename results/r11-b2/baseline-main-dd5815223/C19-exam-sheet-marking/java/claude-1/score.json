@@ -1,0 +1,18 @@
+{
+  "run_id": "49d65dd0",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow is its own Flow type in the same Registry (DexRuntime.java:36); GradeSheet.execute calls ScoringService (SheetGradingFlow.java:67); session StartGrading starts it via Client with Flow ID = grading number, requestId, DISALLOW (MarkingSessionFlow.java:245) and waits durably on reports ChannelMap + reconcile Timer (AwaitGrading, :286); slot is held until FinishSheet, so the limit of 10 and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<n> (MarkingSessionFlow.java:36); OpenSession publishes the batch to lanes and goToMany 10 AwaitSheet (:158-174); empty batch ends under the session-state lock while admitSheet refuses before opened (NOT_READY, :87), so no sheet is lost; controller rejects >2000 before start (MarkingController.java:26)"},
+    "3": {"pass": true, "reason": "Fixed pool of MAX_CONCURRENT_GRADINGS=10 AwaitSheet slots (MarkingSessionFlow.java:171), each takes one sheet with forOne under non-greedy AnyOf (:189-193) and returns to AwaitSheet only after FinishSheet (:359)"},
+    "4": {"pass": true, "reason": "admitSheet holds @RPC(lockAttributes=\"session-state\") (MarkingSessionFlow.java:84), refuses FULL at waiting()>=2000 (:93) and reserves+publishes in one commit; 4 lanes (min-lane choice keeps each <=~501, below 1000 per Channel); controller maps FULL/lock conflict to 429 (Main.java:73, MarkingController.java:58)"},
+    "5": {"pass": true, "reason": "grading counter +1 in AwaitSheet.execute and -1 in FinishSheet.execute, both under session-state lock (:198, :341); FinishSheet forceCompletes when lock-protected waiting counter and grading are 0 (:353); not ForceCompleteIfChannelsEmpty but equivalent: every publish updates the same counter under the same lock as the RPC, and a consumed-but-unrecorded sheet still counts as waiting, so no accepted sheet is lost"},
+    "6": {"pass": true, "reason": "sendSheet catches FlowNotActiveOrNotFoundException/FlowClosingException and returns ENDED (410) when the session state exists (MarkingController.java:68-71); no new session run is started on the send path"},
+    "7": {"pass": true, "reason": "graded, failed, grading and per-lane waiting counters live in the session-state Attribute, read through Client.getAttributes in counts() (MarkingController.java:76-100); waiting from the locked counter instead of Channel size is equivalent and also counts consumed-but-unrecorded sheets"},
+    "8": {"pass": true, "reason": "MarkingController.startSession / sendSheet / counts (MarkingController.java:25, :49, :76) exposed via HTTP in Main.route"},
+    "9": {"pass": true, "reason": "No SubFlows (Step type '-' rule N/A); RPCs only validate, reserve, and publish (admitSheet, reportGrading :111); all Attributes/Channels in PersistenceSchema (:66, SheetGradingFlow.java:38); two distinct Flow types; only AwaitSheet consumes waiting-sheets"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

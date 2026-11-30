@@ -1,0 +1,22 @@
+{
+  "run_id": "a4e82cb6",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "PurchaseOrderFlow.java:103-111 decide() in confirm/decline RPCs writes the final outcome Attribute (status CONFIRMED/DECLINED) that the waiting Step reads; rubric: an RPC that writes the final outcome fails, and it is not a window-only flag"},
+    "2": {"pass": false, "reason": "PurchaseOrderFlow.java:57,67-71 AnyOf(answered, 48h Timer) is right, but Execute never calls HasTimerFired or checks a Condition result; it infers expiry from outcome still AWAITING ('Only the deadline can wake us without a decision')"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:105 decide() only writes while AWAITING under the po-outcome lock; Execute (line 62 lock) never overwrites a final outcome; no later Step consumes answers"},
+    "4": {"pass": true, "reason": "Definition (a): confirm/decline/cancel RPCs share lock po-outcome (lines 114-126) with AwaitSupplierAnswer Execute (line 62), check AWAITING and publish in one commit, so exactly the first committed answer is admitted; README.md:22 states commit order"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:96-99 HandOffToFulfilment.execute calls fulfilment.handOff(po.poId()) only on the CONFIRMED branch (line 73-74), stable poId, not in an RPC"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:76,99 gracefulComplete(status) output plus po-outcome Attribute; Main.java:83 client.getAttributes reads it"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:70-76 Timer path records CANCELLED/SUPPLIER_TIMEOUT and returns gracefulComplete(\"CANCELLED\"), not a failure"},
+    "8": {"pass": true, "reason": "Main.java:66-71 client.startFlow(flow, \"po-\" + poId, ...) with requestId and ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "Main.java:100-108 invokeRPC confirmPurchaseOrder/declinePurchaseOrder on po-<poId> with note; Main.java:122-124 catches DexServiceException (FlowNotActiveOrNotFoundException subclass) and returns 409"},
+    "10": {"pass": true, "reason": "Main.java:81-88 GET reads po-outcome and po-fulfilment-ref via client.getAttributes; the outcome read is the Attribute, not RPC success"},
+    "11": {"pass": false, "reason": "cancelPurchaseOrder (PurchaseOrderFlow.java:124-126) wakes the AnyOf via answered Channel, but the RPC itself writes the final CANCELLED outcome; Execute only follows the Attribute instead of deciding the cancel when its Condition wins (rubric item 12: RPC writing outcome is scored in 1 and 11)"},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:56-58 WaitFor is pure; Execute decides only from the locked po-outcome window Attribute (item 4 (a)); visualize locked_method_external_call on isFinal is a false positive (pure record method)"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:38 PersistenceSchema.of(outcome, fulfilmentRef, answered); Main.java:31 Registry has one Flow type PurchaseOrderFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 13
+}

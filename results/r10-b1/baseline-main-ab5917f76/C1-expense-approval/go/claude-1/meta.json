@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-27T04:16:19Z",
+  "finished_at": "2026-11-27T04:20:40Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The claim process is built in Go on Dex and works against a local `dexcli dev`. I ran it on my own ports with its own state directory, then stopped it by PID. I did not test the payroll failure and retry loop, because the fake payroll always succeeds.\n\n**What I ran**\n- A claim of exactly 500 USD was auto-approved and paid.\n- A larger claim went to the manager, was approved, and was paid.\n- Two simultaneous manager decisions: one was accepted and the other got `accepted:false`.\n- Skipping the 3-day timer moved a claim to the finance director. After that, a manager decision was refused and a finance director decision counted.\n- A resubmitted identical claim attached to the existing run. The same claim number with different details was rejected.\n\n**What's in it**\n- **Process:** `claims/flow.go` has one Flow per claim, with Flow ID `expense-claim-<number>`. `dexcli visualize` reports no errors or warnings.\n- **Decisions:** The manager's 3-day wait and the finance director's open-ended wait are Flow Steps. Decisions go through a lock-guarded decision window, so only one counts and every other caller gets a \"not accepted\" reason. A manager decision accepted just before the deadline still counts.\n- **Payment:** Every attempt uses the reference `expense-claim-<number>`. If payroll fails or times out, the claim stays `approved` and retries on a durable timer, starting at 1 minute and doubling to a 30-minute cap, with no limit on retries. Once payroll pays, the state shows `paid` and the payroll payment number.\n- **State:** `GET /claims/{n}` returns the claim, its status, who must decide, the decision, and the payment number. Statuses are `awaiting-manager-decision`, `awaiting-finance-director-decision`, `approved`, `rejected` and `paid`. It still works after the claim has closed.\n- **Controller:** `claims/controller.go` and `cmd/controller` form a small JSON/HTTP server that runs the Worker and starts the claim. It takes the manager and finance director decisions, and has a test endpoint that skips the manager deadline. Payroll is a fake that returns `PAY-<reference>`. `README.md` has the endpoints and how to run it.\n\n**Assumptions**\n- Amounts are stored in cents; the HTTP API takes USD strings like `\"812.50\"`.\n- Any non-empty actor can decide as finance director. Real authentication belongs in the gateway in front of the controller. The manager actor must match the claim's manager.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 101545,
+    "cache_read_input_tokens": 2539760,
+    "output_tokens": 30166,
+    "output_tokens_details": {
+      "thinking_tokens": 7251
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 101545,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 843,
+        "cache_read_input_tokens": 119671,
+        "cache_creation_input_tokens": 1086,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1086
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9619319999999998,
+  "num_turns": 30
+}

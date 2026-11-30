@@ -1,0 +1,19 @@
+{
+  "run_id": "4d173b96",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/ambulance-dispatch-flow.ts:79-83 GoToMany starts three LookupAddress executions plus ChooseLocation; :100 passes context.cancellationSignal to locate; :130 withCancelingSiblingSteps(..., LookupAddress) ends the losers. Different mechanism (Channel waiter cancels instead of the winner itself), same guarantees: durable, first committed result, losers aborted in the next decision"},
+    "2": {"pass": true, "reason": "src/ambulance-dispatch-flow.ts:49 maximumAttempts 3 and :96 ExecuteFailure.proceedTo(GiveUpOnProvider), which deadEnds at :113; the run keeps going with the other providers"},
+    "3": {"pass": true, "reason": "src/ambulance-dispatch-flow.ts:127-130 ChooseLocation writes locationUsed (coordinates plus provider) from the first geocoded result in the same commit as the sibling cancel; losers write nothing"},
+    "4": {"pass": false, "reason": "src/ambulance-dispatch-flow.ts:41,147-153,171 joins the five RequestCrew branches through the plain Channel crewOffers, not a Join fork with endBranch; skill core/channel.md:5 says to join parallel branches with a Join"},
+    "5": {"pass": true, "reason": "src/ambulance-dispatch-flow.ts:182 waits crewOffers.forN(2); :186-205 reads the two offers and withCancelingSiblingSteps(..., RequestCrew) in the decision that moves to DispatchCrew; :169 passes cancellationSignal to requestCrew. Single-round Channel count gives the same behavior as forBranches(round, 2)"},
+    "6": {"pass": true, "reason": "src/ambulance-dispatch-flow.ts:274 FinishDispatch waits only dispatchFinished and withdrawalsFinished; nothing waits for the remaining crewOffers and there is no reset"},
+    "7": {"pass": true, "reason": "src/ambulance-dispatch-flow.ts:190 reference = stableReference(\"dispatch\", flowId, crewId), passed at :245 inside DispatchCrew.execute; stable across retries"},
+    "8": {"pass": true, "reason": "src/ambulance-dispatch-flow.ts:35-37 location-used (with provider), selected-crews, dispatch-outcomes; read via client.getAttributes in src/controller.ts:32-34"},
+    "9": {"pass": true, "reason": "src/controller.ts:7-9,19-25 Flow ID from the incident number (requestId includes the address) and src/controller.ts:32 reads the Attributes; same key choice as the reference"},
+    "10": {"pass": false, "reason": "src/services.ts:34 and src/ambulance-dispatch-flow.ts:220 withdrawCrewRequest(reference), a station call, takes no AbortSignal or timeout (typescript.md:121); other rules hold: no external WaitFor, schema at :319-323 declares every Attribute and Channel"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:46:53Z",
+  "finished_at": "2026-11-25T02:52:07Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built as a Dex Flow in TypeScript, with a minimal controller and an HTTP server. I ran it against a local `dexcli dev` server. A transfer of 5 units completed. A transfer of 500 was refused with \"insufficient stock: 100 available, 500 requested\". The 1-hour retry and reversal paths were not run live. `dexcli visualize` reports the Flow graph as valid with no diagnostics.\n\n## How a transfer runs\n- **Stock check:** the first step checks the source warehouse and refuses the transfer before anything changes if there aren't enough units. It also refuses a quantity that isn't a positive whole number, and a transfer whose source and destination are the same warehouse.\n- **Four stages:** dispatch note, remove from source, arrival note, add to destination, in that order.\n- **Retries:** each stage retries for up to 1 hour. If one still fails, the Flow goes to a reversal step for that stage. The reversal undoes that stage and every earlier one, newest first, then marks the transfer failed.\n- **Reversal limit:** the reversal retries for up to 1 day. If it still fails, the status is `failed` and the detail says `REVERSAL INCOMPLETE`, so an operator knows to reconcile.\n- **Stock check never succeeds:** if the stock check itself keeps failing for 1 hour, the transfer is marked failed, with nothing to reverse.\n- **No double application:** every warehouse call carries a reference built from the Flow ID and the stage, such as `transfer-t5:remove-units`. Reversals use the same reference plus `:reverse`.\n- **Status:** `in_progress`, `completed`, `refused` or `failed` is stored on the Flow and stays readable after it closes. A detail attribute shows the current stage.\n\n## The controller\n- **Start a transfer:** `POST /transfers` starts one. Repeating the same `transferId` attaches to the same run instead of starting a second one.\n- **Read state:** `GET /transfers/:id` returns the status and detail. This is the only user action, so the controller exposes only these two calls.\n- **Warehouse system:** it is replaced by `src/warehouse.ts`, which returns fixed results (stock of 100) and calls no real service.\n\n## Assumptions\n- **Reversal semantics:** a reversal names the original operation's reference, and reversing an operation that never applied does nothing. I assumed this because a stage that times out may or may not have been applied, so the failed stage is reversed too.\n- **Status on a closed Flow:** when a Flow has been accepted but its first step hasn't run yet, the controller reports `in_progress`.\n- **No Summary or Display views:** I didn't add Dex Web Summary/Display views, because the TypeScript syntax for them wasn't in the available references.\n\n## Setup notes\n- **Versions:** the project pins `@superdurable/dex` 1.45.16 and TypeScript 5.9.3. TypeScript 7 breaks the `dexcli visualize` analyzer, so don't upgrade it.\n- **Running it:** `README.md` has the run commands.\n\nEverything is under `/private/tmp/dexskills-claude.a5oYIw/run`. The Flow is in `src/transfer-flow.ts`."
+}

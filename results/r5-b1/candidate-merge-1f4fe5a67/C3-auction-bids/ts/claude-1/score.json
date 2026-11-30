@@ -1,0 +1,25 @@
+{
+  "run_id": "15725f93",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot-flow.ts:251-253 placeBid runs validateBid (bidder, positive finite USD) and returns {accepted:false, reason} before publishing"},
+    "2": {"pass": true, "reason": "lot-flow.ts:250-259 placeBid has no lock option and only publishes to acceptedBids; the Step-side executeLockAttributes (129) is never taken by an RPC"},
+    "3": {"pass": true, "reason": "lot-flow.ts:145-184 AwaitLotActivity is the only acceptedBids consumer and only writer of ledger/bidChunks; appends range(1,200) in order and loops to itself"},
+    "4": {"pass": true, "reason": "lot-flow.ts:261-268 endAuction publishes the note to endRequests; EndLotBySeller (194-201) sets outcome {ended-by-seller, closingNote} and completes when no bid is queued"},
+    "5": {"pass": false, "reason": "Declaration order is right (139-143), but the drain is broken: EndLotBySeller falls back to AwaitLotActivity with pendingEndNote, which waits only on bids (134-136) and after recording loops to itself (153) and never returns to EndLotBySeller; placeBid refuses new bids once outcome is set (254), so a bid queued at the end leaves the run waiting forever"},
+    "6": {"pass": true, "reason": "lot-flow.ts:139-143 anyOf(bids, endRequests, Timer.byDuration(INACTIVITY_MS = 30 days)) re-registered each loop; hasTimerFired -> EndLotUnsold (160-161); constant duration"},
+    "7": {"pass": true, "reason": "lot-flow.ts:127-131 loads only 'current'; full 50-bid chunk archived under zero-padded chunk index (172-177)"},
+    "8": {"pass": true, "reason": "lot-flow.ts:175-176 deletes chunk index-40 on each archive; oldest kept is derived from ledger.nextSequence (98-100), equivalent to a stored field under rule 2"},
+    "9": {"pass": true, "reason": "controller.ts:98-117 one Client getAttributes reads ledger + the requested chunk, reversed newest first, olderPageToken = index-1; a pruned token returns found:false 'no longer kept'"},
+    "10": {"pass": true, "reason": "controller.ts:86-95 outcome Attribute: absent = open, else ended-by-seller (with closingNote) or ended-unsold"},
+    "11": {"pass": true, "reason": "controller.ts:55-61 Flow ID auction-lot-<lotId>, requestId open-lot-<lotId>, ignoreAlreadyStarted, DISALLOW"},
+    "12": {"pass": true, "reason": "controller.ts:64-84 invokeRPC placeBid / endAuction on the Flow ID; main.ts:12 prints refusals"},
+    "13": {"pass": true, "reason": "controller.ts:88,101 status and pages via Client getAttributes"},
+    "14": {"pass": true, "reason": "At most 40 archived chunks + current; ledger is one number"},
+    "15": {"pass": true, "reason": "lot-flow.ts:133-144 WaitFor builds Conditions only; sequence from ledger.nextSequence (168-180)"},
+    "16": {"pass": true, "reason": "lot-flow.ts:239-244 schema declares ledger, outcome, bidChunks, acceptedBids, endRequests"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "04d644ce",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow 是独立 Flow 类型，与 AccountFlow/SubmissionFlow 同一 Registry (controller.py:36)；StartTranslation 经 Client 以 T-<number> 稳定 ID、DISALLOW 启动 top-level Flow (account_flow.py:91-97)，CheckTranslation 用 Timer + describe_flow 持久对账 (account_flow.py:119-133)；vendor 调用在 CallVendor.execute (translation_flow.py:67-93)"},
+    "2": {"pass": true, "reason": "每个账户一个 AccountFlow (Flow ID = account-N, submission_flow.py:21-24)；DispatchTranslation 在 INTAKE_LOCK 下检查 len(running) >= 25 并原子地把等待文档移入 running，自循环直到填满 (account_flow.py:64-79)，ReleaseSlot 释放后唤醒 (account_flow.py:155-166)：等价的持久有界机制，非按文档无界 fork、非 Timer 计数轮询"},
+    "3": {"pass": true, "reason": "offer_document 在 INTAKE_LOCK 下检查 len(state.waiting) >= WAITING_LIMIT(500) 返回 \"full\" 拒绝 (account_flow.py:203-206)；等待列表本身就是加锁的 Attribute 队列而非 worker 维护的计数，不会漂移：等价替代"},
+    "4": {"pass": true, "reason": "close_intake 与 offer 同锁 (account_flow.py:189,213)，置 draining/closed 并取消 AwaitDispatch/DispatchTranslation (account_flow.py:222)；已移入 running 的文档照常完成，ReleaseSlot 在最后一个结束时置 closed (account_flow.py:162)；等待文档保留在 Attribute 中供重开 (README)；run 不结束但无活动 Step、不再启动翻译，skill 认可长生命周期 run 无需关闭 (step.md:85,91)：等价替代"},
+    "5": {"pass": true, "reason": "customer_account 用 sha256(customer_id) 前 8 字节 mod 4，ACCOUNTS 固定顺序，单一位置计算 (model.py:6,42-44)，controller.py:149 调用"},
+    "6": {"pass": true, "reason": "controller 以 submission number 为 Flow ID 启动 SubmissionFlow 后立即返回 (controller.py:147-159, submission_flow.py:27-32)；OfferDocument 被拒时 WaitFor Timer(5s) + GoTo 自循环，持久且永不放弃 (submission_flow.py:44-79)，与 skill back-pressure 模式一致"},
+    "7": {"pass": true, "reason": "账户 run 不关闭，closed 后由 submitted_at > close_requested_at 的新文档通过 RPC next_steps 重开 DispatchTranslation (account_flow.py:197-211)；首次不存在时 ensure_account 启动(ignore_already_started)再调 RPC (submission_flow.py:65-69)；翻译 Flow ID 与 vendor idempotency_key 都来自文档的 translation number (translation_flow.py:73)，不存在 SubFlow ID 复用问题"},
+    "8": {"pass": true, "reason": "controller accounts 经 Client get_attributes 读 INTAKE，counts() 返回 waiting=len(waiting)、running=len(running)，均在 INTAKE_LOCK 下维护 (controller.py:164-173, account_flow.py:41-42)"},
+    "9": {"pass": true, "reason": "无 SubFlow；RPC 只读写 Attribute、publish WAKE、启动/取消 Step，无外部调用 (account_flow.py:189-223, translation_flow.py:139-145)；所有 Attribute/Channel 在 PersistenceSchema 中声明 (account_flow.py:187, translation_flow.py:137, submission_flow.py:99)；Flow 类型唯一"},
+    "10": {"pass": false, "reason": "CallVendor 设了 execute_method_timeout=heartbeat_timeout=6h5m 且 asyncio.timeout 传递取消 (translation_flow.py:61-70)，但失败路由 on_execute_failure_proceed_to(RetryVendor) 等 30s 后 go_to(CallVendor) 无轮数上限、无 Flow timeout (translation_flow.py:65,98-103)，实际是永不放弃的 vendor 重试，且循环不检查 stop_requested"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

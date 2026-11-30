@@ -1,0 +1,18 @@
+{
+  "run_id": "3b812b5c",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigration.java:114-116 BeginMigration GoToMany(ReadExportPage, AwaitExportPage); reader publishes to ChannelMap exportedPages (:151), writer consumes it via forOne (:169)"},
+    "2": {"pass": true, "reason": "CatalogMigration.java:141-155 one fetchPage per Execute, goTo(ReadExportPage, pageNumber + 1) carries the cursor in input; heartbeatTimeout 75s and executeMethodTimeout 90s (:130-137) bound each attempt"},
+    "3": {"pass": true, "reason": "Single writer chain AwaitExportPage (:169 forOne) -> WriteCatalogBatch -> AwaitExportPage(page+1) (:240); one message per page published in page order, records written in page order (:209-214); ChannelMap keyed by page range (:97) keeps FIFO per key and the writer walks keys in order"},
+    "4": {"pass": true, "reason": "CatalogMigration.java:214 newCatalog.writeRecord(branch, record, record.number()) inside WriteCatalogBatch.execute; retries resend with the same reference"},
+    "5": {"pass": true, "reason": "Last page carries last=true on the same Channel (end-flag alternative, :151-153); reader deadEnds; writer gracefulComplete only after writing the last page (:234-238)"},
+    "6": {"pass": true, "reason": "MigrationReport(recordsRead, recordsWritten) is the gracefulComplete output and report Attribute (:235-238)"},
+    "7": {"pass": true, "reason": "exportProgress written by ReadExportPage (:150) and recordsWritten by WriteCatalogBatch (:223,:232), both initialized only in BeginMigration; MigrationController.status reads them via getAttributes (:52-60)"},
+    "8": {"pass": true, "reason": "MigrationController.java:38-45 startFlow with flowId catalog-migration-<number>; status reads both counts (:49-61); awaitReport uses waitForFlow and getSingleOutput (:63-70)"},
+    "9": {"pass": true, "reason": "Only waitFor is AwaitExportPage (:168-170), Channel-only, no external call; all Attributes and ChannelMap declared in getPersistenceSchema (:88); Registry has one Flow type CatalogMigration (Main.java:34)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

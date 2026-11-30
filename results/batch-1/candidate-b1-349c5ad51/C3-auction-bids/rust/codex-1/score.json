@@ -1,0 +1,25 @@
+{
+  "run_id": "af3fc5b0",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.rs:63-73 place_bid returns Admission::Refused for empty bidder or amount_cents<=0 before COMMANDS.publish"},
+    "2": {"pass": false, "reason": "src/auction.rs:58 PLACE_BID.lock(STATUS.lock()) and AwaitCommand execute_lock(STATUS) (line 120): concurrent bids get RpcLockConflict (controller.rs:25 retries it)"},
+    "3": {"pass": true, "reason": "src/auction.rs:124-163 AwaitCommand is the only consumer of COMMANDS and only writer of PAGES, appends in Channel order, go_to(AwaitCommand)"},
+    "4": {"pass": true, "reason": "src/auction.rs:82-90 end_auction publishes Command::Close(note) to the shared Channel; AwaitCommand sets Status::EndedSeller(note) and completes (lines 157-159)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: one FIFO Channel puts every earlier bid before Close (src/auction.rs:138); locked STATUS=Closing (line 88) refuses later bids atomically, so force_complete cannot drop an accepted bid"},
+    "6": {"pass": true, "reason": "src/auction.rs:125-128 any_of(COMMANDS.for_one(), Timer 30 days); loop re-registers the Timer; has_any_timer_fired -> EndedInactivity (lines 131-136)"},
+    "7": {"pass": true, "reason": "src/auction.rs:121,142-153 AttributeMap pages of 50, execute loads only 'current'"},
+    "8": {"pass": true, "reason": "src/auction.rs:145-151 on archive deletes page number-40, keeping 40 archived pages + current; oldest kept page derives from INDEX.count"},
+    "9": {"pass": true, "reason": "src/controller.rs:42-82 Client get_attributes reads INDEX plus only the 1-2 needed page instances, newest first, 50 per page, `before` cursor; dropped range returns an empty page (line 48)"},
+    "10": {"pass": true, "reason": "src/auction.rs:11-16,32 STATUS Attribute Open/Closing/EndedSeller(note)/EndedInactivity; controller.rs:38-40"},
+    "11": {"pass": true, "reason": "src/controller.rs:11-20 start_flow_with_options with Flow ID = lot ID, IdReusePolicy::Disallow, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:22-37 invoke_rpc PLACE_BID / END_AUCTION; Admission::Refused printed by main.rs:46-58"},
+    "13": {"pass": true, "reason": "src/controller.rs:38-82 status and pages read through client.get_attributes"},
+    "14": {"pass": true, "reason": "src/auction.rs:149-151 at most 40 archived pages + current; STATUS and INDEX are small"},
+    "15": {"pass": true, "reason": "src/auction.rs:124-129 static WaitFor; count from INDEX (line 141)"},
+    "16": {"pass": true, "reason": "src/auction.rs:49-55 schema declares STATUS, INDEX, PAGES, COMMANDS (the only Channel)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

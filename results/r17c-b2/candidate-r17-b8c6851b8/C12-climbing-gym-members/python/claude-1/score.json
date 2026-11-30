@@ -1,0 +1,48 @@
+{
+  "run_id": "f7ee56f2",
+  "case": "C12-climbing-gym-members",
+  "objective": {
+    "compile": "pass",
+    "visualize": "fail"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "One GymFlow per gym, Flow ID gym-<id> (controller.py:65-74, start_flow with no timeout); Step GymOpen waits on close-requests with no timeout and force_complete closes the whole run (flow.py:115-122, close_gym RPC flow.py:196-198, controller.py:78-84); members and check-ins are Attributes of that run written by its RPCs."
+    },
+    "2": {
+      "pass": true,
+      "reason": "Equivalent per-member alternative: AttributeMap members has one instance per canonical card (flow.py:97); member_options locks and loads exactly MEMBERS.lock/load(key) (flow.py:201-207); RPCs read only MEMBERS.get(context, key) (flow.py:147,162); lookup reads only MEMBERS.instance(key) via get_attributes (controller.py:108-114); no scan."
+    },
+    "3": {
+      "pass": true,
+      "reason": "normalize_card (flow.py:28-33: remove all whitespace, upper-case) is used by the controller for the lock/load key (flow.py:202, controller.py:172-176) and by the RPCs as the instance key (flow.py:141,156)."
+    },
+    "4": {
+      "pass": true,
+      "reason": "register/update lock only the member's own instance through RPCInvokeOptions (flow.py:201-207), so different members do not contend; update_member applies only changed fields (flow.py:165-173); controller retries RpcLockConflictError, which the SDK raises for an expired lock wait and a full queue as well as a conflict (dex step.py:204-205, skills SKILL.md:107), with the same request ID and backoff, then raises BusyError try again (controller.py:151-169)."
+    },
+    "5": {
+      "pass": true,
+      "reason": "Not applicable: per-member instance alternative of item 2, no partition count (flow.py:4-5)."
+    },
+    "6": {
+      "pass": true,
+      "reason": "check_in locks NEXT_SEQ and log-current/current, appends, and when the tail reaches 100 archives it to log-chunk/<chunk index> and resets current in the same RPC (flow.py:177-194); archived chunks are written once and never changed."
+    },
+    "7": {
+      "pass": true,
+      "reason": "Different but equivalent mechanism: get_log_page reads NEXT_SEQ + current in one atomic get_attributes and at most two immutable archived chunks by exact name (controller.py:122-148); cursor is an absolute sequence number, not a mutable offset, entries newest first, next_cursor = lo; older pages are stable (pages may span two chunks, allowed)."
+    },
+    "8": {
+      "pass": true,
+      "reason": "Controller starts the Worker/Client and the gym Flow (controller.py:43-54,68-76), invokes register/update with lock+load options and check_in (controller.py:87-120,151-169), reads one member and log pages by exact instance (controller.py:108-148), and closes the gym (controller.py:78-84)."
+    },
+    "9": {
+      "pass": true,
+      "reason": "PersistenceSchema.of(MEMBERS, LOG_CURRENT, LOG_CHUNKS, NEXT_SEQ, CLOSE_REQUESTS) declares every Attribute, AttributeMap, and Channel (flow.py:132-133); single Flow type GymFlow in Registry (controller.py:45)."
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "dfd3ca9d",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSyncFlow per agreement; awaitNextExport.WaitFor uses dex.Timer(ExportInterval=6h) (flow.go:193-199); startAgreement ForceFails TotalExports<1 (flow.go:168) and isLast bounds the schedule (flow.go:215)."},
+    "2": {"pass": true, "reason": "Timer or run-now returns GoToMany(MovementOf(bookExport, export), MovementOf(awaitNextExport, next)) in one decision (flow.go:246-249); export time never shifts the next wait."},
+    "3": {"pass": true, "reason": "TriggerExportNow/SkipNextExport RPCs publish to TriggerNow/SkipNext (flow.go:430,445); wait is AnyOf(TriggerNow.ForOne(), SkipNext.ForOne(), Timer(6h)) (flow.go:194); skip records the slot and moves to the next wait (flow.go:217-226); run-now takes the Timer path."},
+    "4": {"pass": true, "reason": "Last occurrence returns GoTo(bookExport) with no next wait (flow.go:242-243) or GracefulComplete on a skipped last slot (flow.go:224); every branch ends with GracefulComplete (flow.go:302,372), which waits for pending awaitOperatorDecision Steps; no ForceComplete."},
+    "5": {"pass": true, "reason": "bookExport.Execute books with ExportReference(ctx.FlowID(), export.Slot) = <flowID>/export-<slot> (flow.go:108-110,288-290); stable across retries, operator retries (same Slot), and Worker restarts."},
+    "6": {"pass": true, "reason": "ExecuteRetry MaximumAttempts 3, TotalDuration 9h >= 3x2.5h method timeout + backoff, ExecuteFailure -> recordFailedExport (flow.go:266-274); recordFailedExport stores slot and ctx.RecoveryError().Detail in ExportRecords state failed (flow.go:313-331)."},
+    "7": {"pass": true, "reason": "awaitOperatorDecision waits on one keyed ChannelMap whose payload is retry or skip (flow.go:343-345), equivalent to AnyOf(retry, skip); retry -> GoTo(bookExport) same Slot/reference (flow.go:359-366); skip records skipped-after-failure and ends only that branch (flow.go:368-372)."},
+    "8": {"pass": true, "reason": "ExportDecisions ChannelMap keyed by slot (flow.go:43,344); RPCs take slot; controller passes exact LockAttributeMap + Load of export-records/<slot> (controller.go:75-78); handler checks State==failed, sets requested state and publishes in the same commit (flow.go:451-472); the schedule branch runs independently."},
+    "9": {"pass": true, "reason": "Read-only RPC GetAgreementStatus loads ExportRecords and returns Done (booked+skipped) and WaitingForDecision with FailureReason (flow.go:486-515); the count is derived from per-slot records, not a shared counter, so no Execute lock is needed."},
+    "10": {"pass": true, "reason": "Controller.StartAgreement starts with TotalExports and Flow ID parking-sync-<id> (controller.go:24-43); InvokeRPC for trigger-now, skip-next, retry(n), skip(n) (controller.go:47-92); GetStatus calls the read-only RPC (controller.go:96-107)."},
+    "11": {"pass": true, "reason": "Both WaitFors only build Conditions (flow.go:193-199,343-345); ExportInterval stays 6h; tests skip the Timer through Client.SkipTimer (flow_test.go:91)."},
+    "12": {"pass": true, "reason": "GetPersistenceSchema declares ExportRecords, TotalExports, SlotsIssued and TriggerNow, SkipNext, ExportDecisions (flow.go:135-140); names are domain names (export-records, failed-export-decisions, trigger-export-now)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

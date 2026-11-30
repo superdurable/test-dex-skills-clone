@@ -1,0 +1,19 @@
+{
+  "run_id": "df14a711",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/digitization-flow.ts:120-128 KINDS.map forks both kinds into the same Step type ProcessBox with a kind field (one ProcessBox class serves both services, :134-165); the rubric requires two distinct Step types, and skills patterns.md:69-73 forbid turning a fixed graph into runtime fan-out"},
+    "2": {"pass": true, "reason": "src/digitization-flow.ts:152-165,184-191 ProcessBox handles one box, then PauseBetweenBoxes -> ProcessBox with boxNumber+1 in the input"},
+    "3": {"pass": true, "reason": "src/digitization-flow.ts:177-182 PauseBetweenBoxes WaitFor anyOf(stop ChannelMap key, Timer 60 s); no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization-flow.ts:265-270 stopDigitization RPC publishes a stop message per kind to a ChannelMap each kind reads; no StopFlow or cancellation (Channel variant accepted by the rubric)"},
+    "5": {"pass": true, "reason": "src/digitization-flow.ts:177-190 the check happens before the next box starts (PauseBetweenBoxes WaitFor consumes the stop message, Execute records stopped and endBranch); any stop sent during a box or the pause takes effect; only a stop committing between the Timer firing and ProcessBox dispatch (or before box 0) slips through, a ms-scale Step-boundary race of the same kind the rubric accepts, slightly wider by one Pause Execute; ProcessBox never canceled"},
+    "6": {"pass": true, "reason": "src/digitization-flow.ts:211-224 AwaitBothKinds waits kindsFinished.forAllBranches, then gracefulComplete; all exits (done, stopped, RecordKindFailure) call endBranch"},
+    "7": {"pass": true, "reason": "src/digitization-flow.ts:154-164 boxNumber in committed Step input, boxes-done Attribute committed with the result; key `${flowId}:${kind}:${boxNumber}` stable on retry"},
+    "8": {"pass": true, "reason": "src/digitization-flow.ts:79-97 per-kind ocr-/color-boxes-done and -status Attributes, each branch writes only its own; controller.ts:89-111 reads them, stoppedEarly = status stopped"},
+    "9": {"pass": true, "reason": "src/controller.ts:62-112 startDigitization(collectionId, boxCount), stopDigitization invokes the RPC, getState reads both kinds"},
+    "10": {"pass": true, "reason": "WaitFor only declares Timer/Channel; all Attributes, the ChannelMap and Join declared (digitization-flow.ts:251-262); DigitizationFlow, ProcessBox, PauseBetweenBoxes are domain names (missing per-kind types counted under item 1)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

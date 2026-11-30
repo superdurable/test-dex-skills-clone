@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C16-water-meter-bursts/PROMPT.go.md",
+  "started_at": "2026-11-24T22:26:06Z",
+  "finished_at": "2026-11-24T22:29:05Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the meter process with Dex in Go, and it works against a local `dexcli dev` stack. A 50-reading burst was handled in order, and the meter's run closed afterwards. The FDG analyzer (`dexcli visualize --lint app`) reports the Flow as valid. I only ran this on the local stack, with fixed-result stand-ins for both services.\n\n**How it works** (`meter/flow.go`)\n- **One run per meter:** `MeterReadingsFlow` uses the Flow ID `meter-<id>`. A run exists only while that meter has readings that are received but not yet handled.\n- **Steps:** `awaitReading` takes the next reading, `addConsumption` makes the consumption call, and `checkLeak` makes the leak call. Readings go through a queue, one at a time, in arrival order.\n- **Idempotency:** both service calls carry the reference `meterID/sequence`, so a retry or resend is harmless.\n- **Closing:** `checkLeak` counts the reading as done. It then closes the run only if the queue is empty, and that check and the close happen together. A reading arriving at that moment is never lost. Either it stays queued and the run continues, or it finds no open run and starts a new one. A meter that goes quiet has nothing running.\n- **Operator view:** the `GetMeterProgress` RPC returns done, waiting and last handled sequence. Dex Web shows an indexed \"readings handled\" count.\n\n**Accepting readings** (`meter/submit.go`)\n- `SubmitReading` publishes to the meter's open run. If there is none, it starts a run with that reading as the start input.\n- The start request ID comes from the meter and sequence number. If another caller wins the start race, it retries the publish, up to 5 rounds.\n\n**Controller** (`cmd/controller/main.go`)\n- It starts the Worker, submits a burst of readings with reading 3 sent twice, and polls progress until the run closes.\n- Run it with `dexcli dev` in one terminal, then `go run ./cmd/controller -burst 50`. The README has the command to re-run the graph check.\n\n**What the run showed**\n- Progress climbed steadily (4 done with 46 waiting, then 49 done with 1 waiting). The log showed `meter-1/1`, `/2`, `/3`, `/3`, `/4` and so on in order, then \"run closed (completed)\".\n- The resent reading 3 was handled twice, and the done count read 51 for 50 distinct readings. The services ignore the repeated reference, but the counter does not. I left this alone because dropping it in the Flow would need an assumption about sequence ordering. Tell me if you'd rather have the Flow drop repeats.\n- A resend that arrives after the run has closed starts a new run and is handled again. Downstream, the repeated reference makes this harmless.\n- Each service call retries for up to 24 hours, then the Flow fails and any queued readings stay stuck. I did not add a recovery path.\n\nEverything is in `/private/tmp/dexskills-claude.R1ooWP/run`: `meter/flow.go`, `meter/submit.go`, `cmd/controller/main.go` and `README.md`."
+}

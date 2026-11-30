@@ -1,0 +1,23 @@
+{
+  "run_id": "a1a9d391",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisit is its own Flow type (HomeVisit.java:6); Adoption.StartVisit starts it via Client with stable visitId and request ID (Adoption.java:39), then waits durably via Timer-driven reconcile (AwaitEvents/ReconcileVisit, Adoption.java:48,71-75) - the skill's top-level child Flow variant, accepted alternative"},
+    "2": {"pass": true, "reason": "HomeVisit registered in the same Registry (ShelterRuntime.java:16); start input HomeVisit.Request built from the application request (Adoption.java:38); visitService called in Execute (HomeVisit.java:18); result written to outcome Attribute in the same commit as gracefulComplete(result) and read by the parent after terminal status (Adoption.java:73) - equivalent to reading the output"},
+    "3": {"pass": true, "reason": "withdrawApplication publishes to wake Channel and sets withdrawal flag under lock (Adoption.java:21-24); the single AwaitEvents wait AnyOf(wake, Timer) serves both visit and counselor stages and every withdrawal wakes it (Adoption.java:48) - alternative: one wake-up Channel plus locked Attribute arbitration"},
+    "4": {"pass": true, "reason": "StopVisit.execute calls client.stopFlow(visitId) and treats FlowNotActiveOrNotFoundException|FlowClosingException as stopped before gracefulComplete (Adoption.java:87-92); Client passed as Supplier through Adoption constructor (Adoption.java:17), same as the reference"},
+    "5": {"pass": true, "reason": "Locked AwaitEvents.execute checks s.withdrawal() first (Adoption.java:51) from the Attribute snapshot, so a withdrawal admitted before the lock beats any visit result or decision, and a ready Timer cannot swallow it"},
+    "6": {"pass": true, "reason": "Withdrawal ends with status WITHDRAWN and gracefulComplete(\"WITHDRAWN\") (Adoption.java:91-92); after a decision the Flow completes immediately (Adoption.java:54) and withdrawApplication ignores APPROVED/DECLINED (Adoption.java:23)"},
+    "7": {"pass": true, "reason": "decideApplication publishes to wake with APPROVE/DECLINE (Adoption.java:26-31); FAIL visit goes straight to DECLINED gracefulComplete without counselor (Adoption.java:57-59)"},
+    "8": {"pass": true, "reason": "visitOptions sets timeout(Duration.ofDays(21)) (ShelterController.java:23), used by both StartVisit (Adoption.java:39) and the partner startVisit (ShelterController.java:30)"},
+    "9": {"pass": true, "reason": "State Attribute holds status HOME_VISIT (initial attribute at start, ShelterController.java:27-28), COUNSELOR_REVIEW, APPROVED, DECLINED, WITHDRAWN and stoppedVisitNumber (Adoption.java:10-12,54,58,91); read via client.getAttributes (ShelterController.java:33)"},
+    "10": {"pass": true, "reason": "startApplication calls client.startFlow with applicationId(applicationNumber) (ShelterController.java:25-28)"},
+    "11": {"pass": true, "reason": "withdraw and decide use client.invokeRPC on an RPC stub for applicationId (ShelterController.java:31-32)"},
+    "12": {"pass": true, "reason": "application() reads the state Attribute (status + stoppedVisitNumber) via client.getAttributes (ShelterController.java:33); withdrawal only through the RPC, StopFlow only on the visit"},
+    "13": {"pass": true, "reason": "WaitFor methods only return Waits (Adoption.java:48, HomeVisit.java:16); visitService and stopFlow run in Execute (HomeVisit.java:18, Adoption.java:89)"},
+    "14": {"pass": true, "reason": "PersistenceSchema.of(state, wake) and PersistenceSchema.of(outcome) declare all Attributes/Channels (Adoption.java:19, HomeVisit.java:11); Flow types Adoption/HomeVisit and Step types StartVisit/AwaitEvents/ReconcileVisit/StopVisit/Visit have no '-' (no SubFlow used)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "ed36f4ee",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:101 Flow ID travel-<sha256(employee)>, startFlow (controller.ts:107) has no timeout; modelMessages (domain.ts:105) rebuilds input from Dex state summary+recent each call, no provider conversation ID"},
+    "2": {"pass": false, "reason": "Full history in SQLite archive (archive.ts:22, external store per rule 6) with bounded LIMIT page (archive.ts:43), but the summary has no recorded covered range: Conversation (domain.ts:49-57) keeps only summary/recent excerpts without sequences, CompactContext (travel-flow.ts:334-341) splices turns without recording a boundary, and the fallback .slice(-8_000) can drop the old summary and evicted turns (skill ai-agents.md:18 requires a summarized range)"},
+    "3": {"pass": true, "reason": "selectedModel in conversation Attribute changed by typed setModel RPC (travel-flow.ts:415); DispatchMessage copies it into turn.model (travel-flow.ts:70), GenerateAnswer uses turn.model (travel-flow.ts:101)"},
+    "4": {"pass": true, "reason": "CommitAnswer stores tool_request with stable id and approval in Dex state before running (travel-flow.ts:134-142); decideApproval checks approval.id === approvalId under lock (travel-flow.ts:429-430) and WaitForApproval runs only on decision === 'approve' (travel-flow.ts:188); unkeyed approvalReady Channel plus locked ID check is equivalent (one pending call, one publish per wait); read tools run in ReadTravelTool without approval"},
+    "5": {"pass": true, "reason": "ApplyFinancialTool is its own Step (travel-flow.ts:205) sending reference travel-<stableId(flowId,runId,turnId,generation)> fixed in state (travel-flow.ts:137, services.ts:153); retries reuse it, exhaustion goes to RecordUnknownToolResult status unknown (travel-flow.ts:237); log shows timeout_after_apply then duplicate, applied_more_than_once empty"},
+    "6": {"pass": true, "reason": "sendMessage RPC only appends to state.queue under lock and signals messageReady when idle (travel-flow.ts:405-411); DispatchMessage shift()s FIFO and deadEnds if a turn is active (travel-flow.ts:65-66); CommitArchive dispatches the next queued message (travel-flow.ts:360)"},
+    "7": {"pass": false, "reason": "stopAnswer keeps the Flow, cancels only GenerateAnswer/ReadTravelTool and lets a started ApplyFinancialTool finish with its result kept (travel-flow.ts:448-457, 265-268), under the shared conversation lock; but a call that never started is not recorded as canceled: WaitForApproval's stopped branch (travel-flow.ts:182-186) and the reading-phase Stop leave the tool_request without any tool_result, only a turn-level stopped status"},
+    "8": {"pass": true, "reason": "GenerateAnswer writes text snapshots to Stream answer-text while streaming (travel-flow.ts:97-108), CommitAnswer commits the assistant entry (travel-flow.ts:126); reload uses GET state (pendingApproval, queuedMessages, controller.ts:114-128) plus the latest /history page"},
+    "9": {"pass": true, "reason": "controller.ts routes: PUT start (103), POST messages (158), POST approval (177), POST stop (187), PUT model (171), GET history (131), GET state (114), GET live with after resume token via client.readStream (146-156)"},
+    "10": {"pass": true, "reason": "Model and tools called only in execute (GenerateAnswer, ReadTravelTool, ApplyFinancialTool, CompactContext); waitFor only returns Wait.until; schema declares conversation, messageReady, approvalReady, answer-text (travel-flow.ts:400-402); single Flow type TravelConversation; service URL from env (main.ts:10), no credentials in Flow input"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

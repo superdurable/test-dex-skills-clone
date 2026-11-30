@@ -1,0 +1,23 @@
+{
+  "run_id": "c33b6eaf",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/stock-transfer-flow.ts:152-162 CheckStock reads getStock first; on too few units sets transfer-status refused and gracefulComplete(\"refused\") before any write Step runs"},
+    "2": {"pass": true, "reason": "src/stock-transfer-flow.ts:168-222 four separate Steps WriteDispatchNote -> RemoveSourceUnits -> WriteArrivalNote -> AddDestinationUnits chained by goTo, each with its own options and failure route"},
+    "3": {"pass": true, "reason": "src/stock-transfer-flow.ts:60,128-135 forwardRetry totalDurationMs HOUR_MS with no maximumAttempts (SDK: unlimited attempts within the duration)"},
+    "4": {"pass": true, "reason": "src/stock-transfer-flow.ts:172,186,200,214 each stage sets ExecuteFailure.proceedTo(Reverse<stage>) so retry exhaustion routes to the reversal chain"},
+    "5": {"pass": true, "reason": "src/stock-transfer-flow.ts:229-285 reversal starts at the failed stage and walks back in reverse order; warehouse-api.ts:15-20 reverse is a no-op for an unapplied reference (reference design)"},
+    "6": {"pass": true, "reason": "src/stock-transfer-flow.ts:289-296 MarkTransferFailed sets transfer-status failed and gracefulComplete(\"failed\"); AbandonReversal:301-309 also sets failed"},
+    "7": {"pass": true, "reason": "src/stock-transfer-flow.ts:61,136-143 reverseRetry totalDurationMs DAY_MS on every reversal Step (one Step per undo, an accepted alternative)"},
+    "8": {"pass": true, "reason": "src/stock-transfer-flow.ts:64-70 references are `${flowId}:<operation>` and `${original}:reversal`, stable across attempts and distinct per operation; passed at :175,189,203,217,237,252,267,282"},
+    "9": {"pass": true, "reason": "src/stock-transfer-flow.ts:48,51 transfer-status Attribute with in_progress/completed/refused/failed set at :153,157,218,293,305; refused and failed are distinct"},
+    "10": {"pass": true, "reason": "src/controller.ts:30-32 client.startFlow(flow, transferId, clean, {requestId, ignoreAlreadyStarted, idReusePolicy}); getTransfer reads the same transferId"},
+    "11": {"pass": true, "reason": "src/controller.ts:45 client.getAttributes(transferId, transferStatus, transferStage, transferDetail)"},
+    "12": {"pass": true, "reason": "src/stock-transfer-flow.ts all warehouse calls are inside execute; no waitFor exists"},
+    "13": {"pass": true, "reason": "src/stock-transfer-flow.ts no Date, Math.random, or UUID in Step code; retry budgets are retry policies plus failure routes"},
+    "14": {"pass": true, "reason": "src/stock-transfer-flow.ts:123-125 schema declares transfer-status, transfer-stage, transfer-detail; main.ts:15 Registry holds one StockTransferFlow"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

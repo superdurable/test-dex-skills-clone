@@ -1,0 +1,19 @@
+{
+  "run_id": "81e93b51",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FlowIDFor travel-<employeeID> (travel/flow.go:425), StartFlow with IDReuseDisallow and no Flow timeout (travel/app.go:91); callModel rebuilds ModelInput from SummaryAttr + current chunk on every call (travel/flow.go:664-676), no provider conversation ID"},
+    "2": {"pass": true, "reason": "appendMessages archives 50-message chunks keyed by first Seq and never deletes them (travel/history.go:54-61); Controller.History loads exactly one chunk via RPCInvokeOptions.LoadAttributeMapInstances (travel/app.go:132-140); model gets Summary{Through} + modelWindow (travel/flow.go:359-362, history.go:119-131)"},
+    "3": {"pass": true, "reason": "SetModel RPC writes ConfigAttr (travel/flow.go:183-191); awaitUserMessage copies it into TurnState.Model at turn start (travel/flow.go:480-492) and callModel uses turn.Model (flow.go:676)"},
+    "4": {"pass": true, "reason": "Tool calls get stable IDs and are saved in the assistant message before any run (travel/flow.go:697-703); routeTurn writes PendingApproval{CallID,Digest} to an Attribute (flow.go:569-574); DecideApproval checks CallID+Digest and only Approve=true runs (flow.go:166-172, 582); search/policy skip approval (flow.go:559)"},
+    "5": {"pass": true, "reason": "runTool Step per call with providerReference(flowID, callID) reused on every retry (travel/flow.go:436-439, 818-824); after retries reconcileTool looks up by the same reference and records StatusUnknown (flow.go:854-880)"},
+    "6": {"pass": true, "reason": "SendUserMessage only publishes to Channel UserMessages (travel/flow.go:117); awaitUserMessage takes ForOne only after the turn returns to it (flow.go:463-465, 554/602), so queued messages wait FIFO"},
+    "7": {"pass": true, "reason": "StopAnswer (turnLock, transactional) sets StopCalled and cancels only callModel/awaitApproval, leaves runTool running when InFlightCall is set (travel/flow.go:125-145); routeTurn under turnLock records cancelled results, notice, clears approval, emits turn-stopped (flow.go:537-555, 613-621); no StopFlow"},
+    "8": {"pass": true, "reason": "callModel writes tokens through NewBufferedTextStream on Stream AnswerText (travel/flow.go:681-685) then commits the assistant message (flow.go:700); GetSnapshot returns current chunk, pending approval and queued messages (flow.go:194-233)"},
+    "9": {"pass": true, "reason": "Controller has Start, SendMessage, DecideApproval (approve/reject), Stop, SetModel, Snapshot, History and ReadAnswerText/ReadTurnEvent with resume token (travel/app.go:89-153)"},
+    "10": {"pass": true, "reason": "Model and travel services are called only in Execute (callModel, runTool, reconcileTool, summarizeHistory); WaitFor only returns Channel waits (travel/flow.go:463, 750); all Attributes, Channels, Streams in GetPersistenceSchema (flow.go:37-43); one Flow in Registry, no credentials in input (app.go:27)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

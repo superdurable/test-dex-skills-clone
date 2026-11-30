@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-heading-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C2-stock-transfer/PROMPT.python.md",
+  "started_at": "2026-11-28T19:15:09Z",
+  "finished_at": "2026-11-28T19:24:51Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the transfer process as a Dex Flow in Python, with a small HTTP controller to start transfers and read their status. I ran it against the provided warehouse service, and the happy path, refusal and timeout-retry work. I did not see the 1-hour give-up or the reversal run.\n\nMy own `dexcli dev` (PID 16688) and controller are stopped, and I stopped nothing else. The `controller.py` processes still showing in `ps` belong to the test harness.\n\nThe files are in the current directory:\n- `transfer_app/flow.py` is the Flow, with the Flow ID equal to the transfer ID.\n- `transfer_app/warehouse.py` is the client for the provided warehouse service.\n- `controller.py` runs the Worker and Client plus the HTTP API. `POST /transfers` starts a transfer. `GET /transfers/<id>` returns the status (in_progress, completed, refused or failed) with a detail line and the last stage reached.\n- `README.md` has the run instructions and the same notes as below.\n\n**How it works:** the Flow checks the source stock first. If stock is short, it refuses the transfer and changes nothing. Otherwise it runs dispatch note, remove units, arrival note, add units, in that order. Each stage retries for up to 1 hour, using a fixed reference of the form `<transfer>:<stage>`, so a retry or a timeout after the change was applied is never applied twice.\n\nIf a stage still fails after 1 hour, a reversal step reverses all four stages in reverse order, with the same fixed-reference scheme. It keeps trying for up to 1 day, then marks the transfer failed. If the stock check itself never succeeds, the transfer is marked failed with nothing to reverse.\n\n**What I tested:**\n- A normal transfer completed.\n- An oversized transfer was refused.\n- A one-off timeout after the removal was applied was retried and completed.\n- A long add-units outage kept retrying, and the transfer completed once I cleared the faults.\n\nThe fault windows in this environment run on a faster clock, so I couldn't wait out the real 1-hour limit. The reversal path was therefore never exercised.\n\nThe service's stock endpoint always returned 500 units, even after removals and additions. I couldn't confirm stock changes from it, so I checked behaviour through the Flow's status instead.\n\n**Assumptions:**\n- A transfer with quantity 0 or less, or with the same source and destination, is treated as refused.\n- A transfer ID can be used once. Repeating a start with the same ID returns 409.\n- If the 1-day reversal also fails, the transfer is marked failed with a detail saying the reversal is incomplete and needs manual reconciliation.\n- Reversals are sent for all four stages, including ones that never ran, because the warehouse service treats those as no-ops.\n\nTo run it, install `dex-python-sdk==1.45.17`, start `dexcli dev` on a free port, then run `DEX_SERVER_ADDRESS=localhost:<port> python controller.py`. Run it without `-I`, because that flag stops the `transfer_app` import from resolving.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 64345,
+    "cache_read_input_tokens": 1197960,
+    "output_tokens": 14113,
+    "output_tokens_details": {
+      "thinking_tokens": 2582
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 64345,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1020,
+        "cache_read_input_tokens": 82611,
+        "cache_creation_input_tokens": 946,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 946
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.518382,
+  "num_turns": 21
+}

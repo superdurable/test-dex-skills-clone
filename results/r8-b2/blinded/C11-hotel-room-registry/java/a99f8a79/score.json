@@ -1,0 +1,19 @@
+{
+  "run_id": "a99f8a79",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomFlow.java:23-35 one long-lived Flow per room, flowId room-<hotel>-<room>; hotel code [A-Za-z0-9_] has no '-', so the first '-' splits unambiguously; edits are the editRoom RPC writing Attributes (RoomFlow.java:102-119)"},
+    "2": {"pass": true, "reason": "RoomFlow.java:70-80 all room Attributes syncToAttributeStore; RoomController.java:62-65 configOverride attributeStoreNames(\"rooms\"); attribute-store.yaml maps rooms to public.room_states with rowKey room-{hotel_code}-{room_number}; no SQL written by Flow"},
+    "3": {"pass": true, "reason": "No code reads room_states; RoomController.get reads via client.getAttributes (RoomController.java:85-97)"},
+    "4": {"pass": true, "reason": "RegisterRoom.execute (RoomFlow.java:137-144) calls PMS with flowId+':pms', takes no lock, saves details+registrationNumber+revision=1 in one commit, then goTo ProvisionKeyCards; controller waits waitForAttributeMatch revision>0 (RoomController.java:72,105) which is written in the same commit, then reads the record"},
+    "5": {"pass": true, "reason": "ProvisionKeyCards (RoomFlow.java:155-174) heartbeatTimeout and executeMethodTimeout 15m > fake delay (default 180s, capped 600s at RoomServices.java:13); Thread.sleep honors the Java worker's thread interruption on cancellation (SDK Context.java:113); SaveKeyCardResult writes key_card_result and deadEnd keeps the Flow open"},
+    "6": {"pass": true, "reason": "RoomController.java:58-71 requestId = length-prefixed SHA-256 of all registration fields, IdReusePolicy.DISALLOW, ignoreAlreadyStarted(true) returns the existing run only on a matching request ID; mismatch FlowAlreadyStartedException becomes RegistrationConflict"},
+    "7": {"pass": true, "reason": "editRoom @RPC(lockAttributes={revision}) with expected-revision check (RoomFlow.java:102-110); RpcLockConflictException mapped to RETRY (RoomController.java:80-81), exit code 4 'try again' (Main.java:154)"},
+    "8": {"pass": true, "reason": "revision set to 1 in the registration commit (unlocked, allowed because editRoom writes nothing before revision exists), incremented under the revision lock by editRoom (RoomFlow.java:112-117) and SaveKeyCardResult (RoomFlow.java:187-194); awaitChange uses waitForAttributeMatch greaterThan(last) then reads (RoomController.java:100-111)"},
+    "9": {"pass": true, "reason": "editRoom (RoomFlow.java:103-119) only validates, writes Attributes, returns; external calls only in Step execute methods"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of declares all 7 Attributes (RoomFlow.java:98-99); Registry holds only RoomFlow (Main.java:98)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

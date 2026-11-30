@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-27T22:02:17Z",
+  "finished_at": "2026-11-27T22:05:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction is built in Python with Dex (`dex-python-sdk` 1.45.17) and runs end to end against a local `dexcli dev`.\n\nI ran `demo.py` there. It placed 2,300 concurrent bids from 32 threads, and all were accepted. It ended the auction as the seller, then checked that later bids and a second end were refused. It also skipped the 30-day Timer to check expiry. I did not test a Worker crash or restart.\n\n- **Bids:** An invalid bid (blank bidder, or an amount that is not positive) is refused right away with a reason, and nothing is recorded. A valid bid is published to a durable queue with no locks, so simultaneous bidders never block each other.\n- **Recording:** One step records bids in acceptance order. Each time it records bids, the 30-day countdown restarts.\n- **Ending:** The seller's closing note ends the auction, and 30 days of quiet ends it as unsold. Both paths first record any bids still queued, so no accepted bid is lost.\n- **Retention:** Bids are stored in chunks of 50 and the oldest chunks are dropped. It keeps at least the latest 2,000 bids, and up to 2,050.\n- **Reading:** `lot_status` returns open or ended, how it ended, the closing note and the bid count. `bids_page` returns bids newest first, 50 per page, with a stable cursor for paging back. In the demo, 2,300 bids paged back to the oldest retained one (number 251). Both reads work after the lot closes.\n- **Start:** Starting the same lot twice is safe, because a repeat attaches to the same run.\n- **FDG check:** `dexcli visualize` reports the Flow as valid, with two unused-resource warnings for state accessed through helpers.\n\nAssumptions (also in `README.md`):\n- A lot with no bids for 30 days is \"unsold\" even if it had earlier bids, since there is no reserve or winner logic.\n- Amounts are floats in US dollars.\n- A bid that is queued when the seller ends the auction is still recorded. This avoids losing an accepted bid, at the cost of possibly counting a bid that arrived just after the end.\n- Dex holds at most 1,000 queued bids. The recorder drains up to 500 per pass, so a sustained burst far beyond that would be refused rather than lost.\n- No external services were needed, so none are stubbed. `expire_idle_timer_now` skips the Timer for testing only.\n\nI stopped the one `dexcli dev` I started (PID 9286) and left the harness processes alone.\n\nEverything is in `/private/tmp/dexskills-claude.48dH3w/run`:\n- `auction/lot_auction_flow.py`\n- `auction/controller.py`\n- `demo.py`\n- `README.md`\n- `requirements.txt`",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 63806,
+    "cache_read_input_tokens": 1312108,
+    "output_tokens": 19194,
+    "output_tokens_details": {
+      "thinking_tokens": 6494
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 63806,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 928,
+        "cache_read_input_tokens": 81870,
+        "cache_creation_input_tokens": 1148,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1148
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5784628,
+  "num_turns": 23
+}

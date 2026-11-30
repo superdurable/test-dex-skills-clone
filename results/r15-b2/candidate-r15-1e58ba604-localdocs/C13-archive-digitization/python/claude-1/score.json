@@ -1,0 +1,20 @@
+{
+  "run_id": "8d139c52",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:138 StartDigitization returns go_to_many(StepMovement.of(OcrBox, work), StepMovement.of(ColorBox, work)); progress OCR_DONE/CC_DONE, reference kind and stop channel are kept per kind (flow.py:38-45, 91, 107-120)"},
+    "2": {"pass": true, "reason": "flow.py:81-96 _BoxStep.execute handles one box (done+1) per execution and returns go_to(type(self), input); the box number comes from the committed done Attribute"},
+    "3": {"pass": true, "reason": "flow.py:74-79 wait_for returns Wait.any_of(Timer.by_duration(PAUSE), stop channel) before every box after the first; no sleep in execute"},
+    "4": {"pass": true, "reason": "flow.py:157-163 @rpc stop_digitization sets the stop-requested Attribute and publishes ocr-stop/cc-stop; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "flow.py:83-85 execute checks STOP_REQUESTED before the _post call, sets the kind state to stopped and returns graceful_complete; the running box is never canceled"},
+    "6": {"pass": true, "reason": "flow.py:85,88,95,104 every branch end (finished, stopped, failed) returns graceful_complete, so the run ends only after both kinds end; no force_complete"},
+    "7": {"pass": true, "reason": "flow.py:91-92 reference f\"{collection_id}:{kind}:{box}\" (Flow ID is digitization-<collection_id>, app.py:27, so it is Flow-ID-equivalent) and done Attribute committed with the box result; services-summary shows no repeated application"},
+    "8": {"pass": true, "reason": "flow.py:38-41 per-kind ocr-boxes-done/ocr-state and cc-boxes-done/cc-state written only by that kind's Steps (state stopped = stopped early); app.py:65-74 reads them via client.get_attributes"},
+    "9": {"pass": true, "reason": "app.py:49-74 Controller.start(collection_id, box_count) via start_flow, stop via invoke_rpc(FLOW.stop_digitization), state reads both kinds' Attributes; HTTP routes app.py:95-111"},
+    "10": {"pass": true, "reason": "flow.py:74-79 wait_for only reads Attributes and waits on Timer/Channel; flow.py:153-155 declares every Attribute and Channel; app.py:34 Registry([FLOW]) has one Flow type"},
+    "11": {"pass": true, "reason": "flow.py:67-72 execute_method_timeout 45m and heartbeat_timeout 50m cover the 5-20 minute silent call; RetryPolicy(total_duration=24h) is bounded; urlopen has a 45m client timeout (flow.py:55)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

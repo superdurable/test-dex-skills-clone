@@ -1,0 +1,26 @@
+{
+  "run_id": "ab01f3ae",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Unspecified prompt; solution is TypeScript (package.json, src/expense-claim.ts, src/main.ts)."},
+    "1": {"pass": true, "reason": "src/expense-claim.ts:16-18 RegisterClaim: amountCents <= 50000 (500 USD, i.e. > 500 needs approval) goes to ReimburseClaim, otherwise AwaitManager."},
+    "2": {"pass": true, "reason": "src/expense-claim.ts:26 Wait.anyOf(decisions.forOne(), Timer.byDuration(3 days)); Execute (:28-29) detects the timer path via status still 'manager' under the claim lock instead of hasTimerFired, equivalent and race-safe since the RPC sets the status atomically with the publish; no sleep/poll."},
+    "3": {"pass": true, "reason": "src/expense-claim.ts:38 AwaitDirector waits on Wait.until(decisions.forOne()) only, no Timer."},
+    "4": {"pass": true, "reason": "src/expense-claim.ts:77-78 decideClaim compares decision.role (and actor) with state.status in the claim-state Attribute; mismatches return accepted:false with a reason the controller passes to the caller."},
+    "5": {"pass": true, "reason": "src/expense-claim.ts:78-80,84 RPC locks claim-state (isTransactional), checks awaiting status, sets approved/rejected, publishes; the loser gets RpcLockConflictError (retried in src/main.ts:42) then accepted:false 'decision window closed'."},
+    "6": {"pass": true, "reason": "src/expense-claim.ts:4 Decision.comment?: string; :79 stores the whole decision (with comment) in claim-state on the rejected path too."},
+    "7": {"pass": true, "reason": "src/expense-claim.ts:52 payPayroll called in ReimburseClaim.execute with reference `expense:${ctx.flowId}`, stable across attempts and restarts; no UUID/clock/attempt."},
+    "8": {"pass": true, "reason": "src/expense-claim.ts:55,60-63 any payroll failure goes to RetryPayroll, a durable 1-minute Timer loop back to ReimburseClaim with no limit; timeouts/crashes use the default 4h execute retry; the catch never marks paid."},
+    "9": {"pass": true, "reason": "src/expense-claim.ts:18,30,40 auto, manager-approved and director-approved all goTo(ReimburseClaim); rejected paths gracefulComplete (:31,:40)."},
+    "10": {"pass": true, "reason": "src/expense-claim.ts:5-6 claim-state Attribute status manager|director|approved|rejected|paid plus paymentNumber; set by RegisterClaim (:17), AwaitManager escalation (:29), decideClaim (:79), ReimburseClaim (:53)."},
+    "11": {"pass": true, "reason": "src/main.ts:14,24-25 client.startFlow(flow, flowId(claimNumber) (sha256 of claim number), claim, {requestId: hash of claim, ignoreAlreadyStarted: true, idReusePolicy: DISALLOW}); a differing resubmit still throws FlowAlreadyStartedError per SDK 1.45.16 options.d.ts."},
+    "12": {"pass": true, "reason": "src/main.ts:38-40 client.invokeRPC(flow.decideClaim, flowId(number), decision) with role and optional comment; the accepted:false result and non-lock errors are returned/thrown to the caller (:40-50,61-62)."},
+    "13": {"pass": true, "reason": "src/main.ts:16 client.getAttributes(flowId(number), claimState); read op at :29-33."},
+    "14": {"pass": true, "reason": "src/expense-claim.ts:26,38,62 waitFor methods only return Conditions; no Step decision uses wall clock or randomness (AbortSignal.timeout only bounds the call)."},
+    "15": {"pass": true, "reason": "src/expense-claim.ts:70-82 decideClaim only reads/validates, writes claim-state, publishes to decisions; payroll only in ReimburseClaim."},
+    "16": {"pass": true, "reason": "src/expense-claim.ts:69 persistence schema declares claimState and decisions; Flow type ExpenseClaimFlow and domain Step names (RegisterClaim, AwaitManager, AwaitDirector, ReimburseClaim, RetryPayroll)."}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

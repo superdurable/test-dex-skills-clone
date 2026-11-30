@@ -1,0 +1,23 @@
+{
+  "run_id": "0b0a0139",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Alternative design: AdoptionFlow.java:35-38 StartVisit starts the top-level HomeVisitFlow through the Client with stable ID visit-<visitNumber> (Controller.visitOptions: requestId, ignoreAlreadyStarted, DISALLOW); the visit reports back durably through the recordVisitResult RPC into visit-results (HomeVisitFlow.java:23-26)"},
+    "2": {"pass": true, "reason": "ShelterRuntime.java:19 one Registry with both Flows; HomeVisitFlow.Request matches AdoptionFlow.java:37; visitService call in PerformVisit.execute HomeVisitFlow.java:20-27; pass/fail returned through the RPC Channel, the accepted alternative"},
+    "3": {"pass": true, "reason": "withdrawApplication RPC publishes to withdrawals AdoptionFlow.java:25; AwaitVisit waits anyOf(withdrawals, visits, Timer) :45; AwaitCounselor anyOf(withdrawals, decisions) :59"},
+    "4": {"pass": false, "reason": "Withdraw.execute AdoptionFlow.java:72-73 stops the visit and the Client Supplier comes through the constructor, but only FlowNotActiveOrNotFoundException is caught; FlowClosingException (a separate class in dex-sdk 1.45.2) and FlowNotFoundException are not treated as already stopped"},
+    "5": {"pass": true, "reason": "withdrawals declared before visit-results and counselor-decisions (:45, :59) and checked first (:47, :61); a Timer tie still reaches Withdraw through forceCompleteIfChannelsEmpty(withdrawals) :50"},
+    "6": {"pass": false, "reason": "AwaitCounselor :62-64 sets approved/declined then forceCompleteIfChannelsEmpty(outcome, goTo Withdraw, withdrawals): a withdrawal that arrives after the decision was consumed but before the commit moves the run to Withdraw and overwrites the status to withdrawn"},
+    "7": {"pass": true, "reason": "decideApplication RPC publishes to counselor-decisions :27-30; a fail result or the visit timeout declines without the counselor :48-50"},
+    "8": {"pass": true, "reason": "Controller.java:14 visitOptions sets timeout(Duration.ofDays(21)) and is used both by StartVisit (AdoptionFlow.java:37) and the partner start Controller.java:18"},
+    "9": {"pass": true, "reason": "status Attribute set to home visit / awaiting counselor / approved / declined / withdrawn (:36, :49, :52, :63, :74); stopped-visit set :72; read via Controller.readApplication getAttributes"},
+    "10": {"pass": true, "reason": "Controller.java:15-17 startFlow with Flow ID application-<applicationNumber>"},
+    "11": {"pass": true, "reason": "Controller.java:19-20 invokeRPC withdrawApplication and decideApplication on application-<n>"},
+    "12": {"pass": true, "reason": "Controller.java:21 getAttributes(application, status, stoppedVisit); no StopFlow on the application"},
+    "13": {"pass": true, "reason": "waitFor methods :45 and :59 only return Conditions; visit service, RPC notify and stopFlow are in Execute"},
+    "14": {"pass": true, "reason": "AdoptionFlow.java:24 and HomeVisitFlow.java:14 declare every Attribute and Channel; Flow and Step names are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

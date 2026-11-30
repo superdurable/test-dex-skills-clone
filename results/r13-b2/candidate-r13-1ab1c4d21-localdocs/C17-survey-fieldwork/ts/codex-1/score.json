@@ -1,0 +1,18 @@
+{
+  "run_id": "7b7cae5c",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level Fieldwork with Flow ID derived only from the number (fieldwork.ts:37) and a stable Request ID started in Execute (study.ts:122-125), but a rejected admission is recorded as a failed outcome {status:failed, reason:identity_conflict} and published to the results Channel (study.ts:128-134), so it is recorded as ended/failed instead of its own state"},
+    "2": {"pass": true, "reason": "Same Registry (main.ts:24); StartPanel starts the panel with reference context.runId, stable across Execute retries (fieldwork.ts:104); PollPanel loops a durable Timer then a status lookup until terminal, completing with the count or a failed outcome (fieldwork.ts:136-156, 70-77)"},
+    "3": {"pass": true, "reason": "Every start sets timeoutMs 30 days (fieldwork.ts:47); handleTimeout flags the deadline and wakes PollPanel, which goes to StopPanel, calls the panel stop and ForceCompletes (fieldwork.ts:240-244, 143-147, 183-196); no Timer Step or GracefulComplete"},
+    "4": {"pass": false, "reason": "TrackFieldwork's reconcile reads the child's own status Attribute through the getState RPC (study.ts:177-180, fieldwork.ts:254), not the run's terminal Flow status; a StopFlow by the fieldwork team leaves that Attribute 'running' in the closed run, so TrackFieldwork loops forever (study.ts:189) and the full study never closes"},
+    "5": {"pass": false, "reason": "Quorum is ceil(n/2) over all outcomes (study.ts:234-235), counting identity_conflict rejections the solution itself recorded (study.ts:131-133) instead of min(ceil(n/2), admitted); and, as in item 4, a team StopFlow is never observed, so that fieldwork never counts and the quorum can stall"},
+    "6": {"pass": true, "reason": "At the quorum CollectResults publishes a stop for every panel without an outcome (study.ts:236-239); TrackFieldwork invokes the requestStop RPC with a stable Request ID (study.ts:165-175), and the child's StopPanel calls the panel stop and ends the run (fieldwork.ts:260-268, 183-196); the report lists stoppedFieldworkNumbers (study.ts:200-201); the Client comes in through the constructor (study.ts:252)"},
+    "7": {"pass": true, "reason": "Report is the ForceComplete output and is stored in the progress Attribute (study.ts:230-232), read through client.getAttributes (study.ts:73-84)"},
+    "8": {"pass": true, "reason": "POST /studies starts Study with Flow ID derived from the study number (controller.ts:98-101, study.ts:49, 65-71); GET /studies/{n}/report reads the report Attribute (controller.ts:103-108)"},
+    "9": {"pass": true, "reason": "WaitFor methods only declare Channels and Timers (fieldwork.ts:136-141, 205-207; study.ts:153-158, 219-221); every panel and Client call is in Execute; no Step declares the requestStop lock (fieldwork.ts:272); all Attributes and Channels are in the schemas (fieldwork.ts:237, study.ts:264); Flow types Fieldwork and Study are unique"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

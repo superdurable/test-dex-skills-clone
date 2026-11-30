@@ -1,0 +1,19 @@
+{
+  "run_id": "0707fabf",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow is its own Flow type in the same Registry (Main.java:43); TakeNextSheet starts it through the Client with Flow ID = grading number and a stable requestId (SessionFlow.java:166-173); AwaitGrading waits for it in a heartbeated Execute via waitForFlow (SessionFlow.java:205-218); ScoreSheet calls the scoring service in Execute (GradingFlow.java:84-87). Accepted top-level design."},
+    "2": {"pass": false, "reason": "SessionController.startSession (SessionController.java:30-36) accepts an empty first batch, and OpenSession returns StepDecision.forceComplete directly when n == 0 (SessionFlow.java:137-138), so a sheet sent before that Step is lost; this is the rubric's fail case."},
+    "3": {"pass": true, "reason": "OpenSession goToMany of 10 TakeNextSheet slots (SessionFlow.java:140-144); each takes one sheet with Wait.anyOf(waitingA.forOne(), waitingB.forOne()), grades it in AwaitGrading, and returns to TakeNextSheet (SessionFlow.java:157-178, 230-233)."},
+    "4": {"pass": true, "reason": "submitSheet refuses when both 1000-message Channels are full (SessionFlow.java:86-90); the size check holds only a per-sheet lock, but the server's per-Channel limit of 1000 rejects a racing publish with RESOURCE_EXHAUSTED, and the controller retries and then reports FULL as 429 (SessionController.java:65-70, Main.java:101). Two Channels, a hard bound of 2000; equivalent mechanism."},
+    "5": {"pass": true, "reason": "Equivalent mechanism: TakeNextSheet publishes one in-progress token in the same commit that consumes the sheet (SessionFlow.java:176); AwaitGrading consumes a token, which counts as non-empty until its Execute finishes, and ends with forceCompleteIfChannelsEmpty on waiting-a, waiting-b and in-progress with a fallback to TakeNextSheet (SessionFlow.java:201, 230-233). Atomic, no size check in code, no race."},
+    "6": {"pass": true, "reason": "submitSheet maps FlowClosingException and FlowNotActiveOrNotFound/FlowNotFound (after DescribeFlow) to SESSION_ENDED, HTTP 409 (SessionController.java:61-64, Main.java:102); startSession uses the default ID reuse policy and never restarts the session."},
+    "7": {"pass": true, "reason": "Equivalent mechanism: a per-sheet AttributeMap sheets with status WAITING/GRADING/GRADED/FAILED, updated in the same commits as publish/consume/finish, counted by the read-only snapshot RPC getSessionStatus (SessionFlow.java:97-112), which also reads the retained run after the end; the controller reads it through the Client (SessionController.java:83-103)."},
+    "8": {"pass": true, "reason": "SessionController.startSession, submitSheet/submitSheets, getSession (and getGrading), exposed over HTTP in Main.route (Main.java:80-117)."},
+    "9": {"pass": true, "reason": "No SubFlows; Step types OpenSession/TakeNextSheet/AwaitGrading/ScoreSheet/RecordScoringFailure have no '-'; all Attributes and Channels are in getPersistenceSchema (SessionFlow.java:73-75, GradingFlow.java:48-50); SessionFlow and GradingFlow are unique; only TakeNextSheet consumes waiting-a/waiting-b. submitSheet writes a per-sheet dedupe record in addition to validate/size/publish, similar to the reference's admission counter."},
+    "10": {"pass": true, "reason": "ScoreSheet sets executeMethodTimeout 70 min, heartbeatTimeout 2 min with recordHeartbeat every 20 s while the async call runs, maximumAttempts 5 and totalDuration 8 h, checks isCancellationRequested and cancels the future, and sets a 65-minute HTTP client timeout (GradingFlow.java:69-80, 116-146)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

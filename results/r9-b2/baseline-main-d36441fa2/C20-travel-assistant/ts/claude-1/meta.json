@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C20-travel-assistant/PROMPT.ts.md",
+  "started_at": "2026-11-26T21:07:55Z",
+  "finished_at": "2026-11-26T21:21:28Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built as one Dex Flow per employee. All 11 end-to-end tests pass against a real `dexcli dev` server I started myself, using fake services.\n\n**What's in `/private/tmp/dexskills-claude.5KCW2h/run`**\n- `src/flow.ts` holds `TravelAssistantFlow` and all its Steps.\n- `src/controller.ts` is the controller: start, open a conversation, send a message, Stop, approve or reject, switch model, snapshot, history page, and live events.\n- `src/main.ts` is a thin HTTP layer over the controller.\n- `src/services.ts` has the fake model, flight search, policy and booking services. They return fixed results; the booking fake dedupes by reference and has a ledger so tests can count charges.\n- `test/e2e.test.ts` has the tests, and `DESIGN.md` has the design and assumptions.\n\n**How each requirement is met**\n- **Approval, never twice:** a booking or cancellation waits for an approval bound to that exact request (call ID plus a digest of the arguments). Nothing runs before approval. The reference sent to the booking service is the same on every retry. A booking that times out after booking is retried with that reference and charges once. After retries run out, the Flow looks the reference up and records the outcome as confirmed, failed or unknown, instead of booking again.\n- **Message order:** extra messages go into a queue and are answered in order after the current answer.\n- **Stop:** it ends the answer at once. A booking or cancellation that has already started finishes, and its result is kept. A tool call that never ran gets a \"canceled\" result, so the model never sees a dangling call.\n- **History:** the full history is stored in 50-message chunks and read page by page, newest first. The model gets a running summary plus the recent messages. Older messages are folded into the summary once more than 30 are unsummarized; nothing is deleted from history.\n- **Screen:** the answer streams as small live events. After a reload, one snapshot call returns the status, queued messages, any pending approval and the latest history page.\n- **Model switch:** the chosen model is fixed when an answer starts, so a switch applies from the next answer.\n\n`dexcli visualize` reports no errors. It still shows five `locked_method_external_call` warnings, which look like false positives, since those Steps only do local array work. It also shows one `start_input_unresolved` warning, which is cosmetic.\n\n**Assumptions (also in `DESIGN.md`)**\n- An approved action that is scheduled but hasn't started yet still runs if Stop is pressed.\n- A stopped answer's partial text is not saved; history gets a \"stopped\" system note.\n- Approvals never expire.\n- History is kept forever, so check Dex's per-Flow size limits for multi-year volumes.\n- The employee ID is trusted from the caller; there is no authentication.\n- I used the Dex SDK directly. `@superdurable/dex-agents` wasn't on npm.\n- `npm test` needs `DEX_FLOW_SERVICE_ADDRESS` pointing at a running Dex server.\n- The analyzer crashed on TypeScript 7, so I pinned TypeScript 5.9.\n\n**Process cleanup:** I started one `dexcli dev` (PID 81631, with child 81633) on ports 18801 and 18802. I stopped it by PID, and `ps` shows neither process still running. I didn't touch any other processes on the machine.",
+  "usage": {
+    "input_tokens": 86,
+    "cache_creation_input_tokens": 139350,
+    "cache_read_input_tokens": 4499663,
+    "output_tokens": 64089,
+    "output_tokens_details": {
+      "thinking_tokens": 27868
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 139350,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1134,
+        "cache_read_input_tokens": 156709,
+        "cache_creation_input_tokens": 1853,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1853
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.6484283,
+  "num_turns": 43
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "ac2cc790",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Gym Flow per gym with Flow ID gym_id, started by controller.py:15-17 open_gym with no Flow timeout; close_gym RPC (gym.py:139) publishes CLOSE and RecordCheckIns completes the whole run via force_complete_if_channels_empty (gym.py:94-95); members and check-ins are data of that run"},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: MEMBERS instance named member_key(card)=sha256(canonical card) (gym.py:61-62); controller loads and locks that exact instance (controller.py:20-23), RPC reads only MEMBERS.get(context, key) (gym.py:117), lookup reads MEMBERS.instance(key) via get_attributes (controller.py:25-27); no scan"},
+    "3": {"pass": true, "reason": "canonical_card (gym.py:54-58, strip+upper) is used by member_key on the controller side (controller.py:20,26) and by save_member before hashing and storing (gym.py:112,116)"},
+    "4": {"pass": true, "reason": "save_member is invoked with lock_attribute_map_instances=(MEMBERS.lock(key),) for only that member's instance (controller.py:22); different members proceed, same-member concurrency gets RpcLockConflictError surfaced to the caller, plus an expected_version precondition returning conflict (gym.py:122-123)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2 (no partition count)"},
+    "6": {"pass": true, "reason": "Sequential chunks: COUNT state Attribute + CHUNKS 'current' instance; full chunk of 100 archived to immutable chunk_key(first sequence) in the same Step execute (gym.py:84-93); appended by a single Channel-consuming Step instead of an RPC, which commits archive+current+count atomically with no writer race"},
+    "7": {"pass": true, "reason": "read_page RPC (gym.py:143-156) loads only current plus the at most two chunks covering [token-99, token] (controller.py:46-49), returns entries newest first and next_token=first-1; the token anchors an immutable sequence range, so repeated reads of any returned page are stable"},
+    "8": {"pass": true, "reason": "GymController starts the Flow (open_gym), registers/updates (save_member with lock+load), looks up (get_member instance read), checks in (check_in), pages with CHUNKS.load options (page), and closes (close_gym + wait_for_flow); main() exercises all (controller.py:56-81)"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, CHUNKS, COUNT, CHECKINS, CLOSE) (gym.py:107) registers every Attribute, AttributeMap, and Channel; names members, checkin_chunks, checkin_count, checkins, close are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

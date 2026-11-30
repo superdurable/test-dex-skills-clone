@@ -1,0 +1,19 @@
+{
+  "run_id": "b51bc5fe",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:21-24 Flow ID room-<hex(hotel)>-<hex(room)>: hex cannot contain '-', so unambiguous; changes go through RPC change_room (room_flow.py:98-111)."},
+    "2": {"pass": true, "reason": "STATE (Room with status, rate class, notes, last_cleaned, key_card_result) and REVISION sync_to_attribute_store (room_flow.py:36-38); start selects store \"rooms\" by default (controller.py:40); attribute-store.example.yaml maps to public.room_states jsonb."},
+    "3": {"pass": true, "reason": "Reads via client.get_attributes (controller.py:52-54); no SQL reads."},
+    "4": {"pass": true, "reason": "Alternative mechanism: STATE/ORIGINAL/REVISION=1 initial Attributes committed with the start (controller.py:41-43); start_flow returns after the save, key cards run afterwards in SetUpKeyCards."},
+    "5": {"pass": true, "reason": "SetUpKeyCards.execute calls stand-in with context.flow_id (room_flow.py:57); 10 min method+heartbeat, 3 attempts/35 min (room_flow.py:52-54); RecordKeyCards writes result under lock then KeepRoomOpen waits on an unpublished Channel so the Flow stays open (room_flow.py:67-83)."},
+    "6": {"pass": true, "reason": "controller.py:36-49 request_id = SHA-256 of full registration, ignore_already_started, DISALLOW; FlowAlreadyStartedError -> compares ORIGINAL Attribute, refuses on difference (Dex-held, not an outside lookup)."},
+    "7": {"pass": true, "reason": "@rpc(lock_attributes=(REVISION.lock(),)) change_room with expected_revision check (room_flow.py:98-105); controller.py:63-64 RpcLockConflictError -> 'room busy; read and try again'."},
+    "8": {"pass": true, "reason": "int REVISION incremented under the lock in change_room and RecordKeyCards (room_flow.py:72,110); wait_for_change uses wait_for_attribute_match greater_than then read (controller.py:66-71)."},
+    "9": {"pass": true, "reason": "change_room only validates, writes Attributes, returns (room_flow.py:99-111)."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(STATE, ORIGINAL, REVISION, HOLD) (room_flow.py:96); domain names RoomFlow, SetUpKeyCards, RecordKeyCards, KeepRoomOpen."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

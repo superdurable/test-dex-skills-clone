@@ -1,0 +1,25 @@
+{
+  "run_id": "c7b1e05c",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/lot_flow.py:248-250 place_bid calls validate_bid (bidder empty, amount_cents<=0) and returns BidReceipt(False, reason) before EVENTS.publish"},
+    "2": {"pass": true, "reason": "auction/lot_flow.py:246-254 place_bid has no lock option, only reads close-requested/lot-status and publishes to the lot-events Channel; no write to the history"},
+    "3": {"pass": true, "reason": "auction/lot_flow.py:209-230 AwaitBids consumes EVENTS (at_least=1) and record_bids appends in Channel order, then go_to(AwaitBids); DrainBids (184-199) also consumes but only after AwaitBids moved on, so no concurrent writer and order is kept (equivalent guarantee)"},
+    "4": {"pass": true, "reason": "auction/lot_flow.py:256-262 end_auction publishes a close event with the note to the same Channel; AwaitBids:231 records the note in lot-status and DrainBids ends the run"},
+    "5": {"pass": true, "reason": "Single Channel: bids accepted before the close precede it in Channel order and record_bids runs before the close is handled (lot_flow.py:224-232); DrainBids:195 force_complete_if_channels_empty(EVENTS) loops to drain; same guarantee as declaration order + drain"},
+    "6": {"pass": true, "reason": "auction/lot_flow.py:209-212 Wait.any_of(EVENTS, Timer.by_duration(30 days)); each go_to(AwaitBids) registers a new Timer; has_timer_fired at 215 leads to the unsold end"},
+    "7": {"pass": true, "reason": "auction/lot_flow.py:129,150-174 AttributeMap bid-chunks of 50 with a current chunk; _load_current (177) loads only the current instance; full chunks archived under a sequence key"},
+    "8": {"pass": true, "reason": "auction/lot_flow.py:170-173 deletes archived chunks older than chunk_start-2000 and Ledger.oldest_retained tracks the oldest kept chunk"},
+    "9": {"pass": true, "reason": "auction/controller.py:162-188 get_bids_page reads Ledger + only the 1-2 needed chunk instances via Client get_attributes, newest first, 50 per page, has_older for the next page; dropped range returns empty (171-172). Page index is offset-based (drifts as new bids arrive)"},
+    "10": {"pass": true, "reason": "auction/lot_flow.py:112-116,217,231 lot-status Attribute with state open/ended and outcome ended_by_seller/unsold plus closing note; read by controller.py:156-160"},
+    "11": {"pass": true, "reason": "auction/controller.py:121-132 start_flow with flow_id_for(lot_id)=auction-lot-<lot>, ignore_already_started=True, IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "auction/controller.py:134-153 invoke_rpc for place_bid and end_auction on flow_id_for(lot_id); refusal raised as BidRefused(receipt.reason)"},
+    "13": {"pass": true, "reason": "auction/controller.py:157,167,176 status, ledger and chunk pages read with Client get_attributes"},
+    "14": {"pass": true, "reason": "auction/lot_flow.py:170-173 keeps at most 40 archived chunks + current; Ledger and LotStatus are small fixed records"},
+    "15": {"pass": true, "reason": "auction/lot_flow.py:188-212 WaitFor builds only Channel/Timer conditions; Bid.sequence comes from Ledger.total_bids (160), no clock or randomness"},
+    "16": {"pass": true, "reason": "auction/lot_flow.py:244 PersistenceSchema.of(STATUS, LEDGER, CLOSE_REQUESTED, EVENTS, CHUNKS) declares every Attribute, the AttributeMap and the (single) Channel"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

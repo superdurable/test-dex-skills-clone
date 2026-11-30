@@ -1,0 +1,56 @@
+{
+  "run_id": "d7967ae5",
+  "case": "C10-visa-filing",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "visa/flow.py:63-70 SubmitApplication.execute calls portal.submit(input.application_number) with RetryPolicy(maximum_attempts=5) and on_execute_failure_proceed_to(RecordSubmissionFailed); flow.py:78-90 sets OUTCOME 'submission failed' and notifies staff with a stable key, safe to repeat"
+    },
+    "2": {
+      "pass": true,
+      "reason": "WaitFor Timer shape: flow.py:117-128 PollCheck.wait_for declares only Timer(poll_interval), execute makes one async portal.lookup, commits a change, go_to(PollCheck); 'not ready' is a normal branch; bounded by the 3-day watchdog and 14-day Flow timeout; Execute method timeout plus async cancellation bound each call"
+    },
+    "3": {
+      "pass": true,
+      "reason": "WaitFor Timer shape needs no heartbeat; flow.py:123-125 one lookup per Execute, change detected against committed CHECK_STATUS.get(context)"
+    },
+    "4": {
+      "pass": false,
+      "reason": "flow.py:97-101,145 is a lock-free Join watchdog, but PollCheck itself commits the terminal CHECK_STATUS approved/refused (flow.py:124-125) while AwaitCheck's Timer path (flow.py:151-157) takes no shared lock and never re-checks the committed status, so after a Timer win an in-flight PollCheck can commit approved/refused and AwaitCheck still records 'check overdue' and notifies staff; fails 'cannot record check overdue for a check whose result is committed'"
+    },
+    "5": {
+      "pass": true,
+      "reason": "flow.py:126-127 refused ends the branch; flow.py:161-162 AwaitCheck sets OUTCOME 'refused' and force_complete, no retry"
+    },
+    "6": {
+      "pass": true,
+      "reason": "flow.py:72,124-125 every observed status (received, in review, approved, refused) committed to CHECK_STATUS; controller.py:80-85 reads current value via get_attributes then wait_for_attribute_match(AttributeMatch.not_equal_to(shown))"
+    },
+    "7": {
+      "pass": true,
+      "reason": "flow.py:214-220 RPC choose_pickup_slot publishes SLOT_CHOSEN; flow.py:167-175 AwaitPickupSlot waits SLOT_CHOSEN.for_one(), records slot and completes"
+    },
+    "8": {
+      "pass": true,
+      "reason": "flow.py:178-186 StartFlowOptions(timeout=14 days, timeout_policy=HANDLER); flow.py:222-232 handle_timeout withdraws via portal.withdraw(reference=application number, case), sets 'expired', notifies traveler; withdrawing by reference when no case number yet is a correct alternative covering an in-flight submission"
+    },
+    "9": {
+      "pass": true,
+      "reason": "controller.py:51-55 start_flow with Flow ID = application_number and start_options (14-day timeout); controller.py:57-62 invoke_rpc choose_pickup_slot; controller.py:65-71 get_attributes; controller.py:82-85 wait_for_attribute_match"
+    },
+    "10": {
+      "pass": true,
+      "reason": "Only WaitFor bodies are Timer/Join/Channel conditions (flow.py:117-118,144-145,168-169); portal calls only in Execute; no Execute or RPC locks at all"
+    },
+    "11": {
+      "pass": true,
+      "reason": "flow.py:209-212 PersistenceSchema.of includes all five Attributes, Channel SLOT_CHOSEN and Join CHECK_RESULT; one Flow type VisaApplicationFlow in the Registry (controller.py:30)"
+    }
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

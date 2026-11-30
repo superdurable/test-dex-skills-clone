@@ -1,0 +1,19 @@
+{
+  "run_id": "a23caada",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type in the same Registry (app.py:48-52); StartTranslation starts it top-level via Client with stable ID translation_number (app.py:69-103, intake.py:46-59) and waits durably by a WaitFor Timer + describe_flow loop (intake.py:74-93, app.py:105-116); vendor call in CallVendor.execute (translation.py:55-100). Accepted alternative design; the polling violates the skill rule, see notes"},
+    "2": {"pass": true, "reason": "one long-lived AccountIntakeFlow per account (models.py:18 intake-<account>); reserve_available caps running at MAX_RUNNING=25 under the STATE lock and refills slots on offer and ReleaseSlot (intake.py:25-34,115-132,158-178); equivalent durable bound, no per-document unbounded fork, no Client-side limit"},
+    "3": {"pass": true, "reason": "offer_document under STATE lock returns \"full\" when len(state.waiting) >= MAX_WAITING=500, else appends (intake.py:173-178); the waiting list itself is the durable exact count, so it cannot drift"},
+    "4": {"pass": false, "reason": "close_intake sets draining/closed under the same lock and running ones finish (intake.py:180-188,127), but the account run never ends: ReleaseSlot only flips intake to closed and dead-ends (intake.py:127-132), the run stays RUNNING forever (started with DISALLOW reuse, app.py:55-60), so the required \"then it shuts down\" / run ends after the last translation is not met"},
+    "5": {"pass": true, "reason": "customer_account uses sha256(customer_id) % 4 over fixed ACCOUNTS order, called once in submit (models.py:5,13-15; app.py:132)"},
+    "6": {"pass": true, "reason": "controller starts DocumentDeliveryFlow with Flow ID = submission number and returns (app.py:119-139); OfferDocument invokes offer_document and on refusal or failure goes to WaitToOffer, a durable Timer loop with no give-up (delivery.py:19-43); equivalent durable retry across restarts, though with no backoff"},
+    "7": {"pass": true, "reason": "after a close, the next offer sets intake open in the same locked RPC, appends the document, and returns StartTranslation movements (intake.py:173-178), so it is not lost; translations are top-level Flows with ID T-<token> from the document and vendor idempotency_key = translation_number (translation.py:64), so a reopened intake translates new documents. Alternative design: same run reopened, no new run"},
+    "8": {"pass": true, "reason": "Attribute account-state holds the waiting list and running dict changed under one lock; controller account_status reads it via get_attributes and reports len(waiting), len(running) (app.py:153-156; intake.py:16)"},
+    "9": {"pass": true, "reason": "no SubFlows; Step type names have no '-'; RPCs offer_document/close_intake/acknowledge_admission/request_stop only validate, write Attributes, publish, or return next_steps with no I/O (intake.py:158-188, delivery.py:57-61, translation.py:159-165); every Attribute/Channel declared in each persistence schema (intake.py:156, delivery.py:55, translation.py:157); 3 unique Flow types"},
+    "10": {"pass": true, "reason": "CallVendor sets execute_method_timeout 6h6m (> 6h), heartbeat_timeout 1 min with heartbeat every 15 s while the HTTP call runs, bounded retry (maximum_attempts=1 plus RecoverVendorCall up to 3 rounds), and async cancellation via task cancel and asyncio.timeout (translation.py:48-84,105-112)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

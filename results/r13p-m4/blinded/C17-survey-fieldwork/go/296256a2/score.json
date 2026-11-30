@@ -1,0 +1,18 @@
+{
+  "run_id": "296256a2",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow with Flow ID = fieldwork number (fieldwork.go:267); startStudyFieldwork.Execute starts it via the Client with stable RequestID study-<n>/start/<panel>, IgnoreError and IDReuseAllowIfNotRunning (study.go:158, fieldwork.go:267-273); FlowAlreadyStartedError triggers an identity check on FieldworkInfo (panel+questionnaire) and records Rejected as its own state (study.go:163-171); results tracked by Channel FieldworkEnds plus Client reconcile reads (study.go:215-255); retry path uses AllowIfNotRunning and rejects running (main.go:186-195)"},
+    "2": {"pass": true, "reason": "Same Registry (application.go:27); startFieldwork.Execute calls panel start with reference FlowID/RunID (fieldwork.go:137); monitorFieldwork loops with a durable Timer (fieldwork.go:166-198) until completed/failed/stopped; a panel failure completes with outcome status=failed instead of failing the Flow, still distinguishable and readable (fieldwork.go:175,225), so it passes"},
+    "3": {"pass": false, "reason": "30-day Flow timeout is set (fieldwork.go:266-268), but HandleTimeout does GoTo(reportFieldwork) which returns GracefulComplete (fieldwork.go:118,225) while monitorFieldwork is still active; per the skill GracefulComplete waits for it, it overwrites FieldworkResult and reports again, and an Execute retry backoff can delay the close for hours: the rubric's named fail pattern"},
+    "4": {"pass": true, "reason": "Full study closes only when ended+rejected == total (study.go:286); failed/stopped outcomes are recorded, not failing the study; the 20s reconcile Timer reads each child via ReadFieldwork and maps a run closed without outcome (team StopFlow) to ended (study.go:226-254, fieldwork.go:320-322)"},
+    "5": {"pass": false, "reason": "Quick quorum is ended >= (total+1)/2 with total = len(in.Panels) and rejected excluded from ended (study.go:260-270); it is not min(ceil(n/2), admitted), so with many rejected admissions (e.g. n=3, 2 rejected, or all rejected) the quick study never closes, and with no admitted fieldwork it does not close at once"},
+    "6": {"pass": true, "reason": "monitorStudy builds StoppedFieldwork from admitted, not-ended, non-rejected records (study.go:272-281); closeQuickStudy invokes StopFieldwork RPC on each with a stable RequestID before GracefulComplete (study.go:343-358); the child's monitorFieldwork calls panel.Stop when the stop message wins (fieldwork.go:185-189); Client comes via constructor provider (study.go:89)"},
+    "7": {"pass": true, "reason": "Report stored in StudyReport Attribute and as completion output (study.go:325,331,352,358), read through Client GetAttributes (study.go:378)"},
+    "8": {"pass": true, "reason": "Controller POST /studies starts StudyFlow with Flow ID study-<n> (study.go:36,409; main.go:82); GET /studies/{n}/report reads the report Attribute (main.go:108-124); fieldwork Flow ID is the fieldwork number"},
+    "9": {"pass": true, "reason": "WaitFor methods only return conditions (fieldwork.go:166-168, study.go:201-203); no locks declared anywhere, so no Client or panel call under an RPC-shared lock; all Attributes and Channels declared (fieldwork.go:71-76, study.go:100-105); Flow types FieldworkFlow and StudyFlow are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "d929fab2",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.ts:78 SubmitClaim: amountUsd <= 500 goTo PayClaim, otherwise goTo AwaitManagerDecision (equivalent to > 500 needing approval)"},
+    "2": {"pass": true, "reason": "src/flow.ts:111 Wait.anyOf(decisionSignal.forOne(), Timer.byDuration(MANAGER_DEADLINE_MS)), MANAGER_DEADLINE_MS = 3 days (flow.ts:9); Execute under the status lock escalates unless status is decision_recorded (flow.ts:115-120), equivalent to a hasTimerFired check"},
+    "3": {"pass": true, "reason": "src/flow.ts:133 AwaitFinanceDirectorDecision.waitFor is Wait.until(decisionSignal.forOne()) with no Timer"},
+    "4": {"pass": true, "reason": "src/flow.ts:206 decideClaim refuses unless status === awaiting_<decidedBy>; escalation sets awaiting_finance_director under the same lock (flow.ts:118)"},
+    "5": {"pass": true, "reason": "src/flow.ts:205-213 decideClaim locks statusAttr (flow.ts:221), checks the awaiting value and sets decision_recorded atomically; the loser gets accepted:false, surfaced as 409 by main.ts:104"},
+    "6": {"pass": true, "reason": "src/flow.ts:29 optional comment in DecisionRequest; stored in decisionAttr (flow.ts:211), which the rejection path keeps (flow.ts:98)"},
+    "7": {"pass": true, "reason": "src/flow.ts:157 PayClaim.execute calls the provided payroll POST /payroll/payments with reference expense-claim-<claimNumber>; no random, clock, or attempt value"},
+    "8": {"pass": true, "reason": "src/flow.ts:151 executeRetry totalDurationMs 14 days, backoff capped at 5 min, with ExecuteFailure.proceedTo(RecordPaymentFailure)"},
+    "9": {"pass": true, "reason": "src/flow.ts:82 and applyDecision flow.ts:96 send auto, manager, and director approvals to PayClaim; rejection completes at flow.ts:99"},
+    "10": {"pass": true, "reason": "src/flow.ts:49-52 status (awaiting_manager, awaiting_finance_director, approved, rejected, paid), awaiting, and payment-number Attributes, each set by the causing Step or RPC (flow.ts:158)"},
+    "11": {"pass": true, "reason": "src/main.ts:77 client.startFlow(flow, expense-claim-<claimNumber>, claim, {requestId, ignoreAlreadyStarted: true})"},
+    "12": {"pass": true, "reason": "src/main.ts:101 client.invokeRPC(flow.decideClaim, flowId, {decidedBy, actor, approve, comment}); refusal and lock conflict returned as 409 (main.ts:104, 108)"},
+    "13": {"pass": true, "reason": "src/main.ts:46 client.getAttributes(flowId, claimAttr, statusAttr, awaitingAttr, decisionAttr, paymentNumberAttr)"},
+    "14": {"pass": true, "reason": "src/flow.ts:110-134 WaitFor only builds Conditions; no clock or random value in Step code; the payment reference is stable"},
+    "15": {"pass": true, "reason": "src/flow.ts:197-215 decideClaim only validates, writes Attributes, and publishes to decisionSignal; payroll only in PayClaim.execute"},
+    "16": {"pass": true, "reason": "src/flow.ts:191-192 all five Attributes and the decision-signal Channel are in the persistence schema; one Flow type ExpenseClaimFlow"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

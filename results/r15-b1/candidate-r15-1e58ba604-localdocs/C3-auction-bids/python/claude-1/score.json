@@ -1,0 +1,25 @@
+{
+  "run_id": "78122862",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/flow.py:173-179 place_bid 先校验 bidder 非空和 amount 为正的有限数，返回 BidReceipt(False, reason)，在 EVENTS.publish (182) 之前"},
+    "2": {"pass": true, "reason": "auction/flow.py:170-183 place_bid 的 @rpc 没有 lock_attributes，只读 LOT 判断是否已结束，然后 publish 到 lot-events Channel，没有对历史做 read-modify-write"},
+    "3": {"pass": true, "reason": "auction/flow.py:98-142 CollectBids 是 lot-events 唯一消费者，也是 bid-chunks 唯一写者；EVENTS.at_least(1) 按 Channel 顺序追加，seq 取自 lot.total_bids，最后 go_to(self)"},
+    "4": {"pass": true, "reason": "auction/flow.py:124-126,185-190 close_auction 把带 note 的 close 事件发到同一有序 Channel（属于 otherwise reaches the waiting Step），CollectBids 在 lot-state 记 closing_note/end_reason 后转 SealedLot；run 被有意保持打开以避开关闭 run 7 天后清除，业务上拍卖已结束，视为等价设计"},
+    "5": {"pass": false, "reason": "auction/flow.py:122-123,151-154 没有 drain：close 事件之后、状态变成 ENDED 之前由 place_bid 返回 accepted=True 的出价，只被计入 late_after_end 然后丢弃，既没有 ForceCompleteIfChannelsEmpty 也没有回到等待 Step 去记录这些出价"},
+    "6": {"pass": true, "reason": "auction/flow.py:98-110 WaitFor 是 any_of(EVENTS.at_least(1), Timer.by_duration(30 天))，每次 go_to(self) 都重新注册 Timer；has_timer_fired() 走 UNSOLD 结束（106-110），Channel 有消息时回到循环"},
+    "7": {"pass": false, "reason": "auction/flow.py:93-96 execute_load_attribute_maps=(CHUNKS,) 每次执行都加载整个 bid-chunks map（最多 41 个 chunk、约 2,050 条出价），不是只加载当前 chunk；skill 要求固定 current 实例并精确加载"},
+    "8": {"pass": true, "reason": "auction/flow.py:17,135-140 KEEP_CHUNKS=41，删除比 cutoff 更旧的整块 chunk（始终保留 2,000 条以上、2,050 条以下），lot-state.first_retained_seq 记录最旧保留位置"},
+    "9": {"pass": true, "reason": "controller.py:71-88 bids_page 用 Client get_attributes 读 lot-state 和一页所需的一到两个 CHUNKS.instance，从新到旧每页 50 条，next_before_seq 作翻页 token；已删除的范围因 low>=top 返回空页（76-78）"},
+    "10": {"pass": true, "reason": "auction/flow.py:30-39 lot-state Attribute 记录 state（open/ended）、end_reason（closed_by_seller/unsold）、closing_note；controller.py:67-68 读取"},
+    "11": {"pass": true, "reason": "controller.py:33-40 每个 lot 调一次 client.start_flow，Flow ID 就是 lot_id，带 request_id 和 ignore_already_started=True，并处理 FlowAlreadyStartedError"},
+    "12": {"pass": true, "reason": "controller.py:57-64,132-134 对同一 lot_id 用 client.invoke_rpc 调 place_bid 和 close_auction，并把带拒绝原因的 BidReceipt 打印给调用方"},
+    "13": {"pass": true, "reason": "controller.py:67-88 状态和出价页都通过 client.get_attributes 读取，没有本地副本"},
+    "14": {"pass": true, "reason": "auction/flow.py:17,133-141 map 最多保留 41 个 50 条出价的 chunk；lot-state 只有几个标量字段"},
+    "15": {"pass": true, "reason": "auction/flow.py:98-102,148-149 WaitFor 只返回 Condition，不访问外部系统；seq 来自 lot.total_bids（128），不来自时钟或随机数（_now() 只用于时间戳）"},
+    "16": {"pass": true, "reason": "auction/flow.py:167-168 PersistenceSchema.of(LOT, CHUNKS, EVENTS) 声明了全部 Attribute、AttributeMap 和唯一的 Channel"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

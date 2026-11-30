@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-30T03:07:32Z",
+  "finished_at": "2026-11-30T03:14:23Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the study and fieldwork processes in Go on Dex SDK v1.45.17, plus a small HTTP controller. I tested a full study and the direct-fieldwork actions against the real panel service, but not the quick-study stop path.\n\n**What I tested**\n- **Full study:** with four panels, one start failing and one fieldwork number already running with a different questionnaire, the report listed the two ended panels with response counts, the failed one as failed, and the conflicting panel as not admitted.\n- **Fieldwork by number:** I started it directly, stopped it, stopped it again (no change), retried it, and read its status.\n- **Quick study not exercised:** all five fieldworks finished together, so the study closed with every panel ended and the stop-the-rest step never ran. That step is written but unverified. I also didn't wait out the 30-day limit.\n- **Cleanup:** I started one `dexcli dev` on free ports with its own state directory, plus the controller, and stopped only those two by PID.\n\n**How it works**\n- **Fieldwork:** each fieldwork is its own Flow whose Flow ID is the fieldwork number.\n  - The start uses a reference built from the fieldwork number and run, so repeats are safe and a retry starts fresh.\n  - It checks the panel every 10 seconds and stops on request.\n  - A Flow timeout of 30 days stops the panel and records `timed_out`. An in-Flow deadline check backs it up for direct starts.\n  - It reports to its study when a study started it.\n- **Study:**\n  - It starts all panels with 16 in parallel.\n  - A fieldwork already running for the same panel and questionnaire is joined. One running with different details is not admitted and is never stopped.\n  - It learns of endings from the fieldwork's report and from a 30-second check of each fieldwork's run status.\n  - A full study closes when every admitted panel has ended. A quick study closes at half rounded up, or at all admitted if fewer, then stops what is still running through each fieldwork's stop action.\n- **Reading a report:** `GET /studies/{n}/report`, or the `GetStudyReport` RPC, returns it. Once a study has closed, it stays readable only while Dex retains the closed run (7 days by default).\n- **Controller actions:**\n  - `POST /studies`\n  - `GET /studies/{n}[/report]`\n  - `POST /fieldwork`\n  - `GET /fieldwork/{n}`\n  - `POST /fieldwork/{n}/stop`\n  - `POST /fieldwork/{n}/retry`\n\n**Assumptions**\n- A panel's fieldwork number is `FW-<studyNumber>-<panelId>`, matching your example.\n- \"Different details\" means a different panel or questionnaire.\n- A fieldwork that closes without a recorded outcome counts as failed.\n- A fieldwork stopped by someone else counts as ended for the quick-study threshold.\n\nI didn't add Dex Web (FDG) annotations, since you asked for no UI. Dependencies are in `go.mod`, the run command is in `README.md`, and everything is under `dexstudy/`. The core logic is in `flows/study.go` and `flows/fieldwork.go`.",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 111710,
+    "cache_read_input_tokens": 1969177,
+    "output_tokens": 34447,
+    "output_tokens_details": {
+      "thinking_tokens": 10988
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 111710,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1057,
+        "cache_read_input_tokens": 129574,
+        "cache_creation_input_tokens": 1348,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1348
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9883157,
+  "num_turns": 23
+}

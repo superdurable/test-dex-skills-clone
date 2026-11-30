@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:11:50Z",
+  "finished_at": "2026-11-25T02:18:39Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the visa application process as one Dex Flow, `VisaApplicationFlow`, in TypeScript, with a minimal controller. All five integration tests pass against a local `dexcli dev` server, and the flow graph analysis (`dexcli visualize`) reports it valid. The Flow timeout was tested at a 2-second timeout, not the real 14 days.\n\n**The process**\n- **Submission:** the flow submits to the portal using a reference derived from the application number, so repeats count as one submission. It tries up to 5 times. After that it records \"submission failed\" and notifies staff.\n- **Security check:** one step looks up the check status and publishes every change to a live feed and to a stored status. A timer step set to 3 days runs alongside it and records \"check overdue\" and notifies staff. Whichever finishes first cancels the other. A refused check is recorded as refused.\n- **Pickup slot:** after approval the traveler picks a slot. A second pick is rejected. It is also offered as a Dex Web action (permission `visa.pickup.choose`).\n- **14-day limit:** the flow is started with a 14-day timeout. When it fires, a handler withdraws the consulate case, notifies the traveler, and closes the application as \"expired\". If that handler fails after 5 tries, a recovery step notifies staff.\n- **Live status:** `watchSecurityCheck` yields the current status first and then each change as it happens, without reloading. Anyone opening the screen later reads the current status with `getState`.\n\n**Controller:** `startApplication`, `choosePickupSlot`, `getState`, `watchSecurityCheck` and `waitForOutcome` in `src/controller.ts`. The portal and notifier are functions with fixed results in `src/services.ts`. `src/main.ts` is a small demo you can run against a Dex server.\n\n**Tests:** approved with live updates and a pickup slot (including a duplicate start and a second slot pick), refused, submission failing after 5 tries, check overdue, and expiry.\n\n**Assumptions and limits**\n- The overdue test fires the real 3-day timer through the client. The server doesn't expose the Flow timeout as a timer that can be skipped. The expiry test therefore starts the same flow with the same handler but a 2-second timeout. The controller uses the real 14 days.\n- The live feed is best-effort and runs slightly ahead of the stored status, which updates when the polling step commits. A later screen load can briefly show the previous status.\n- The fixed portal returns \"approved\" on every lookup, so the demo shows one status change. The tests use sequenced fakes to show received, in review and approved.\n- On refusal, overdue, or approval the case is left open on the portal. Only expiry withdraws it.\n- `dexcli visualize` warns that `RecordExpiryCleanupFailed` looks unreachable. It is only wired at start time in the controller, which the analyzer can't see.\n- TypeScript is pinned to 5.9, because the SDK wants ^5.9 and TypeScript 7 broke the analyzer.\n- Run the tests with `DEX_FLOW_SERVICE_ADDRESS=host:port npm test`.\n\nEverything is in `/private/tmp/dexskills-claude.r35xfO/run`."
+}

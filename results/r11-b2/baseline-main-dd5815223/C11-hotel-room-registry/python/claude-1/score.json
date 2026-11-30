@@ -1,0 +1,19 @@
+{
+  "run_id": "90e0e9c4",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room, Flow ID room~hotel~room (rooms/room_flow.py:26-28); register rejects '~' and '/' in either part (rooms/api.py:80-82), so the join is unambiguous; changes go through RPC update_room writing Attributes (room_flow.py:193-212); no code writes room_states."},
+    "2": {"pass": true, "reason": "All room Attributes incl. key-card result use sync_to_attribute_store=True (room_flow.py:68-75); start selects the store via config_override=FlowConfig(attribute_store_names=['rooms']) (api.py:93); attribute-store.yaml maps 'rooms' to public.room_states, schema.sql defines it."},
+    "3": {"pass": true, "reason": "No SQL access anywhere; get_room/watch_room read Flow Attributes via client.get_attributes (api.py:112)."},
+    "4": {"pass": true, "reason": "RegisterRoom.execute calls PMS with context.flow_id as reference and takes no lock (room_flow.py:98-117), saves record + registration_number + version=1 in one commit, then go_to SetUpKeyCards; controller start_flow then wait_for_attribute_match(version > 0) (api.py:102-104), version written in the same commit as the record, then returns get_room; allowed alternative of saving in the unlocked PMS Step."},
+    "5": {"pass": true, "reason": "SetUpKeyCards.execute async-calls the fake service with context.flow_id, heartbeat_timeout and execute_method_timeout 20 min (room_flow.py:126-138); RecordKeycards writes keycard_ref/status (room_flow.py:147-151); Flow then waits in AwaitRetirement on a Channel and stays open (room_flow.py:168-173); async Python so cancellation is observable."},
+    "6": {"pass": true, "reason": "request_id = sha256 of full RoomRegistration, ignore_already_started=True, IdReusePolicy.DISALLOW (api.py:88-94); FlowAlreadyStartedError becomes RegistrationConflict refusal (api.py:97-98, controller.py:51-53); no outside dedup store."},
+    "7": {"pass": true, "reason": "update_room declares lock_attributes=(VERSION.lock(),) (room_flow.py:83,193) plus expected_version check; controller retries RpcLockConflictError with bounded backoff then raises TryAgain (api.py:129-139), stale-version 'conflict' also maps to TryAgain (api.py:144)."},
+    "8": {"pass": true, "reason": "Integer version Attribute: set to 1 with the record in RegisterRoom (allowed unlocked first save; RPCs refuse at version 0), bumped under the version lock in update_room, RecordKeycards and RecordKeycardFailure (room_flow.py:86-89,150,162,212); watch_room waits wait_for_attribute_match(version > last seen) then reads (api.py:154-166)."},
+    "9": {"pass": true, "reason": "update_room only reads/validates/writes Attributes and returns RPCResult (room_flow.py:194-212); no external call (datetime.now for last_cleaned is not an external effect)."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(*ROOM_ATTRIBUTES, RETIRE) declares every Attribute and the Channel (room_flow.py:78-81,190-191); single Flow type RoomFlow in the Registry (api.py:58)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

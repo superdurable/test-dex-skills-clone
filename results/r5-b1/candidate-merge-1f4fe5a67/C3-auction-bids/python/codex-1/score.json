@@ -1,0 +1,25 @@
+{
+  "run_id": "e813f411",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:88-95 place_bid checks non-blank bidder and positive int cents and returns BidResponse(False, reason) before BIDS.publish"},
+    "2": {"pass": true, "reason": "auction.py:88-95 place_bid has no lock and writes no Attribute; it only publishes to BIDS"},
+    "3": {"pass": true, "reason": "auction.py:41-51 AwaitAuction is the only BIDS consumer and only writer of SEQUENCE/RECORDS; one bid per execution (for_one, acceptable) in Channel order, go_to(AwaitAuction)"},
+    "4": {"pass": true, "reason": "auction.py:97-101 end_auction publishes the note to CLOSES; CloseSeller (62-65) completes with output End('seller', note)"},
+    "5": {"pass": true, "reason": "auction.py:39 BIDS declared before CLOSES; CloseSeller:64-65 force_complete_if_channels_empty(BIDS) with fallback AwaitAuction(note), which waits only bids (37-38) and returns to CloseSeller (49-50)"},
+    "6": {"pass": true, "reason": "auction.py:39 any_of(BIDS, CLOSES, Timer.by_duration(timedelta(days=30))) re-registered each loop; has_timer_fired -> CloseInactive (55-56); duration hard-coded"},
+    "7": {"pass": true, "reason": "auction.py:44-48 one AttributeMap instance per bid keyed by sequence (partitioned layout, chunk size 1); each append writes one key and deletes one, no map load, nothing rewritten"},
+    "8": {"pass": true, "reason": "auction.py:46-47 deletes key sequence-2000 on every append, so exactly 2,000 bids kept; oldest kept is derived from SEQUENCE (controller.py:70), equivalent to a stored field under rule 2"},
+    "9": {"pass": true, "reason": "controller.py:62-82 Client get_attributes reads SEQUENCE plus at most 50 map instances, newest first, cursor first-1; a pruned or out-of-window cursor raises CursorExpired"},
+    "10": {"pass": true, "reason": "controller.py:53-60 describe_flow RUNNING -> open; otherwise wait_for_flow output End(kind seller/unsold, note)"},
+    "11": {"pass": true, "reason": "controller.py:41-43 start_flow with Flow ID = lot_id, caller request_id, IdReusePolicy.DISALLOW; a second start is refused by Dex and FlowAlreadyStartedError reaches the caller as a domain conflict (core/error-handling.md:83), so no second auction"},
+    "12": {"pass": true, "reason": "controller.py:45-51 invoke_rpc(place_bid / end_auction, lot_id); example.py:8 prints the refusal"},
+    "13": {"pass": true, "reason": "controller.py:54-82 status via describe_flow/wait_for_flow, page via Client get_attributes"},
+    "14": {"pass": true, "reason": "RECORDS capped at 2,000 keys by the delete; SEQUENCE is one int"},
+    "15": {"pass": true, "reason": "auction.py:36-39 WaitFor builds Conditions only; sequence from SEQUENCE Attribute (44)"},
+    "16": {"pass": true, "reason": "auction.py:85-86 schema declares BIDS, CLOSES, SEQUENCE, RECORDS"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

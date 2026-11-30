@@ -1,0 +1,23 @@
+{
+  "run_id": "ead85003",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfer.py:29-37 CheckStock is the start Step; on too few units it sets STATUS 'refused' and graceful_complete('refused') before any stage or undo runs"},
+    "2": {"pass": true, "reason": "transfer.py:41-74 DispatchNote -> RemoveStock -> ArrivalNote -> AddStock, one effect per Step, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "transfer.py:23-24 opts() uses RetryPolicy(total_duration=1h); SDK default maximum_attempts=0 means unlimited within the budget (dex/step.py:157-180)"},
+    "4": {"pass": true, "reason": "transfer.py:43,52,61,70 each stage uses on_execute_failure_proceed_to(UndoDispatch/UndoRemoval/UndoArrival/UndoAddition)"},
+    "5": {"pass": true, "reason": "transfer.py:90,101,112,123 each undo Step reverses the failed stage plus earlier ones in reverse order, passing the original reference; warehouse.py:14-16 treats an unapplied original as a no-op (reference design)"},
+    "6": {"pass": true, "reason": "transfer.py:91-93 etc. after reversal STATUS='failed' and graceful_complete('failed'); RecoveryFailed (transfer.py:130-134) also ends failed"},
+    "7": {"pass": true, "reason": "transfer.py:88,99,110,121 undo Steps use opts(24) = RetryPolicy(total_duration=24h)"},
+    "8": {"pass": true, "reason": "transfer.py:10-11,20 references are f'{flow_id}:forward:{stage}' and f'{flow_id}:reverse:{stage}', stable and distinct per operation; no clock, random, or attempt number"},
+    "9": {"pass": true, "reason": "controller.py:62 initializes STATUS 'in_progress' via with_attribute; transfer.py:34,73,91,132 set 'refused'/'completed'/'failed', so refused and failed are distinct"},
+    "10": {"pass": true, "reason": "controller.py:63 client.start_flow(flow, args.transfer_id, transfer, options); status read at controller.py:66 uses the same transfer_id"},
+    "11": {"pass": true, "reason": "controller.py:66 client.get_attributes(args.transfer_id, STATUS, DETAIL)"},
+    "12": {"pass": true, "reason": "transfer.py all warehouse calls are inside execute(); no wait_for is defined"},
+    "13": {"pass": true, "reason": "transfer.py no clock or randomness in any Step; decisions depend only on input and warehouse results"},
+    "14": {"pass": true, "reason": "transfer.py:151-152 PersistenceSchema.of(STATUS, DETAIL) declares both Attributes; WarehouseTransfer, CheckStock, DispatchNote etc. are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

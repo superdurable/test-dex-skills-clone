@@ -1,0 +1,18 @@
+{
+  "run_id": "c5712eb9",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow (job.rs:25) is its own Flow in the same Registry (runtime.rs:32-37), calls vendor::submit_document in SendToVendor Execute (job.rs:76); account starts it top-level via Client with stable ID = translation number (account.rs:256-266) and waits durably with a Timer + describe_flow loop (account.rs:313-329)"},
+    "2": {"pass": true, "reason": "AccountFlow ID vendor-account-N (model.rs:27); OpenIntake fans out exactly MAX_RUNNING=25 HandleRequest workers (account.rs:172-176), each takes one doc with WAITING.for_one (account.rs:212) and returns to HandleRequest only after its job closes (account.rs:327-328)"},
+    "3": {"pass": true, "reason": "admit_document checks WAITING.size >= MAX_WAITING(500) and returns AdmitResult::Refused, else publishes (account.rs:76-79); size read via load_channel(&WAITING) (account.rs:124)"},
+    "4": {"pass": true, "reason": "CloseIntake and AdmitDocument share INTAKE_CLOSED lock (account.rs:124,127); HandleRequest checks the flag under the same execute_lock after taking a doc and returns it via ReturnRequest instead of starting (account.rs:208,223-224); AwaitTranslation keeps waiting on running jobs; idle workers end via AnyOf(doc, graceful_completion_requested) + dead_end after CloseIntakeStep graceful_complete (account.rs:189-193,212-218); returned docs go back to their durable SubmissionFlow (account.rs:350-359, submission.rs:224-226), and reconcile re-offers if the run ended with docs still queued (submission.rs:236-249)"},
+    "5": {"pass": true, "reason": "account_for_customer: stable FNV-1a 64-bit hash mod ACCOUNT_COUNT=4 in one place (model.rs:18-25), used by controller submit_document (controller.rs:102)"},
+    "6": {"pass": true, "reason": "controller starts one SubmissionFlow per document with Flow ID = submission number and returns at once (controller.rs:62-81); OfferDocument invokes AdmitDocument and on refusal/error loops through a durable Timer (WaitBeforeReoffer) indefinitely (submission.rs:122-127,169-171,185-193) -- an equivalent durable retry with no give-up"},
+    "7": {"pass": true, "reason": "OfferDocument starts AccountFlow with AllowIfNotRunning and tolerates FlowAlreadyStarted, then offers via RPC (submission.rs:134-151); document stays in the submission's Step input until Started, so the different start-input design keeps the same no-loss guarantee; translation Flows are top-level with per-document IDs tr-{uuid} (controller.rs:97) and vendor key = translation number (job.rs:76), not a reused child ID"},
+    "8": {"pass": true, "reason": "GetAccountLoad RPC returns waiting = WAITING.size and translating = SLOTS.map_size, per-slot keys written only by their own worker (account.rs:92-97,226,297,327,358); read through Client in account_overview (controller.rs:181-209)"},
+    "9": {"pass": true, "reason": "no SubFlows started; RPCs only check flags/sizes, set an Attribute and publish (account.rs:72-98, submission.rs:54-61); all Attributes/Channels declared in persistence (account.rs:113-119, submission.rs:74-80, job.rs:42-50); three distinct domain Flow types (runtime.rs:25-37)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

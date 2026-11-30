@@ -1,0 +1,18 @@
+{
+  "run_id": "d1481af5",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigration.java:68 StartMigration returns goToMany(FetchPage, AwaitPage); reader publishes to ChannelMap page-ready (:108), writer consumes it in AwaitPage.waitFor (:145)"},
+    "2": {"pass": true, "reason": "FetchPage fetches one page per Execute via spool.stage (:96) and goTo(FetchPage, next cursor) (:110); executeMethodTimeout 90s and heartbeatTimeout 90s (:85-86), maximumAttempts(8) bounded; HttpClient timeout 75s (CatalogServices.java:52)"},
+    "3": {"pass": true, "reason": "Single writer branch waits forOne(pageIndex) on ChannelMap key in sequence (:145, :162/:203) and WriteRecord writes one record per Execute in page order (:188-203); keyed-sequence ordering is an equivalent alternative to one FIFO Channel; log shows 2400 applied writes strictly increasing"},
+    "4": {"pass": true, "reason": "WriteRecord.execute calls services.writeRecord with record_number (CatalogMigration.java:189, CatalogServices.java:67); services-summary: 21 duplicate, applied_more_than_once empty"},
+    "5": {"pass": true, "reason": "Reader's last execution publishes end marker PageReady(0,true,null) at key nextPage on the same ChannelMap (:113) and returns deadEnd; writer reaches that key only after all pages and gracefulCompletes on it (:151-159)"},
+    "6": {"pass": true, "reason": "gracefulComplete(new Counts(recordsRead, recordsWritten)) at CatalogMigration.java:155-159; controller reads getSingleOutput(Counts.class) (MigrationController.java:63)"},
+    "7": {"pass": true, "reason": "records-read set only in FetchPage (:106), records-written set only in WriteRecord (:197); MigrationController.status reads both via client.getAttributes (MigrationController.java:53-58)"},
+    "8": {"pass": true, "reason": "MigrationController.start uses flowId catalog-migration-<migrationNumber> (:38-47, :71); status reads both counts (:50-58); awaitCompletion uses waitForFlow and output (:61-64)"},
+    "9": {"pass": true, "reason": "Only WaitFor is AwaitPage waiting on ChannelMap forOne (:145), no external call; PersistenceSchema.of declares all Attributes and pageReady (:50); one Flow type CatalogMigration in Registry (Main.java:59)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

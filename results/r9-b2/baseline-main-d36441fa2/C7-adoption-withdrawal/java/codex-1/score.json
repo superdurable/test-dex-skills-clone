@@ -1,0 +1,23 @@
+{
+  "run_id": "a71be0de",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow; LaunchVisit.execute (AdoptionApplicationFlow.java:155-167) starts it via Client with stable ID adoption-visit-<no> (Request.visitNumber:36-38), stores the run ID; result returns durably via notifyVisitResult RPC (HomeVisitFlow.ReportVisit:120-127) plus a 5-min reconcile Timer (AwaitVisit:178) -- accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Main.java:44 registers both Flows in one Registry; LaunchVisit builds HomeVisitFlow.Request matching its input; visitService.apply in CheckVisit.execute (HomeVisitFlow.java:85); visit completes with PASS/FAIL (gracefulComplete(result):91,126) and the application reads the durable visitResult Attribute plus Flow status via Client (AwaitVisit:187-199), equivalent guarantee to reading the output"},
+    "3": {"pass": true, "reason": "withdraw RPC (AdoptionApplicationFlow.java:97-108) sets WITHDRAWING under the status lock and publishes UPDATES; AwaitVisit waits AnyOf(UPDATES, Timer) and CounselorReview waits AnyOf(UPDATES) (:178,:239), so the withdrawal wakes every waiting Step; shared wake Channel + Attribute record is a valid direct-record variant"},
+    "4": {"pass": true, "reason": "StopVisit.execute -> cancelClaimedVisit (AdoptionApplicationFlow.java:289-319) calls client.stopFlow(visitNumber, CANCEL) before gracefulComplete(WITHDRAWN); not-found/not-active caught (:315), non-RUNNING status treated as stopped (:308-311); FlowClosingException not caught but the retried Execute sees the closed status; Client via Supplier in constructor (:65)"},
+    "5": {"pass": true, "reason": "All events share one wake Channel; every Execute checks STATUS==WITHDRAWING first (:146,:182,:216,:243,:271) and RPCs are serialized by the applicationStatus lock, so a withdrawal committed together with a visit report, Timer, or decision always wins"},
+    "6": {"pass": false, "reason": "Withdrawn outcome is fine (StopVisit:293-294), but after CounselorReview consumes the decision (:246-251) FinalizeDecision waits a 1s Timer 'withdrawal-priority-window' (:266-268) and then lets a later withdrawal override the decision (:271-272); violates 'a withdrawal after the counselor's decision changes nothing' and the skill ban on Timer grace windows"},
+    "7": {"pass": true, "reason": "submitCounselorDecision RPC (:110-126) records PROPOSED_DECISION and publishes UPDATES; CounselorReview reads it (:246-251); FAILED/EXPIRED/STOPPED visit goes ResolveVisit -> FinalizeDecision(DECLINED) without counselor (:227)"},
+    "8": {"pass": true, "reason": "HomeVisitFlow.start sets .timeout(Duration.ofDays(21)) (HomeVisitFlow.java:46), used both by LaunchVisit and the partner start path ShelterController.startVisit (:74)"},
+    "9": {"pass": true, "reason": "applicationStatus Attribute: WAITING_FOR_VISIT initial (:81), COUNSELOR_REVIEW (:224), APPROVED/DECLINED (:277), WITHDRAWING (:101), WITHDRAWN (:293); stoppedVisitNumber set after confirmed cancel (:291); read by ShelterController.application via getAttributes (:47-56)"},
+    "10": {"pass": true, "reason": "ShelterController.startApplication -> AdoptionApplicationFlow.start uses dex.startFlow with flowId 'adoption-application-'+applicationNumber (AdoptionApplicationFlow.java:70-82)"},
+    "11": {"pass": true, "reason": "ShelterController.withdraw and counsel call client.invokeRPC(stub::withdraw) and invokeRPC(stub::submitCounselorDecision, decision) on that Flow ID (ShelterController.java:58-67,105-107)"},
+    "12": {"pass": true, "reason": "ShelterController.application reads status and stoppedVisitNumber through client.getAttributes (:47-56); withdrawal only via RPC, StopFlow only targets the visit Flow (:97-103)"},
+    "13": {"pass": true, "reason": "waitFor methods only return Wait.anyOf (:177-179,:238-240,:266-268; HomeVisitFlow:104-106); visit service call in CheckVisit.execute, stopFlow in StopVisit.execute; no external call under the RPC-shared status lock"},
+    "14": {"pass": true, "reason": "Application schema declares all 6 Attributes and UPDATES (:92-95); visit schema declares REQUEST, RESULT, RETRIES (HomeVisitFlow:63); distinct Flow types; no SubFlow Step"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

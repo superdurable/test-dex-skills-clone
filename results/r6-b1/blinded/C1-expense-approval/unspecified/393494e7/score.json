@@ -1,0 +1,26 @@
+{
+  "run_id": "393494e7",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Unspecified prompt; solution is TypeScript (package.json depends on @superdurable/dex 1.45.16, src/*.ts)"},
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:112 ReviewClaim compares Math.round(amountUsd*100) <= 50000 cents (i.e. > 500 waits): <=500 goTo ApplyDecision->ReimburseClaim, else goTo AwaitManagerDecision (:115/:119)"},
+    "2": {"pass": true, "reason": "expense-claim-flow.ts:139 Wait.anyOf(decisions.forOne(), Timer.byDuration(3 days)); MANAGER_DEADLINE_MS=3*24h (:25); execute escalates when no decision consumed and none queued (:142-152). Uses empty results instead of hasTimerFired, equivalent under anyOf"},
+    "3": {"pass": true, "reason": "AwaitFinanceDirectorDecision.waitFor (:179-181) is Wait.allOf(decisions.forOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "submitClaimDecision (:320-322) compares input.role with Attribute decisionWindow (manager -> finance_director set in AwaitManagerDecision.execute :150) and refuses with accepted=false + reason; decision records by: role (:191)"},
+    "5": {"pass": true, "reason": "submitClaimDecision locks decisionWindow, isTransactional (:339-344), checks window != closed then publishes and sets closed atomically (:314,:326-327); loser gets lock conflict or accepted=false 'already accepted'. Acceptable alternative: atomic check-and-record"},
+    "6": {"pass": true, "reason": "DecisionInput.comment?: string (:41); ApplyDecision rejection writes claimView.decision with comment (:205, toDecided :191)"},
+    "7": {"pass": true, "reason": "ReimburseClaim.execute (:230-236) calls payroll.pay with reference `expense-claim-${claimNumber}`, no clock/random/attempt"},
+    "8": {"pass": true, "reason": "ReimburseClaim executeRetry totalDurationMs 24h, max interval 15 min (:226), then ExecuteFailure.proceedTo(RecordPayrollOutage) -> AwaitPayrollRetry re-enters ReimburseClaim with same reference (:227,:244-268); no swallow-as-paid"},
+    "9": {"pass": true, "reason": "Auto (:115), manager and director (:144,:168,:184) all go to ApplyDecision, which sends approved to ReimburseClaim (:209) and gracefulComplete on rejection (:206)"},
+    "10": {"pass": true, "reason": "Attribute claim-view (:89) holds status approved/rejected/paid, awaitingDecisionFrom manager|finance_director (:118,:151), paymentNumber set in ReimburseClaim (:237); declared in schema (:301)"},
+    "11": {"pass": true, "reason": "controller.ts:41-53 client.startFlow(flow, `expense-claim-${claimNumber}`, claim, {requestId by content fingerprint, ignoreAlreadyStarted, idReusePolicy DISALLOW}); different content -> FlowAlreadyStartedError surfaced as conflict"},
+    "12": {"pass": true, "reason": "controller.ts:76 client.invokeRPC(flow.submitClaimDecision, flowId, {actor, role, approved, comment}); returns DecisionOutcome accepted=false to caller, bounded retry on RpcLockConflictError (:74-89)"},
+    "13": {"pass": true, "reason": "controller.ts:105 client.getAttributes(flowIdFor(claimNumber), claimView), same Flow ID, no local copy"},
+    "14": {"pass": true, "reason": "All waitFor methods only build Wait conditions (:138,:163,:179,:262); no Date/Math.random in Step code; payroll keyed by claim number"},
+    "15": {"pass": true, "reason": "submitClaimDecision and requestPaymentRetry (:308-336) only read/write Attributes and publish Channels; payroll only in ReimburseClaim.execute"},
+    "16": {"pass": true, "reason": "getPersistenceSchema (:300-302) declares claim-view, decision-window, admitted, decisions, payment-retries (all used); names ExpenseClaimFlow, ReviewClaim, AwaitManagerDecision, ReimburseClaim etc."}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

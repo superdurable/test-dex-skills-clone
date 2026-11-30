@@ -1,0 +1,25 @@
+{
+  "run_id": "3c6eeca9",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:97 ReceiveClaim compares amount_cents <= 500*100: at most 500 USD goes to Settle -> PayClaim, above goes to AwaitManagerDecision (flow.py:104)"},
+    "2": {"pass": true, "reason": "flow.py:111 Wait.any_of(DECISIONS.for_one(), Timer.by_duration(MANAGER_DEADLINE)) with MANAGER_DEADLINE=timedelta(days=3) (flow.py:32); execute checks has_timer_fired and escalates (flow.py:118-124); tests use skip_timer, no sleep or poll"},
+    "3": {"pass": true, "reason": "flow.py:140-142 AwaitFinanceDirectorDecision waits on Wait.until(DECISIONS.for_one()) only, no Timer"},
+    "4": {"pass": true, "reason": "flow.py:236-239 submit_decision compares request.role with AWAITING Attribute (set to finance_director at escalation, flow.py:123) and returns DecisionReceipt(False, reason); AwaitManagerDecision.execute takes the same ADMITTED lock (flow.py:115), so escalation and admission are serialized"},
+    "5": {"pass": true, "reason": "flow.py:226,232-245 RPC locks ADMITTED, checks it is unset, then sets it and publishes atomically; the second caller gets RpcLockConflictError (retried in controller.py:108) or DecisionReceipt(accepted=False, 'another decision was already accepted')"},
+    "6": {"pass": true, "reason": "flow.py:59 DecisionRequest.comment defaults to \"\"; Settle stores the decision with comment in FINAL_DECISION before the reject path (flow.py:153-157); controller exposes decision_comment"},
+    "7": {"pass": true, "reason": "flow.py:183-185 payroll.pay is called only in PayClaim.execute with reference f\"expense-claim-{claim_number}\", stable across attempts and restarts"},
+    "8": {"pass": true, "reason": "flow.py:172-178 execute_retry total_duration=24h with backoff, then on_execute_failure_proceed_to(WaitBeforePaymentRetry) which waits 30 min and returns to PayClaim (flow.py:193-198); never marks paid on failure"},
+    "9": {"pass": true, "reason": "auto (flow.py:98), manager/director (flow.py:125,135,145) all go to Settle, which sends approved claims to PayClaim (flow.py:159); rejection ends with graceful_complete (flow.py:157)"},
+    "10": {"pass": true, "reason": "STATUS has pending_manager/pending_finance_director/approved/rejected/paid (flow.py:38-42), AWAITING holds the deciding role, PAYMENT_NUMBER set with paid in PayClaim (flow.py:186-187); each set by the Step that makes the change"},
+    "11": {"pass": true, "reason": "controller.py:75-84 start_flow with flow_id expense-claim-<claim_number>, request_id from claim fingerprint plus ignore_already_started and IdReusePolicy.DISALLOW; a different claim with the same number raises FlowAlreadyStartedError -> DuplicateClaimError"},
+    "12": {"pass": true, "reason": "controller.py:92-110 invoke_rpc(self._flow.submit_decision, flow_id, DecisionRequest(role, decider, approve, comment)) and returns the DecisionReceipt (accepted=False with reason) to the caller"},
+    "13": {"pass": true, "reason": "controller.py:114-116 get_attributes(flow_id, CLAIM, STATUS, AWAITING, FINAL_DECISION, PAYMENT_NUMBER) on the same Flow ID"},
+    "14": {"pass": true, "reason": "wait_for methods only return Conditions (flow.py:110-142,194-195); no wall clock or randomness in Steps; payment keyed by a stable claim reference"},
+    "15": {"pass": true, "reason": "flow.py:226-245 submit_decision only reads Attributes, validates, sets ADMITTED, and publishes to DECISIONS; no payroll call"},
+    "16": {"pass": true, "reason": "flow.py:222-224 PersistenceSchema.of declares all six Attributes and the DECISIONS Channel; app.py:27 Registry([flow]) with one ExpenseClaimFlow"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "b5a11c7d",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSyncFlow per agreement; BeginAgreement forceFails non-positive/non-integer totalExports (parking-sync-flow.ts:149); WaitForNextExport waits Timer.byDuration(6h) (:173); the count is carried in ScheduleState.total and bounds the loop (:180,:219)"},
+    "2": {"pass": true, "reason": "On Timer or run-now, WaitForNextExport returns goToMany(RunExport(job), WaitForNextExport(n+1)) in one decision (parking-sync-flow.ts:223-226); relative 6h Timer per wait"},
+    "3": {"pass": true, "reason": "runNextExportNow/skipNextExport publish to runNow/skipNext Channels (:379,:388); wait is Wait.anyOf(Timer, skipNext.forOne(), runNow.forOne()) (:172-176); skip records skipped and moves to the next wait without export (:184-200), run-now behaves like the Timer"},
+    "4": {"pass": true, "reason": "Last occurrence goTo(RunExport) only (:219-221); last export, last scheduled skip and last operator skip return gracefulComplete (:194,:270,:335), so pending AwaitOperatorDecision branches keep the run open; no forceComplete"},
+    "5": {"pass": true, "reason": "ledger.book in RunExport.execute with reference `${context.flowId}:export-${job.number}` (parking-sync-flow.ts:254-259), stable across retries, operator retries and Worker restarts"},
+    "6": {"pass": false, "reason": "RunExport sets executeRetry { maximumAttempts: 3 } with no totalDurationMs (parking-sync-flow.ts:248); SDK 1.45.16 default is 4h, so with ~2h15m attempts the third try is unreachable; the route to RecordExportFailure with recoveryError reason (:249,:292) is otherwise correct"},
+    "7": {"pass": true, "reason": "AwaitOperatorDecision waits decisions.atLeast(String(n),1) on a ChannelMap carrying retry|skip (:310), equivalent to AnyOf(retry, skip); retry goTo(RunExport, same job) (:324), skip records skipped and deadEnd (:326-337)"},
+    "8": {"pass": false, "reason": "Decisions are keyed by export number (ChannelMap export-decisions, :132,:444) and the schedule branch keeps running, but decide() only checks an unlocked snapshot state==='failed' and publishes without claiming the entry (:439-446, no lockAttributes); a retry and a skip sent together are both accepted, and a message published after the wait consumed the first stays queued and decides that export's next failure"},
+    "9": {"pass": true, "reason": "getStatus RPC reads export-records (per-export keys, each written by one Step at a time) and returns doneExports (booked+skipped) and awaitingDecision {number, reason} (:404-430); no shared counter, so no lock needed"},
+    "10": {"pass": true, "reason": "controller.ts:16-23 startFlow with flowId parking-sync-<agreementId> and {totalExports}; invokeRPC for runNextExportNow, skipNextExport, retryExport(n), skipFailedExport(n) (:26-40); state via invokeRPC getStatus (:43-45)"},
+    "11": {"pass": true, "reason": "WaitFor methods return only Conditions, no external calls (:171-177,:308-311); EXPORT_INTERVAL_MS = 6h production value with no override (:31)"},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares export-records, total-exports, next-export, run-next-export-now, skip-next-export, export-decisions (:367-372); Registry holds one ParkingSyncFlow (app.ts:9)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 12
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "56b6bc56",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow, Flow ID = fieldwork number, stable request_id study-start:{number}, identity check on FW_INPUT and REJECTED record (study.py:57-75) are correct; but the delivered reopen path controller.py:62-77 uses ALLOW_IF_PREVIOUS_FAILED while a panel-service failure ends the run as COMPLETED (fieldwork.py:57-62,88 graceful_complete), so a retry of a failed fieldwork is rejected: the policy does not allow the needed earlier closed state"},
+    "2": {"pass": true, "reason": "FieldworkFlow in the same Registry (app.py:37), start input FieldworkInput matches (study.py:61), panel call in RunFieldwork.execute (fieldwork.py:50), ends with the count or a recorded failure outcome (fieldwork.py:51,61,88)"},
+    "3": {"pass": true, "reason": "Every start sets StartFlowOptions(timeout=FIELDWORK_LIMIT=30d) (study.py:63, controller.py:66); handle_timeout returns force_fail (fieldwork.py:103-107), no Timer Step"},
+    "4": {"pass": true, "reason": "Full study closes only when no record is RUNNING (study.py:134); failures recorded as FAILED, not failing the study; hourly reconcile Timer reads describe_flow + FW_OUTCOME of non-running children so team stops and timeouts are recorded (study.py:110-122, 35-44)"},
+    "5": {"pass": false, "reason": "Distinct-record counting of ENDED/FAILED/STOPPED with ceil(n/2) or all-admitted-ended is correct (study.py:129-135), but with no admitted fieldwork the study does not close at once: AwaitFieldwork first waits for the 1h reconcile Timer (study.py:87,97) before evaluating running==0"},
+    "6": {"pass": true, "reason": "CloseStudy calls client.stop_flow for every still-RUNNING admitted record (rejected skipped), treats not-active/closing via _read_outcome, records stopped numbers before closing (study.py:155-177); Client via ClientRef in the constructor (study.py:142,186-189)"},
+    "7": {"pass": true, "reason": "REPORT Attribute set and graceful_complete(report) (study.py:180-182); controller get_report reads it via get_attributes (controller.py:43-48)"},
+    "8": {"pass": true, "reason": "start_study uses Flow ID study-<number> with a request-digest Request ID (controller.py:28-35); get_report / wait_for_close read the report (controller.py:43-59)"},
+    "9": {"pass": true, "reason": "wait_for only returns Channel/Timer conditions (study.py:96-97); no locks declared, so no Client call under an RPC lock; RPC only publishes (study.py:200-202); all resources in schemas (study.py:198, fieldwork.py:101); Flow types unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

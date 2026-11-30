@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must2-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C9-refill-reminders/PROMPT.rust.md",
+  "started_at": "2026-11-28T21:53:13Z",
+  "finished_at": "2026-11-28T21:56:31Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built in Rust on Dex SDK 1.45.8, and I ran it end to end against a local `dexcli dev` and the provided SMS gateway. I only did a manual run, with no automated tests. The repeat-send case was a single injected gateway timeout on one prescription, which produced one text.\n\nI checked these cases:\n- **Unreadable time:** \"garbage\" and \"x\" both sent a reminder right away, and the status flags the time as unreadable.\n- **Past time:** the entry for 2026-11-27 sent one reminder immediately and then moved to 2026-11-30.\n- **Future time:** the Berlin entry for 2026-12-01 09:00 was scheduled for 08:00 UTC and sent nothing early.\n- **STOP, then refill:** STOP ended the reminders. A later refill was reported as not applied, with STOP still shown as the cause.\n- **Gateway timeout:** I injected one `timeout_after_apply` fault. The retry used the same reference, and the prescription still shows one reminder sent.\n- **Not run:** I didn't run the 3-day interval, since it would take days to wait out. I didn't test a permanent gateway rejection either.\n\n**How it works**\n- **Process:** `src/flow.rs` is `RefillReminderFlow`, with one run per prescription (Flow ID `refill-reminder-<id>`). After a Timer, it sends a reminder every 3 days from the first time.\n- **Duplicates:** the SMS reference is the Flow ID, run ID and reminder number. A retry after a gateway timeout reuses it, so the gateway drops the repeat.\n- **Endings:** refill and STOP go through one RPC that records the first ending and publishes it atomically. The pharmacist sees `ended_by` as `REFILLED` or `STOP_REPLY`, and a late second request can't overwrite it.\n- **Count:** `reminders_sent` is updated in the same commit as the send result, so a retry can't count twice. State stays small however many months it runs.\n- **Controller:** `src/main.rs` runs the Worker and a small HTTP server on `CONTROLLER_ADDR` (default `127.0.0.1:8080`). The routes are:\n  - `POST /prescriptions`\n  - `POST /prescriptions/<id>/refill`\n  - `POST /prescriptions/<id>/stop`\n  - `GET /prescriptions/<id>`\n- **Run it:** `README.md` has the run steps.\n\n**Assumptions I made**\n- **Unreadable time:** a bad format, an unknown zone, or a local time that doesn't exist because of a DST gap counts as unreadable. An ambiguous time uses the earlier of the two.\n- **Past time:** a time already in the past sends one reminder now, then continues on the 3-day grid. It doesn't send the missed ones as a burst.\n- **Gateway failures:** a reminder the gateway permanently rejects, or can't deliver within 6 hours, is counted in `reminders_failed`, and the schedule continues.\n- **Retention:** an ended prescription is closed as Completed. Dex keeps closed runs for 7 days by default, so `ended_by` and the count are only readable for that long.\n- **Race with an ending:** a reminder already being sent when an ending arrives may still go out, as the brief allows.\n\n**Processes:** I started a `dexcli dev` (PID 16841) and the app (PID 17665) and stopped both by PID. I left the harness processes alone.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 93900,
+    "cache_read_input_tokens": 1137861,
+    "output_tokens": 19340,
+    "output_tokens_details": {
+      "thinking_tokens": 6583
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93900,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1158,
+        "cache_read_input_tokens": 112368,
+        "cache_creation_input_tokens": 744,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 744
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6828500999999999,
+  "num_turns": 17
+}

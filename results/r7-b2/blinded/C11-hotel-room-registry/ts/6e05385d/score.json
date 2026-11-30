@@ -1,0 +1,19 @@
+{
+  "run_id": "6e05385d",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/controller.ts:15-18 roomId = room-<base64url(JSON.stringify([hotelCode, roomNumber]))>, an unambiguous encoding; one long-lived RoomFlow per room, changes via RPC changeRoom writing Attributes (src/room-flow.ts:87-94)"},
+    "2": {"pass": true, "reason": "src/room-flow.ts:11 one JSON Attribute room (all fields incl. status/rateClass/notes/lastCleanedAt/keyCardResult) syncToAttributeStore; start selects configOverride.attributeStoreNames ['room_states'] (src/controller.ts:28); attribute-store.yaml maps to public.room_states, sql/schema.sql flow_id PK + room jsonb; different mechanism (one JSONB column instead of per-field columns) but valid per server type contract and SQL-queryable"},
+    "3": {"pass": true, "reason": "No Flow or controller code reads room_states; reads use client.getAttributes (src/controller.ts:33,44)"},
+    "4": {"pass": true, "reason": "ObtainRegistration (src/room-flow.ts:29-32) calls PMS in Execute with reference `${flowId}:registration`; SaveRegistration (:40-44) writes room with registrationNumber and revision=1 in one commit, then goTo SetupKeyCards; controller waits waitForAttributeMatch(revision > 0) (src/controller.ts:30), same-commit Attribute, then reads room"},
+    "5": {"pass": true, "reason": "SetupKeyCards (src/room-flow.ts:52-55) calls fake in Execute with `${flowId}:keycards`, executeMethodTimeoutMs 600000, heartbeatTimeoutMs 610000, explicit retry 10 attempts/6100000 ms; SaveKeyCards writes keyCardResult and bumps revision under room lock (:62-67); KeepRoomOpen waits on unused Channel so Flow stays open (:72-76)"},
+    "6": {"pass": true, "reason": "src/controller.ts:27-29 requestId = sha256 of all six details, ignoreAlreadyStarted + IdReusePolicy.DISALLOW; FlowAlreadyStartedError -> 'Room already registered with different details'; no external dedup store"},
+    "7": {"pass": true, "reason": "declareRPCMethod(RoomFlow,'changeRoom',{lockAttributes:[room.lock()]}) (src/room-flow.ts:97) plus expectedRevision check (:90); RpcLockConflictError -> {ok:false, reason:'conflict'} (src/controller.ts:39), README tells caller to reload and retry"},
+    "8": {"pass": true, "reason": "revision Attribute (src/room-flow.ts:12, doubleCodec holding whole numbers, which AttributeMatch.greaterThan supports for finite numbers) set/incremented under room lock in SaveRegistration, SaveKeyCards, changeRoom; waitForChange uses waitForAttributeMatch(revision > afterRevision) then getAttributes (src/controller.ts:41-47)"},
+    "9": {"pass": true, "reason": "changeRoom and republishRoom (src/room-flow.ts:87-95) only read, check, write Attributes and return; external calls only in Step Execute"},
+    "10": {"pass": true, "reason": "getPersistenceSchema declares room, revision, Channel hold (src/room-flow.ts:86); RoomFlow, ObtainRegistration, SaveRegistration, SetupKeyCards, SaveKeyCards, KeepRoomOpen are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

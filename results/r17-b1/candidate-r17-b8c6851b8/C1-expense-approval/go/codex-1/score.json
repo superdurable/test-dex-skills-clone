@@ -1,0 +1,25 @@
+{
+  "run_id": "34e163bd",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "The > 500 USD check (autoApproveLimit=50_000 cents, '>') is in claim.go:128 newReview, called by the controller at controller.go:30 and passed as an initial Attribute; the Flow only routes on the precomputed status (flow.go:141), so no early Step branches on the amount (skill client.md: compute rule-dependent initial status in the first Step)."},
+    "2": {"pass": true, "reason": "Alternative mechanism: ManageReview.WaitFor waits on a durable Timer toward the stored 72h deadline (claim.go:107,129; flow.go:129-130); decisions arrive by the locked RPC that cancels ManageReview (flow.go:107); both lock claimReview so timer-vs-decision is serialized; Execute escalates on fire (flow.go:144-146); no sleep or polling; production value is 72h."},
+    "3": {"pass": true, "reason": "After escalation ManageReview returns DeadEnd (flow.go:150) and the open run waits only for the SubmitDecision RPC with no Timer; the director has no deadline (equivalent to a decision-only wait)."},
+    "4": {"pass": true, "reason": "SubmitDecision compares the role with the current status under the claimReview lock and returns Accepted=false with role_is_not_currently_eligible (flow.go:91-95); http.go:71-72 returns 409 to the caller."},
+    "5": {"pass": true, "reason": "SubmitDecision locks claimReview (flow.go:38), checks the awaiting status and records Approved/Rejected atomically (flow.go:87-103); the loser retries past the lock conflict (controller.go:83-93) and gets claim_already_decided, surfaced as HTTP 409 (http.go:71-72)."},
+    "6": {"pass": true, "reason": "Decision.Comment is optional (claim.go:79, omitempty) and stored on the review for both approve and reject in RecordedDecision (flow.go:97), returned by the state read."},
+    "7": {"pass": true, "reason": "payroll.pay runs in ReimburseExpense.Execute (flow.go:180) with reference ctx.FlowID(), derived from the claim number (claim.go:163-164); no UUID, clock, or attempt; services-summary shows no key applied twice."},
+    "8": {"pass": true, "reason": "ExecuteRetry TotalDuration 24h with MaximumInterval 5m (flow.go:165-170), then ExecuteFailure routes to ResumeReimbursement, which waits 5m and returns to ReimburseExpense with the same reference (flow.go:171,196-201); errors are returned, never swallowed."},
+    "9": {"pass": true, "reason": "Auto-approved claims GoTo ReimburseExpense (flow.go:141-142); manager and director approvals schedule ReimburseExpense via RPC NextSteps (flow.go:99-101); rejections schedule nothing."},
+    "10": {"pass": false, "reason": "The status Attribute never becomes paid: 'paid' is derived in the controller view from the payment number (claim.go:151-154); awaiting_finance_director is shown from the controller's clock before the Step writes it (claim.go:136-141, controller.go:60); the initial awaiting/approved status is written by the controller, not a Step, so Attribute readers such as Dex Web see a different state."},
+    "11": {"pass": true, "reason": "Controller.Submit calls Client.StartFlow with FlowID(claim.Number), IDReuseDisallow, a body-derived RequestID, and AlreadyStarted IgnoreError (controller.go:40-45); per SDK options.go:569-571 a different payload still returns FlowAlreadyStartedError, mapped to 409 (http.go:118-119). Claim data is passed as an initial Attribute."},
+    "12": {"pass": true, "reason": "Controller.Decide calls Client.InvokeRPCWithOptions on FlowID(number) with role, outcome, comment, and actor (controller.go:67,82); Accepted=false is surfaced as 409/403 (http.go:70-77)."},
+    "13": {"pass": true, "reason": "Controller.Get reads claim-review and payroll-payment-number with Client.GetAttributes on FlowID(number) (controller.go:52-53); no history parsing or local copy."},
+    "14": {"pass": false, "reason": "The manager deadline is anchored to the controller host's time.Now() before StartFlow (controller.go:30, claim.go:129), not a Dex-stamped time such as ctx.FlowStartedAt(); SubmitDecision also decides eligibility from the RPC Worker's time.Now() (flow.go:85-86, claim.go:137) beside the durable Timer, so host clock skew moves the effective deadline. WaitFor itself is cheap with no external calls."},
+    "15": {"pass": true, "reason": "SubmitDecision only validates, reads and writes claimReview, and returns NextSteps/CancelSteps (flow.go:70-108); GetDexSummary/GetDexDisplay are trivial; no payroll call in an RPC."},
+    "16": {"pass": true, "reason": "Both Attributes claimReview and payrollNumber are declared in GetPersistenceSchema (flow.go:23-24); no Channels; one Flow type ExpenseClaimFlow in the Registry (main.go:63)."}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

@@ -1,0 +1,17 @@
+{
+  "run_id": "9f985e20",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID from meter ID (readings.ts:27 meterFlowId); one Channel `readings` consumed only by TakeReading with inbox.forOne() (meter-flow.ts:52-54); start input handled first by start Step AddConsumption (meter-flow.ts:164)"},
+    "2": {"pass": true, "reason": "CheckForLeak returns forceCompleteIfChannelsEmpty(snapshot, StepMovement.of(TakeReading), inbox) (meter-flow.ts:110); fallback is the consuming Step TakeReading, the split-Step alternative with the same atomic check at commit; no Timer keeps the run open"},
+    "3": {"pass": true, "reason": "addConsumption in AddConsumption.execute (meter-flow.ts:82), checkForLeak in CheckForLeak.execute (meter-flow.ts:106), two Steps in sequence; reference JSON.stringify([meter_id, sequence]) (readings.ts:57); RPC makes no service call"},
+    "4": {"pass": true, "reason": "controller.ts:63-85 invokes enqueueReading first, on FlowNotActiveOrNotFoundError/FlowNotFoundError starts with the reading as input, IdReusePolicy.ALLOW_IF_NOT_RUNNING, requestId start:<seq> and ignoreAlreadyStarted:true; FlowAlreadyStartedError and FlowClosingError loop back to the RPC (controller.ts:49-61,88-93)"},
+    "5": {"pass": true, "reason": "consumption reference is meter ID plus sequence (readings.ts:57); RPC also skips a resend of the start reading (meter-flow.ts:178) and uses requestId enqueue:<seq> (controller.ts:67); services-summary shows 3 duplicates, none applied twice"},
+    "6": {"pass": true, "reason": "Attribute `progress` {done,last_sequence} written by CheckForLeak (meter-flow.ts:107-109), read through client.getAttributes in readProgress (controller.ts:39-47)"},
+    "7": {"pass": true, "reason": "enqueueReading only reads firstSequence (set at start) and publishes (meter-flow.ts:176-182); writes no Attribute; only TakeReading consumes the Channel"},
+    "8": {"pass": true, "reason": "schema declares firstSequence, progress, and Channel readings (meter-flow.ts:172-174); one Flow type MeterReadingsFlow in the Registry (main.ts:80)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

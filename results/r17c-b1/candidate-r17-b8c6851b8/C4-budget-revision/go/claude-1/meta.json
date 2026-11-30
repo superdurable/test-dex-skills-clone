@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C4-budget-revision/PROMPT.go.md",
+  "started_at": "2026-11-30T04:32:46Z",
+  "finished_at": "2026-11-30T04:41:44Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The round process is built and works against the provided services. I ran it on my own `dexcli dev` instance and the controller. I did not exercise the full documented delays (hours-long approvals) or a Worker crash.\n\nTest results:\n- **Normal round:** a round started, ran, and ended with a readable report.\n- **Faults:** I injected faults for a withdrawn adjustment (obsolete compute), a failed adjustment (save unavailable twice) and a retried one (open-draft unavailable once, then saved). The round still ended with correct outcomes and a report.\n- **Early bug:** the first run showed the save response returns `sheet_version` as a string, not a number. The code now handles that.\n\nI started two processes, my own `dexcli dev` and the controller, and stopped both by PID. I did not touch the harness's processes. I cleared the test services' registered faults when I finished.\n\n**How it works**\n- **One flow per round:** each round is one `BudgetRoundFlow`, and the round ID is the Flow ID. A fan-out runs one approval check per department at the same time.\n- **Applying:** a passed adjustment waits for the single apply slot. It then runs open draft, compute and save as three separate steps.\n- **Retries and exclusion:** each stage gets 2 attempts, so a failed save is retried without computing again. The slot is handed back on save, withdrawal or failure, so only one adjustment sits between draft and save at a time. A failed or withdrawn adjustment frees the slot and never holds up the others.\n- **Report:** when every department is saved, failed or withdrawn, the report step runs. It lists each department's outcome, reason, sheet version, and start and finish times. It is stored as JSON and as a plain-text table.\n\n**Controller**\n- **Start a round:** `POST /rounds` with `{\"roundId\":..., \"adjustments\":[{\"department\",\"amountUsd\"}]}`.\n- **Read state:** `GET /rounds/{id}` returns each department's live stage, plus the report once the round is complete.\n- **Read the report:** `GET /rounds/{id}/report?format=text` returns the finance report, or 409 until the round ends.\n- **Run it:** `go run ./cmd/controller`, with `DEX_TEST_SERVICES_URL` set and `-dex-address` pointing at the Dex server. `README.md` has the details.\n\n**Assumptions**\n- An approval result other than `passed` is recorded as failed (\"approval not granted\").\n- Approval checks also get 2 attempts. A method timeout of 4.5h covers the 4h service limit.\n- Adjustments that never reached the apply phase, such as ones that failed approval, have no start or finish time in the report.\n- The controller rejects empty rounds, duplicate department names and rounds over 900 departments. A department name may contain `/`.\n- Dex doesn't retry across a Worker crash for the external calls themselves. Repeated open, compute and save calls rely on the spreadsheet service tolerating repeats per department.\n- I did not run `dexcli visualize`. The Dex SDK and its dependencies are pinned in `go.mod`.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 106203,
+    "cache_read_input_tokens": 2217743,
+    "output_tokens": 23855,
+    "output_tokens_details": {
+      "thinking_tokens": 5527
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 106203,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1020,
+        "cache_read_input_tokens": 124710,
+        "cache_creation_input_tokens": 705,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 705
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8852323000000003,
+  "num_turns": 26
+}

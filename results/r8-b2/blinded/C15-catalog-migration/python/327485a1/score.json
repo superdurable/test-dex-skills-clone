@@ -1,0 +1,18 @@
+{
+  "run_id": "327485a1",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "catalog_migration.py:117 BeginMigration go_to_many(ReadExportPage, TakeExportPage); reader publishes to EXPORT_PAGES (:150), writer consumes it with for_one (:164)"},
+    "2": {"pass": true, "reason": "catalog_migration.py:137-157 one page per execute, cursor and page_number in ExportCursor input, go_to self; heartbeat_timeout 70s, method timeout 75s (:131-133); async call bounded by asyncio.timeout(65) and observes cancellation (:140)"},
+    "3": {"pass": true, "reason": "Single writer branch: TakeExportPage for_one on queue page_number//500 (:164), reader publishes pages in export order into the same sharded FIFO; WriteCatalogRecords writes records of a page sequentially from offset (:194-196)"},
+    "4": {"pass": true, "reason": "catalog_migration.py:196 write_record(branch, record.number, record) inside WriteCatalogRecords.execute; retried batch re-sends deduplicated record numbers"},
+    "5": {"pass": true, "reason": "Last page is published with final=True on the same Channel (:149-150) and reader dead_end (:154); writer graceful_complete only after writing every record of the final page (:209-218). Acceptable alternative: end flag on the last message"},
+    "6": {"pass": true, "reason": "catalog_migration.py:216-218 graceful_complete(MigrationReport(records_read, records_written)); controller.py:166 reads it with single_output"},
+    "7": {"pass": true, "reason": "RECORDS_READ set only in ReadExportPage (:151), RECORDS_WRITTEN set only in WriteCatalogRecords (:204); controller.py:74-86 get_attributes during the run"},
+    "8": {"pass": true, "reason": "controller.py:47-68 Flow ID catalog-migration-<number> start_flow; :71-89 reads both counts; :162-166 wait_for_flow and output"},
+    "9": {"pass": true, "reason": "Only WaitFor is EXPORT_PAGES.for_one (:164), no external call; PersistenceSchema lists all Attributes, Channel, AttributeMap (:234-236); one Flow type CatalogMigration in Registry (controller.py:124)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "6e436705",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigrationFlow.java:95-97 BeginMigration returns goToMany(ReadPage, ReceivePage); ReadPage publishes to pageReady Channel (:130), writer consumes it via ReceivePage forOne (:166)"},
+    "2": {"pass": true, "reason": "ReadPage.execute fetches one page per execution and goTo(ReadPage, new ReadCursor(page+1,total)) (:128,:138); heartbeatTimeout and executeMethodTimeout 3 min (:144-145); Java blocking fetchPage has no client timeout (not scored)"},
+    "3": {"pass": true, "reason": "Single writer chain ReceivePage(forOne, :166) -> WriteChunk loops records in index order (:193-198) -> back to ReceivePage (:210); reader publishes one message per page in export order (:130)"},
+    "4": {"pass": true, "reason": "WriteChunk.execute calls newCatalog.writeRecord(migration, page.firstRecordNumber()+i, record) (:197); FixedNewCatalog ignores repeats (FakeServices.java:42-43)"},
+    "5": {"pass": true, "reason": "End marker is the last=true flag on the final PageReady published by the reader's last execution (:130-136, acceptable alternative); writer forceCompletes only after writing that page's last record (:206-208); reader only deadEnds"},
+    "6": {"pass": true, "reason": "forceComplete(new MigrationReport(migration, page.totalRead(), written)) (:208); Models.MigrationReport carries recordsRead and recordsWritten"},
+    "7": {"pass": true, "reason": "records-read set only by ReadPage (:132) and records-written only by WriteChunk (:201), besides zero init in the start Step before branching (:89,:91); read by Client.getAttributes in MigrationController.progress (:45)"},
+    "8": {"pass": true, "reason": "MigrationController.flowId = \"migration-\"+number (:27-29), startFlow with requestId (:34-38); getAttributes recordsRead/recordsWritten (:45); waitForFlow + getSingleOutput(MigrationReport) (:61-65)"},
+    "9": {"pass": true, "reason": "ReadPage.waitFor only reads own Attributes and uses a Timer (:114-120), ReceivePage.waitFor is pageReady.forOne (:166); all Attributes and the Channel in getPersistenceSchema (:69-71); single Flow type in Registry (App.java:39)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

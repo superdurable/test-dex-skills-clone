@@ -1,0 +1,18 @@
+{
+  "run_id": "812a6ed8",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigration.java:41 BeginMigration returns goToMany(FetchPage, AwaitPage); FetchPage publishes to Channel pages (line 54), AwaitPage consumes it (line 63)"},
+    "2": {"pass": true, "reason": "CatalogMigration.java:50-56 FetchPage fetches one page per Execute and goTo(FetchPage, page+1) with cursor in ReadPage input; line 48 executeMethodTimeout 90s and heartbeatTimeout 90s, both above one minute"},
+    "3": {"pass": true, "reason": "CatalogMigration.java:63 single AwaitPage branch with pages.forOne(); one message per page published in export order (line 54); WriteRecord writes records by index in order (lines 76-82) before returning to AwaitPage"},
+    "4": {"pass": true, "reason": "CatalogMigration.java:77 newCatalog.write(record.number(), record) in WriteRecord Execute passes the record number as the reference; fake in Main.java:19 returns fixed success"},
+    "5": {"pass": true, "reason": "End flag on the last page message of the same Channel (acceptable alternative): FetchPage deadEnds after publishing it (line 55); writer gracefulCompletes only after writing the last record of the last page (line 81) or on an empty last page (line 66)"},
+    "6": {"pass": true, "reason": "CatalogMigration.java:66,81 gracefulComplete(new Counts(read, written)); Attributes also readable after completion via MigrationController.state"},
+    "7": {"pass": true, "reason": "read-count written by FetchPage (line 54) and written-count by WriteRecord (line 78) after a zero init in the start Step before the split (line 40); MigrationController.java:26 reads both through client.getAttributes"},
+    "8": {"pass": true, "reason": "MigrationController.java:14-22 Flow ID derived from migration number; state() reads both counts (line 26); await() calls client.waitForFlow (line 29) returning FlowResult, then counts read after completion (Main.java:34)"},
+    "9": {"pass": true, "reason": "Only WaitFor is pages.forOne() (line 63); external calls in Execute; PersistenceSchema.of includes all Attributes and Channel (line 32); domain type names CatalogMigration, FetchPage, AwaitPage, WriteRecord"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

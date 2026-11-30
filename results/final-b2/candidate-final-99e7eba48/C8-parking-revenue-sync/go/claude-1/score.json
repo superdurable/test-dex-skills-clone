@@ -1,0 +1,21 @@
+{
+  "run_id": "d74a511c",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.go:288-298 openAgreement ForceFail when TotalExports<1, stores the count; awaitExportSlot.WaitFor (flow.go:307-313) has dex.Timer(6h); flow.go:333/356 last slot starts no next wait"},
+    "2": {"pass": true, "reason": "flow.go:360-363 GoToMany(sumTakings(n), awaitExportSlot(n+1)) in the same decision; the summing and booking run in the forked branch"},
+    "3": {"pass": true, "reason": "RequestExportNow/RequestSkipNextExport (flow.go:178-197) publish to TriggerExportNow and SkipNextExport; wait AnyOf(TriggerExportNow.ForOne(), SkipNextExport.ForOne(), Timer(6h)); skip records StatusSkipped and goes to the next wait (flow.go:339-347)"},
+    "4": {"pass": true, "reason": "last slot starts no wait (flow.go:356-357); completion via GracefulComplete, which waits until no Step is active, so a pending awaitOperatorDecision keeps the run open; note: every booking and operator skip returns GracefulComplete (flow.go:418,469), which still holds because the schedule branch stays active until the last slot"},
+    "5": {"pass": true, "reason": "bookExportInLedger.Execute (flow.go:407-411) books with reference(ctx.FlowID(), req.Number) = <flowId>/export-<n>, stable across retries and operator retries"},
+    "6": {"pass": true, "reason": "exportOptions (flow.go:366-378): MaximumAttempts 3, TotalDuration 3*timeout+10m set explicitly (sum 2h timeout -> 6h10m, book 5m -> 25m), ExecuteFailure -> recordExportFailure, which stores number and ctx.RecoveryError().Detail in ExportOutcomes (flow.go:427-438)"},
+    "7": {"pass": true, "reason": "awaitOperatorDecision waits OperatorDecisions.ForOne(key(n)) carrying Retry bool (equivalent to AnyOf(retry, skip)); retry -> sumTakings same number and same reference, skip -> StatusSkippedAfterErr and ends only that branch (flow.go:447-470)"},
+    "8": {"pass": true, "reason": "OperatorDecisions is a ChannelMap keyed by export number; decide (flow.go:199-219) checks Status==failed and sets retry/skip-requested in the same commit; controller invokes with DecideOptions (exact instance lock + load, flow.go:233-238; cmd/controller/main.go:149)"},
+    "9": {"pass": true, "reason": "GetAgreementState RPC (flow.go:241-278) loads ExportOutcomes and returns Done (booked+skipped) and AwaitingDecision with Failure reasons; no shared counter, so no lock needed"},
+    "10": {"pass": true, "reason": "cmd/controller/main.go:134 StartFlow with TotalExports and Flow ID AGREEMENT_ID; now/skip/retry/skip-failed through InvokeRPC/InvokeRPCWithOptions (137-149); state through read-only RPC GetAgreementState (152)"},
+    "11": {"pass": true, "reason": "WaitFor only returns Conditions (flow.go:307-313, 447-449); ExportInterval const 6h (flow.go:15) is not overridden anywhere"},
+    "12": {"pass": true, "reason": "GetPersistenceSchema (flow.go:128-133) declares TotalExports, NextExportNumber, ExportOutcomes, TriggerExportNow, SkipNextExport, OperatorDecisions; Flow TreasuryExportAgreementFlow and Step names are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

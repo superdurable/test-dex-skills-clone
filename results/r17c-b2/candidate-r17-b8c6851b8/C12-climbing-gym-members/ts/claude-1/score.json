@@ -1,0 +1,18 @@
+{
+  "run_id": "26900731",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "error"},
+  "rubric": {
+    "1": {"pass": false, "reason": "The log is split into CheckInLogFlow segment Flows that the caller opens step by step (controller.ts:76 ensureSegment after startFlow at :68, :164-165 on a full segment) and closes step by step (leaveGym controller.ts:81-88 stops GymFlow, then loops stopFlow over each segment); no gym Flow starts or owns the segments, a crash mid-leave leaves segments open, and README.md:17 admits a stray segment can survive. The rubric fails a caller-driven split."},
+    "2": {"pass": true, "reason": "members AttributeMap keyed by partitionOf(canonicalCard) (gym.ts:32-40,48); register/update pass lockAttributeMapInstances+loadAttributeMapInstances for that one partition (controller.ts:112-128), RPCs read only members.get(context, partition) (gym.ts:81,95); lookup uses client.getAttributes of members.instance(partition) only (controller.ts:136), an equivalent single-instance read."},
+    "3": {"pass": true, "reason": "One canonicalCard (gym.ts:26-30: remove all whitespace, upper-case) used by controller (controller.ts:112,123,135,143) and RPCs (gym.ts:77,91) before hashing and as the bucket key."},
+    "4": {"pass": true, "reason": "Upsert/update lock only members.lock(partition) per call (controller.ts:115,126); updateMember applies a partial patch under the lock (gym.ts:98-104) so concurrent same-member edits both survive; withRetry retries RpcLockConflictError (expired wait or full queue, refused before the handler) up to 40 times with backoff, then TryAgainError (controller.ts:213-223)."},
+    "5": {"pass": true, "reason": "PARTITION_COUNT = 256 fixed constant with comment 'persisted layout: do not change for live gyms' (gym.ts:32)."},
+    "6": {"pass": true, "reason": "Per segment, a sequentially chunked chunks AttributeMap with `current` plus small `archived` count Attribute (gym.ts:129-131); appendCheckIn locks current+archived and archives a full current to immutable chunkKey(count) in the same RPC call (gym.ts:142-163)."},
+    "7": {"pass": true, "reason": "getCheckInPage reads one chunk instance per page via getAttributes (current+archived, or chunks.instance(chunkKey(i))) (controller.ts:196-204), reverses to newest first (:208), returns older token `${segment}:${i-1}` or the previous full segment's frozen current (:206-207); archived chunks are never rewritten, so older pages are stable; equivalent to an RPC read."},
+    "8": {"pass": true, "reason": "Controller starts the gym (joinGym controller.ts:64-78), invokes registerMember/updateMember with partition lock+load options (:110-130), looks up one partition (:133-138), checks in via appendCheckIn (:141-168), pages via one chunk instance (:179-210), and closes the gym (leaveGym :81-88)."},
+    "9": {"pass": true, "reason": "GymFlow schema declares [members, logSegment] (gym.ts:71-73) and CheckInLogFlow declares [chunks, archived] (gym.ts:138-140); Flow types GymFlow and CheckInLogFlow are unique in the Registry (controller.ts:42)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "217bb000",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Gym Flow per gym, Flow ID gymFlowId(gymId) (domain.ts:50), started in openGym without a Flow timeout (controller.ts:24), closed as one unit by the closeGym RPC plus forceComplete (gym.ts:149, gym.ts:69); members and check-ins are data of that run."},
+    "2": {"pass": true, "reason": "Equivalent alternative: one members AttributeMap instance per canonical card (gym.ts:13, gym.ts:104); the controller loads and locks exactly members.load/lock(cardNumber) (controller.ts:64-65, 78-79) and lookups read members.instance(card) only (controller.ts:53-55); no scan or whole-map load."},
+    "3": {"pass": true, "reason": "Single canonicalCard (domain.ts:55: strip whitespace, uppercase) used by the controller (controller.ts:60, 74, 95) and by every RPC before the key lookup (gym.ts:103, 120, 137)."},
+    "4": {"pass": true, "reason": "Register and update lock only the target member instance via invoke options (controller.ts:64, 78); a concurrent same-member write gets RpcLockConflictError mapped to outcome retry (controller.ts:88), and expectedRevision guards stale patches (gym.ts:123); different members do not conflict."},
+    "5": {"pass": true, "reason": "Not applicable: the solution uses the per-member instance alternative of item 2, so there is no partition count."},
+    "6": {"pass": true, "reason": "Small state Attributes (checkInsRecorded, lastCheckInAdmission) plus an active chunk; a full 100-entry chunk is written as immutable instance chunkIndex(sequence) and active deleted in the same commit (gym.ts:73-80). Different mechanism (RPC publishes to a FIFO Channel, one Step appends) keeps the same guarantees: request-ID dedup, admission lock, ordered sequence."},
+    "7": {"pass": true, "reason": "getCheckInPage reads only the active chunk and the at most two exact archive instances covering a sequence-anchored cursor (controller.ts:134-143), returns newest first with nextCursor (controller.ts:148-156); archived chunks never change, so repeated pages are stable (verified in demo.ts:82-92). Client Attribute read instead of an RPC, with no enumeration and no mutable offset."},
+    "8": {"pass": true, "reason": "Controller starts the gym (controller.ts:24), invokes register/update with lock+load options, check-in with the member load option (controller.ts:100), looks up and pages by exact instances, and closes the gym (controller.ts:159)."},
+    "9": {"pass": true, "reason": "Persistence schema declares status, admission, recorded, members, logChunks and the logCommands Channel (gym.ts:94-95); the Registry holds the single Flow type Gym (controller.ts:194)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

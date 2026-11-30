@@ -1,0 +1,21 @@
+{
+  "run_id": "08e9f63f",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreementFlow per agreement; awaitExport.WaitFor uses durable dex.Timer (flow.go:127-133); beginAgreement validates n>=1 with ForceFail (flow.go:110-112); s.Number < s.Total bounds the schedule (flow.go:166)"},
+    "2": {"pass": true, "reason": "awaitExport.Execute returns one GoToMany(bookExport(x), awaitExport(n+1), ...) (flow.go:162-170); anchored schedule Due = at + 6h (flow.go:167), export time never shifts it"},
+    "3": {"pass": true, "reason": "Alternative: one RPC RequestExport(skip bool) publishes a typed Command to Channel schedule-commands (flow.go:63-68), wait is AnyOf(Timer, commands.ForOne()) (flow.go:132); skip counts the export without booking, run-now books, both restart from Command.At (flow.go:139-167); same guarantees as two Channels"},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (flow.go:166); finishAgreement under Execute lock completes with GracefulComplete only when Scheduled==Total && Done==Total (flow.go:260-268); a failed export keeps Done < Total, explicit count alternative"},
+    "5": {"pass": true, "reason": "Reference fmt.Sprintf(\"%s/export/%d\", ctx.FlowID(), s.Number) fixed at schedule time (flow.go:152), bookLedger in bookExport.Execute (flow.go:189), operator retry reuses the same Export value (flow.go:98)"},
+    "6": {"pass": true, "reason": "ExecuteRetry MaximumAttempts 3, TotalDuration 7h, method/heartbeat timeout 2h1m, ExecuteFailure -> recordFailure (flow.go:180); recordFailure stores status failed + RecoveryError().Detail in Attribute agreement (flow.go:239-245); operator wait is the DeadEnd state resumed by RPC, valid per DeadEnd doc"},
+    "7": {"pass": true, "reason": "Alternative: ResolveExport RPC (flow.go:76-103) with retry moves back to bookExport with the same Export (same reference), skip records skipped, Done++ and only runs finishAgreement; neither ends the agreement"},
+    "8": {"pass": true, "reason": "ResolveExport takes Decision{Number}; under RPC LockAttributes on status (flow.go:55) it checks Status==\"failed\" and claims it in the same commit with NextSteps (flow.go:81-101); no message is left behind, schedule branch keeps running"},
+    "9": {"pass": true, "reason": "State.Done and Exports[].Status/Reason in Attribute agreement, read through read-only RPC GetAgreement (flow.go:69-75); every Step writer takes ExecuteLockAttributes on status (flow.go:125, 209, 232, 258)"},
+    "10": {"pass": true, "reason": "main.go:89 StartFlow with agreement id as Flow ID and count; main.go:97 InvokeRPC RequestExport for now/skip; main.go:104 InvokeRPC ResolveExport for retry(n)/skip(n); main.go:94 GetAgreement RPC reads state"},
+    "11": {"pass": true, "reason": "awaitExport.WaitFor only computes a Timer and Channel Condition, no external call (flow.go:127-133); interval const 6h (flow.go:11), not shortened"},
+    "12": {"pass": true, "reason": "Attribute agreement and Channel schedule-commands both in GetPersistenceSchema (flow.go:48-50); Flow and Step types are domain names (ParkingAgreementFlow, awaitExport, bookExport, recordFailure)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

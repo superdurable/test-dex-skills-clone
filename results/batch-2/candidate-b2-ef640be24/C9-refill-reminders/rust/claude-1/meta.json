@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C9-refill-reminders/PROMPT.rust.md",
+  "started_at": "2026-11-24T21:54:29Z",
+  "finished_at": "2026-11-24T21:59:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the reminder process as a Rust crate in `/private/tmp/dexskills-claude.mcZYoY/run/prescription-reminders`. The 3 unit tests and 1 integration test passed against a local `dexcli dev` server. The FDG graph check reports no diagnostics. The SMS gateway is a stub that returns \"accepted\". I did not test a gateway timeout, a send failing for hours, or a reminder going out 3 days after the first. The integration test skips the first wait with `skip_timer`.\n\nI used `dex-sdk =1.45.8` with `dexcli` v1.48.0. You didn't name a language, so I chose Rust. The code is one Flow, `PrescriptionReminderFlow` (`src/reminders/flow.rs`), per prescription.\n\n- **First reminder:** The Flow reads text like `2026-12-01 09:00 Europe/Berlin` and converts it to UTC. If that time has already passed, the reminder goes out right away. An ambiguous time (clocks going back) uses the first occurrence. A time that doesn't exist (clocks going forward) counts as unreadable.\n- **Unreadable times:** The first reminder goes out immediately and the 3-day cycle continues. The Flow stores `Unreadable { entered, reason }` for the pharmacist to see, and doesn't fail or get stuck.\n- **Ending:** A refill and a STOP reply both end the reminders through one call. The first reason is stored and a later one can't replace it, so the pharmacist sees which one ended them. Sending and ending share a lock on that reason. Once an end is accepted, no send can start. If a send is mid-flight, the end request gets a lock conflict and the controller retries it.\n- **No duplicate texts:** Each SMS reference is `<flow id>-reminder-<n>`, where `n` comes from the committed sent count. A gateway timeout or retry reuses the same reference, so the gateway drops the repeat. If sending keeps failing for 6 hours, the failure is recorded (`send_failures`, `last_failure`) and the same reminder is tried again at the next 3-day mark. It doesn't fail the Flow.\n- **Count:** `reminders_sent` is a plain counter, so a prescription running for many months stays small.\n- **Controller** (`src/controller.rs`): It has start (safe to repeat), refill, STOP reply, and `get_state`. State stays readable after the Flow ends.\n\nThere is no Flow timeout, so a prescription keeps reminding until a refill or STOP. You didn't give a cap, so I didn't add one.\n\nTo run it:\n- `dexcli dev` starts the server on `127.0.0.1:8801`.\n- `cargo test` runs the unit tests and the integration test against it.\n- `cargo run` runs a short demo."
+}

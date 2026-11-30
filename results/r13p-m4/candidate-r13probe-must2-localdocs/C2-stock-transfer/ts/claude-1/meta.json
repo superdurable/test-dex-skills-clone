@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must2-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-28T21:38:35Z",
+  "finished_at": "2026-11-28T21:48:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built in TypeScript on Dex SDK 1.45.16, with a minimal HTTP controller.\n\nI ran `src/main.ts` only through the end-to-end test, not as a long-running server. `dexcli visualize` failed on the Flow source with an analyzer error (`Cannot read properties of undefined (reading 'Latest'`). I did not resolve it, so the Dex Web graph is unchecked.\n\nI tested against my own `dexcli dev` on ports 58801 and 58802 and the provided warehouse service. I stopped only that `dexcli` (PID file `.local/dexcli.pid`). Three cases passed:\n- **Success:** a transfer completed despite a `timeout_after_apply` fault on removal and two `unavailable` faults on addition.\n- **Refusal:** a transfer for more units than the source holds was refused with nothing changed.\n- **Failure:** a transfer whose destination addition was down for the whole run ended `failed`, with all stages reversed.\n\n**How it works** (one Flow per transfer; the Flow ID is the transfer ID):\n- **Stages:** check stock, then dispatch note, remove units, arrival note, add units, in that order.\n- **Refusal:** if the source lacks enough units, or the request is invalid, the transfer is marked `refused` and nothing changes.\n- **Retries:** each stage keeps retrying for 1 hour. After that the transfer is marked `failed` and every stage up to and including the failed one is reversed, newest first, retrying for up to 1 day.\n- **Safe repeats:** every operation uses a fixed reference like `<transferId>:remove-units`, and reversals use `<transferId>:reverse:<stage>`. A retry or a timeout after the change was applied can't apply anything twice.\n- **Status:** staff read `in_progress`, `completed`, `refused` or `failed` plus a detail line. It is set as `in_progress` at start, so it shows immediately.\n- **Controller:** `POST /transfers` starts a transfer and `GET /transfers/:id` reads its state. Starting is the only user action, and repeating a start with the same ID is safe.\n\n**Assumptions:**\n- If a stage times out, the failed stage is reversed too, since it may have been applied. A reversal of something never applied changes nothing.\n- A transfer is `failed` as soon as a stage gives up. If reversal then also fails for a full day, the detail says `REVERSAL INCOMPLETE… manual intervention required`.\n- The provided stock service doesn't change its numbers after removals or additions. My test therefore checks status and outcomes, not stock levels.\n- The fault `for: \"2h\"` expired within minutes in this environment. I added the env vars `TRANSFER_STAGE_RETRY_MS` and `TRANSFER_REVERSAL_RETRY_MS` so the give-up path can be tested quickly. They default to 1 hour and 1 day.\n\nEverything is in the current directory; `README.md` has run steps, and the test is `npm test` (`test/e2e.ts`).",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 80650,
+    "cache_read_input_tokens": 2253174,
+    "output_tokens": 19872,
+    "output_tokens_details": {
+      "thinking_tokens": 3928
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 80650,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1017,
+        "cache_read_input_tokens": 99015,
+        "cache_creation_input_tokens": 847,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 847
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7467534000000001,
+  "num_turns": 30
+}

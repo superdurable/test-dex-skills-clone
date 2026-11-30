@@ -1,0 +1,25 @@
+{
+  "run_id": "1a46a35b",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "金额分支不在流程里：controller.py:44 用 amount_cents <= 50000 决定 approved/manager 并经 start 选项写入 STATE；StartClaim (expense.py:66-72) 只按 controller 给的 status 路由，没有金额比较"},
+    "2": {"pass": false, "reason": "截止时间是 Claim.deadline 输入参数（controller.py:43），tests/integration.py:28 把它设成过去的时间来测升级（owner 规则：业务时长参数化并在测试中缩短即不通过）；EscalateClaim.wait_for (expense.py:83) 还用 datetime.now() 计算 Timer 时长，且没有 AnyOf(决定, Timer)"},
+    "3": {"pass": true, "reason": "AwaitDirector.wait_for (expense.py:97) 只等 DIRECTOR_WAIT Channel、没有 Timer；董事决定由 decide_claim RPC 推进并取消该 Step"},
+    "4": {"pass": true, "reason": "decide_claim (expense.py:149-154) 比较 input.source/actor 与 STATE 里的当前负责角色，不符返回 accepted=False；decision_source 记录来源 (expense.py:155)"},
+    "5": {"pass": true, "reason": "decide_claim 加 STATE 锁 (expense.py:147)，检查仍在等待并在同一 RPC 里写入 approved/rejected (expense.py:150-156)；第二个调用者得到锁冲突或 accepted=False"},
+    "6": {"pass": true, "reason": "Decision.comment 默认 \"\" (expense.py:36)，驳回时写进 ClaimState.comment (expense.py:155)"},
+    "7": {"pass": true, "reason": "付款在 PayClaim.execute (expense.py:113)，reference 为 \"expense-\" + claim_number，跨重试和重启稳定"},
+    "8": {"pass": true, "reason": "PayClaim 重试 1 小时 (expense.py:109)，失败后 on_execute_failure_proceed_to(RetryPayment) 回到 PayClaim 再开重试窗口，覆盖数小时且不吞错"},
+    "9": {"pass": true, "reason": "自动批准经 StartClaim→PayClaim (expense.py:69)，经理/董事批准经 RPC next_steps→PayClaim (expense.py:157-158)；驳回去 FinishRejected"},
+    "10": {"pass": false, "reason": "自动批准与初始 manager 状态由 controller 用 start 属性写入 (controller.py:44-46)，不是引起变化的 Step；读取时 controller 还用 effective_state 按墙钟改写状态 (controller.py:74, expense.py:49-52)"},
+    "11": {"pass": true, "reason": "start_flow (controller.py:48)，Flow ID 由 claim_number 哈希得出 (controller.py:14)，ignore_already_started + IdReusePolicy.DISALLOW 处理重复提交"},
+    "12": {"pass": true, "reason": "invoke_rpc(decide_claim) (controller.py:59) 带 source 角色和 comment，返回 DecisionResult(accepted=False) 给调用者；锁冲突有界重试后抛出"},
+    "13": {"pass": true, "reason": "get_claim 用 client.get_attributes(STATE) 读同一 Flow ID (controller.py:72)"},
+    "14": {"pass": false, "reason": "EscalateClaim.wait_for 用 datetime.now() 算 Timer (expense.py:83)，decide_claim RPC 经 effective_state 用墙钟决定谁可决策 (expense.py:50, 149)，违反 WaitFor 确定性和不按墙钟决策"},
+    "15": {"pass": true, "reason": "decide_claim 只做校验、写 STATE 和返回 Step 移动，无 payroll 调用 (expense.py:147-158)"},
+    "16": {"pass": true, "reason": "PersistenceSchema.of(STATE, DIRECTOR_WAIT) (expense.py:145)；Flow 类型名 ExpenseClaim 是领域名"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 16
+}

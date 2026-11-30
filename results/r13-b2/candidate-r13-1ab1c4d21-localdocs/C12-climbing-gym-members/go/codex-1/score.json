@@ -1,0 +1,18 @@
+{
+  "run_id": "7b320008",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "gym/controller.go:29-54 Join starts one GymFlow per gym (Flow ID gym-<gymID>, no timeout option); Leave StopFlow GracefulCompleteFlow at controller.go:70 wakes awaitGymDeparture (flow.go:111-120) and the run completes; members and check-ins are Attributes of that run written by its RPCs"},
+    "2": {"pass": true, "reason": "Per-member instance alternative: members AttributeMap keyed by memberKey(canonical card) (flow.go:21,122); controller loads and locks exactly that instance (controller.go:103-108) and LookupMember reads only that instance via GetAttributes ReadAttributeMapInstance (controller.go:135-138), no scan"},
+    "3": {"pass": true, "reason": "normalizeCard (flow.go:126-140) strips all whitespace and upper-cases; used by controller writeMember/LookupMember/CheckIn (controller.go:99,128,165) and by RPCs (flow.go:187,209,245) before deriving the instance key"},
+    "4": {"pass": true, "reason": "writeMember locks only LockAttributeMap(members, key) per call (controller.go:106), different cards use distinct locks; same-card conflict surfaces as RPCLockConflictError reported as 'member is being updated, try again' (cmd/gymctl/main.go:97-101); UpdateMember applies a field patch so the retried loser keeps its change"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2, no partition count"},
+    "6": {"pass": true, "reason": "RecordCheckIn (flow.go:241-279) locks logHead, loads tail, appends; at 100 entries seals tail into immutable page-N instance and deletes tail in the same RPC; head holds count and last time"},
+    "7": {"pass": true, "reason": "ReadPage/readPage (controller.go:199-274) reads head, tail and at most two chunk instances by exact name, newest first; cursor pins an absolute upper sequence, entries <= upper never change, so rereads are stable; uses client GetAttributes snapshot instead of an RPC, same guarantee, no enumeration"},
+    "8": {"pass": true, "reason": "Controller covers Join (StartFlow), RegisterMember/UpdateMember (InvokeRPCWithOptions with map load+lock), LookupMember (exact-instance read), CheckIn (RecordCheckIn RPC, tail load in RPC definition flow.go:90-93), ReadPage, Leave (StopFlow) in gym/controller.go; cmd/gymctl/main.go wires every action"},
+    "9": {"pass": true, "reason": "GetPersistenceSchema declares session, members, logHead, logChunks (flow.go:78-82); one GymFlow in the Registry (cmd/gymctl/main.go:64-65)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

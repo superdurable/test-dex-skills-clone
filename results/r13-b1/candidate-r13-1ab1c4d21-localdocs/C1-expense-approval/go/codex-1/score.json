@@ -1,0 +1,25 @@
+{
+  "run_id": "cc065d57",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "The > 500 USD comparison (claim.Amount > 50_000 cents) is in initialState, model.go:122, which client-side Service.Submit runs (service.go:32) and passes in as the initial Attribute. No Step compares the amount. reviewClaim only routes on the status the client supplied (flow.go:100,119-121), so a caller can start a large claim already approved."},
+    "2": {"pass": true, "reason": "reviewClaim.WaitFor returns AnyOf(decisionSignal.ForOne(), Timer(remaining)) (flow.go:103-105). Execute checks HasTimerFired, sets awaiting_finance_director, and goes to awaitFinance (flow.go:125-132). managerWindow = 72h (model.go:12). The Timer duration comes from time.Until on a stored deadline; this gives the same result and is noted in grader-notes."},
+    "3": {"pass": true, "reason": "awaitFinance.WaitFor is dex.Until(decisionSignal.ForOne()) with no Timer (flow.go:142-144)."},
+    "4": {"pass": true, "reason": "SubmitDecision compares request.Role with state.pendingRole() after state.At(now) and returns accepted:false with decision_no_longer_eligible (flow.go:67-75, model.go:132-163). The controller maps that to HTTP 409 (controller.go:102-109)."},
+    "5": {"pass": true, "reason": "SubmitDecision locks claimState (flow.go:43-45), checks the awaiting status, sets approved or rejected, and publishes, all under one lock (flow.go:71-85). The loser gets a lock conflict; Service.Decide retries it, then gets accepted:false, which the controller returns as 409 (service.go:80-87, controller.go:106)."},
+    "6": {"pass": true, "reason": "Decision.Comment is optional, json:comment,omitempty (model.go:87). state.Decision = &request keeps it in the Attribute, including on rejection (flow.go:77-82)."},
+    "7": {"pass": true, "reason": "payroll.Pay is called only in reimburse.Execute (flow.go:185). Its reference is FlowID(state.Number) = expense-<sha256(claim number)> (model.go:165-167), which is stable. services-summary shows no key applied twice and no key sent with several references."},
+    "8": {"pass": true, "reason": "ExecuteRetry has TotalDuration 24h (flow.go:171-175). ExecuteFailure goes to waitToRetryPayroll, which waits on a 1-minute Timer and returns to reimburse (flow.go:176,196-201), so retries never give up. No error is swallowed."},
+    "9": {"pass": true, "reason": "Auto-approved claims (SkipWaitImmediately, then status Approved), manager-approved claims (reviewClaim), and director-approved claims (awaitFinance) all GoTo(reimburse{}) (flow.go:121,153). Rejected claims DeadEnd (flow.go:123,155)."},
+    "10": {"pass": true, "reason": "The expense-claim-state Attribute holds the status: awaiting_manager, awaiting_finance_director, approved, rejected, or paid (model.go:63-67). recordPayment sets paid and the payment number (flow.go:221-223). The RPC sets decided values and reviewClaim sets the escalation. The initial value is a start Attribute, an issue charged to item 1."},
+    "11": {"pass": true, "reason": "Service.Submit calls client.StartFlow with FlowID(claim.Number), IDReuseDisallow, a RequestID hashed from the claim, and AlreadyStarted IgnoreError (service.go:36-41). The controller maps FlowAlreadyStartedError to 409 (controller.go:46-49). The claim goes in as an initial Attribute."},
+    "12": {"pass": true, "reason": "Service.Decide calls InvokeRPCWithOptions(FlowID(number), SubmitDecision, request) with role, outcome, comment, and actor (service.go:72). A refusal becomes HTTP 409 or 403 (controller.go:102-109)."},
+    "13": {"pass": true, "reason": "Service.Get calls client.GetAttributes(FlowID(number), ReadAttribute(claimState)) (service.go:47). It then applies the stored-deadline view with state.At(time.Now()). It keeps no local copy."},
+    "14": {"pass": true, "reason": "WaitFor only reads the Attribute and builds a Timer (flow.go:95-106). No Step makes a decision from the clock. The RPC compares the clock with the deadline the application stored (flow.go:67), the hard-cutoff pattern the skill allows. The Timer duration from time.Until gives the same result and is noted."},
+    "15": {"pass": true, "reason": "SubmitDecision only reads and validates, then writes the Attribute and publishes to the Channel (flow.go:59-89). No payroll call happens in an RPC."},
+    "16": {"pass": true, "reason": "claimState and decisionSignal are both in GetPersistenceSchema (flow.go:24-29). The Registry has one Flow, ExpenseClaimFlow (main.go:39)."}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

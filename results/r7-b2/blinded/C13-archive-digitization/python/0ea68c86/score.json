@@ -1,0 +1,20 @@
+{
+  "run_id": "0ea68c86",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:235-247 StartDigitization returns go_to_many(join.fork(...)) with RecognizeBoxText and CorrectBoxColors movements, each with its own BoxJob(box 0), plus the FinishDigitization join movement; both kinds start together and never wait on each other"},
+    "2": {"pass": true, "reason": "flow.py:130-143 and 183-196: one box per Execute, then go_to(self Step, BoxJob(box_number+1)); no loop over boxes"},
+    "3": {"pass": true, "reason": "flow.py:113-116 and 166-169: WaitFor uses Timer.by_duration(PAUSE_BETWEEN_BOXES=1 min) before every box except box 0; no sleep in Execute"},
+    "4": {"pass": true, "reason": "flow.py:287-295 stop_digitization RPC locks and sets the stop-requested Attribute durably and publishes wake Channels; no StopFlow and no Step cancellation"},
+    "5": {"pass": true, "reason": "flow.py:124-129 and 177-182: Execute checks STOP_REQUESTED before the service call, sets <kind>-status=stopped_early, and ends the branch with join.end_branch (dead_end); the running box is never canceled"},
+    "6": {"pass": true, "reason": "flow.py:253-262 FinishDigitization waits on join.for_all_branches(round) and only then graceful_complete; each branch ends with end_branch, which returns dead_end (SDK dex/join.py:428-446)"},
+    "7": {"pass": true, "reason": "box number advances in Step input committed with OCR_DONE/COLOR_DONE (flow.py:134-143); each kind-specific service gets (collection_id, box_number), and Flow ID digitization-<collection_id> uses IdReusePolicy.DISALLOW (controller.py:40-58), so the reference is stable per run, kind, and box across retries"},
+    "8": {"pass": true, "reason": "flow.py:57-60 ocr-boxes-done/ocr-status and color-boxes-done/color-status, each written only by its own kind's Steps; controller.py:68-82 reads them and derives stopped_early"},
+    "9": {"pass": true, "reason": "controller.py:48-58 start(collection_id, total_boxes); 60-66 stop via invoke_rpc(stop_digitization); 68-82 state reads both kinds' Attributes"},
+    "10": {"pass": true, "reason": "WaitFor only returns Timer/Channel conditions (flow.py:113-116, 166-169, 257-258); all Attributes, both Channels, and the Join are in get_persistence_schema (flow.py:281-285); domain names DigitizationFlow, RecognizeBoxText, CorrectBoxColors"},
+    "11": {"pass": true, "reason": "flow.py:43-47 and 98-103: heartbeat_timeout and execute_method_timeout 30 min (> 20 min call), service call bounded by asyncio.wait_for 25 min, RetryPolicy(maximum_attempts=3, total_duration=100 min)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

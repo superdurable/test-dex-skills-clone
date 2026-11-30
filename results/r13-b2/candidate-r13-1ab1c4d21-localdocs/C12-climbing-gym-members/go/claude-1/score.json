@@ -1,0 +1,18 @@
+{
+  "run_id": "43658741",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "gym/controller.go:77-97 one GymFlow per gym (Flow ID gym-<id>, StartFlow on JoinGym with request ID, FlowDefaults has no timeout); LeaveGym StopFlow closes it as one unit (controller.go:101-113); members and check-ins are its AttributeMaps written via RPCs"},
+    "2": {"pass": true, "reason": "Equivalent alternative: Members AttributeMap one instance per canonical card (flow.go:26, memberInstance flow.go:92); controller memberCall loads (and locks for writes) only Members.Load(inst) by exact name (controller.go:170-177), RPCs Get only that instance, no scan"},
+    "3": {"pass": true, "reason": "CanonicalCard (flow.go:83, strip all whitespace + ToUpper) used by controller memberCall (controller.go:166) and by every member RPC (flow.go:167,192,227) and as the instance key"},
+    "4": {"pass": true, "reason": "Write calls lock only LockAttributeMap(Members, inst) (controller.go:175-177); different members never contend; same-member conflict raises RPCLockConflictError retried by withRetry (controller.go:136-153); UpdateMember applies a patch under the lock (flow.go:191-223) so no change is lost"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "NextCheckInSeq state Attribute + CheckInChunks current chunk; RecordCheckIn locks NextCheckInSeq, appends to current and at 100 archives it as immutable chunk-NNN in the same RPC (flow.go:242-272)"},
+    "7": {"pass": true, "reason": "GetCheckInPage reads entries with Seq < before newest first and returns NextBefore (flow.go:276-306); ChunkLoads loads only current plus at most two archived chunks (flow.go:102-115); controller pins the first page cursor to the log size (controller.go:230-236), so every cursor page is stable; pages spanning two chunks are stable"},
+    "8": {"pass": true, "reason": "Controller: JoinGym StartFlow, RegisterMember/UpdateMember/GetMember with instance load/lock options, CheckIn, CheckInPage with ChunkLoads, LeaveGym StopFlow (controller.go:87-240; CLI cmd/gymctl/main.go)"},
+    "9": {"pass": true, "reason": "GetPersistenceSchema declares Members, CheckInChunks, NextCheckInSeq (flow.go:126-130); Registry holds one Flow type GymFlow (controller.go:33)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

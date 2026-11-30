@@ -1,0 +1,18 @@
+{
+  "run_id": "584bc66a",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gymFlowId(gymId) (keys.ts:37), started by openGym with no timeout (gym-directory.ts:36-40); closed as a unit via closeGym RPC -> closeRequests -> forceCompleteIfChannelsEmpty (gym-flow.ts:180,285); members and check-ins live in the Flow's AttributeMaps."},
+    "2": {"pass": true, "reason": "members AttributeMap, instance = memberPartition(canonical) via FNV-1a % MEMBER_PARTITION_COUNT (keys.ts:20-27), each a dict card->record (gym-flow.ts:136,240); controller locks+loads only that instance (gym-directory.ts:112-115) and getMember reads only members.instance(partition) (gym-directory.ts:68)."},
+    "3": {"pass": true, "reason": "Single canonicalCard (strip whitespace, upper case, keys.ts:10-17) used by controller before hashing (gym-directory.ts:51,67,113) and by the RPCs as dictionary key (gym-flow.ts:232,254)."},
+    "4": {"pass": true, "reason": "register/update RPCs lock only members.lock(partition) (gym-directory.ts:114); RpcLockConflictError retried with backoff, then TryAgainError (gym-directory.ts:118-128); same-member updates serialize so neither change is lost (gym-flow.ts:259-275)."},
+    "5": {"pass": true, "reason": "MEMBER_PARTITION_COUNT = 4096 named constant with a PERSISTED LAYOUT comment that changing it moves cards (keys.ts:3-5)."},
+    "6": {"pass": true, "reason": "check-in-chunks AttributeMap with 'current' chunk plus logState {nextSeq,newestArchived,oldestRetained}; full chunk archived to zero-padded chunkToken in the same commit (gym-flow.ts:186-207). Written by a single drain Step from a Channel instead of a locked RPC: a documented Dex drain pattern with the same durability and no race (RPC publish is durable, requestId dedups, gym-directory.ts:74-76)."},
+    "7": {"pass": true, "reason": "getCheckIns loads one chunk per page via getAttributes(checkInChunks.instance(token)), reverses to newest first, returns next older token; archived chunks immutable, malformed/pruned token is an explicit error (gym-directory.ts:83-102)."},
+    "8": {"pass": true, "reason": "main.ts starts the gym, registers/updates with partition lock+load options, looks up by partition instance, checks in, pages the log with chunk instances, and closes (main.ts:12-38, gym-directory.ts)."},
+    "9": {"pass": true, "reason": "Schema declares logState, gymName, members, checkInChunks and both Channels (gym-flow.ts:221-226); Registry holds one GymFlow (gym-directory.ts:138)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

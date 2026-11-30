@@ -1,0 +1,19 @@
+{
+  "run_id": "972751d0",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomFlow.java:15 Flow ID room-<hotel>-<room>; RoomController.java:14-15,137-140 restricts both parts to [A-Za-z0-9_] (no '-'), so IDs are unambiguous; all changes go through RPC changeRoom (RoomFlow.java:141)."},
+    "2": {"pass": true, "reason": "RoomFlow.java:21-30 all room Attributes syncToAttributeStore(); RoomController.java:47 configOverride attributeStoreNames(\"roomStates\"); config/attribute-store.yaml maps it to public.room_states."},
+    "3": {"pass": true, "reason": "No code reads room_states; reads use client.getAttributes (RoomController.java:101-113)."},
+    "4": {"pass": true, "reason": "Alternative mechanism: record saved as initial Attributes atomically with the start (RoomFlow.java:52-62, RoomController.java:43), startFlow returns after that commit, key cards run afterwards in ProvisionKeyCards; same durability guarantee as waiting for a save Step."},
+    "5": {"pass": true, "reason": "ProvisionKeyCards.execute calls the fake service with flowId+\"-key-cards\" (RoomFlow.java:88); 15 min method+heartbeat timeout, 3 attempts/50 min (RoomFlow.java:74-81); RecordKeyCardResult writes keyCardResult and deadEnd keeps the Flow open (RoomFlow.java:108-111)."},
+    "6": {"pass": true, "reason": "RoomController.java:42-52 Flow ID from room, requestId=SHA-256 over all six details, ignoreAlreadyStarted, IdReusePolicy.DISALLOW; FlowAlreadyStartedException -> RoomConflictException refusal."},
+    "7": {"pass": true, "reason": "@RPC(lockAttributes={\"revision\"}) changeRoom (RoomFlow.java:141); RoomController.java:91-92 maps RpcLockConflictException to RETRY 'try again'; expectedRevision check also refuses stale edits."},
+    "8": {"pass": true, "reason": "Long revision incremented under the revision lock by changeRoom (RoomFlow.java:178-179), RecordKeyCardResult and RecordKeyCardFailure (RoomFlow.java:104-110,125-131); awaitChange uses waitForAttributeMatch greaterThan(seen) then reads (RoomController.java:122-133)."},
+    "9": {"pass": true, "reason": "changeRoom only validates, writes Attributes and returns (RoomFlow.java:142-181); no external call."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of declares all six Attributes (RoomFlow.java:48); domain names RoomFlow, ProvisionKeyCards, RecordKeyCardResult, RecordKeyCardFailure."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

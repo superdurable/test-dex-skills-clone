@@ -1,0 +1,20 @@
+{
+  "run_id": "28b71064",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplication.java:184-206 SubmitToConsulate Execute submits with stable reference visa:<applicationNumber> (line 51-53), maximumAttempts(5) + onExecuteFailureProceedTo(RecordSubmissionFailure) (line 190-191); RecordSubmissionFailure (line 211-224) records SUBMISSION_FAILED and notifies staff with a stable key, safe to repeat"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckConsulateStatus.waitFor (line 233-247) returns only a Timer; Execute (line 249-278) makes one lookup, commits a change, goes to itself; not-ready is a normal branch; bounded by the 14-day Flow timeout; default Execute method timeout bounds the call (no client timeout on the fake call, noted)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one fake lookup per Execute fits the method timeout; save() (line 169-174) detects a change against the committed state Attribute"},
+    "4": {"pass": false, "reason": "The 3-day bound is Poll.deadline computed from the Worker clock in SubmitToConsulate (line 204-205) and carried in the Step input, checked by Instant.now() in CheckConsulateStatus (line 236-243, 255, 262); no deadline watchdog Step or separate durable 3-day Timer; the rubric names this exact shape as a fail"},
+    "5": {"pass": true, "reason": "VisaApplication.java:266-269 REFUSED writes state phase REFUSED with checkStatus REFUSED and returns forceComplete, no retry"},
+    "6": {"pass": true, "reason": "Every observed status (RECEIVED at line 203, IN_REVIEW/APPROVED/REFUSED at line 266-275) is committed to the state Attribute with a revision bump; VisaController.awaitChange (line 64-85) uses waitForAttributeMatch on revision, read() (line 58-61) reads current state"},
+    "7": {"pass": true, "reason": "RPC selectPickup (line 132-149) publishes the slot to pickup-requests Channel; SelectPickupSlot (line 299-318) waits pickupRequests.forOne() and completes with FINISHED"},
+    "8": {"pass": true, "reason": "startOptions (line 118-130) sets 14-day timeout; FlowTimeoutPolicy.DEFAULT resolves to HANDLER because handleTimeout is overridden (SDK 1.45.2 FlowTimeoutPolicy.java); handleTimeout (line 153-162) records EXPIRED, then WithdrawCase (line 322-331, idempotent by reference/case number) and NotifyTraveler (line 335-344)"},
+    "9": {"pass": true, "reason": "VisaController.java: start() with Flow ID visa-<sha256(applicationNumber)> and startOptions 14-day timeout (line 38-47, 87-89); selectPickup invokes RPC (line 49-56); read() getAttributes (line 58-61); awaitChange waitForAttributeMatch (line 64-85)"},
+    "10": {"pass": false, "reason": "CheckConsulateStatus uses StepOptions serialized = Execute lock on application-state (line 84-85, 231), and its Execute calls services.lookup (line 256) under it, while RPC selectPickup also locks application-state (line 132); NotifyOverdue and RecordSubmissionFailure also call notifyStaff under that lock"},
+    "11": {"pass": true, "reason": "getPersistenceSchema (line 114-116) declares application, application-state, revision, requested-slot, pickup-requests; one Flow type VisaApplication in Registry (Main.java:36)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

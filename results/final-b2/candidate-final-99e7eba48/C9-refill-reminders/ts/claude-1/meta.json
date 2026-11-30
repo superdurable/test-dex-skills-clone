@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C9-refill-reminders/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:20:39Z",
+  "finished_at": "2026-11-25T02:24:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built with Dex in TypeScript, and I ran it end to end on a local `dexcli dev` stack with a stand-in SMS function. That run showed:\n- An unreadable time sent the first reminder right away.\n- An SMS timeout that came after the send was retried and still produced one delivery.\n- The 3-day reminder went out after I skipped its timer.\n- STOP ended the reminders, and a later refill report returned `STOP` as the end reason.\n- A refill ended a prescription whose first reminder was still in the future.\n\n`dexcli visualize` reports the flow as valid. I did not write automated tests; `src/demo.ts` is a smoke run, not a test suite.\n\n**Files**\n- `src/reminder-flow.ts` is the process.\n- `src/controller.ts` has `startReminders`, `reportRefill`, `reportStopReply` and `getState`.\n- `src/app.ts` is the bootstrap.\n- `src/services.ts` is the SMS stand-in that always returns \"accepted\".\n- `src/local-time.ts` turns the entered text into a UTC time.\n- `src/demo.ts` is the smoke run. To repeat it: `dexcli dev`, then `npm run build && npm run demo`.\n\n**How it works**\n- **Reminder schedule:** the first reminder waits until the entered time, or goes immediately if that time has passed. After each send, the next reminder is 3 days away.\n- **Ending:** a refill or a STOP reply ends the reminders, and the first one to arrive is recorded as the end reason. A reminder being sent at that moment finishes first. A STOP or refill that arrives during a send is retried briefly by the controller, so no reminder goes out after the end is accepted.\n- **Unreadable time:** the prescription records \"unreadable time, sent immediately\" plus the original text, then continues on the normal schedule. It never fails.\n- **No duplicate texts:** each reminder uses the reference `<flowId>:reminder:<n>`, and a retry of the same reminder reuses it. The sent count only goes up when the send is confirmed.\n- **Long-running:** only counters are stored (reminders sent, reminders failed, last failure), so a prescription can keep reminding for many months without its state growing.\n- **Pharmacist view:** `getState` returns the sent and failed counts, the end reason, the schedule status and the last failure.\n\n**Assumptions**\n- **Time format:** `YYYY-MM-DD HH:mm[:ss] <IANA zone>`. Anything else counts as unreadable, including impossible dates, unknown zones and years outside 2000–2200.\n- **Daylight-saving changes:** a local time that is skipped moves forward by the gap, and a time that happens twice uses the first occurrence.\n- **Late first reminder:** a time already in the past sends immediately.\n- **Send failures:** after 5 failed attempts for a reminder, I count it as failed and keep the 3-day schedule rather than blocking the prescription. Retry and failure counts live in `src/reminder-flow.ts`.\n- **Schedule drift:** the next reminder is 3 days after the previous send, not on a fixed grid. The delay is measured from the flow's start time, so the first reminder can be slightly late.\n- **No overall deadline:** a prescription keeps reminding until a refill or STOP. I set no flow-level timeout.\n- **Flow ID:** `prescription-reminder-<prescriptionId>`, with no reuse allowed. Starting the same prescription twice with the same input attaches to the existing run.\n- **TypeScript version:** `dexcli visualize` crashed on TypeScript 7, so `package.json` pins TypeScript 5."
+}

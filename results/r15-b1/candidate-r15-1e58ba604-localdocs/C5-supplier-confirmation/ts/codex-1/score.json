@@ -1,0 +1,22 @@
+{
+  "run_id": "67213ab6",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/purchase-order-flow.ts:149-194 applyOrderActions publishes to no Channel (the Flow has none); it writes the outcome and routes the run itself via cancelingSteps/nextSteps, outside the publish-plus-Execute-routes variant; skills core/rpc.md wants the RPC to record and a Step to decide; it also decides the deadline cancel itself from Date.now() and the caller-supplied receivedAt (:157)"},
+    "2": {"pass": false, "reason": "src/purchase-order-flow.ts:43-46 AwaitSupplierResponse.waitFor waits on the Timer alone, with no AnyOf of answer or cancel Conditions; the RPC decides expiry by a clock comparison (Date.now() >= cutoff || batch.receivedAt >= cutoff, :157), which is an explicit fail case"},
+    "3": {"pass": true, "reason": "src/purchase-order-flow.ts:152 the RPC returns the stored state once status != waiting, and :50 Execute dead-ends; the later Steps only touch the fulfilment field"},
+    "4": {"pass": true, "reason": "Definition (a): the RPC lock orderState.lock() (:149) and AwaitSupplierResponse executeLockAttributes (:40) are shared; the first committed answer closes the window (status) in the same commit, later ones get the stored state"},
+    "5": {"pass": true, "reason": "src/purchase-order-flow.ts:92-102 HandOffConfirmedOrder.execute calls fulfilment.handOff(purchase_order_number) only after the confirmed RPC branch (:183-188); the reference is stable and the call is not in an RPC"},
+    "6": {"pass": true, "reason": "The orderState Attribute holds confirmed/declined/cancelled and is the forceComplete output (:54, :68, :101); controller.ts:48 reads it with client.getAttributes, and dex-server.yaml keeps closed runs retained"},
+    "7": {"pass": true, "reason": "src/purchase-order-flow.ts:52-54 the Timer branch writes cancelled/deadline and returns forceComplete(cancelled), a normal completion, not a failure"},
+    "8": {"pass": true, "reason": "src/controller.ts:36-43 client.startFlow with Flow ID = purchase order number, a stable requestId, and ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "src/controller.ts:87-93 invokeRPCWithOptions(applyOrderActions, orderNumber, batch) carries the note; FlowClosingError/FlowNotActiveOrNotFoundError are caught and the final state is returned"},
+    "10": {"pass": true, "reason": "src/controller.ts:47-50 reads the orderState Attribute; the RPC response is the outcome recorded under the lock, not a bare success"},
+    "11": {"pass": false, "reason": "The cancel kind goes through the same applyOrderActions (:163-166); there is no cancel Channel and no AnyOf Condition, and it cancels the wait Step via cancelingSteps with no publish; this falls outside the item's under-lock-plus-publish variant (not a StopFlow, but still a fail)"},
+    "12": {"pass": true, "reason": "WaitFor makes no external call; the Timer duration at :44 is computed from Date.now() but anchored to the Dex-stamped flowStartedAt, so it is result-equivalent (noted); Execute decides only from the status Attribute and hasTimerFired; per the rubric the RPC's clock guard is scored in items 1 and 11"},
+    "13": {"pass": true, "reason": "src/purchase-order-flow.ts:145-147 the persistence schema declares the orderState Attribute, the design has no Channels, and the Registry holds only one Flow type, PurchaseOrderFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 13
+}

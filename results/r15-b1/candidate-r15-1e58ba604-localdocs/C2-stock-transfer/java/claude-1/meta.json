@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-29T03:02:03Z",
+  "finished_at": "2026-11-29T03:15:32Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built in Java on Dex SDK 1.45.2, and I ran it against a local `dexcli dev`. I tested four cases: a normal transfer, a refusal, a timeout after apply, and a failed transfer that rolled back. I did not wait out the real 1-hour and 1-day limits, and the 1-day reversal give-up path never ran.\n\n**What I ran**\n- A normal transfer ended `COMPLETED`.\n- A transfer for 99,999 units, against 500 in stock, ended `REFUSED`.\n- With a timeout-after-apply fault on the stock removal, the transfer retried and ended `COMPLETED`.\n- With stock additions failing, the transfer ended `FAILED` and was rolled back (stage `rolled-back`). I shortened the retry window to 20 seconds for that run.\n- The warehouse stock figures never changed in any run, even after completed transfers, so I couldn't confirm real stock movement. I only confirmed the Flow's own status.\n\n**How it works**\n- **Start:** `POST /transfers` starts one Dex Flow per transfer, using the transfer ID as the Flow ID. Repeating the same ID returns the same transfer. A missing ID gets a generated one.\n- **Read state:** `GET /transfers/{id}` returns `{status, stage, detail}`. Status is `IN_PROGRESS`, `COMPLETED`, `REFUSED` or `FAILED`. There is no other user action.\n- **Check first:** the process reads the source stock before anything changes. If there are too few units, it refuses without changing anything.\n- **Stages:** dispatch note, remove units, arrival note, then add units, in that order. Each stage is retried for up to 1 hour.\n- **Repeat safety:** every call uses a reference built from the transfer ID, such as `<id>:remove`. A repeated or timed-out call is therefore never applied twice.\n- **Rollback:** if a stage still fails after 1 hour, all four stages are reversed, newest first, each with its own reference. Reversals are retried for up to 1 day. The transfer then ends `FAILED`, with its stage showing `rolled-back`. If reversal also gives up, it ends `FAILED` with stage `rollback-incomplete` for manual follow-up.\n\n**Assumptions**\n- Reversing all four stages is safe even if some never ran, because the warehouse system treats those reversals as no-ops.\n- A stock check that fails for 1 hour counts as `FAILED`, with nothing changed. A malformed request or the same source and destination warehouse is `REFUSED`.\n- `STAGE_RETRY_SECONDS` is a test setting I added. It defaults to 3600 and only shortens the per-stage retry window.\n\nTo run it, use `mvn -q compile exec:java` with `DEX_TEST_SERVICES_URL`, `DEX_SERVER_ADDRESS` and `PORT` set. Plain `exec:java` skips compiling. `README.md` has the details.\n\nI started my own `dexcli dev` on ports 18801 and 18802, plus the app, and stopped both by PID. The other processes on the machine were not touched.\n\nEverything is in `/private/tmp/dexskills-claude.Xx0S0v/run`. The Flow is `src/main/java/transfer/TransferFlow.java`, and the controller is `Main.java` in the same folder.",
+  "usage": {
+    "input_tokens": 78,
+    "cache_creation_input_tokens": 90711,
+    "cache_read_input_tokens": 3365560,
+    "output_tokens": 21919,
+    "output_tokens_details": {
+      "thinking_tokens": 5188
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 90711,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1128,
+        "cache_read_input_tokens": 109460,
+        "cache_creation_input_tokens": 463,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 463
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9187460000000003,
+  "num_turns": 41
+}

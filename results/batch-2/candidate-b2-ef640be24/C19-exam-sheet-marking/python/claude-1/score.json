@@ -1,0 +1,18 @@
+{
+  "run_id": "768011ea",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow.ScoreSheet calls the scoring service in Execute (marking/grading_flow.py:64-87); same Registry (controller.py:83); session starts it via Client with stable ID grading-<session>-<sheet> and DISALLOW (gateway.py:34-48, session_flow.py:150-155) and waits durably on SHEET_RESULTS fed by the job's callback RPC (grading_flow.py:100-120, session_flow.py:199-201): allowed top-level design"},
+    "2": {"pass": false, "reason": "Controller start_session checks only > 2000 (controller.py:113-116), so an empty batch can be started, and OpenSession then returns graceful_complete directly (session_flow.py:100-101): a sheet sent before that Step is lost"},
+    "3": {"pass": true, "reason": "ProcessSession.wait_for takes SHEETS_WAITING.for_range(1, 10 - map size) (session_flow.py:120-127) and starts one grading per sheet (150-156): at most 10, free slots filled"},
+    "4": {"pass": true, "reason": "accept_sheets RPC locks ADMISSION, so concurrent sends serialize, checks SHEETS_WAITING.size against 2000, then publishes (session_flow.py:185-197); persistent lock conflict reported as SEND_AGAIN_LATER (controller.py:135-148)"},
+    "5": {"pass": true, "reason": "Equivalent design (rule 2): the in-grading map SHEETS_GRADING is written only by ProcessSession, a single self-looping Step (no second instance), so no lock is needed; at zero it returns force_complete_if_channels_empty(SHEETS_WAITING, SHEET_RESULTS) with fallback ProcessSession (session_flow.py:158-169)"},
+    "6": {"pass": true, "reason": "submit_sheets maps FlowNotActiveOrNotFoundError/FlowClosingError to SESSION_ENDED (controller.py:143-146); start uses DISALLOW (controller.py:125)"},
+    "7": {"pass": true, "reason": "get_session_counts RPC returns GRADED_COUNT, SHEETS_GRADING map size, and SHEETS_WAITING.size (session_flow.py:203-212), read by controller.get_session (controller.py:158-162)"},
+    "8": {"pass": true, "reason": "MarkingController.start_session, submit_sheets, get_session (controller.py:113,131,158)"},
+    "9": {"pass": true, "reason": "No SubFlow Steps; RPCs only validate, read size, publish; all Attributes/Channels in schema (session_flow.py:180-183, grading_flow.py:134-135); only ProcessSession consumes SHEETS_WAITING"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

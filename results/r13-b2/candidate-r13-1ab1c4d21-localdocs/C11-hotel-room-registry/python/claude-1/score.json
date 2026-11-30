@@ -1,0 +1,52 @@
+{
+  "run_id": "4ef68232",
+  "case": "C11-hotel-room-registry",
+  "objective": {
+    "compile": "fail",
+    "visualize": "skipped"
+  },
+  "rubric": {
+    "1": {
+      "pass": false,
+      "reason": "hotel/room_flow.py:18 room_flow_id is a plain join of unchecked text; only register_room checks hotel_code (service.py:87) and room_number may contain '-' (service.py:89); change_room/get_room (service.py:131,143) call room_flow_id unchecked, so a change for hotel A-B room C lands on the Flow of hotel A room B-C"
+    },
+    "2": {
+      "pass": false,
+      "reason": "default start selects room_states (service.py:110-111, db/attribute-store.yaml) with projected Attributes (room_flow.py:68-77), but service.py:121-125 parses error text for 'store' and restarts the Flow without any Attribute Store, and ROOM_ATTRIBUTE_STORE=none does the same (service.py:25,97): a projection without a start that selects the store, so that room never reaches room_states"
+    },
+    "3": {
+      "pass": true,
+      "reason": "no SQL access anywhere; get_room (service.py:130-138) reads Flow Attributes via client.get_attributes"
+    },
+    "4": {
+      "pass": true,
+      "reason": "RequestRegistrationNumber (room_flow.py:87-102) calls PMS in async Execute with ref pms-<flowId>, no lock; RecordRegistration (107-114) saves number + version under VERSION lock then go_to SetUpKeyCards; service.py:102-104 wait_for_attribute_match(registration_number not_equal_to '') (SDK: requires an existing value) then get_room"
+    },
+    "5": {
+      "pass": true,
+      "reason": "SetUpKeyCards (room_flow.py:119-138) POST /key-cards/room-setups in async Execute with ref keys-<flowId>, heartbeat_timeout and method timeout 10 min (> 8 min), retry total_duration 24h (bounded), httpx timeout 9.5 min; RecordKeyCards (143-152) writes result + version under lock and dead_end keeps Flow open"
+    },
+    "6": {
+      "pass": true,
+      "reason": "alternative mechanism: service.py:108 DISALLOW without a Request ID; on FlowAlreadyStartedError (98-101) reads REGISTERED_DETAILS (initial Attribute set atomically with the start, 113; get_attributes decodes it back to RoomDetails, checked by a local round-trip) and refuses if different, else returns existing; the skill's AlreadyStarted branch allows this Client Attribute read; never a second run"
+    },
+    "7": {
+      "pass": true,
+      "reason": "change_room @rpc(lock_attributes=(VERSION.lock(),)) room_flow.py:169 plus expected_version check (173-174); service.py:146-150 maps RpcLockConflictError and stale result to TryAgain"
+    },
+    "8": {
+      "pass": true,
+      "reason": "VERSION incremented under the same lock by RecordRegistration (113), RecordKeyCards (151), change_room (187); watch_room (service.py:154-171) waits AttributeMatch.greater_than(seen_version) then re-reads"
+    },
+    "9": {
+      "pass": true,
+      "reason": "change_room (room_flow.py:170-188) only validates, writes Attributes, returns; no external call (a clock read for last_cleaned_at is allowed in an RPC)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "PersistenceSchema.of(*ALL_STATE, REGISTERED_DETAILS) (room_flow.py:167) covers every Attribute; one Flow type RoomFlow in Registry (service.py:60)"
+    }
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

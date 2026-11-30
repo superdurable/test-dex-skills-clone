@@ -1,0 +1,18 @@
+{
+  "run_id": "9ec3eac0",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.ts:26,35); SendReminder.waitFor builds Timer.byDuration to notBeforeMs (reminder-flow.ts:101-106), first turn = parsed instant, later turns = base+(n+1)*3d (reminder-flow.ts:132-135), each send one Execute then goTo(SendReminder); delay uses Worker Date.now() instead of firstAttemptAt, still a durable Timer, no sleep or external scheduler"},
+    "2": {"pass": false, "reason": "RPCs recordRefill/recordStopReply take endReason.lock() (reminder-flow.ts:193) and SendReminder declares executeLockAttributes [endReason.lock()] (reminder-flow.ts:94) while calling the SMS gateway in that Execute with up to 5 executeRetry x 3 sends (reminder-flow.ts:97,114-123); refill/STOP gets RpcLockConflictError during the send, controller.ts:92-104 gives up after 40x250ms; this is the rubric's explicit fail"},
+    "3": {"pass": true, "reason": "SMS call in Execute with reference `${context.flowId}:reminder:${turn.n}` (reminder-flow.ts:112,118); retries and RetryLater keep the same n (reminder-flow.ts:128,150)"},
+    "4": {"pass": true, "reason": "sentCount set to turn.n+1 after each send (reminder-flow.ts:130), endReason REFILLED/STOPPED (reminder-flow.ts:52,188), both read via client.getAttributes (controller.ts:62-75)"},
+    "5": {"pass": true, "reason": "Acceptable alternative: ScheduleReminders.execute parses, on undefined sets schedule-status UNREADABLE_TIME and base=flowStartedAt (reminder-flow.ts:71-79); WaitFor sees delay<=0 and skips (reminder-flow.ts:103) so reminder 1 goes out at once, next at base+3d (reminder-flow.ts:132); parser never throws (schedule.ts:8-40)"},
+    "6": {"pass": true, "reason": "parseFirstReminder uses Intl.DateTimeFormat with the given timeZone to compute the UTC offset (schedule.ts:20-38); deterministic, no external call, not the Worker local zone"},
+    "7": {"pass": true, "reason": "flowIdFor(prescriptionId) start with ignoreAlreadyStarted (controller.ts:26,35-41); invokeRPC recordRefill/recordStopReply (controller.ts:88-89); getAttributes reads end-reason, schedule-status, sent-count (controller.ts:62-75)"},
+    "8": {"pass": true, "reason": "waitFor only reads the clock and returns a Wait, no external call (reminder-flow.ts:101-106); REMINDER_INTERVAL_MS = 3 days constant (reminder-flow.ts:10)"},
+    "9": {"pass": true, "reason": "All 9 Attributes and the end-signal Channel are in getPersistenceSchema (reminder-flow.ts:168-172); single Flow type PrescriptionReminderFlow in the Registry (controller.ts:116)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

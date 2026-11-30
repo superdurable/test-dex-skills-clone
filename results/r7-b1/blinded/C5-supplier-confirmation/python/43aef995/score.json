@@ -1,0 +1,22 @@
+{
+  "run_id": "43aef995",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:153-167 confirm_purchase_order/decline_purchase_order only publish SupplierAnswer(note) to CONFIRMATIONS/DECLINES; they read OUTCOME but write nothing and make no external call"},
+    "2": {"pass": true, "reason": "flow.py:98-104 one waiting Step AwaitSupplierAnswer with Wait.any_of(confirmations, declines, buyer cancels, Timer 48h); execute checks has_timer_fired (flow.py:115) before Channel results, no polling or clock compare (preceded by an OUTCOME pre-check, see item 12)"},
+    "3": {"pass": true, "reason": "flow.py:106-132 the waiting Step decides once and completes or go_to(HandOverToFulfilment); no later Step consumes the other Channels; RPCs refuse once OUTCOME is set (flow.py:155-157)"},
+    "4": {"pass": true, "reason": "flow.py:100-101 CONFIRMATIONS.for_one() declared before DECLINES.for_one(); execute also checks confirmations first (flow.py:123)"},
+    "5": {"pass": true, "reason": "flow.py:74-76 HandOverToFulfilment.execute calls the fake service with context.flow_id, reached only via go_to on the confirmed branch (flow.py:127); not in an RPC"},
+    "6": {"pass": true, "reason": "flow.py:78-132 every branch graceful_complete(PurchaseOrderResult(outcome)) plus OUTCOME Attribute; controller.py:68-83 reads both via get_attributes / wait_for_flow"},
+    "7": {"pass": true, "reason": "flow.py:115-122 Timer branch sets OUTCOME=cancelled and graceful_complete with outcome cancelled, not a failure"},
+    "8": {"pass": true, "reason": "controller.py:42-52 start_flow with flow_id_for(purchase_order_id) = purchase-order-<id>"},
+    "9": {"pass": true, "reason": "controller.py:57-61,101-115 invoke_rpc confirm/decline with note on that Flow ID; FlowNotActiveOrNotFoundError/FlowClosingError caught and reported as AnswerReceipt(False, final outcome)"},
+    "10": {"pass": true, "reason": "controller.py:81-83 wait_for_flow + single_output(PurchaseOrderResult) and controller.py:68-79 get_attributes(OUTCOME); RPC receipt only says awaiting_answer"},
+    "11": {"pass": false, "reason": "flow.py:169-186 cancel RPC decides itself (sets OUTCOME=cancelled) and only checks pending_messages; a confirmation already consumed by the satisfied wait but whose locked Execute has not run is not pending, so a later buyer cancel commits and execute (flow.py:107-114) completes cancelled: a cancel after the decision changes the outcome"},
+    "12": {"pass": false, "reason": "flow.py:107-114 execute decides first from the OUTCOME Attribute written by an RPC, not from has_timer_fired and the winning Channel result, which lets an RPC override the Condition the wait already selected (the race in item 11); wait_for itself is pure"},
+    "13": {"pass": true, "reason": "flow.py:147-151 all three Channels and four Attributes in PersistenceSchema; PurchaseOrderFlow, AwaitSupplierAnswer, HandOverToFulfilment are domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

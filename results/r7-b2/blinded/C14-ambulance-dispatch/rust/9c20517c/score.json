@@ -1,0 +1,19 @@
+{
+  "run_id": "9c20517c",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.rs:140-145 StartLocating go_to_many three LookupAddress executions; winner returns go_to(RecordLocation).cancel_sibling_step(&LookupAddress) at flow.rs:183-187; losers check context.is_cancelled() in the poll loop and call geocode_close (flow.rs:175-178), the Rust SDK equivalent of the cancellation signal"},
+    "2": {"pass": true, "reason": "flow.rs:161-167 RetryPolicy maximum_attempts(3) plus on_execute_failure_proceed_to(&GiveUpProvider); GiveUpProvider dead_ends that branch (flow.rs:227) and force_fails only when all three failed (not graded)"},
+    "3": {"pass": true, "reason": "Equivalent mechanism: the winner's cancel commits in LookupAddress, then RecordLocation (flow.rs:239-250) writes LOCATION and LOCATION_PROVIDER together under LOCATION.lock() with a first-writer check, so only one location and provider are ever recorded; one extra hop instead of the same commit"},
+    "4": {"pass": true, "reason": "Equivalent mechanism: PlanCrewRequests go_to_many five RequestCrew executions, one per station (flow.rs:265-275); each branch ends by moving to RecordCrewOffer with CrewOffer {crew_id, eta_minutes} (flow.rs:311, external.rs:78-82); no Join/endBranch, a lock-serialized Attribute replaces it with the same durability"},
+    "5": {"pass": true, "reason": "Equivalent mechanism: RecordCrewOffer under CREW_OFFERS.lock() (flow.rs:360-379) selects the first two committed offers and in the same decision moves to DispatchCrews and cancel_step(&RequestCrew); RequestCrew checks is_cancelled() and withdraws (flow.rs:306-308); not a forBranches Join but the same guarantees"},
+    "6": {"pass": true, "reason": "flow.rs:365-366 a later offer reaching RecordCrewOffer dead_ends; no Step waits for remaining results and nothing is reset"},
+    "7": {"pass": true, "reason": "flow.rs:123-125,432-436 DispatchCrews calls dispatch_crew in Execute with reference <flowId>-dispatch-<crew_id>, stable across retries; bounded retry at flow.rs:420-426"},
+    "8": {"pass": true, "reason": "Attributes LOCATION, LOCATION_PROVIDER, DISPATCHED_CREWS (flow.rs:28-35) read via client.get_attributes in controller.rs:43-55"},
+    "9": {"pass": true, "reason": "controller.rs:10-23 starts EmergencyDispatchFlow with Flow ID incident-<number>, address in the start input and request ID; controller.rs:41-67 reads the Attributes"},
+    "10": {"pass": true, "reason": "No WaitFor anywhere; all 10 Attributes declared in persistence() flow.rs:102-114 (no Join used); domain type names; LookupAddress and RequestCrew set execute_method_timeout and heartbeat_timeout (flow.rs:158-160, 288-290)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

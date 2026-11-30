@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.go.md",
+  "started_at": "2026-11-25T02:53:26Z",
+  "finished_at": "2026-11-25T02:58:12Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The budget revision process is built in Go on the released Dex SDK (`sdk-go` v1.45.16). I ran it end to end against a local `dexcli dev` server. An 8-adjustment test round gave the expected outcomes: 4 saved, 2 withdrawn and 2 failed. The test confirmed that no two adjustments overlapped between opening a draft and saving it. The `dexcli visualize` check on the flow source is valid with no diagnostics.\n\n**How it works**\n- Each round is one Dex Flow run, `revision-round-<roundID>`, with one parallel branch per department.\n- All approval checks run at the same time. A check that passes moves straight on to applying.\n- A single \"draft turn\" token keeps drafts from overlapping. A branch takes it before opening a draft and gives it back on every exit: saved, withdrawn or failed. A failed or withdrawn adjustment therefore never holds up the others.\n- Open draft, compute and save are separate Steps. Each is retried on its own, with 2 attempts. A failed save retries without computing again. Compute and approval have long time limits (30 minutes and 12 hours).\n- If compute reports the adjustment obsolete, it is recorded as withdrawn and nothing is saved.\n- When every adjustment has an outcome, the round ends with a text report. It lists each department's outcome, when applying started and finished, and a detail note. The same report is stored on the run and shown in Dex Web.\n\n**Files**\n- `revision/flow.go`: the process.\n- `revision/services.go`: the fake approval and spreadsheet services. The three test flags are `failOpenDraft`, `reportObsolete` and `failSave`.\n- `cmd/controller/main.go`: the controller, with `worker`, `start`, `status`, `report` and `demo` commands. `status` needs a running Worker.\n- `revision/flow_test.go` is the integration test (set `DEX_SERVER`), and `README.md` has the run steps.\n\n**Assumptions**\n- The process has no operator actions besides starting a round, so the controller has nothing else to trigger.\n- A department whose approval check does not pass is recorded as failed with nothing applied. You only listed saved, failed and withdrawn.\n- A department's \"started applying\" time is when it takes the draft turn. \"Finished\" is when it was saved, withdrawn or failed. A department that fails at the approval check has no start time and shows \"-\".\n- Times come from the Worker's clock and only fill in the report. They don't affect any decision.\n- Departments are identified by their position in the round, so duplicate department names are allowed. An empty department name fails the round at start.\n- A draft left open after a failed stage is not discarded, because no discard operation was specified.\n- Credentials and real services are out of scope. The fake services always return fixed results."
+}

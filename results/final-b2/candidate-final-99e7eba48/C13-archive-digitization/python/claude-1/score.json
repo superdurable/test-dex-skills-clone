@@ -1,0 +1,19 @@
+{
+  "run_id": "8bcb6cf4",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "archive/flow.py:112-119 StartLanes returns go_to_many of LANE_FINISHED.fork with RecognizeOcrBox and CorrectBoxColors, each with its own LaneInput(input, 0, r), plus the AwaitBothLanes join; lanes then advance independently"},
+    "2": {"pass": true, "reason": "archive/flow.py:140-151 one service call per Execute, then go_to PauseBeforeNextOcrBox with box_index+1, which returns to RecognizeOcrBox (163); a separate pause Step is an equivalent durable self-loop"},
+    "3": {"pass": true, "reason": "archive/flow.py:157-158 PauseBeforeNextOcrBox.wait_for Wait.any_of(Timer.by_duration(PAUSE_BETWEEN_BOXES=1 min, line 22), stop channel); same at 216-217; no sleep; tests skip the Timer via skip_timer instead of shortening it"},
+    "4": {"pass": true, "reason": "archive/flow.py:273-288 @rpc stop_digitization sets OCR_STOP_REQUESTED / COLOR_STOP_REQUESTED Attributes and publishes a wake-up Channel; no StopFlow, no Step cancel"},
+    "5": {"pass": true, "reason": "archive/flow.py:135-139 and 192-197 Execute checks the stop Attribute before the service call, sets status STOPPED_EARLY and ends its branch via LANE_FINISHED.end_branch; the running box is never canceled"},
+    "6": {"pass": true, "reason": "archive/flow.py:239-245 AwaitBothLanes waits LANE_FINISHED.for_all_branches, then graceful_complete; no ForceComplete"},
+    "7": {"pass": true, "reason": "archive/flow.py:43 box_index in committed Step input; OCR_BOXES_DONE set with each box (145); service gets key f\"{flow_id}/ocr/{box_index}\" (142) and /color/ (200)"},
+    "8": {"pass": true, "reason": "archive/flow.py:76-82 per-kind ocr-boxes-done/ocr-status and color-correction-boxes-done/color-correction-status, each written only by its own lane; controller.py:69-86 reads them, stopped_early = status STOPPED_EARLY"},
+    "9": {"pass": true, "reason": "archive/controller.py:42-86 start_digitization (collection, box_count), stop_digitization invokes the RPC, get_state reads both kinds via get_attributes; main.py exposes them"},
+    "10": {"pass": true, "reason": "WaitFor only Timer/Channel (flow.py:157,216,240); all Attributes/Channels/Join in PersistenceSchema (266-271); names DigitizationFlow, RecognizeOcrBox, CorrectBoxColors"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "9f86a3aa",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per agreement (controller.py:28 flow_id_for); WaitForNextExport.wait_for flow.py:119-125 uses a durable Timer anchored on flow_started_at+6h; BeginAgreement flow.py:110 force_fails total_exports<1; last occurrence starts no next wait (flow.py:140,147)."},
+    "2": {"pass": true, "reason": "flow.py:153-159 go_to_many(ExportTakings(n), WaitForNextExport(n+1)) in one decision; anchored grid next_anchor=anchor+6h (flow.py:135), an accepted anchored schedule."},
+    "3": {"pass": true, "reason": "request_export_now/request_skip_next_export (flow.py:258-264) publish to OPERATOR_COMMANDS; wait is any_of(Timer, OPERATOR_COMMANDS.for_one()) (flow.py:122-125); one FIFO command Channel instead of two Channels gives the same guarantees; skip records SKIPPED and starts next wait, both restart rhythm from now (flow.py:135-142)."},
+    "4": {"pass": true, "reason": "Last occurrence goes to AwaitAllExportsResolved (flow.py:140-151), which waits RESOLVED.for_n(total) (flow.py:227) published once per booked/skipped/failure-skipped export (flow.py:139,188,219), then graceful_complete (flow.py:230); no ForceComplete."},
+    "5": {"pass": true, "reason": "ExportTakings.execute books with reference f\"{flow_id}-export-{number}\" (flow.py:144,183), reused unchanged on operator retry (flow.py:214)."},
+    "6": {"pass": true, "reason": "flow.py:173-178 RetryPolicy(maximum_attempts=3, total_duration=3*2h+1h) with execute timeout 2h and on_execute_failure_proceed_to(RecordExportFailure); RecordExportFailure stores number+recovery_error.detail in EXPORTS (flow.py:196-201)."},
+    "7": {"pass": true, "reason": "AwaitOperatorDecision waits FAILURE_DECISIONS.for_one(number) (flow.py:209); retry go_to(ExportTakings, same input) (flow.py:214); skip records FAILURE_SKIPPED and dead_end of that branch only (flow.py:215-220)."},
+    "8": {"pass": true, "reason": "FAILURE_DECISIONS is a ChannelMap keyed by export number (flow.py:95,209); _decide checks status==FAILED and claims it before publishing (flow.py:266-274) under EXPORTS.lock(key)/load(key) passed at invocation (controller.py:88-99); schedule branch runs independently."},
+    "9": {"pass": true, "reason": "Read-only get_agreement_status (flow.py:285-297) derives done count and the FAILED list with reasons from EXPORTS; no shared count written by several Steps (SCHEDULED_COUNT has one writer)."},
+    "10": {"pass": true, "reason": "controller.py:31-45 start_flow with total_exports and agreement-derived Flow ID; run-now, skip, retry/skip-export(n) via invoke_rpc (controller.py:47-59,80-101); state via invoke_rpc get_agreement_status / get_attributes (controller.py:61-70)."},
+    "11": {"pass": true, "reason": "wait_for methods only build conditions (flow.py:119-125,208-209,226-227); EXPORT_INTERVAL is 6h (flow.py:15); tests use client.skip_timer (tests/test_parking_sync.py:96)."},
+    "12": {"pass": true, "reason": "PersistenceSchema.of declares TOTAL, SCHEDULED_COUNT, EXPORTS, OPERATOR_COMMANDS, RESOLVED, FAILURE_DECISIONS (flow.py:247-250); names are domain names."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

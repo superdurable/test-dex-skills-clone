@@ -1,0 +1,18 @@
+{
+  "run_id": "a1870463",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow, Flow ID = fieldwork number (study_flow.py:67-69,203); StartFieldworks.execute starts it via Client with sha256 Request ID of the complete request + ignore_already_started (fieldwork_flow.py:102-136); SDK 1.45.17 raises FlowAlreadyStartedError for a different Request ID, recorded as rejected and never tracked or stopped (study_flow.py:206-214); results tracked via report RPC->Channel and reconcile describe_flow/get_attributes (study_flow.py:237-306,383-386)"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (app.py:42); start input FieldworkRequest matches (study_flow.py:195-204); panel_service called in CollectResponses.execute (fieldwork_flow.py:174); completes with FieldworkOutcome count/failed or force_fail on timeout (fieldwork_flow.py:231,257)"},
+    "3": {"pass": true, "reason": "fieldwork_start_options sets timeout=30 days with HANDLER policy for every start (fieldwork_flow.py:48,130-136,204); the clock check in Execute is only a backstop, no Timer Step"},
+    "4": {"pass": true, "reason": "Full quorum = n with failures recorded as ended outcomes (study_flow.py:74,284-291); reconcile Timer reads child terminal state, so team stops/timeouts count as failed (study_flow.py:237-256,278-279); rejected admissions are pre-recorded ended, so the study waits exactly for every admitted fieldwork"},
+    "5": {"pass": false, "reason": "Rejected admissions are recorded as ENDED (study_flow.py:208-214) and counted by _ended_count toward quorum (n+1)//2 (study_flow.py:164-165,229,289-291), not min(ceil(n/2), admitted); e.g. n=4 with 2 numbers owned by others closes on the first wake with zero admitted fieldwork ended and stops both"},
+    "6": {"pass": true, "reason": "AwaitFieldworkEnds commits to_stop = RUNNING (claimed, unended) records (study_flow.py:293-294); CloseStudy stop_flows each before graceful_complete, treats not-active/closing as stopped, records stopped_fieldwork_numbers (study_flow.py:329-362); rejected ones are ENDED so never stopped; client via constructor provider (study_flow.py:366-371)"},
+    "7": {"pass": true, "reason": "StudyReport is the completion output and the studyReport Attribute (study_flow.py:360-362), read by controller get_attributes (controller.py:118-124)"},
+    "8": {"pass": true, "reason": "SurveyController.start_study uses the study number as Flow ID with a stable Request ID (controller.py:72-101); get_study_report / wait_for_study_report read the report (controller.py:118-132)"},
+    "9": {"pass": true, "reason": "Only WaitFor is a Timer or Channel/Timer any_of (fieldwork_flow.py:162-165, study_flow.py:268-272); no locks declared, RPC only publishes to a Channel; all Attributes and the Channel are in both persistence schemas (fieldwork_flow.py:251-252, study_flow.py:378-381); Flow types unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

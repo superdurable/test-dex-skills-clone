@@ -1,0 +1,21 @@
+{
+  "run_id": "c81fe401",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One TreasuryExportFlow per agreement; StartAgreement validates totalExports as a positive integer (src/export-flow.ts:147); WaitForSchedule.waitFor uses Timer.byDuration(6h) (:169); isLast bounds the schedule (:178,197)."},
+    "2": {"pass": true, "reason": "WaitForSchedule.execute returns goToMany(ExportTakings(n), WaitForSchedule(n+1)) in one decision (src/export-flow.ts:201-204)."},
+    "3": {"pass": true, "reason": "exportNow/skipNextExport publish to triggerNow/skipNext (src/export-flow.ts:326-345); wait is anyOf(triggerNow.forOne, skipNext.forOne, Timer 6h) (:166-170); run-now exports like the Timer, skip records skipped-by-operator and starts the next wait (:180-184)."},
+    "4": {"pass": true, "reason": "Last occurrence starts only ExportTakings (src/export-flow.ts:197-198); endBranch returns gracefulComplete for occurrence >= total and deadEnd otherwise (:135-137), used after booking, skip-after-failure, and skipped last occurrence; no ForceComplete."},
+    "5": {"pass": true, "reason": "ledger.book in ExportTakings.execute with reference `${context.flowId}:export:${item.occurrence}` (src/export-flow.ts:232); operator retry reuses the same ExportItem (:283)."},
+    "6": {"pass": true, "reason": "executeRetry maximumAttempts 3, totalDurationMs = 3*2h + 1h set explicitly, method timeout 2h, ExecuteFailure.proceedTo(RecordExportFailure) (src/export-flow.ts:221-225); RecordExportFailure stores status failed and recoveryError.detail in exports[n] (:252-259)."},
+    "7": {"pass": true, "reason": "AwaitOperatorDecision waits on decisions.forOne(n) carrying \"retry\"|\"skip\" (equivalent to AnyOf(retry, skip)) (src/export-flow.ts:271-273); retry goTo ExportTakings with same item, skip records skipped-after-failure and ends only that branch (:276-291)."},
+    "8": {"pass": true, "reason": "ChannelMap operator-decisions keyed by export number (src/export-flow.ts:126,272); retry/skip RPCs take n, check status === failed and claim it (retry-requested/skip-requested) in the same commit (:358-368) under exportsMap.lock(n) plus load passed at invocation (src/controller.ts:40-43,61-62); schedule branch runs independently."},
+    "9": {"pass": true, "reason": "Read-only RPC getAgreementStatus derives done = booked + skipped and failedAwaitingDecision with reasons from per-export records (src/export-flow.ts:371-396); no shared counter is written by several Steps, so no Execute lock is needed."},
+    "10": {"pass": true, "reason": "Controller startFlow(flow, agreementId, {totalExports}) with stable requestId (src/controller.ts:51-54); invokeRPC/invokeRPCWithOptions for exportNow, skipNextExport, retryFailedExport(n), skipFailedExport(n), getAgreementStatus (:59-63)."},
+    "11": {"pass": true, "reason": "WaitFor methods only build Conditions, no external calls (src/export-flow.ts:164-171,271-273); EXPORT_INTERVAL_MS = 6h production value (:32); tests skip Timers through the Client (test/scenario.ts:17)."},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares totalExports, scheduledCount, lastCutoffMs, exportsMap and triggerNow, skipNext, decisions (src/export-flow.ts:319-323); single Flow type TreasuryExportFlow in the Registry (src/controller.ts:27)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

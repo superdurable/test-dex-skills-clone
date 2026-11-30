@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-heading-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C17-survey-fieldwork/PROMPT.python.md",
+  "started_at": "2026-11-28T19:01:46Z",
+  "finished_at": "2026-11-28T19:06:13Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The fieldwork and study processes are built in Python on the released Dex SDK (`dex-python-sdk` 1.45.17), with a minimal HTTP controller. I tested them on my own `dexcli dev` against the provided panel service: both Flows pass `dexcli visualize` with no errors. After the tests I stopped my dev server and controller by PID. The test environment ran fieldwork in seconds, so the 30-day timeout and the stop-before-start order were not exercised.\n\nWhat I ran:\n- **Full study:** with 3 panels it closed after all three completed, and the report listed each response count.\n- **Failed fieldwork:** with a `fieldwork_fails` fault on one panel, the report showed that panel as failed.\n- **Quick study:** with 5 panels it closed after 3 ended and listed the 3 ended panels plus 2 stopped fieldwork numbers.\n- **Direct fieldwork:** I started one, stopped it, and its status ended as `stopped`.\n- **Retry:** retrying a failed fieldwork started a new run.\n\n**How it works**\n- **Fieldwork:** each fieldwork is its own Flow, with its fieldwork number as the Flow ID, so it can be looked up, stopped and retried by that number.\n  - It starts the fieldwork on the panel with a reference that stays the same across retries, then polls the panel.\n  - A stop request is honored on the next wake-up, and the panel stop is safe to repeat.\n  - It has a 30-day timeout, and its timeout handler stops the panel fieldwork.\n- **Study:** it starts a fieldwork Flow for every panel, using fieldwork numbers of the form `FW-<study>-<panel>`.\n  - Fieldwork reports back to the study when it ends. The study also checks unfinished fieldwork once a minute.\n  - A full study closes when every fieldwork has ended.\n  - A quick study closes at half the panels, rounded up. It then stops the rest at the panel and through their Flows.\n  - The report is saved when the study closes and stays readable afterwards.\n- **Controller:** it runs the worker and an HTTP JSON API, with the endpoints listed in `survey/controller.py`'s docstring:\n  - start a study;\n  - read a study's state and its report;\n  - start, read, stop and retry fieldwork.\n- **Files:** the code is in `survey/`, plus `requirements.txt` and a `README.md` with run instructions.\n\n**Assumptions**\n- **Joining running fieldwork:** if a study finds its fieldwork number already running, it joins that run. This happens when another team started it directly.\n- **What counts as ended:** \"ended\" covers completed, failed, stopped and timed out. A fieldwork stopped by someone else counts toward a quick study's half.\n- **Late endings:** a fieldwork that ends between a quick study's decision and its stop is still listed as stopped.\n- **Study timeout:** the study has no timeout of its own, since all its fieldwork ends within 30 days.\n- **Poll timing:** the fieldwork polls every 10 seconds and the study checks every 60 seconds by default. Both can be changed with `DEX_POLL_SECONDS` and `DEX_RECONCILE_SECONDS`. For real runs that last days, set `DEX_POLL_SECONDS` to a few minutes.",
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 93486,
+    "cache_read_input_tokens": 1083863,
+    "output_tokens": 26155,
+    "output_tokens_details": {
+      "thinking_tokens": 9311
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93486,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1106,
+        "cache_read_input_tokens": 111473,
+        "cache_creation_input_tokens": 1225,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1225
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7439402999999998,
+  "num_turns": 16
+}

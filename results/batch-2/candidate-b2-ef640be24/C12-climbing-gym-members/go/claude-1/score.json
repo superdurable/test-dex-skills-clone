@@ -1,0 +1,18 @@
+{
+  "run_id": "1b334292",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: gym/service.go:76-87 Flow ID gym-<id>, StartFlow on open with no Flow timeout; CloseGym RPC (flow.go:282-288) publishes GymClosures and writeCheckIns ends the run with GracefulComplete (flow.go:328-329); members and check-ins are Attributes of the run."},
+    "2": {"pass": true, "reason": "Equivalent alternative: Members holds one instance per canonical card (flow.go:100-102); memberOptions (service.go:95-100) locks and loads exactly Members[card]; GetMember reads only that instance via ReadAttributeMapInstance (service.go:126-137); no scan."},
+    "3": {"pass": true, "reason": "CanonicalCardNumber (flow.go:116-124, strip all whitespace + upper) is used by the controller service (service.go:104,116,127) and the RPCs (flow.go:200,228) before choosing the instance key."},
+    "4": {"pass": true, "reason": "Writes lock only Members[card] (service.go:95-100); RPCLockConflictError maps to ErrTryAgain (service.go:232-233) and the controller retries the field patch (main.go:68-77), so both concurrent changes survive."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2 (flow.go:100-102)."},
+    "6": {"pass": false, "reason": "Chunk layout is right (flow.go:335-355: current + archive under %012d first sequence + CheckInCount), but when GymClosures wins writeCheckIns returns GracefulComplete at once (flow.go:328-329); a check-in that RecordCheckIn acknowledged as Accepted (flow.go:276-279) after the leave request is never logged. Needs ForceCompleteIfChannelsEmpty on CheckIns, so the Channel+Step alternative lacks the no-lost-effect guarantee."},
+    "7": {"pass": true, "reason": "ListCheckIns (service.go:164-223): token is a sequence watermark anchored to the CheckInCount snapshot; reads at most two aligned chunks plus current by name, filters by sequence, newest first; older tokens cover fixed immutable ranges, so pages are stable. Client GetAttributes of named instances is equivalent to a load-option RPC (no enumeration)."},
+    "8": {"pass": true, "reason": "cmd/controller/main.go:38-109 opens the gym, registers, updates concurrently with retry, looks up, checks in 250 times, pages through the log with reread, and closes; member RPCs pass lock/load options (service.go:109,121); reads use Client GetAttributes of named instances."},
+    "9": {"pass": true, "reason": "GetPersistenceSchema (flow.go:143-148) declares GymName, CheckInCount, Members, CheckInChunks and both Channels; domain names GymFlow, openGym, writeCheckIns."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

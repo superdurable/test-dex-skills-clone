@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C14-ambulance-dispatch/PROMPT.ts.md",
+  "started_at": "2026-11-27T20:30:44Z",
+  "finished_at": "2026-11-27T20:34:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The dispatch process is built with the released Dex TypeScript SDK (`@superdurable/dex` 1.45.16). It type-checks, `dexcli visualize` reports it valid with no diagnostics, and the demo passes against a local Dex server.\n\n**What the demo checked**\n- **Lookup:** one provider answers first (geo-beta), and no geocoding request is left open afterwards.\n- **Dispatch:** exactly two crews are dispatched, even though the dispatch service times out on its first call for each crew and Dex retries it.\n- **Release:** only the two dispatched crews stay held. The other three stations are withdrawn.\n- **Restart:** starting the same incident again attaches to the existing run. The same incident number with a different address is reported as `conflict`.\n- **All providers fail:** the incident ends as `location-not-found`.\n\n**How it works**\n- **Locate:** three lookups run in parallel and the first location wins. The other two are cancelled, which aborts their open (billed) requests. A provider that keeps failing after its retries is given up on, and the others still count. If all three give up, the incident stops.\n- **Crews:** the five nearest stations are asked. When two have answered, the other requests are cancelled and those stations are told to release their crews. A late answer is ignored, and its crew is freed by that release.\n- **Dispatch:** each crew is dispatched with a reference derived from the incident and the crew, so a retry after the service times out cannot dispatch it twice.\n- **State:** dispatchers can read the location used, the provider that found it, the dispatched crews, the status, the failed providers and the released stations.\n\n**Files**\n- `src/incident-dispatch-flow.ts` is the process.\n- `src/services.ts` holds the fake geocoders, station rosters and dispatch service, with fixed results and adjustable delays.\n- `src/controller.ts` has `DispatchController` with `startIncident`, `getIncident` and `waitUntilClosed`.\n- `src/demo.ts` runs the scenarios against a Dex server: `DEX_FLOW_SERVICE_ADDRESS=host:port npm run demo`.\n- `README.md` has the model and assumptions.\n\n**Assumptions** (also in `README.md`)\n- **Distance:** distance is flat latitude/longitude, over a fixed list of seven stations.\n- **Retries and timeouts:** I chose the retry counts (3 for lookups and station requests, 5 for dispatch) and the timeouts, which are in minutes.\n- **Unreachable stations:** a station that exhausts its retries is skipped. There is no overall timeout if fewer than two stations ever answer, because the brief says they never decline.\n- **Failed dispatch:** if dispatching a crew fails after its retries, the incident ends as `dispatch-incomplete` instead of retrying forever.\n\n**Process cleanup:** I started one `dexcli dev` (PID 42924, ports 18801/18802, state in `/tmp/dexskills-claude.datpZn/dexstate`) and stopped it by that PID. I did not touch any other process.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 86770,
+    "cache_read_input_tokens": 1905306,
+    "output_tokens": 25265,
+    "output_tokens_details": {
+      "thinking_tokens": 6534
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 86770,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1021,
+        "cache_read_input_tokens": 104894,
+        "cache_creation_input_tokens": 1088,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1088
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7903605999999999,
+  "num_turns": 26
+}

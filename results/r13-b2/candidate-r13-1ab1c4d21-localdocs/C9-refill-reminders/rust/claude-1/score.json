@@ -1,0 +1,18 @@
+{
+  "run_id": "83943462",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Durable Timers are used, but later waits are not 3-day Timers: WaitReminder::wait_for (src/flow.rs:208-216) waits until anchor+n*3d (Occurrence::due, flow.rs:32-34) and skips the wait when that time is past, so a past first time (e.g. 2 months ago) or Worker downtime over 3 days sends a burst of back-to-back reminders instead of one every 3 days"},
+    "2": {"pass": true, "reason": "Design (2): one Channel END_SIGNAL with a reason payload (accepted alternative). EndReminders sets ended-by and publishes under ENDED_BY.lock() (flow.rs:138,145-155). DecideReminder takes the same execute_lock and checks ended-by before approving a send (flow.rs:232-243). The SMS call runs in the unlocked SendReminder Step (flow.rs:251-297). The wait is AnyOf(Timer, END_SIGNAL.for_one()) (flow.rs:213-216)"},
+    "3": {"pass": true, "reason": "SMS call in SendReminder::execute with reference rx-<prescription>-reminder-<n> (flow.rs:270), from the Flow ID and the occurrence number, stable across retries; the services log shows the retry after timeout_after_apply deduplicated"},
+    "4": {"pass": true, "reason": "SendReminder writes reminders-sent after each send (flow.rs:293); ended-by Attribute (flow.rs:66,152); both returned by the query-only GetReminderState RPC (flow.rs:157-171), which also serves a retained closed run; main.rs:58"},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleReminders::execute parses the text; when it cannot be read it anchors at now and sets chosen-time-unreadable (flow.rs:184-196). Occurrence 0 is due now, so the wait is skipped and the reminder is sent at once, then every 3 days. No failure path; a send failure goes to SkipFailedReminder"},
+    "6": {"pass": true, "reason": "parse_local_time uses chrono_tz::Tz from the text and from_local_datetime to get an absolute instant (flow.rs:80-98); it rejects a DST-gap time and takes the earlier instant of a repeated time; it is deterministic and makes no external call"},
+    "7": {"pass": true, "reason": "main.rs: start with Flow ID rx-<id>, request ID start-<id> and ignore_already_started (main.rs:27-52); refill and stop-reply invoke EndReminders with their reasons and retry lock conflicts (main.rs:54-55,69-94); status reads the sent count, ended_by and the unreadable flag through Client::invoke_rpc_without_input (main.rs:58)"},
+    "8": {"pass": true, "reason": "WaitFor builds only a Timer and a Channel Condition; it reads the Worker clock but calls no external system (flow.rs:208-216); INTERVAL_SECS = 3 days, a constant (flow.rs:12)"},
+    "9": {"pass": true, "reason": "All 11 Attributes and END_SIGNAL are declared in persistence() (flow.rs:120-134); the Registry holds one Flow type, PrescriptionReminderFlow (flow.rs:316-318)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

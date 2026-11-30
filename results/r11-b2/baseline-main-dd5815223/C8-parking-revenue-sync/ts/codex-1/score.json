@@ -1,0 +1,21 @@
+{
+  "run_id": "dae7923f",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingTreasurySync Flow per agreement; agreementCodec validates positive exportCount (src/parking-flow.ts:64); AwaitNextExport.waitFor uses a durable Timer anchored to flowStartedAt+6h (parking-flow.ts:115-118,144-147); hasMore bounds the schedule (parking-flow.ts:168-172). The anchored schedule is explicitly allowed."},
+    "2": {"pass": true, "reason": "Timer or run-now returns goToMany(AwaitNextExport, CollectTakings(window)) in one decision (parking-flow.ts:192-196); next due is computed from the cutoff, not from export completion."},
+    "3": {"pass": true, "reason": "overrideNext RPC (run-now / skip-next, parking-flow.ts:330-345) records the override under schedule lock and publishes scheduleChanged, which the wait AnyOf(Timer, scheduleChanged.forOne()) sees (parking-flow.ts:144-147); skip counts via RecordResolution without exporting, and nextDueAtMs = override.atMs + 6h (parking-flow.ts:167-184). One Channel plus a locked Attribute instead of two Channels gives the same guarantees; the controller exposes runNow and skipNext separately (controller.ts:36-42)."},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (goTo only, parking-flow.ts:183,198); RecordResolution returns gracefulComplete only when booked+skipped == exportCount (parking-flow.ts:297-299), so a pending failed export keeps the agreement open; no forceComplete."},
+    "5": {"pass": true, "reason": "Reference `${context.flowId}:export:${exportNumber}` (parking-flow.ts:190) is carried in the Booking input and used by services.book in BookExport.execute (parking-flow.ts:237-238); operator retry keeps the same reference (parking-flow.ts:276)."},
+    "6": {"pass": true, "reason": "BookExport executeRetry {maximumAttempts:3, totalDurationMs: 6h+60s} with 2h method and heartbeat timeouts, enough for a third 2h attempt after default 1s/2s backoff (parking-flow.ts:228-234); ExecuteFailure.proceedTo(RecordFailedExport) writes exportNumber and context.recoveryError.detail to the failed-exports AttributeMap (parking-flow.ts:250-257)."},
+    "7": {"pass": true, "reason": "AwaitFailureDecision waits on the keyed ChannelMap whose message carries retry-failed or skip-failed (parking-flow.ts:268-279); retry goes back to BookExport with the same booking/reference, skip goes to RecordResolution skipped then deadEnd; neither ends the agreement. A single keyed channel with an action field is equivalent to AnyOf(retry, skip)."},
+    "8": {"pass": true, "reason": "failureDecisions ChannelMap keyed by export number (parking-flow.ts:96,269); decideFailure is transactional, checks the entry and cycle, deletes it and publishes in one commit (parking-flow.ts:347-358) under an exact instance lock+load passed at invocation (failureSelection, parking-flow.ts:406-411; controller.ts:68); schedule branch runs independently."},
+    "9": {"pass": true, "reason": "Read-only RPC getStatus returns done/booked/skipped and the waiting failed exports with reasons (parking-flow.ts:360-388); progress is written only under executeLockAttributes [progress.lock()] in RecordResolution (parking-flow.ts:289-296)."},
+    "10": {"pass": true, "reason": "ParkingController.start passes exportCount with Flow ID parking-treasury-<agreementId> (controller.ts:24-33,74-78); runNow/skipNext/retryFailed/skipFailed via client.invokeRPCWithOptions (controller.ts:36-72); status via read-only RPC getStatus (controller.ts:52-54)."},
+    "11": {"pass": true, "reason": "AwaitNextExport.waitFor only reads the schedule Attribute and the clock to compute the remaining Timer (parking-flow.ts:139-148); no external call in any waitFor; production interval is SIX_HOURS_MS = 6h (parking-flow.ts:9)."},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares agreement, schedule, progress, failed-exports and channels schedule-changed, failure-decisions (parking-flow.ts:326-328); single Flow type ParkingTreasurySync in the Registry (cli.ts:57)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

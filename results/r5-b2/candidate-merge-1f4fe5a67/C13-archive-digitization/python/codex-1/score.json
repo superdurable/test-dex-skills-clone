@@ -1,0 +1,19 @@
+{
+  "run_id": "4941dc9b",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "archive_flow.py:41-46 BeginDigitization returns go_to_many of DONE.fork with AdmitOcr and AdmitColor (distinct Step types, own Lane input each) plus the join Step"},
+    "2": {"pass": true, "reason": "archive_flow.py:64-71/99-106 RecognizeBox/CorrectBox process one box per execution and advance Lane.number+1 through PauseX -> AdmitX -> back to the box Step"},
+    "3": {"pass": true, "reason": "archive_flow.py:76-78/111-113 pause is Timer.by_duration(1 minute) in the WaitFor of PauseOcr/PauseColor; no sleep"},
+    "4": {"pass": true, "reason": "archive_flow.py:148-154 stop_digitization RPC (locks stop-requested) sets the Attribute and publishes wake Channels; no StopFlow"},
+    "5": {"pass": false, "reason": "Stop check itself is right (AdmitOcr/AdmitColor lock stop-requested, archive_flow.py:51-59), but RecognizeBox/CorrectBox (archive_flow.py:64,99) set no StepOptions: the default 1-minute heartbeat timeout ends every silent 5-20 minute box attempt, so a box is cut mid-way and retried and never finishes; README defers timeouts to 'production'"},
+    "6": {"pass": true, "reason": "archive_flow.py:121-126 FinishDigitization waits DONE.for_all_branches then graceful_complete; lanes end with end_branch"},
+    "7": {"pass": true, "reason": "box number travels in committed Lane input (archive_flow.py:71/106); reference f\"{flow_id}:ocr:{number}\" / color (archive_flow.py:66/101)"},
+    "8": {"pass": true, "reason": "archive_flow.py:22-25 ocr-count, color-count, ocr-/color-stopped-early written only by their own lane; controller.show_status reads them via get_attributes (controller.py:80-84)"},
+    "9": {"pass": true, "reason": "controller.py:49-74 start <id> <boxes> (the Flow ID identifies the collection), stop via invoke_rpc(stop_digitization), status reads both kinds"},
+    "10": {"pass": true, "reason": "WaitFors only Timer/Channel/Join; all Attributes, Channels and Join in get_persistence_schema (archive_flow.py:144-146); ArchiveDigitization, RecognizeBox, CorrectBox are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

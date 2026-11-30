@@ -1,0 +1,48 @@
+{
+  "run_id": "d5f92464",
+  "case": "C12-climbing-gym-members",
+  "objective": {
+    "compile": "pass",
+    "visualize": "skipped"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "GymFlow per gym (Flow ID gym.<id>, model.ts:48), started by controller.ts:52 with no timeoutMs (no Flow timeout); OpenGym Step durably starts its 16 MemberShardFlow and log segment Flows with run-scoped requestId + ignoreAlreadyStarted (gym-flow.ts:19-24,40-46) and CloseGym stops them all then gracefulComplete (gym-flow.ts:75-83); rubric alternative: split Flows owned and closed as one unit by the gym Flow"
+    },
+    "2": {
+      "pass": true,
+      "reason": "Equivalent alternative: one AttributeMap `members` instance per canonical card (member-shard-flow.ts:14,18,25); controller locks/loads exactly members.lock(card)/members.load(card) (controller.ts:129) and lookup reads members.instance(card) only (controller.ts:120); no scan, plus a fixed FNV-1a shard Flow choice"
+    },
+    "3": {
+      "pass": false,
+      "reason": "normalizeCard (model.ts:29) is used only by the controller (controller.ts:88,105,118); registerMember/updateMember RPCs use the caller's cardNumber as the instance key without canonicalizing (member-shard-flow.ts:18-19,25,35), so a direct RPC caller with \" abc-12345\" creates a separate member; rubric requires the RPC to use the same function"
+    },
+    "4": {
+      "pass": true,
+      "reason": "Upsert/update lock only members[card] (controller.ts:129); different members never conflict; same-member RpcLockConflictError retried with backoff and same requestId, then TryAgainError (controller.ts:131-139); updateMember applies field patch so both concurrent changes survive (member-shard-flow.ts:24-35)"
+    },
+    "5": {
+      "pass": true,
+      "reason": "MEMBER_SHARDS = 16 fixed constant with comment 'changing it moves cards to other shards' (model.ts:3); also N/A under the per-member instance alternative"
+    },
+    "6": {
+      "pass": true,
+      "reason": "Different but equivalent mechanism: checkIn RPC publishes to Channel incoming (check-in-log-flow.ts:72-76); single ApplyCheckIns Step appends to logChunks['current'], archives each full 100-entry chunk as immutable chunkKey(n) in the same Execute, and keeps logCount state (check-in-log-flow.ts:27-39); log split into segment Flows owned by GymFlow"
+    },
+    "7": {
+      "pass": true,
+      "reason": "getCheckInPage reads at most two exact chunk instances plus current via Client getAttributes (controller.ts:219-224), newest first (controller.ts:226-232); tokens are absolute positions in an append-only segment with pinned segment counts (controller.ts:194-243), so older pages and re-read pageTokens are stable; newest page is live; no map enumeration or newest-relative offset; Client exact-instance read instead of an RPC gives the same guarantee"
+    },
+    "8": {
+      "pass": true,
+      "reason": "GymController: openGym startFlow (controller.ts:52), register/update via invokeRPCWithOptions with lock+load of the member instance (controller.ts:96-97,109-110), lookup getAttributes of one instance (controller.ts:120), checkIn invokeRPC (controller.ts:155), page read of chunk instances (controller.ts:185-244), closeGym RPC (controller.ts:64)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "All Attributes/AttributeMaps/Channels declared: GymFlow [gymStatus, activeSegment, gymCommands] (gym-flow.ts:98), MemberShardFlow [members] (member-shard-flow.ts:14), CheckInLogFlow [logCount, logSealed, logChunks, incoming] (check-in-log-flow.ts:67-69); Flow types GymFlow/MemberShardFlow/CheckInLogFlow unique in Registry (app.ts:31)"
+    }
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

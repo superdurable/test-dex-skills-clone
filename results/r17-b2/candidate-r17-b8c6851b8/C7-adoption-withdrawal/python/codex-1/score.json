@@ -1,0 +1,23 @@
+{
+  "run_id": "cf525bc8",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisit is its own Flow type (shelter/home_visit.py:171); StartApplicationVisit starts it via Client start_flow with stable Flow ID home-visit-<visit number> (adoption.py:62-70) and AwaitVisit waits durably by Timer polling the exact claimed run (adoption.py:149-161): accepted Client-started alternative"},
+    "2": {"pass": true, "reason": "Same Registry (controller.py:36); BookVisit books in Execute with reference home-visit:<run_id>, stable across Execute retries (home_visit.py:22-24,67-70); CheckVisit durable Timer then status lookup loops until pass/fail (home_visit.py:85-92); force_complete(pass|fail) and VISIT_STATE read by the application (home_visit.py:107, adoption.py:82-97)"},
+    "3": {"pass": true, "reason": "withdraw RPC (adoption.py:290-306) under the state lock moves to StopApplicationVisit/RecordWithdrawal with with_canceling_steps on the waiting visit and counselor Steps, or publishes WAKE before the visit is linked; a documented RPC Step-movement alternative that wakes every wait atomically, not an Attribute-only write"},
+    "4": {"pass": true, "reason": "StopApplicationVisit Execute reads CLAIMED_VISIT and invokes the visit Flow's stop_visit RPC on the exact run, ignoring not-active/closing (adoption.py:99-108,225-230); stop_visit routes to CancelVisit, which cancels at the service unconditionally, also before booking (home_visit.py:134-147,190-198); ConfirmVisitStopped waits for the visit run to close before the application closes (adoption.py:235-248)"},
+    "5": {"pass": true, "reason": "Definition (c): README:7 declares a 2-second durable arbitration window; submit_decision only records a pending proposal, first one only (adoption.py:308-317); ResolveVisit/ResolveCounselor wait Timer DECISION_WINDOW and commit under APPLICATION_STATE lock, a withdrawal admitted in the window cancels them (adoption.py:166-216,296-304)"},
+    "6": {"pass": true, "reason": "RecordWithdrawal sets status withdrawn and force_complete (adoption.py:257-266); after the window commit the run is closed and withdraw returns the existing final state (adoption.py:293-294, controller.py:84-86)"},
+    "7": {"pass": true, "reason": "submit_decision RPC publishes WAKE (adoption.py:316) consumed by AwaitCounselor (adoption.py:191-197); a failed visit declines after the window without a counselor wait (adoption.py:182-185), allowed under 5(c)"},
+    "8": {"pass": true, "reason": "visit_options sets timeout=21 days with FlowTimeoutPolicy.CANCEL (home_visit.py:29,43-53), used for application, partner, and retry starts (adoption.py:67, controller.py:94,110)"},
+    "9": {"pass": true, "reason": "APPLICATION_STATE.status awaiting_visit (initial start Attribute, controller.py:49-51), awaiting_counselor, approved/declined, visit_incomplete, withdrawing, withdrawn; stopped_visit_number recorded on confirmed cancellation (adoption.py:32-36,260-263); read via get_attributes (controller.py:62-77)"},
+    "10": {"pass": true, "reason": "start_application calls client.start_flow with application_id(application_number) = adoption-<n> (controller.py:44-53, adoption.py:53-54)"},
+    "11": {"pass": true, "reason": "application_action invokes withdraw and submit_decision RPCs on the application Flow ID through invoke_rpc (controller.py:79-87, dex_calls.py:16)"},
+    "12": {"pass": true, "reason": "application_state reads APPLICATION_STATE incl. stopped_visit_number via get_attributes (controller.py:62-77); no StopFlow on the application anywhere"},
+    "13": {"pass": true, "reason": "All wait_for methods return only Channel/Timer conditions (adoption.py:154-155,167-168,191-192,203-204,240-241; home_visit.py:85-86,153-154); book, cancel, and the stop RPC are in Execute (home_visit.py:67-70,134-147, adoption.py:225-230)"},
+    "14": {"pass": true, "reason": "PersistenceSchema.of(APPLICATION, APPLICATION_STATE, CLAIMED_VISIT, WAKE) and (VISIT, VISIT_STATE, BOOKED) cover every Attribute/Channel (adoption.py:287-288, home_visit.py:187-188); Flow types AdoptionApplication and HomeVisit unique; no SubFlow Step, no '-' in Step types"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

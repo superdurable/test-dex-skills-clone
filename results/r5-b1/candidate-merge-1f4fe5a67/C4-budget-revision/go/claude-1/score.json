@@ -1,0 +1,23 @@
+{
+  "run_id": "f1625bed",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "revision/flow.go:290-300 openRound returns GoToMany with one checkApproval movement per adjustment (plus the applier)"},
+    "2": {"pass": true, "reason": "Different mechanism, same guarantee: exactly one applier chain (awaitReadyAdjustment, started once at flow.go:290) consumes ReadyAdjustments ForOne (flow.go:373-375) and loops open->compute->save->record->await, so at most one adjustment is between open and save; no Attribute lock, no polled flag"},
+    "3": {"pass": true, "reason": "openDraft/computeRevision/saveRevision are separate Steps, each ExecuteRetry MaximumAttempts 2 (flow.go:446-456, 495-505, 568-578); save retries without recomputing"},
+    "4": {"pass": true, "reason": "Each stage routes ExecuteFailure to recordOpenDraftFailure/recordComputeFailure/recordSaveFailure (flow.go:454,503,576), which record failed and loop back to the applier (flow.go:475-484); the applier itself does only Dex-internal writes"},
+    "5": {"pass": true, "reason": "computeRevision on Obsolete goes to recordWithdrawal (flow.go:513-514), which records withdrawn and frees the applier without calling save (flow.go:545-556); separate internal-only Step, same guarantee as the same-Execute release"},
+    "6": {"pass": true, "reason": "checkApproval publishes ReadyAdjustments as soon as its check finishes (flow.go:334); the applier takes messages in arrival order, no department chain"},
+    "7": {"pass": true, "reason": "Single-writer counter: resolve() (flow.go:412-429) counts every outcome, including check failures routed through the applier, and goes to buildReport when resolved>=total; start time at section entry (flow.go:383,398), finish at exit"},
+    "8": {"pass": true, "reason": "buildReport sets Report Attribute and returns GracefulComplete(report) (flow.go:636-645)"},
+    "9": {"pass": true, "reason": "awaitReadyAdjustment WaitFor only waits ForOne; Execute only sets the outcome and moves to openDraft (flow.go:373-399); no external call"},
+    "10": {"pass": true, "reason": "app.go:75-86 StartFlow with RoundInput (adjustment list) and Flow ID budget-revision-<roundName>, stable RequestID, IDReuseDisallow"},
+    "11": {"pass": true, "reason": "app.go:97-119 WaitForFlow (with long-poll retry) then GetAttributes(Report); no RPC needed for the report"},
+    "12": {"pass": true, "reason": "Only WaitFor is ReadyAdjustments.ForOne (flow.go:374); decisions depend on input and service results"},
+    "13": {"pass": true, "reason": "All Attributes and ReadyAdjustments declared in GetPersistenceSchema (flow.go:159-164); no token Channel in this design"},
+    "14": {"pass": true, "reason": "No WithCancelingSiblingSteps or cancel path anywhere in flow.go"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

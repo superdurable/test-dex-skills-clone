@@ -1,0 +1,18 @@
+{
+  "run_id": "c5783ed5",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow with Flow ID = fieldwork number (fieldwork.go:227, common.go:32); StartPanelFieldwork.Execute starts it via Client with RequestID = sha256 of the full request plus IgnoreError (fieldwork.go:209-227, common.go:36-51); FlowAlreadyStartedError recorded as its own 'rejected' state, not counted (study.go:197-200, 295); results tracked via RPC->Channel and Client reconcile (study.go:115-120, 314-344); retry uses IDReuseAllowIfNotRunning, which rejects an active run (fieldwork.go:214-217)"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (controller.go:24-26, main.go:72); start input FieldworkRequest matches what the study passes (study.go:168-171); panel call in CollectResponses.Execute (fieldwork.go:134-140); count stored in fieldworkOutcome and GracefulComplete, or ForceFail on failure (fieldwork.go:152-183)"},
+    "3": {"pass": true, "reason": "startFieldwork sets a 30-day Flow timeout with TimeoutFail on every start (common.go:17, fieldwork.go:219-221)"},
+    "4": {"pass": false, "reason": "Normal path waits for every non-rejected panel (study.go:291-306) and reconciles team stops and timeouts through DescribeFlow/FieldworkState (study.go:314-344); but if the team stops a claimed run without a report and starts a new run under the same number before the next reconcile, reconcile returns an error on the run mismatch (study.go:329-331); with the default 4-hour Execute retry budget the study fails without a report instead of recording the claimed run's terminal state"},
+    "5": {"pass": false, "reason": "Quorum logic matches min(ceil(n/2), admitted) with distinct per-panel outcomes and all terminal states counted (study.go:132-135, 286, 291-311); but the same reconcile error on a replaced run (study.go:329-331) means a team stop followed by a retry is never counted, and AwaitFieldwork exhausts retries and fails the study, so the quorum stalls"},
+    "6": {"pass": false, "reason": "StopRemainingPanels/StopPanelFieldwork stop every claimed unfinished panel through the run-checked StopFieldwork RPC and record StoppedBy=study numbers before PublishReport (study.go:352-423, fieldwork.go:101-121, 277-299); but stopAttempt errors when the claimed run has already ended and a new run now holds the number (fieldwork.go:292-294), so the stop Step never proceeds and the study fails without a report instead of treating the claimed run as already ended"},
+    "7": {"pass": true, "reason": "PublishReport writes the studyReport Attribute (study.go:456); controller reads it through Client GetAttributes (controller.go:104-114)"},
+    "8": {"pass": true, "reason": "StartStudy uses Flow ID study.<number> with a request-derived RequestID (controller.go:63-74, common.go:30); ReadStudyReport reads the report Attribute (controller.go:104-114); fieldwork Flow ID is the fieldwork number"},
+    "9": {"pass": true, "reason": "WaitFors only wait on Timer/Channel/Join (fieldwork.go:130-132, study.go:215-217, 252-257, 403-405); the only lock is fieldworkOutcome, shared by StopFieldwork RPC and RecordFieldworkEnd, which makes no external call (fieldwork.go:87, 148-157); study holds no lock around Client calls; all Attributes/Channels/Joins are declared (fieldwork.go:81-83, study.go:92-97); Flow types StudyFlow/FieldworkFlow are unique"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "626c61cb",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own top-level Flow (Flow ID = translation number) registered in the same Registry (runtime.rs:17-22); vendor_submit/vendor_status called in Execute (translation.rs:119,160); started by account Step via Client with stable ID and waited for durably (account.rs:229, 259-290)."},
+    "2": {"pass": true, "reason": "One AccountFlow per account (model.rs:19 vendor-account-{n}); OpenIntake starts MAX_RUNNING=25 HandleRequest slots (account.rs:160-164), each takes one doc via REQUESTS.for_one, starts the job, waits (ENDED signal + reconcile Timer, account.rs:259-290) and returns to HandleRequest; bound is the fixed slot pool."},
+    "3": {"pass": true, "reason": "send_document checks REQUESTS.size >= MAX_WAITING (500) and returns Admission::Full, else publishes (account.rs:75-78), with load_channel(&REQUESTS) (account.rs:135)."},
+    "4": {"pass": true, "reason": "CloseIntake and SendDocument share INTAKE_CLOSED lock (account.rs:135,138); HandleRequest locks it and routes taken docs to ReturnRequest after close (account.rs:177,191); AwaitTranslation keeps running; idle workers end via AnyOf(ForOne, graceful_completion_requested) + dead_end (account.rs:181,188); waiting docs handed back as new SubmissionFlow (account.rs:309-312); CloseIntakeStep graceful_complete ends run after all branches."},
+    "5": {"pass": true, "reason": "account_for_customer: stable FNV-1a hash mod ACCOUNT_COUNT=4 in one place (model.rs:10-17), used by the controller (controller.rs:86)."},
+    "6": {"pass": false, "reason": "Controller starts SubmissionFlow (ID = submission number) and returns at once, and refusals become Step errors with a 10-year retry (submission.rs:72-76,112-123), but every attempt reuses rpc request ID offer-{flow_id} (submission.rs:87-91) on the locking SendDocument RPC, so Dex replays the recorded Full refusal instead of offering again while the ID stays in the run's 1000-ID window (skill rpc.md: a business retry after a refusal needs a new request ID); refused documents are starved, not re-offered."},
+    "7": {"pass": true, "reason": "On FlowNotFound/closed-not-running the Step starts the account with AllowIfNotRunning + ignore_already_started then retries (submission.rs:97-99,118-123,144-152); the document stays held by the SubmissionFlow (equivalent to start input, no loss); translations are top-level Flows keyed by translation number and vendor key = translation number (translation.rs:119), so a reopened run translates new docs."},
+    "8": {"pass": true, "reason": "Read-only GetAccountStats RPC: waiting = REQUESTS.size, translating = RUNNING.map_size where each worker sets/deletes its own slot key (account.rs:94-101,195,238,285); read via Client in controller.rs:196-213."},
+    "9": {"pass": true, "reason": "No SubFlows; Step types are Rust type names without '-'; RPCs only validate, read sizes, set INTAKE_CLOSED, and publish (account.rs:71-102); all Attributes/Channels declared in each persistence() (account.rs:123-130, submission.rs:55-57, translation.rs:64-71); three distinct Flow types."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

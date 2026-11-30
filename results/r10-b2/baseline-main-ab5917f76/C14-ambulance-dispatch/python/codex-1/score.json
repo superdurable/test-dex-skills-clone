@@ -1,0 +1,19 @@
+{
+  "run_id": "b563b9c3",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "ambulance_incident.py:86-88 go_to_many starts three LookUpAddress executions (one per GEOCODERS provider); the winner at :111-113 returns go_to(...).with_canceling_sibling_steps(LookUpAddress, AwaitGeocoderFailures); async execute is canceled by its asyncio task (SDK _pull_worker.py cancel_handler), and fake_services.py:99 geocode is an awaitable that closes on cancel"},
+    "2": {"pass": true, "reason": "ambulance_incident.py:76 GEOCODE_RETRY maximum_attempts=2 and :103 on_execute_failure_proceed_to(RecordGeocoderFailure), which publishes and dead_end()s at :118-121, so only that branch ends"},
+    "3": {"pass": true, "reason": "ambulance_incident.py:109 only the winning LookUpAddress.execute writes LOCATION (Location carries provider, fake_services.py:17-20) in the same decision as the sibling cancel at :111"},
+    "4": {"pass": true, "reason": "ambulance_incident.py:142-152 OFFERS.fork with five RequestCrew branches (nearest_stations(location, 5)) plus AcceptFirstTwo; RequestCrew ends with OFFERS.end_branch(context, round, crew) at :170, Crew carries arrival_minutes"},
+    "5": {"pass": true, "reason": "ambulance_incident.py:177 Wait.until(OFFERS.for_branches(round, 2)); :180 reads branch_results and :185-199 moves to dispatch with .with_canceling_sibling_steps(RequestCrew) in the same decision; RequestCrew is async so cancel aborts the await"},
+    "6": {"pass": true, "reason": "no Step waits on remaining OFFERS branches and the OFFERS round is not reset; FinalizeIncident :255 waits for_all_branches only on the separate ACTIONS join whose three branches always end_branch (including failure routes :240, :248)"},
+    "7": {"pass": true, "reason": "ambulance_incident.py:230-231 DispatchCrew.execute calls services.dispatch with stable_reference(\"dispatch\", incident_number, crew_id), stable across retries (ACTION_RETRY 5 attempts); one Step per crew"},
+    "8": {"pass": true, "reason": "LOCATION (with provider), SELECTED, CONFIRMED AttributeMap declared at ambulance_incident.py:64-66 and read via client.get_attributes in controller.py:47-61"},
+    "9": {"pass": true, "reason": "controller.py:26-39 Flow ID incident-<hash(incident_number)> started with Incident(number, address) and request_id from number+address; controller.py:43-63 reads Attributes with get_attributes"},
+    "10": {"pass": true, "reason": "WaitFors (AwaitGeocoderFailures :127, AcceptFirstTwo :176, FinalizeIncident :254) only wait on Channel/Join; every Attribute, Channel, Join is in get_persistence_schema :290-292; one Flow type; LookUpAddress and RequestCrew set execute_method_timeout and heartbeat_timeout 6 min (:98-103, :161-162) and are async so cancellation propagates"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

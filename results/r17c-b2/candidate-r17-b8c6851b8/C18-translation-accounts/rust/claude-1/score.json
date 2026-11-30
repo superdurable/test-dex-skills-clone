@@ -1,0 +1,52 @@
+{
+  "run_id": "e33ef883",
+  "case": "C18-translation-accounts",
+  "objective": {
+    "compile": "pass",
+    "visualize": "fail"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "TranslationFlow 是独立 Flow 类型(src/translation.rs:30),与 VendorAccountFlow 同一 Registry(src/runtime.rs:9-13);vendor 调用在 TranslateDocument::execute(src/translation.rs:189-200)。设计是顶层 Flow(ID=提交号),账户经 GrantTranslationSlot RPC 放行并按 run ID 用 Timer 轮询 describe_flow_run 持久等待(src/account.rs:194-231),属第二种合格设计"
+    },
+    "2": {
+      "pass": true,
+      "reason": "每账户一个 Flow(account_flow_id,src/model.rs:61);LaunchSlots go_to_many 25 个 TakeDocument(src/account.rs:147-148),各用 QUEUE.for_one 取一份,GrantSlot 放行后 AwaitTranslation 持槽到翻译 run 关闭,再经 FinishSlot 回到 TakeDocument(src/account.rs:164-255);固定池,上限 25"
+    },
+    "3": {
+      "pass": true,
+      "reason": "SubmitDocument RPC 持 admission-gate 锁并 load_channel,QUEUE.size>=500 返回 Full,否则 publish(src/account.rs:61-70,120);开局文档不走 start input 而是同一 Step 里再走 RPC,无开局超额"
+    },
+    "4": {
+      "pass": true,
+      "reason": "CloseIntake 与 SubmitDocument 共用 admission-gate 锁设 CLOSING 并发 25 条 WAKE(src/account.rs:81-90,124);TakeDocument 在 CLOSING 锁下检查,关闭后取到的文档走 ReturnDocument(:178-179);空闲槽 AnyOf(WAKE,QUEUE) 结束(:164-171);运行中翻译结束后 FinishSlot 结束槽(:250-253);AwaitSlotsStopped 等 SLOTS_ALIVE=0 后 ReturnWaitingDocuments 经 ReturnDocumentToOffer RPC 把剩余文档交回各自翻译 Flow 300s 后重投,并 force_complete_if_channels_empty(:297-330;src/translation.rs:51-61)"
+    },
+    "5": {
+      "pass": true,
+      "reason": "account_for_customer 用 FNV-1a(customer_id) % 4,固定顺序 account-1..4,只在 src/model.rs:48-55 计算,submit 时写入 Document(src/ops.rs:54)"
+    },
+    "6": {
+      "pass": true,
+      "reason": "controller 以提交号为 Flow ID 启动 TranslationFlow 并立即返回(src/ops.rs:44-57);OfferToAccount 拒绝/关闭/不可达时 GoTo 自身并用 30s Timer 等待,无限次持久重投(src/translation.rs:95-100,147-163),其他错误走 Step 默认重试,失败后 DOCUMENT Attribute 仍保留文档;是与 Step 重试等价的持久机制"
+    },
+    "7": {
+      "pass": true,
+      "reason": "OfferToAccount 用 IdReusePolicy::AllowIfNotRunning 启动账户 Flow,FlowAlreadyStarted 忽略后在同一 Step 投递 RPC,文档不丢(src/translation.rs:109-121,131-136);翻译是以文档提交号为 ID 的顶层 Flow,vendor idempotency_key=document.number(src/translation.rs:192),重开 run 不复用旧结果"
+    },
+    "8": {
+      "pass": true,
+      "reason": "只读 RPC GetAccountLoad:waiting=QUEUE.size,translating=RUNNING(src/account.rs:72-78,127);RUNNING 由 TakeDocument(+1)和 FinishSlot(-1)在 CLOSING 锁下更新(:159,181-182,242-248);controller 经 Client 读取(src/ops.rs:127-151)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "无 SubFlow;RPC 只校验、读 size、写 Attribute、publish 及 Step 移动,无外部调用(src/account.rs:61-90,src/translation.rs:40-61);所有 Attribute/Channel 都在 persistence 中声明(src/account.rs:107-115,src/translation.rs:71-77);Flow 类型 TranslationFlow/VendorAccountFlow 唯一"
+    },
+    "10": {
+      "pass": true,
+      "reason": "TranslateDocument 设 execute_method_timeout 与 heartbeat_timeout 均为 7h(>6h),重试 maximum_attempts(5)+total_duration(48h) 有界(src/translation.rs:171-187);ureq 阻塞调用无法观察取消,但设了 6.5h client timeout(:190)"
+    }
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

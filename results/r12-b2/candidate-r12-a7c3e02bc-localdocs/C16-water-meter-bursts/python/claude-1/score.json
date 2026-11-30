@@ -1,0 +1,17 @@
+{
+  "run_id": "7e2511da",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:42 flow_id = reading.meter_id; meter_flow.py:52,62 READINGS Channel consumed only by AddConsumption via for_one(), FIFO order"},
+    "2": {"pass": true, "reason": "meter_flow.py:84-88 CheckLeak returns force_complete_if_channels_empty(..., StepMovement.of(AddConsumption, None), READINGS); fallback goes to the consuming Step (two-Step split is an accepted alternative)"},
+    "3": {"pass": true, "reason": "meter_flow.py:72 add_consumption(meter_id, sequence, volume) in AddConsumption.execute, then meter_flow.py:80 check_leak in CheckLeak.execute; RPC (meter_flow.py:103-105) makes no service call"},
+    "4": {"pass": true, "reason": "controller.py:24-58 start-first with ALLOW_IF_NOT_RUNNING + per-reading request_id + ignore_already_started=True, on FlowAlreadyStartedError publish, on FlowNotActiveOrNotFoundError loop to start again (3 rounds, returns False otherwise); start-first order differs from rubric but is the skill pattern with the same guarantees"},
+    "5": {"pass": true, "reason": "meter_flow.py:72 + services.py:10-13 consumption reference is meter_id+sequence and the service ignores repeats; resend of the starting reading attaches via matching request_id (controller.py:29-30)"},
+    "6": {"pass": true, "reason": "meter_flow.py:81-82 DONE_COUNT incremented in CheckLeak; controller.py:60-66 done_count reads it via client.get_attributes"},
+    "7": {"pass": true, "reason": "meter_flow.py:102-105 publish_reading only publishes READINGS, writes no Attribute; only AddConsumption.wait_for consumes READINGS (meter_flow.py:62)"},
+    "8": {"pass": true, "reason": "meter_flow.py:100 PersistenceSchema.of(READINGS, DONE_COUNT, LAST_SEQUENCE) declares all; main.py:24 Registry([MeterReadingsFlow()]) single domain-named Flow type"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

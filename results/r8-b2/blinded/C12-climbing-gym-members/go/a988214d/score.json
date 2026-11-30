@@ -1,0 +1,18 @@
+{
+  "run_id": "a988214d",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "成员在 MemberShardFlow x128（memberflow.go:10、gymflow.go:114-118）、日志在 LogSegmentFlow（logflow.go:13），不是 gym Flow 的数据；closeGym 逐个 StopFlow 128+ 个 Flow（gymflow.go:205-229），不是一个整体关闭；子 Flow 无 Flow timeout，GymFlow 被 StopFlow 或失败时会脱离 gym 存活；invokeMember（app.go:153-180）不查 gym 状态，closing 期间 shard 仍接受写入；不满足规则 2 的同等保证"},
+    "2": {"pass": true, "reason": "等价方案：每个会员一个 Members 实例，按 canonical 卡号命名（memberflow.go:10），controller 按同名 lock+load（app.go:155-158），lookup 用 ReadAttributeMapInstance 只读该实例（app.go:245），无扫描"},
+    "3": {"pass": true, "reason": "CanonicalCard（model.go:51）去除所有空白并大写，Register/Update/GetMember/CheckIn 在 hash 前统一调用（app.go:188,210,237,266）；RPC 接收的 canonical 卡号同时是 lock/load 实例名和 key（memberflow.go:44,60），RPC 无法另用别名"},
+    "4": {"pass": true, "reason": "invokeMember 只锁该会员实例 LockAttributeMap(Members, card)（app.go:156），不同会员互不阻塞；同一会员冲突时 RPCLockConflictError 重试 5 次后返回 ErrTryAgain（app.go:167-170）；UpdateMember 按字段合并（memberflow.go:68-79），两次修改都保留"},
+    "5": {"pass": true, "reason": "每会员一个实例的替代方案按 rubric 视为不适用；另外 MemberShardCount=128 也作为 persisted layout 常量写了注释（model.go:24-28）"},
+    "6": {"pass": true, "reason": "按规则 2 的替代机制通过：LogChunks 按 seq/100 命名 chunk（logflow.go:13、model.go:82），只读写涉及的 chunk（logflow.go:96-107），满 chunk 不再改动；state（LogState）在 GymFlow，写入跨 Flow，但按 seq 位置幂等（logflow.go:52-60），request ID 绑定 StepExecutionID（gymflow.go:182），计数器在 Step commit 里推进（gymflow.go:188），不丢也不重"},
+    "7": {"pass": true, "reason": "GetLogPage 用绝对 seq cursor（app.go:332-339），不是可变 offset；每页最多读 2 个 chunk 实例（app.go:343-358），newest first（app.go:360）；更旧的页落在已提交、不可变的 seq 范围里，重复读取结果相同；跨 chunk 的页按 rubric 可以通过"},
+    "8": {"pass": true, "reason": "controller（main.go:83-151、demo 161-256）调用 OpenGym 启动 Flow；register/update 带 lock+load 选项（app.go:155-160）；check-in RPC（app.go:278）；lookup 和翻页用 Client Attribute read 读单个实例（app.go:245,347），符合 SKILL.md:207 的偏好；最后 CloseGym"},
+    "9": {"pass": true, "reason": "Status、LogState、CheckIns、CloseRequests（gymflow.go:55-60）、Members（memberflow.go:20-22）、LogChunks（logflow.go:22-24）都在 schema 里声明；Flow 类型 GymFlow/MemberShardFlow/LogSegmentFlow 在同一个 Registry 里唯一（app.go:33）"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

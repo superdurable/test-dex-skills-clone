@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-26T21:18:46Z",
+  "finished_at": "2026-11-26T21:23:59Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption application and the home-visit job are both built as Dex Flows in Python. I ran the demo scenarios against my own dev server, and they behave as specified. A shortened-limit run covered the 21-day cutoff. I had no clean way to force a withdrawal and a decision into the same instant, so that rule is argued from the locking design, not shown by a test.\n\n**What's in the directory**\n- **Application Flow:** `shelter/application_flow.py`, with Flow ID `application-<number>`.\n- **Home-visit Flow:** `shelter/visit_flow.py`. Its Flow ID is the visit number, so the visit team and partner shelters can look it up, stop it or start it directly.\n- **Visit service stand-in:** `shelter/services.py` returns fixed results. A visit number containing \"pending\" never finishes, one containing \"fail\" fails, and all others pass.\n- **Controller:** `shelter/controller.py` can submit an application, withdraw it, record the counselor's decision and read its state. It can also start, stop and read a visit directly.\n- **Supporting files:** `demo.py` runs every action, and the README has the design notes.\n\n**How the rules are met**\n- **Visit and decision:** The application starts the visit as its own Flow, then waits for the result or a withdrawal. A passed visit goes to the counselor, and a failed visit declines the application.\n- **Withdrawal wins:** One status value decides every race, and the withdrawal, the counselor's decision and the deciding steps all lock it. A withdrawal marks the application withdrawn at once, so a result or decision that commits afterwards does not override it. After a decision, a withdrawal returns \"no change\".\n- **Stopping the visit:** On withdrawal the running visit is cancelled by its number, and the state records `stopped_visit_number` and `stop_outcome`. The outcome is `stopped`, or `already_ended` if the visit had already finished.\n- **21-day limit:** The visit's own time limit is 21 days, so even a visit a partner started with no timeout ends on its own, as failed.\n- **Staff view:** `get_state` reads the stored state at any time, including after the application closes. It returns the status, visit number, stopped visit and stop outcome, visit result, and decision reason and counselor.\n- **Lost reports:** The visit reports its result back to the application. The application also checks the visit's own state every hour, so a lost report doesn't leave it waiting.\n\n**Assumptions**\n- A visit that is stopped, times out or can't be started counts as failed, and the application is declined.\n- The visit number is `visit-<application number>`. If that number is already used by something else, the application is declined.\n- If a withdrawal arrives after the counselor's call returned \"received\" but before the decision is stored, the withdrawal wins.\n- A withdrawal at the instant the application starts could let the visitor be requested briefly before the visit is stopped.\n- The stub service calls are synchronous. Real calls should be async with timeouts.\n\n**What was checked**\n- **Scenarios:** The demo covered approve, failed visit, withdrawal during the visit and during the counselor wait, a late withdrawal, partner start and stop, and a retried submit.\n- **Time limit:** The cutoff run used a 6-second limit, not 21 days, and both the application's visit and a partner-started one ended as failed.\n- **Analyzer:** `dexcli visualize` reports both Flows valid. Its warnings are that it can't prove the writes share one lock, which they do, and that it can't resolve the start-form types.\n\n**Processes:** I started one `dexcli dev` (PID 85004) and its server (PID 85006). Both are stopped, and I left the existing harness `dexcli dev` and its server alone.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 84825,
+    "cache_read_input_tokens": 1801235,
+    "output_tokens": 33169,
+    "output_tokens_details": {
+      "thinking_tokens": 14166
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 84825,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1227,
+        "cache_read_input_tokens": 102997,
+        "cache_creation_input_tokens": 1040,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1040
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8512095,
+  "num_turns": 24
+}

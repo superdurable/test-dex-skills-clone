@@ -1,0 +1,25 @@
+{
+  "run_id": "4c69c635",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction_flow.py:199-201 place_bid validates via validate_bid (bidder non-blank, finite positive Decimal) and returns BidReceipt(False, reason) before BIDS.publish"},
+    "2": {"pass": true, "reason": "auction_flow.py:197-209 place_bid is transactional but declares no Attribute lock and only reads CLOSING then publishes to BIDS; no read-modify-write of history (rpc.md: only shared locks conflict)"},
+    "3": {"pass": true, "reason": "auction_flow.py:133-155 CollectBids is the only BIDS consumer and BID_CHUNKS writer, appends in Channel order with sequence from BID_COUNT, go_to(CollectBids); only the winning AnyOf alternative consumes, so bids stay queued otherwise"},
+    "4": {"pass": true, "reason": "auction_flow.py:211-214 end_auction publishes SellerClose to SELLER_CLOSES; CloseBySeller (160-166) completes with AuctionEnd('seller_ended', note)"},
+    "5": {"pass": true, "reason": "Drain present: CloseBySeller force_complete_if_channels_empty(BIDS) loops to CollectBids(input) whose wait is only BIDS (115,153-154,162-166); end Channel is declared before bids (120-121), but since only the winner consumes and the drain records every bid committed before completion, the guarantee 'bids accepted before the end still count' holds; skills core/patterns.md:548 allows a different order when pending bids are drained before resolving (alternative mechanism)"},
+    "6": {"pass": false, "reason": "auction_flow.py:116-122 Timer duration = LAST_BID_AT (RPC wall-clock received_at, 207) + 30d - datetime.now() in WaitFor; this is the rubric's explicit fail 'last-bid timestamp compared with the clock', not a fresh Timer(30 days) per loop; also re-arms Timer(0) after CloseInactiveAuction loops back"},
+    "7": {"pass": true, "reason": "auction_flow.py:111,135-144 AttributeMap bid-chunks with a 'current' instance loaded alone; full 50-bid chunks archived under chunk_number keys, only current and new archives written"},
+    "8": {"pass": true, "reason": "auction_flow.py:145-149 deletes whole archived chunks below chunk_number(oldest_retained(count)); BID_COUNT is the state field from which the oldest kept chunk is derived (91-92)"},
+    "9": {"pass": true, "reason": "controller.py:123-148 Client get_attributes of BID_COUNT plus only the needed exact chunk instances and current, sorted newest first, 50 per page, next_before cursor; cursor below oldest_retained returns an empty page (131-132)"},
+    "10": {"pass": true, "reason": "controller.py:110-121 describe_flow RUNNING => open, else completion output AuctionEnd.reason (seller_ended / inactivity_unsold) and closing_note"},
+    "11": {"pass": true, "reason": "controller.py:65-75 start_flow with Flow ID = lot_id, IdReusePolicy.DISALLOW, ignore_already_started=True, request_id start:{lot_id}"},
+    "12": {"pass": true, "reason": "controller.py:77-108 invoke_rpc place_bid / end_auction on lot_id with request IDs; returns BidReceipt refusal reason (local validate_bid plus RPC receipt)"},
+    "13": {"pass": true, "reason": "controller.py:111-148 status via describe_flow/wait_for_flow, pages via client.get_attributes on BID_CHUNKS instances; no local copy"},
+    "14": {"pass": true, "reason": "auction_flow.py:141-149 current chunk < 50 bids, at most 40-41 archived chunks kept, scalar Attributes small; total bounded by retention"},
+    "15": {"pass": true, "reason": "auction_flow.py:113-123 WaitFor touches no external system (only a clock read); sequence numbers come from BID_COUNT (134-140), not clock or randomness"},
+    "16": {"pass": true, "reason": "auction_flow.py:192-195 PersistenceSchema.of(BIDS, SELLER_CLOSES, CLOSING, BID_COUNT, LAST_BID_AT, BID_CHUNKS) declares every Attribute, the map, and both Channels"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

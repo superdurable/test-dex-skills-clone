@@ -1,0 +1,18 @@
+{
+  "run_id": "fa307bed",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.py:112 flow_id); SetFirstReminder.execute parses and go_to(WaitForReminder, first_due) (flow.py:97-102); WaitForReminder builds Timer.by_duration to that instant (flow.py:111-113); SendReminder sends once then go_to(WaitForReminder, now+REMINDER_INTERVAL=3 days) (flow.py:166-168). Split wait/send Steps is an equivalent loop; delay uses Worker clock instead of first_attempt_at (minor, tolerance accepted)."},
+    "2": {"pass": true, "reason": "Single RPC end_reminders sets END_REASON and publishes ENDED under END_REASON lock (flow.py:199-206); every wait is any_of(Timer, ENDED.for_one()) plus skip when already ended (flow.py:108-115); Execute and SendReminder re-check END_REASON under the shared lock before sending (flow.py:117-121,142-144). SMS call runs inside the locked Step, but the attempt is bounded (6s client timeout, 12s method timeout, maximum_attempts=1, backoff via unlocked Timer at flow.py:131-139,164), the RPC sets lock_wait=20s (flow.py:199), and the controller retries RpcLockConflictError on the idempotent RPC for 30s (controller.py:88-106), so refused callers recover."},
+    "3": {"pass": true, "reason": "sms_reference(context.flow_id, ordinal) = refill-sha256(flow_id)-n (flow.py:85-88,147-149); ordinal comes from committed reminders_sent and only advances after confirmed send; retries after timeout reuse it (services-summary: applied_more_than_once empty, duplicates dropped)."},
+    "4": {"pass": true, "reason": "PROGRESS.reminders_sent written by SendReminder after each send (flow.py:167) and END_REASON (flow.py:58,203); controller.state reads both with client.get_attributes (controller.py:73-86)."},
+    "5": {"pass": true, "reason": "Accepted alternative: SetFirstReminder.execute parses; unparseable returns None (all exceptions caught, flow.py:81-82), first_due = flow_started_at so the Timer delay is 0 (immediate send), first_reminder_unreadable flag stored in PROGRESS (flow.py:98-101) and read by controller (controller.py:82); then normal 3-day loop. No failure or unbounded retry."},
+    "6": {"pass": true, "reason": "parse_local_time uses ZoneInfo(zone) from the input and converts to UTC, earlier instant on overlap, nonexistent time rejected (flow.py:64-82); deterministic, no external call, tzdata pinned in pyproject.toml."},
+    "7": {"pass": true, "reason": "ReminderController.fill starts with Flow ID derived from fill_id, DISALLOW reuse, request ID, ignore_already_started (controller.py:54-65); refill/stop invoke end_reminders with the reason (controller.py:67-71,88-106); state reads reminders_sent, end_reason, first_reminder_unreadable via get_attributes (controller.py:73-86)."},
+    "8": {"pass": true, "reason": "WaitForReminder.wait_for reads only END_REASON and builds a Timer (flow.py:108-115), no external call; REMINDER_INTERVAL = timedelta(days=3) constant (flow.py:33), RETRY_INTERVAL 15s is only the send-retry backoff."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(END_REASON, PROGRESS, PHONE_NUMBER, ENDED) covers every Attribute and Channel (flow.py:196-197); one Flow type PrescriptionReminderFlow in Registry (controller.py:150)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

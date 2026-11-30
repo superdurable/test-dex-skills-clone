@@ -1,0 +1,20 @@
+{
+  "run_id": "337f38ac",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:187 StartLanes returns go_to_many(StepMovement.of(OcrBox, lane), StepMovement.of(ColorBox, lane)); two distinct Step types with their own input, progress Attributes, reference kind and stop Channel"},
+    "2": {"pass": true, "reason": "flow.py:147-149 and 174-176: one box per Execute, then go_to(OcrBox/ColorBox, box_number + 1); no loop over boxes"},
+    "3": {"pass": true, "reason": "flow.py:136,163 wait_for returns Wait.any_of(Timer.by_duration(PAUSE), STOP.for_one()) for box > 0; durable 60s Timer, no sleep in Execute"},
+    "4": {"pass": true, "reason": "flow.py:209-216 stop_digitization RPC publishes True to the per-kind OCR_STOP/COLOR_STOP Channels (declared in schema); no StopFlow or Step cancel. Note: publish is skipped while *-state is not yet 'running' (before StartLanes commits)"},
+    "5": {"pass": true, "reason": "flow.py:141-143,168-170 _stop_seen checks the consumed stop message at the start of the next box's Execute, before _process_box; running Execute never canceled; graceful_complete with state stopped_early"},
+    "6": {"pass": true, "reason": "flow.py:143,146,170,173 and failure Steps 114,122 all end their branch with graceful_complete; no ForceComplete, the run ends after both branches end"},
+    "7": {"pass": true, "reason": "flow.py:36,149 box number advances in committed Step input; flow.py:69 reference f\"{flow_id}:{kind}:{box_number}\" sent to the provided services; services-summary.json shows no box applied twice"},
+    "8": {"pass": true, "reason": "flow.py:50-54 per-kind ocr-boxes-done/color-boxes-done and ocr-state/color-state (stopped_early) written only by that kind's Steps (148,175,142,169); controller.py:58-67 reads them via get_attributes"},
+    "9": {"pass": true, "reason": "controller.py:34-75 start (collection + box count), stop via invoke_rpc(flow.stop_digitization), status reads both kinds' Attributes"},
+    "10": {"pass": true, "reason": "flow.py:131-136,158-163 wait_for only returns Timer/Channel conditions; flow.py:203-207 schema declares all 5 Attributes and 2 Channels; one Flow DigitizationFlow in the Registry"},
+    "11": {"pass": true, "reason": "flow.py:98-106 execute_method_timeout 45m, heartbeat_timeout 2m with a background heartbeat every 20s during the call (flow.py:78-85), RetryPolicy total_duration 6h; exhausted retries route to terminal OcrLaneFailed/ColorLaneFailed (no re-entry); async httpx call is canceled with the task"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

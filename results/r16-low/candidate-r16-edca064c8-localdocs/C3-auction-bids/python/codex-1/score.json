@@ -1,0 +1,25 @@
+{
+  "run_id": "c3b56e40",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/process.py:188-191 place_bid validates bidder/amount and returns Admission(False, reason) before COMMANDS.publish"},
+    "2": {"pass": true, "reason": "auction/process.py:186-196 lock-free publish to COMMANDS; controller.py:191-200 retries RESOURCE_EXHAUSTED (full Channel) with the same request_id until admitted, so no contention refusal reaches the bidder"},
+    "3": {"pass": true, "reason": "auction/process.py:142-163 AwaitAuctionActivity is the only consumer of COMMANDS and only writer of BIDS, appends in Channel order with sequence from BID_COUNT, then go_to(AwaitAuctionActivity); for_range leaves later arrivals queued"},
+    "4": {"pass": true, "reason": "process.py:198-207 request_close publishes the note (same Channel, reaches the waiting Step); process.py:161-172 EndAuction completes with Closure('seller', note) as output"},
+    "5": {"pass": true, "reason": "process.py:143-147 bids queued after the close are still recorded; EndAuction uses force_complete_if_channels_empty(COMMANDS) falling back to the drain AwaitAuctionActivity(True) (process.py:122-125,170-172), equivalent seller-close drain"},
+    "6": {"pass": false, "reason": "process.py:126-131 Timer duration = LAST_ACTIVITY (RPC wall clock submitted_at, process.py:194) + 30d - datetime.now() in WaitFor; rubric explicitly fails a Timer duration from a stored timestamp, and clock skew between Workers moves the deadline, instead of a fixed Timer(30 days) per loop"},
+    "7": {"pass": true, "reason": "process.py:84,153 each bid is its own AttributeMap instance keyed by sequence (equivalent partitioned layout, chunk size 1); the append writes one instance and loads none"},
+    "8": {"pass": true, "reason": "process.py:154-155 deletes instance sequence-2000 in the same commit; BID_COUNT (process.py:159) determines the oldest kept entry (count-1999), bounding the map at 2,000"},
+    "9": {"pass": true, "reason": "controller.py:150-165 one Client get_attributes of BID_COUNT plus at most 50 instances newest first, next_before cursor; a cursor below the retained window returns an empty page (controller.py:156-158)"},
+    "10": {"pass": true, "reason": "controller.py:138-148 describe_flow RUNNING -> open, else wait_for_flow output Closure(reason seller/unsold, note); never shows unsold while running"},
+    "11": {"pass": true, "reason": "controller.py:88-99 start_flow with Flow ID = auction_id, IdReusePolicy.DISALLOW, stable request_id, ignore_already_started=True"},
+    "12": {"pass": true, "reason": "controller.py:101-136,180 invoke_rpc(FLOW.place_bid / FLOW.request_close) on auction_id; Admission(False, reason) returned to the caller"},
+    "13": {"pass": true, "reason": "controller.py:139,145,154,161 status via describe_flow/wait_for_flow and pages via Client get_attributes, no local copy"},
+    "14": {"pass": true, "reason": "process.py:154-155 at most 2,000 small bid instances plus small BID_COUNT, LAST_ACTIVITY, SELLER_CLOSE (note <= 4,096 bytes, process.py:113)"},
+    "15": {"pass": true, "reason": "WaitFor (process.py:121-132) calls no external system; sequence numbers from BID_COUNT Flow state (process.py:138-151). It reads datetime.now() only for the Timer duration, already penalized in item 6"},
+    "16": {"pass": true, "reason": "process.py:183-184 PersistenceSchema.of(COMMANDS, BIDS, BID_COUNT, LAST_ACTIVITY, SELLER_CLOSE) declares every persistent resource used"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

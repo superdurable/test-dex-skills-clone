@@ -1,0 +1,23 @@
+{
+  "run_id": "d751a78c",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/budget.ts:26 StartRound returns goToMany over items.map(StepMovement.of(CheckApproval, a)); each branch runs CheckApproval in parallel"},
+    "2": {"pass": true, "reason": "src/budget.ts:25 publishes exactly one budget-token once in the fork Step; EnterRevision waits token.forOne() (:41); leave() publishes it back only at section exits (:17,58,66,72)"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveRevision are separate Steps (:46,54,62), each with executeRetry maximumAttempts 2 (:49,57,65); save retry does not recompute"},
+    "4": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveRevision all route ExecuteFailure.proceedTo(RecordFailure) (:49,57,65); RecordFailure gets the failing input with startedAt and releases the token (:72,:17); handoff execute is pure and cannot fail"},
+    "5": {"pass": true, "reason": "src/budget.ts:58 ComputeRevision on 'obsolete' calls leave(c,a,'withdrawn') (records + publishes token) in the same Execute and returns deadEnd(), skipping SaveRevision"},
+    "6": {"pass": true, "reason": "CheckApproval goTo(EnterRevision) (:35) after its own check; any branch may take the token via forOne, no department-to-department chain"},
+    "7": {"pass": true, "reason": "FinishRound waits finished.forN(count) (:79) and gracefulComplete(result) with all records (:80); startedAt set on token acquire before open (:42), finishedAt at section exit (:16); check failures also publish a record"},
+    "8": {"pass": true, "reason": "Report is both the completion output (:80 gracefulComplete) and the round-report Attribute (:14,:80), read in src/controller.ts:37 via getAttributes"},
+    "9": {"pass": true, "reason": "EnterRevision.waitFor only waits on the token; its execute only stamps startedAt and goTo(OpenDraft) (:41-42); no external call in WaitFor, token released only in leave() at exits"},
+    "10": {"pass": true, "reason": "src/controller.ts:33 client.startFlow(flow, id, input, {requestId, idReusePolicy: DISALLOW}) with the adjustment list and a per-round Flow ID from the CLI"},
+    "11": {"pass": true, "reason": "src/controller.ts:36-37 waitForFlow(id) checks status completed, then getAttributes(id, report); no RPCs"},
+    "12": {"pass": true, "reason": "Only WaitFor methods are channel waits (:41,:79); branching depends on input flags and service results (:58)"},
+    "13": {"pass": true, "reason": "src/budget.ts:88 schema declares channels [token, finished] and attribute [report]; token Channel carries only the string 'budget' (:17,:25)"},
+    "14": {"pass": true, "reason": "No canceling-sibling or stop path; every branch ends with deadEnd or the join's gracefulComplete (:58,66,72,80)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

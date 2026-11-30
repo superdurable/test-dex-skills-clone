@@ -1,0 +1,18 @@
+- 总体：Java 方案质量较高，编译和 `dexcli visualize` 都通过。grading 是一个顶层 `SheetGradingFlow`，以 grading number 作为 Flow ID。session Flow 用 `TrackGrading` 按 run ID 读取子 Flow 的状态（符合 Must "Learn a top-level child's outcome from its run status"）。接收、派发、完成三处都拿 `session-state` 这一把 Attribute lock，所以 10 个并发上限、2000 的等待上限和原子收尾都成立。
+- 设计与参考答案不同：等待队列存放在 Attribute `waiting`（`Work[]`）里，没有用 Channel。收尾在锁内检查队列和 reservation 后 `forceComplete`，没有用 `ForceCompleteIfChannelsEmpty`。admission RPC 与收尾 Step 共用同一把锁，接收到一半的 sheet 不会丢，保证相同，所以按等价方案给分。
+- 最严重的 Dex 规则问题（建议级，不是 Must）：队列作为整块 Attribute 数组保存，每次接收和派发都要重写最多 2000 项。这偏离了 data-handling.md 中 "Queued intent | Channels" 的指引，也绕开了 parallel.md#back-pressure 中"admission RPC 检查 Channel 大小"的写法。
+- 其次，`TrackGrading` 每 2 秒用 DescribeFlow 轮询一次，没有轮数上限、Flow timeout 或 watchdog（见 timer.md 检查项）。一个 grading 最长可执行约 1800 次 Step，session 的 history 会膨胀。用 SubFlow，或改用较长的 reconcile Timer，可以避免这个问题。
+- rubric 没覆盖的缺陷：
+  - post-close 的 `regrades-<session>` Flow 在 `regradesOnly` 时永远不会收尾（MarkingSessionFlow.java:305）。
+  - `StartGrading` 遇到永久错误时会经 `RetryGradingStart` 每 10 秒无限重试，并一直占着 slot。
+  - 子 Flow 确认失败或被取消后，`HoldUncertainSlot` 还要再占用 slot 1 小时。
+  - 评分调用 `maximumAttempts(1)`：一次瞬时网络错误不会重试，而是等 1 小时后直接记为 FAILED。
+- rubric 没覆盖的优点：
+  - 按 requestId 去重接收，并区分 CONFLICT。
+  - 子 Flow 的 start 带稳定的 requestId。
+  - 锁冲突有有界的退避重试。
+  - 关闭后和不存在的 session 能区分开。
+  - 提供 regrade 入口。
+  - Java 阻塞的 HTTP 调用设置了 client timeout（1h5s）。
+- 如果遵循 skill 中 parallel.md 的 long-lived parent / back-pressure 写法（Channel、10 个 worker、`ForceCompleteIfChannelsEmpty`），实现会简单得多，上面这些附带缺陷也大多不会出现。
+- 10/10

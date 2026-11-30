@@ -1,0 +1,25 @@
+{
+  "run_id": "2e8795d0",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/flow.go:201 registerClaim: AmountUSD <= 500 -> GoTo(payClaim), else pending_manager + GoTo(awaitManagerDecision) (:213); > 500 waits"},
+    "2": {"pass": true, "reason": "claims/flow.go:222-243 awaitManagerDecision waits on durable dex.Timer(ManagerDeadline=3*24h, :20) and escalates; decision arrives via DecideClaim RPC which cancels this Step under the shared claim-state lock (:154,:190,:227) - different mechanism, same durability and no race"},
+    "3": {"pass": true, "reason": "claims/flow.go:238-242 after escalation the Step DeadEnds and the open Flow waits for the director's DecideClaim RPC with no Timer"},
+    "4": {"pass": true, "reason": "claims/flow.go:171-177 DecideClaim compares req.Role with AwaitingRole() derived from claim-state status; mismatch returns accepted:false, controller returns 409 (cmd/controller/main.go:168)"},
+    "5": {"pass": true, "reason": "claims/flow.go:152-186 RPC locks claim-state, checks awaiting status, sets approved/rejected atomically; loser gets lock conflict (retried) then accepted:false -> 409 (cmd/controller/main.go:148-170)"},
+    "6": {"pass": true, "reason": "claims/flow.go:76 DecisionRequest.Comment omitempty; :178 stored in state.Decision.Comment, kept on rejection (:184)"},
+    "7": {"pass": true, "reason": "claims/flow.go:266-268 payClaim.Execute calls payroll with reference \"expense-claim-\"+ClaimNumber, stable across attempts; no UUID/clock/attempt"},
+    "8": {"pass": true, "reason": "claims/flow.go:256-262 ExecuteRetry TotalDuration 30 days, MaximumInterval 5m, with failure route recordPaymentFailure"},
+    "9": {"pass": true, "reason": "claims/flow.go:207 auto-approve GoTo(payClaim); :182 manager or director approval NextSteps MovementOf(payClaim); rejection (:184) moves nowhere"},
+    "10": {"pass": true, "reason": "claims/flow.go:22-28,86 claim-state Attribute with pending_manager / pending_finance_director / approved / rejected / paid; PaymentNumber set by recordPayment (:290-291); each set by the causing Step or RPC"},
+    "11": {"pass": true, "reason": "cmd/controller/main.go:121-129 StartFlow with FlowID(claimNumber), content-hashed RequestID + AlreadyStarted.IgnoreError, FlowAlreadyStartedError -> 409"},
+    "12": {"pass": true, "reason": "cmd/controller/main.go:150 InvokeRPC(FlowID(number), DecideClaim, req with role/comment); refusal surfaced as 409, lock conflict as 503 (:161-172)"},
+    "13": {"pass": true, "reason": "cmd/controller/main.go:178 GetAttributes(FlowID(number), ReadAttribute(ClaimStateAttr)) for status and payment number"},
+    "14": {"pass": true, "reason": "claims/flow.go:222-224 WaitFor returns only a Timer; no external calls in WaitFor, no clock or random decision in Steps"},
+    "15": {"pass": true, "reason": "claims/flow.go:160-191 DecideClaim does validation, Attribute write, and Step movement only; payroll call only in payClaim.Execute"},
+    "16": {"pass": true, "reason": "claims/flow.go:146-148 claim-state declared in GetPersistenceSchema; no Channels; one Flow type ExpenseClaimFlow in the Registry (cmd/controller/main.go:62)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

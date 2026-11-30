@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C20-travel-assistant/PROMPT.python.md",
+  "started_at": "2026-11-24T23:01:31Z",
+  "finished_at": "2026-11-24T23:13:40Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built as one durable Dex Flow per employee, with a controller and a command-line wrapper. All 14 integration tests pass against a real local Dex server. `dexcli visualize` reports the Flow valid with no diagnostics. I used the released `dex-python-sdk` 1.45.17.\n\nThe Flow ID is `travel-<employee_id>` and it never closes. Every external service (model, flight search, policy, booking, cancellation) is a fixed-result fake in `travel_assistant/services.py`.\n\n- **Queued messages:** `send_message` only validates and queues the message. A single step takes one message per answer in the order sent. The message ID is used as the request ID, so a retry is applied once.\n- **Approval:** a booking or cancellation waits for the employee's decision, tied to the stored tool call. The step that books or cancels runs that stored call, not whatever the model says later. A duplicate or stale decision is ignored.\n- **No double charge:** the booking reference is `<flow_id>:<call_id>`, the same on every retry, and the fake service dedupes on it. A timeout after booking therefore retries with the same reference and charges once. If retries run out, a recovery step looks the reference up and records what actually happened. Cancellation works the same way.\n- **Stop:** it cancels only steps with no external effect: the model call, read tools, the approval wait and compaction. A booking or cancellation that has already started is never cancelled; it finishes and its result is kept. An approved booking that hasn't started yet is skipped. The queue then continues with the next message.\n- **History and model context:** history is stored in chunks of 100 messages and is never deleted. `history_page` reads one chunk per call, newest page first. The model receives a rolling summary plus the recent unsummarized messages.\n- **Live answer and reload:** tokens go to a best-effort stream. `get_conversation_snapshot` returns the newest messages, the queued messages, any waiting approval, the current turn and the model setting in one read.\n- **Model switch:** the setting is copied into each answer when it starts, so a switch applies from the next answer.\n\nThe tests cover queue order, duplicate sends, approve and reject, timeouts after booking, exhausted retries, cancellation credit, the careful model reading the policy first, stop in each phase, reload, and paging through 50 messages with small chunks.\n\nKnown limits:\n- A stopped answer loses its partial text, because it was only streamed.\n- A double-click on approve can leave one stale message in the approval queue. The next approval wait ignores it.\n\nTo run it, follow `README.md`: start `dexcli dev`, run the `serve` worker, then use the `start`, `send`, `approve`, `stop`, `model`, `snapshot`, `history` and `tail` commands. I smoke-tested `serve`, `start`, `send` and `snapshot` by hand. After that smoke test I removed a +1 from the `queued` count in `send_message`, and the 14 tests passed again after that fix.\n\nA `dexcli dev` on port 38801 with data in `/tmp/travel-dex-data` is still running. It wasn't started by me, so I left it alone.\n\nEverything is in `/private/tmp/dexskills-claude.xMr1Ju/run`. The Flow and Steps are in `travel_assistant/flow.py`, the controller is `controller.py`, and the tests are in `tests/`."
+}

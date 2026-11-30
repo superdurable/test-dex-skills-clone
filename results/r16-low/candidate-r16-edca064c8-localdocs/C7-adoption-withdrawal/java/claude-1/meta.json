@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r16/skills/candidate-r16-edca064c8-localdocs",
+  "prompt_file": "/tmp/tds-r16/cases/C7-adoption-withdrawal/PROMPT.java.md",
+  "started_at": "2026-11-29T17:39:50Z",
+  "finished_at": "2026-11-29T17:48:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption-application process is built in Java on Dex SDK 1.45.2, and I ran it end to end locally. The 21-day expiry is the one thing I didn't run, because it can't be reached in a test; it is untested.\n\nI checked these cases against the provided visit service and my own `dexcli dev` server:\n- A passed visit, then approval.\n- A failed visit, which declines the application.\n- Withdrawal while the visit was going, which cancelled the booking at the service.\n- Withdrawal straight after the application started.\n- Withdrawal after the decision, which changed nothing.\n- A partner-started visit, then stopped by its visit number.\n\nI stopped only the two processes I started (`dexcli dev` and the app). I also had to pick other ports, because 18801 was already in use.\n\n## What's built\n- **Home visit job:** its Flow ID is the visit number, so partner shelters can start it directly. It books the visit once with a reference of Flow ID plus run ID, so a later restart books again. It polls the visit service at 1s intervals, doubling up to 60s.\n  - It ends as `pass` or `fail`, or as `cancelled` or `expired`. Stopping it is a `cancelVisit` call on the Flow, which makes it cancel at the visit service.\n  - Its own timer ends it at 21 days even if nobody stops it. My controller also sets a 22-day Flow timeout as a backstop on visits it starts.\n- **Adoption application:** its Flow ID is the application number, and its visit number is `HV-<application number>`.\n  - It starts the visit job as its own top-level Flow and polls it for the result.\n  - A pass moves it to `AWAITING_DECISION`, and a failed or expired visit declines it.\n  - Decision, withdrawal and recording the visit result all update one state record under one lock, so they take effect one at a time.\n  - Withdrawal stops the visit, waits until the visit job has cancelled at the service, and records `stoppedVisitNumber`.\n- **Controller:** a plain JDK HTTP server with no UI. It starts an application, reads its state, records the counselor's decision and records a withdrawal. It also starts, reads and cancels visits. The routes are listed in `README.md`.\n- **Dependencies:** the SDK, Jackson and slf4j-simple are in `pom.xml`. Run it with `mvn exec:java`, setting `DEX_SERVER_ADDRESS`, `PORT` and `DEX_TEST_SERVICES_URL`. The visit service is called at `DEX_TEST_SERVICES_URL`, with no stand-ins.\n\n## Assumptions\n- **\"Same moment\":** a withdrawal wins if it commits before the visit result or decision. A decision that committed first stands, and a later withdrawal changes nothing.\n- **Visit ends without a pass:** an application whose visit is cancelled, expires or is closed from outside is declined.\n- **Stopping a visit:** it has to go through `cancelVisit` or `/visits/{v}/cancellation`. A raw Dex StopFlow runs no cleanup, so it can't cancel at the visit service.\n- **Visit number clash:** if the application's visit number already belongs to someone else's visit, the application is declined as `conflict`.\n- **Retention:** closed applications stay readable for Dex's 7-day default retention. An action on a closed application answers `accepted:false` with the current state, and a rejected decision returns HTTP 409.\n- **Result delay:** a visit result can reach the application up to about a minute after the service reports it, because the application polls rather than being notified.\n\nThe code is in `src/main/java/shelter/`.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 120689,
+    "cache_read_input_tokens": 2756782,
+    "output_tokens": 39044,
+    "output_tokens_details": {
+      "thinking_tokens": 17728
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 120689,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1204,
+        "cache_read_input_tokens": 138827,
+        "cache_creation_input_tokens": 1074,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1074
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1489821999999998,
+  "num_turns": 28
+}

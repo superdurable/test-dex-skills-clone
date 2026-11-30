@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-25T03:02:43Z",
+  "finished_at": "2026-11-25T03:04:50Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built and works end to end. I ran it against a local `dexcli dev` server. A 3-photo demo order went from `rendering` to `ready` with the correct packing summary. I didn't test retries, permanent failures, a 200-photo order or invalid orders, because the stubbed render service always succeeds.\n\n**Files**\n- `src/flow.rs` holds the Flow, `PrintOrderFlow`, built on Dex SDK 1.45.8.\n- `src/render_service.rs` is the stub render service, which returns a fixed file name for every photo.\n- `src/main.rs` is the controller.\n\n**How an order runs**\n- Each order is one Flow, with the Flow ID `print-order-<order_id>`.\n- The first Step starts one `RenderPhoto` Step per photo, all at once, plus a join Step that waits for them.\n- Each photo retries on its own, with exponential backoff and a limit of 1 hour or 20 attempts. A retry never re-renders other photos, and a slow or failing photo doesn't block the rest.\n- The render stub receives a stable per-photo key, `<flow id>-photo-<position>`, so a real service could drop duplicate calls.\n- If a photo's retries run out, a recovery Step reports it as failed. Every photo therefore reports exactly one result, and the join always completes.\n- When all photos have reported, `PackOrder` builds the packing summary and finishes the order with it. The summary holds the photo count and each photo's result, in order.\n\n**Controller commands** (the server address comes from `DEX_SERVER`, default `http://127.0.0.1:8801`):\n- `serve` runs the worker.\n- `submit <order-id> <photo:size:paper>...` starts an order. Submitting the same order again returns the existing one.\n- `status <order-id>` shows `rendering` or `ready`, plus the packing summary once ready.\n- `demo` runs the worker, submits a 3-photo order, waits for it, and prints the status before and after.\n\n**Assumptions**\n- If a photo still fails after the retry hour, the order ends as `failed: could not render <photo ids>`. It gets no packing summary, because an order is only ready when every photo is rendered. You may want a different rule here, such as a person deciding what to do.\n- An order with 0 photos or more than 200 is rejected by the Flow and ends as `failed`. The controller doesn't check this itself.\n- Staff read state through the Flow's `order-status` and `packing-summary` attributes, which is what `status` does. No custom RPCs are involved.\n- The stub always succeeds. The retry and failure paths are written but I haven't run them.\n- The Rust SDK has no Flow-diagram annotations, and `dexcli visualize` only handles Go and Python, so I added none.\n- Dex Web, where staff can also see runs, comes with `dexcli dev`. I didn't open it.\n\n**Run it**\n```\ndexcli dev\ncargo run -- demo\n```"
+}

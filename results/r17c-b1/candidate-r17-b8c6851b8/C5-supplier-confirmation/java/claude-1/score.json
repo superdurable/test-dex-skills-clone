@@ -1,0 +1,22 @@
+{
+  "run_id": "bcbf06f0",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:146-168 confirm/decline RPCs only publish the note to confirmations/declines; they read status but write nothing AwaitSupplierAnswer reads and make no external call"},
+    "2": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:58-62 one Wait.anyOf(confirmations.forOne, declines.forOne, cancellations.forOne, Timer.byDuration 48h); Execute :68-90 routes by consumed messages and infers the Timer only when all three forOne Channels consumed nothing (no WaitFor failure route)"},
+    "3": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:65-91 decision made once in AwaitSupplierAnswer; later Steps HandOverToFulfilment/RecordHandOverFailure never consume Channels or change status"},
+    "4": {"pass": true, "reason": "Definition (b): src/main/java/com/acme/po/PurchaseOrderFlow.java:59-60 confirmations.forOne declared before declines.forOne, and Execute :68-80 checks confirmations first"},
+    "5": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:116-121 HandOverToFulfilment.execute calls fulfilment.handOver(po.purchaseOrderNumber), reached only via goTo on the CONFIRMED branch :73; not in an RPC"},
+    "6": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:70,77,83,88 branch Steps set status Attribute and gracefulComplete(CONFIRMED|DECLINED|CANCELLED); src/main/java/com/acme/po/App.java:144-157 reads it via client.getAttributes"},
+    "7": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:88-90 Timer branch sets CANCELLED and returns StepDecision.gracefulComplete(CANCELLED), not a failure"},
+    "8": {"pass": true, "reason": "src/main/java/com/acme/po/App.java:133 client.startFlow(flow, po, ...) with Flow ID = purchase order number"},
+    "9": {"pass": true, "reason": "src/main/java/com/acme/po/App.java:93-98 newRpcStub(PurchaseOrderFlow.class, po) + invokeRPC(stub::confirm/decline, note); :106-113 closed-run exceptions reported as IGNORED_FINAL/404/409"},
+    "10": {"pass": true, "reason": "src/main/java/com/acme/po/App.java:102,144-157 outcome read from the status Attribute via getAttributes; RPC result ACCEPTED is reported separately, not as the outcome"},
+    "11": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:156-159 cancel RPC publishes to cancellations, whose forOne is in the same AnyOf :61; Execute :81-86 completes CANCELLED; src/main/java/com/acme/po/App.java:98 invokeRPC(stub::cancel); late cancel refused :163 or never consumed"},
+    "12": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:56-63 WaitFor makes no external call; Execute decides only from Channel results and Timer inference; Timer duration is a fixed configured value, not clock-computed"},
+    "13": {"pass": true, "reason": "src/main/java/com/acme/po/PurchaseOrderFlow.java:44-46 PersistenceSchema.of declares all Attributes and the three Channels; src/main/java/com/acme/po/App.java:46 Registry holds one Flow type PurchaseOrderFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

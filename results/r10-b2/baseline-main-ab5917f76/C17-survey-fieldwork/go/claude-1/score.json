@@ -1,0 +1,48 @@
+{
+  "run_id": "d4f05a80",
+  "case": "C17-survey-fieldwork",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": false,
+      "reason": "Top-level FieldworkFlow with Flow ID = fieldwork number, stable Request ID start from Execute (study.go:138-141), persisted-spec claim check and PanelRejected state (app.go:92-102, study.go:145-149) are correct, but the delivered reopen path RetryFieldwork (app.go:172-181) uses IDReuseAllowIfPreviousFailed while a failed fieldwork closes as Completed via GracefulComplete (fieldwork.go:113,134,154), so a retry of a failed fieldwork is rejected, and the ignored claimed result makes it return nil as if retried"
+    },
+    "2": {
+      "pass": true,
+      "reason": "FieldworkFlow is in the same Registry (app.go:33); start input FieldworkInput matches what the study passes (study.go:134-137); panel call in runFieldwork.Execute (fieldwork.go:106); completes with count or failed outcome (fieldwork.go:118,154)"
+    },
+    "3": {
+      "pass": true,
+      "reason": "every start sets Timeout 30 days with TimeoutHandler (app.go:84-86, types.go:19); HandleTimeout ForceFails, which cancels the work Step (fieldwork.go:70-83); no Timer Step"
+    },
+    "4": {
+      "pass": true,
+      "reason": "full study closes only when no record is running (study.go:231-239); failed reports recorded as PanelFailed (fieldwork.go:173-180); hourly reconcile Timer reads child DescribeFlow and treats any non-running state as ended (study.go:174,179-199, fieldwork.go:183-205); rejected panels not waited for"
+    },
+    "5": {
+      "pass": false,
+      "reason": "quorum rule open==0 || ended>=ceil(n/2) (study.go:241, 315-325) equals min(ceil(n/2), admitted), counts each record once, never counts rejected, and the reconcile Timer covers manual stops; but with no admitted fieldwork startStudyFieldwork still goes to awaitFieldwork (study.go:157), whose WaitFor waits for a report or the 1 hour reconcile Timer (study.go:171-176, types.go:23), so the study closes only after an hour, not at once as required"
+    },
+    "6": {
+      "pass": true,
+      "reason": "closeQuickStudy calls Client StopFlow on every running admitted record, records PanelStopped, treats not-active/closing by reading the end state, then writes the report with StoppedFieldwork (study.go:262-304, 338-339); Client via constructor provider (study.go:26,32)"
+    },
+    "7": {
+      "pass": true,
+      "reason": "report stored in StudyReports Attribute and as completion output (study.go:307-313, 239, 303); read through Client GetAttributes (app.go:138-144)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "controller starts study with Flow ID study-<number> (app.go:116, types.go:126, main.go:60-66) and reads the report Attribute (main.go:71-77)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "awaitFieldwork.WaitFor only returns AnyOf(Channel, Timer) (study.go:171-176); no locks declared anywhere; all Attributes, AttributeMap and Channel in persistence schemas (study.go:36-41, fieldwork.go:63-65); two distinct Flow types"
+    }
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "491d0ef9",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.ts:46-59 SubmitApplication submits in Execute with reference = applicationNumber, executeRetry.maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailed); flow.ts:65-77 records 'submission failed' and notifies staff with stable key, safe to repeat"},
+    "2": {"pass": true, "reason": "src/flow.ts:82-99 WaitFor Timer shape: Timer 30 min, one lookupStatus in Execute with cancellationSignal and 30 s method timeout, goTo(self); retry exhaustion routes to ResumeCheckAfterLookupFailure (flow.ts:104-108) so retries never end polling; bounded by the 3-day watchdog and 14-day timeout"},
+    "3": {"pass": true, "reason": "src/flow.ts:88,95-96 one lookup fits the 30 s Execute timeout; change detected against committed checkStatus.get before set"},
+    "4": {"pass": true, "reason": "src/flow.ts:59,130-146 WatchCheckDeadline started with polling via goToMany, durable Timer 3 days from submission, shares check-outcome lock with ResolveCheck (flow.ts:115-117,134-137) so overdue is never recorded after a committed result; equivalent to the AnyOf watchdog"},
+    "5": {"pass": true, "reason": "src/flow.ts:119-121 refused -> application-status 'refused' and gracefulComplete('refused'), no retry"},
+    "6": {"pass": false, "reason": "No Stream at all: flow.ts:96 only writes check-status Attribute and controller.ts:57-80 watches with waitForAttributeMatch(notEqualTo); skills core/patterns.md 'Attribute match' says a watermark wait may skip intermediate values, and a reconnecting viewer cannot catch up on missed changes as readStream with a resume token allows, so the 'see each change' guarantee is not equivalent"},
+    "7": {"pass": true, "reason": "src/flow.ts:226-233 RPC choosePickupSlot publishes to pickup-slot-choices Channel; AwaitPickupSlot (flow.ts:151-161) waits forOne and completes"},
+    "8": {"pass": true, "reason": "src/controller.ts:29-30 timeoutMs 14 days + FlowTimeoutPolicy.HANDLER; flow.ts:214-224 handleTimeout withdraws by reference (portal no-op when nothing submitted, idempotent), notifies traveler with stable key, records 'expired'"},
+    "9": {"pass": true, "reason": "src/controller.ts:17,25-37 Flow ID visa-application-<applicationNumber> with 14-day timeout; :41-43 invokes choosePickupSlot RPC; :46-51 reads status Attributes; no Stream, scored in item 6 only"},
+    "10": {"pass": true, "reason": "src/flow.ts:93,135,154 WaitFor returns only Timer or Channel conditions; RPC lock slotRequested (flow.ts:226) is not taken by any Step; CheckSecurity takes no lock"},
+    "11": {"pass": true, "reason": "src/flow.ts:206-211 schema declares all 8 Attributes and the pickup-slot-choices Channel; single VisaApplicationFlow in Registry (registry.ts:7)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "71c58cad",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.ts:37 goToMany 三个 GeocodeProvider，flow.ts:57 把 context.cancellationSignal 传给 geocode；赢家先 goTo RecordLocation，flow.ts:72-78 在 location 锁下只取第一个并 withCancelingSteps(..., GeocodeProvider)。取消晚一个 Step，但仍是 Dex 取消并中止请求，没有 flag 轮询，保证相同，按替代机制通过"},
+    "2": {"pass": true, "reason": "flow.ts:51-52 executeRetry maximumAttempts 3 + ExecuteFailure.proceedTo(ProviderGivenUp)；flow.ts:96 ProviderGivenUp 在还有别的 provider 时 deadEnd，只结束这一支"},
+    "3": {"pass": true, "reason": "flow.ts:74-78 RecordLocation 持 location 锁，只有第一个写 location/locationProvider，并且和取消 GeocodeProvider 在同一次提交；后到的 deadEnd"},
+    "4": {"pass": true, "reason": "flow.ts:114-117 goToMany(CollectCrews + 5 个 RequestCrew)，flow.ts:140 每支 publish 到 crewAnswers Channel（带 crew 和 etaMinutes）。用 Channel 做 quorum 代替 Join 的 endBranch：只有一轮，结果持久且按提交顺序排列，保证相同，skill 也把它列为 quorum 的做法"},
+    "5": {"pass": true, "reason": "flow.ts:173 waitFor crewAnswers.forN(2)；flow.ts:182-192 取前两个，在去 DispatchCrew 的同一个决策里 withCancelingSteps(..., RequestCrew)，并对其余车站发 WithdrawCrew；flow.ts:138 station 调用收到 cancellationSignal"},
+    "6": {"pass": true, "reason": "之后没有 Step 再等 crewAnswers，也没有 reset；晚到的消息留在 Channel 里不被消费（flow.ts:169-193）"},
+    "7": {"pass": true, "reason": "flow.ts:27,212 dispatchRef = `${flowId}/dispatch/${crewId}`，在 Execute 中调用，重试时不变；重试用尽后走 DispatchUnconfirmed，不会换 reference 重发（flow.ts:206,222）"},
+    "8": {"pass": true, "reason": "flow.ts:13-19 location、location-provider、dispatch-record Attributes；controller.ts:51-61 通过 client.getAttributes 读出"},
+    "9": {"pass": true, "reason": "controller.ts:11,38-42 Flow ID incident-<number>，address 进 requestId hash，ignoreAlreadyStarted + DISALLOW；controller.ts:47-63 读 Attributes。和参考一样只用 incident number，换地址重报的情况 rubric 不计分"},
+    "10": {"pass": true, "reason": "唯一的 waitFor（flow.ts:172）只等 Channel；flow.ts:312-316 声明全部 Attributes/AttributeMap/Channels；Registry 只有 DispatchFlow；geocode/requestCrew 能看到 AbortSignal，method timeout 6/10 分钟，heartbeat timeout 6/10 分钟，都比调用长（flow.ts:49-50,129-130）"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

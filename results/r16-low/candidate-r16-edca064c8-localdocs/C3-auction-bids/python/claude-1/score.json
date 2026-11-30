@@ -1,0 +1,25 @@
+{
+  "run_id": "7a8e0f0e",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/flow.py:151-153 place_bid calls validate_bid (bidder empty, amount non-numeric or <= 0) and returns BidReceipt(False, reason) before EVENTS.publish"},
+    "2": {"pass": true, "reason": "auction/flow.py:148-159 place_bid declares no lock and only reads then publishes to Channel lot-events, so other bidders cause no refusal; full-Channel retry in controller.py:80-88 is bounded to 8 tries (allowed, noted)"},
+    "3": {"pass": true, "reason": "auction/flow.py:93-129 AwaitLotEvents is the only consumer of EVENTS and only writer of recent-bids; it appends EVENTS.results in FIFO order with seq from total-bids and go_to(self); later arrivals stay queued"},
+    "4": {"pass": false, "reason": "end_auction publishes the note (flow.py:162-167) and the Step records END_INFO, but flow.py:124 returns dead_end(): the run is never completed (DeadEnd keeps the Flow running, skills core/step.md:85); no ForceCompleteIfChannelsEmpty close"},
+    "5": {"pass": false, "reason": "admission gate is an unlocked snapshot read of end-requested (flow.py:154) not serialized with end_auction (flow.py:163-166); a bid told accepted can publish after the end event and is discarded by dead_end at flow.py:124 (README admits loss)"},
+    "6": {"pass": true, "reason": "flow.py:97-100 Wait.any_of(EVENTS.for_range, Timer.by_duration(30 days)); each bid batch go_to(self) at flow.py:129 registers a new Timer; flow.py:106 has_timer_fired leads to unsold"},
+    "7": {"pass": false, "reason": "flow.py:72 BIDS is one Attribute list[Bid] holding up to 2000 bids, loaded and rewritten whole on every execution (flow.py:115,127); no AttributeMap chunks"},
+    "8": {"pass": true, "reason": "flow.py:119,127 BIDS.set(recent[-KEEP_BIDS:]) bounds history to the newest 2000 bids (single-Attribute rolling window, allowed for item 8 by the rubric)"},
+    "9": {"pass": false, "reason": "controller.py:105-111 get_bids reads the whole 2000-bid Attribute for each page and uses a page index that shifts as new bids arrive; it does not read only the needed chunk with a stable older-page token"},
+    "10": {"pass": true, "reason": "flow.py:68-70 status OPEN/ENDED plus end-reason ended_by_seller/unsold and end-info note; unsold set only when no pending events (flow.py:108-112); read in controller.py:94-103"},
+    "11": {"pass": true, "reason": "controller.py:62-70 start_flow(FLOW, lot_id, ...) with ignore_already_started=True and FlowAlreadyStartedError caught; Flow ID is the lot ID"},
+    "12": {"pass": true, "reason": "controller.py:82-83 invoke_rpc(FLOW.place_bid, lot_id, ...) and controller.py:92 invoke_rpc(FLOW.end_auction, ...); refusal BidReceipt(accepted=False, reason) is returned to the caller"},
+    "13": {"pass": true, "reason": "controller.py:95-96 and 107 read status and bids through client.get_attributes, not a local copy"},
+    "14": {"pass": true, "reason": "total state bounded: 2000-bid window (flow.py:127), Channel capped at 1000 by Server, small scalar fields; the hot value is large but well under the 16 MiB value limit (rewrite cost scored in item 7)"},
+    "15": {"pass": true, "reason": "flow.py:96-100 wait_for only builds Conditions; seq comes from total-bids Flow state (flow.py:116,125-126), not clock or randomness"},
+    "16": {"pass": true, "reason": "flow.py:143-146 PersistenceSchema.of declares EVENTS, STATUS, END_REASON, END_INFO, END_REQUESTED, BIDS, TOTAL_BIDS, all used resources"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 16
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "924f4a81",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreementFlow per agreement (agreement/flow.go:95); ScheduleExport.WaitFor waits a durable dex.Timer (flow.go:268-278); count from start input, validated total<1 rejected (flow.go:131), bounded by Issued==Total (flow.go:273,298)."},
+    "2": {"pass": true, "reason": "Timer fire returns GoToMany(ReadTakings(n), ScheduleExport) in one decision (flow.go:301-304); anchored schedule NextDue=prev+6h (flow.go:293), so export time never shifts the rhythm."},
+    "3": {"pass": true, "reason": "Different mechanism: RunNextExport/SkipNextExport (flow.go:172-204) under the progress lock shared with ScheduleExport.Execute consume the slot, set NextDue=now+6h, start ReadTakings (run-now) or count skipped, start a new ScheduleExport and CancelSteps the old wait in the same commit; lock + commit-time cancel give the same no-duplicate guarantee as the Channel AnyOf; no ledger call in the RPC."},
+    "4": {"pass": true, "reason": "Last slot starts no next wait (flow.go:298, 197); explicit open-export count: GracefulComplete only when Booked+Skipped==Total (flow.go:285,394; SkipFailedExport flow.go:233), so pending failed exports keep the run open; no ForceComplete."},
+    "5": {"pass": true, "reason": "BookTakings.Execute books with bookingReference(ctx.FlowID(), item.Number) = parking:<flowId>:<n> (flow.go:252-254,353-358); stable across retries and operator retries (log: export 2 seven calls, one reference)."},
+    "6": {"pass": true, "reason": "BookTakings: MaximumAttempts 3, TotalDuration 3*(2h1m)+1m, ExecuteMethodTimeout and HeartbeatTimeout 2h1m, ExecuteFailure -> RecordExportOutcome (flow.go:338-347), which records number and RecoveryError().Detail in progress.Failures (flow.go:383-387); ctx passed to the HTTP call (services.go:61-82)."},
+    "7": {"pass": true, "reason": "Different mechanism: RetryFailedExport claims the failure and moves back to BookTakings/ReadTakings for the same export (same reference) (flow.go:206-221); SkipFailedExport records skipped and ends that branch (flow.go:223-237); neither ends the agreement. The locked claim gives the same once-only guarantee as AnyOf(retry, skip)."},
+    "8": {"pass": true, "reason": "RPCs take the export number; takeFailure checks Failures[number] and deletes it in the same commit under RPCOptions LockAttributes(progress) (flow.go:118,239-250), so only one decision counts and no leftover message exists; schedule branch is independent (flow.go:301-304)."},
+    "9": {"pass": true, "reason": "Read-only GetStatus returns Done and WaitingForDecision with reasons (flow.go:66-93,147-153); every writer of progress takes the Execute or RPC lock on the WritesRequireLock Attribute (flow.go:14,264,374,118)."},
+    "10": {"pass": true, "reason": "Controller starts with the export count and agreement ID as Flow ID (cmd/parking-sync/main.go:113, flow.go:130-145); invokes run-now, skip-next, retry(n), skip-failed(n) via InvokeRPCWithOptions (main.go:135-143); reads status via InvokeRPC GetStatus (main.go:123)."},
+    "11": {"pass": true, "reason": "ScheduleExport.WaitFor only reads the Attribute and returns a Timer (flow.go:268-278); no external call in any WaitFor; production interval exportInterval = 6h (flow.go:12)."},
+    "12": {"pass": true, "reason": "The only Attribute progress is in GetPersistenceSchema (flow.go:113-115); no Channels used; one Flow type in the Registry (main.go:79)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

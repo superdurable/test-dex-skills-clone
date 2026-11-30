@@ -1,0 +1,19 @@
+{
+  "run_id": "39fded78",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:124 LocateAddress go_to_many 3 x LookupWithProvider (one Step type, one provider per Execute); winner at :151-152 goes on with .cancel_step(&LookupWithProvider) (SDK step.rs:287: Flow-wide cancel of that type, excluding new Steps; equal to a sibling cancel here); :146 passes context.is_cancelled() to services::geocode, which aborts the open request (services.rs:27-56)"},
+    "2": {"pass": true, "reason": "src/flow.rs:59 retry maximum_attempts(3)/total_duration(40m); :142 on_execute_failure_proceed_to(RecordLookupFailure), which dead_ends (:201) while other providers remain; force_fail only when all three failed (unscored case)"},
+    "3": {"pass": true, "reason": "Alternative mechanism: winner's commit cancels the other lookups (:152); location+provider (Location.provider, model.rs:7) are written once by AcceptLocation under LOCATION lock with check-then-set (:166-173); a racing second winner dead_ends, so only one location and provider is recorded (same guarantee, one extra hop)"},
+    "4": {"pass": true, "reason": "Alternative mechanism: PlanStationRequests (:227-233) go_to_many five RequestStationCrew executions, one per nearest station; each answer goes to RecordCrewAnswer carrying crew and eta (:256) instead of Join fork/endBranch; durable and race-free under the ANSWERS lock (:270)"},
+    "5": {"pass": true, "reason": "RecordCrewAnswer (:273-295) under ANSWERS lock takes the first two committed answers and, in the same decision that starts DispatchCrews, cancel_step(&RequestStationCrew); station call gets context.is_cancelled() (:250-252, services.rs:99) so withdrawn requests close; equivalent to forBranches(2)+sibling cancel"},
+    "6": {"pass": true, "reason": "No Step waits for remaining results; later answers find two recorded and dead_end (:275-276); no reset, no forRemainingBranches"},
+    "7": {"pass": true, "reason": "DispatchCrews Execute (:345-348) calls dispatch_crew with reference format!(\"{}:{}:{}\", flow_id, station_id, crew_id) from durable input, stable across retries (10 attempts, :339)"},
+    "8": {"pass": true, "reason": "Attributes location (Location incl. provider, flow.rs:32, model.rs:5-11) and dispatched-crews (:41-42), declared at :100-110, read via client.get_attributes in runtime.rs:105-109"},
+    "9": {"pass": true, "reason": "runtime.rs:92-99 start_flow_with_options with Flow ID incident-<number> (flow.rs:50), Request ID from number+address, ignore_already_started; read_incident reads Attributes (runtime.rs:103-120); controller.rs:26-41"},
+    "10": {"pass": true, "reason": "No WaitFor at all; all 8 Attributes declared (:100-110); one Flow type in Registry (runtime.rs:11); lookups and station calls have 10m execute and heartbeat timeouts (:54-59) and observe cancellation via is_cancelled"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

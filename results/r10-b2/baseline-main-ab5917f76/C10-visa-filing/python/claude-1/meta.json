@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-27T03:23:06Z",
+  "finished_at": "2026-11-27T03:26:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built with Dex in Python (SDK 1.45.17). I ran it against my own local `dexcli dev` server. Six scenarios pass:\n- the happy path with live status updates\n- a refused check\n- submission failed after 5 tries, with staff notified\n- check overdue, with staff notified\n- expiry during the security check\n- expiry while waiting for the pickup slot\n\nFor the overdue and expiry cases I fired the 3-day and 14-day timers early through the client instead of waiting. The expiry scenarios withdrew the case and notified the traveler once each. `dexcli visualize` reports the flow as valid, with one harmless warning that the `revision` attribute has no direct access in the source file. I wrote `revision` through a helper function, which the analyzer doesn't follow.\n\n**How it works**\n- **Submit:** one flow per application, with flow ID `visa-<application number>`. The portal submission uses a fixed reference and 5 tries. If it still fails, the application is recorded as \"submission failed\" and staff are notified.\n- **Check:** the flow looks up the check status every 30 minutes. A separate 3-day timer records \"check overdue\" and notifies staff if the check hasn't finished. A refused check is recorded as refused.\n- **Pickup:** after approval, the traveler picks a slot through the `choose_pickup_slot` action.\n- **14-day expiry:** a flow timeout handler records \"expired\". It then withdraws the case through the portal, notifies the traveler, and closes.\n- **Live status:** the screen waits on a `revision` counter and re-reads the state when it changes. Anyone opening it later reads the current attributes, even after the application has closed.\n\n**Assumptions**\n- Intermediate statuses that pass between two polls are not shown.\n- The 3 days are counted from a successful submission.\n- Only the first pickup slot is kept, and a slot is accepted only after approval.\n- If status lookups keep failing, polling just continues, and the 3-day timer still bounds the check.\n- The withdraw on expiry is made by application reference, so it does nothing if no case exists yet.\n\n**Dev server:** I started one `dexcli dev` on ports 28801 and 28802 with its own state directory (PID 96439) and stopped it by that PID. I didn't touch the other processes on the machine.\n\nTo rerun, start `dexcli dev`, then run `cd visa && ../.venv/bin/python verify.py 127.0.0.1:8801`, or `controller.py demo`. The setup commands are in `README.md`.\n\nFiles are in `/private/tmp/dexskills-claude.UZKFlS/run`:\n- `README.md`\n- `visa/visa_flow.py`\n- `visa/controller.py`\n- `visa/services.py`\n- `visa/verify.py`",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 82289,
+    "cache_read_input_tokens": 1656558,
+    "output_tokens": 22277,
+    "output_tokens_details": {
+      "thinking_tokens": 6560
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 82289,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 918,
+        "cache_read_input_tokens": 100705,
+        "cache_creation_input_tokens": 796,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 796
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7176778000000001,
+  "num_turns": 25
+}

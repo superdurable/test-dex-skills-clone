@@ -1,0 +1,25 @@
+{
+  "run_id": "091a68be",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:159-160 placeBid calls validateBid first and returns {status:'invalid', reason, message} before any write; controller.ts:71-72 surfaces it"},
+    "2": {"pass": false, "reason": "src/auction.ts:203 declareRPCMethod(placeBid, {lockAttributes:[auctionState.lock()]}) plus read-modify-write of auctionState and bidSlots in the RPC (auction.ts:162-177); concurrent bids hit RpcLockConflictError, which controller.ts:154-158 retries; no bid Channel"},
+    "3": {"pass": true, "reason": "Alternative mechanism: placeBid assigns sequence from auctionState.latestSequence under one shared lock and commits slot + state atomically (auction.ts:167-177), so accepted bids are durable and ordered; no Channel/Step writer, its concurrency cost is scored in item 2"},
+    "4": {"pass": true, "reason": "closeLot RPC stores the note in auctionState.ending and publishes sellerClosed (auction.ts:181-199); AwaitAuctionEnd.execute forceComplete(ending) with the note (auction.ts:130-140)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: bids are committed synchronously by the RPC under the same lock as closeLot, so every bid accepted before the close is already in bidSlots; later bids see state.ending and return 'ended' (auction.ts:164-165, 188-197); no pending bid queue needs a drain"},
+    "6": {"pass": false, "reason": "WaitFor builds Timer from stored idleDeadlineMs - Date.now() (auction.ts:122-126) and Execute decides the unsold end by clock comparison endingAt(state, Date.now()) (auction.ts:96-100, 132), never HasTimerFired; the rubric's explicit fail cases"},
+    "7": {"pass": true, "reason": "Equivalent partitioned layout: AttributeMap bid-slots holds one bid per instance (auction.ts:72, 75-77); each bid writes only one instance (auction.ts:171), no ever-growing Attribute"},
+    "8": {"pass": true, "reason": "Equivalent retention: slotFor = (sequence-1) % 2000 ring overwrites the oldest slot (auction.ts:75-77), so at most 2,000 instances; oldest kept derived from latestSequence (controller.ts:112, 123)"},
+    "9": {"pass": true, "reason": "controller.ts:102-141 readLot reads only up to 50 slot instances via client.getAttributes, newest first, returns nextCursor; a cursor below the retained window yields an empty page (length max(0,...) at controller.ts:114)"},
+    "10": {"pass": true, "reason": "auctionState.ending holds kind seller(note)/inactivity (auction.ts:33-40, 137) and the run completes with forceComplete(ending); readLot returns status open/ended and ending (controller.ts:132-137)"},
+    "11": {"pass": true, "reason": "controller.ts:48-63 startFlow with flowId auctionFlowId(lot) (controller.ts:169-174) and ignoreAlreadyStarted: true"},
+    "12": {"pass": true, "reason": "controller.ts:77 and 95 invokeRPCWithOptions(flow.placeBid / flow.closeLot, flowId, ...); invalid bid result returned to caller (controller.ts:72) and printed by main.ts:55-69"},
+    "13": {"pass": true, "reason": "controller.ts:108 and 115-119 read auctionState and bidSlots instances through client.getAttributes, not a local copy"},
+    "14": {"pass": true, "reason": "State bounded by 2,000 ring slots plus small auctionState (latestSequence, highestBid, deadline, ending) (auction.ts:42-48, 75-77)"},
+    "15": {"pass": true, "reason": "WaitFor makes no external call (auction.ts:121-128); sequence comes from state.latestSequence + 1 under the lock (auction.ts:167), not clock or randomness"},
+    "16": {"pass": true, "reason": "getPersistenceSchema declares auctionState, bidSlots, and sellerClosed, every Primitive the solution uses (auction.ts:154-156)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

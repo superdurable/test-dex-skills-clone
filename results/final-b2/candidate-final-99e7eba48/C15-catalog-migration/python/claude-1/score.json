@@ -1,0 +1,18 @@
+{
+  "run_id": "b8cc3b07",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "catalog_migration/migration_flow.py:64-70 PlanMigration go_to_many(ReadExportPage, WriteRecordsPage); reader publishes to EXPORTED_PAGES (:91), writer consumes it (:109)"},
+    "2": {"pass": false, "reason": "migration_flow.py:79-84 ReadExportPage sets execute_method_timeout=3 min but no heartbeat_timeout, so the default 1 minute applies, and the fetch (:89) sends no heartbeat during a call that can take up to a minute"},
+    "3": {"pass": true, "reason": "migration_flow.py:109 single WriteRecordsPage consumes EXPORTED_PAGES.for_one(); one message per page in export order; records written in list order (:123-125)"},
+    "4": {"pass": true, "reason": "migration_flow.py:125 write_record(f\"migration-record-{record.number}\", record) in the writer's Execute; the reference comes from the record number"},
+    "5": {"pass": true, "reason": "migration_flow.py:91-95 reader's last execution publishes the page with is_last and dead-ends; writer completes only after writing it (:130-136); end flag on the same Channel is accepted"},
+    "6": {"pass": true, "reason": "migration_flow.py:136 graceful_complete(MigrationReport(migration_number, read, written))"},
+    "7": {"pass": true, "reason": "records-read set only by ReadExportPage (:90), records-written only by WriteRecordsPage (:129); controller.py:55 client.get_attributes"},
+    "8": {"pass": true, "reason": "controller.py:30 Flow ID catalog-migration-<number>; get_progress reads both counts (:54-58); wait_for_report loops wait_for_flow and decodes the report (:60-70)"},
+    "9": {"pass": true, "reason": "wait_for only returns Wait.until(EXPORTED_PAGES.for_one()) (:109); all Attributes and the Channel in PersistenceSchema.of (:151-154); domain names CatalogMigrationFlow, ReadExportPage, WriteRecordsPage"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

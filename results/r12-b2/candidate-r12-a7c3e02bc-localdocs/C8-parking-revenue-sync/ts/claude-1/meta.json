@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C8-parking-revenue-sync/PROMPT.ts.md",
+  "started_at": "2026-11-27T20:45:40Z",
+  "finished_at": "2026-11-27T20:51:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The parking sync is built with Dex in TypeScript. An end-to-end run against my own `dexcli dev` passed.\n\nThe scenario covered:\n- a run-now\n- a ledger rejection after 3 tries\n- a skip-next while that export waited\n- a retry of the failed export, which ended the agreement\n- a second agreement that ended by skipping its failed last export\n\n`dexcli visualize` reports no diagnostics. The analyzer failed under TypeScript 7, so the project pins TypeScript 5. I started only one process, `dexcli dev` (PID 56369). I stopped it by that PID, and I killed the two hung `dexcli visualize` processes by their PIDs.\n\n**How it works**\n- **Rhythm:** a scheduling loop waits for the 6-hour timer, a run-now or a skip-next. Each export runs in its own branch and the loop restarts with a fresh timer, so a slow export (timeout 2h15m) never shifts later ones. Run-now and skip restart the 6 hours from that moment.\n- **Booking once:** the ledger reference is `<flowId>:export-<n>`. It stays the same across retries and operator retries, so each export books once.\n- **Failures:** after 3 failed tries the failure and its reason are saved, and the export waits for an operator retry or skip. Each failed export is decided separately, and later exports go on meanwhile.\n- **Ending:** the last export, or its decision, completes the agreement only once every other branch has ended. So it ends only after every failed export is booked or skipped.\n- **Reading state:** the status read returns total, scheduled, done (booked plus skipped), booked, skipped, running, and failed exports waiting with their reasons.\n\n**Controller**\n- It is in `src/controller.ts`. It starts the agreement (idempotent per id and size), runs next now, skips next, retries or skips a failed export, and reads status.\n- An optional HTTP wrapper is `src/server.ts`, started with `npm start`.\n- The fake takings and ledger are in `src/services.ts`.\n- `src/e2e.ts` is the end-to-end check (`npm run e2e`).\n- The README has the run commands and the Flow model.\n\n**Assumptions**\n- A skip-next before an export runs does not use up its time window, so the next export covers that period.\n- A failed export that the operator skips stays unbooked. Its window is kept in its record.\n- \"Done\" means booked plus skipped.\n- A run-now or skip queued at the exact moment the timer fires applies to the following export.\n- The fake takings are a fixed 250,000 cents per export.\n- The fake ledger rejects only references listed in `FakeLedger.rejecting`, a switch the end-to-end test uses.",
+  "usage": {
+    "input_tokens": 66,
+    "cache_creation_input_tokens": 89620,
+    "cache_read_input_tokens": 2634452,
+    "output_tokens": 29130,
+    "output_tokens_details": {
+      "thinking_tokens": 9071
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 89620,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 894,
+        "cache_read_input_tokens": 107690,
+        "cache_creation_input_tokens": 1142,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1142
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9133571999999999,
+  "num_turns": 34
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-27T09:23:18Z",
+  "finished_at": "2026-11-27T09:32:13Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "Both Flows are built and run end to end against a local Dex server. `demo.py` passed every check on the last run. `dexcli visualize --lint app` reports no diagnostics for either file. I used Python with `dex-python-sdk` 1.45.17 and the `dexcli` already on the machine.\n\n**What's in the code**\n- **Application Flow:** the Flow ID is the application number. It starts the home visit as its own job, waits for the result, then waits for the counselor.\n- **Home-visit Flow:** the Flow ID is the visit number, so the visit team and partner shelters can look it up, retry it and stop it by that number. It asks the fixed visit service for the result once a day.\n- **Fixed visit service:** a visit number containing \"pending\" never ends, one containing \"fail\" fails, and any other passes.\n- **Controller:** `adoption/controller.py` starts an application, withdraws, records the counselor's decision and reads application state. It also looks up, stops, retries and starts visits directly.\n- **Wiring:** `adoption/app.py` and `worker.py` wire the Flows into a worker and client.\n\n**How the rules are handled**\n- **Withdrawal wins:** a withdrawal, a visit result and a counselor decision all share one lock. The step that concludes the application checks for a committed withdrawal first. After an approval or decline, a withdrawal returns `no_change`.\n- **Visit stopped:** withdrawing during the visit marks the application `withdrawn`. A separate step then cancels the visit by its number and records it as `stopped_visit_number`.\n- **21-day limit:** the home-visit Flow gets a 21-day timeout, and on expiry it ends as `failed` and reports back. The demo checks this with a 4-second limit, not the real 21 days.\n- **Staff view:** `get_application_state` shows the status, the visit outcome, the withdrawal, the stopped visit number and the decision.\n\n**What the demo covers:** approve, decline, failed visit, withdrawal during the visit, withdrawal before the decision, withdrawal after the decision, a decision and withdrawal racing, the visit timeout, stopping and retrying a visit, and a visit-number conflict.\n\n**Assumptions**\n- **21-day limit:** the limit is set by whoever starts the visit, and `start_home_visit` does that. A visit started by other code without it has no limit. A visit that times out counts as failed, so the application is declined.\n- **Visit number:** it is `visit-<application number>`. If another visit already uses that number, the application closes as `visit_start_rejected` instead of taking it over.\n- **Same moment:** this means the withdrawal is committed before the concluding step reads its state. The RPCs answer \"received\", and the final result is read from the application state.\n- **Visit already over:** if the visit had already ended when the withdrawal arrived, no visit is recorded as stopped and `visit_stop_outcome` is `already_ended`.\n- **Not built:** there is no authentication, and applications have no overall timeout.\n\n**Processes:** I started one `dexcli dev` (PID 75368, ports 28801/28802, its own state directory) and stopped it by that PID. I deleted its state directory afterwards, and nothing else was touched. The README has the commands to rerun the demo.",
+  "usage": {
+    "input_tokens": 60,
+    "cache_creation_input_tokens": 108521,
+    "cache_read_input_tokens": 2641435,
+    "output_tokens": 40999,
+    "output_tokens_details": {
+      "thinking_tokens": 17960
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 108521,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1079,
+        "cache_read_input_tokens": 127596,
+        "cache_creation_input_tokens": 137,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 137
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1083375000000002,
+  "num_turns": 32
+}

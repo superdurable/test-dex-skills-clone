@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C19-exam-sheet-marking/PROMPT.python.md",
+  "started_at": "2026-11-29T00:46:21Z",
+  "finished_at": "2026-11-29T00:53:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session app is built in Python on the Dex SDK (`dex-python-sdk` 1.45.17). I ran it end to end against a real local Dex server.\n\nWhat I checked:\n- A 25-sheet session plus a 5-sheet burst graded all 30 sheets, never more than 10 at a time, and ended by itself.\n- A send after the session ended was refused with `session_ended`.\n- Re-opening an existing session number returned `False`.\n- 20 concurrent bursts at capacity kept waiting at 2,000 or below.\n\nI did not test the end-of-session race (a sheet accepted just as the session ends) directly. Its design is described below.\n\n## What's in it\n- `marking/flows.py` has the process code. There are two Flows.\n  - `SessionFlow` is one per session; its Flow ID is the session number.\n  - `GradingFlow` is one per sheet; its Flow ID is the grading number `grading-<session>-<sheet>`, so markers can look it up and regrade it. It calls the scoring service.\n- `marking/controller.py` and `controller.py` are the minimal controller. They start the Worker and cover every action: start a session, send a burst, and read state (graded, grading, waiting, plus failed).\n- `README.md` describes the design and the run commands. `scripts/demo.py` and `scripts/burst_test.py` are the end-to-end checks.\n\n## How it works\n- **10 at a time:** each session has 10 grading slots. Each slot starts the sheet's grading job and waits for it, then books the result from the job's run status.\n- **2,000 waiting:** Dex limits a queue to 1,000 messages, so there are two queues of 1,000 each. Stations send through a lock-free call, so concurrent stations don't block each other. When the queues are full, the station gets `full` or `partial_full` plus how many sheets were taken, and sends the rest later.\n- **Ending the session:** when a slot finishes and nothing is being graded, Dex closes the session only if both queues are empty, checked in the same step as the close. A sheet that got in first keeps the session open and is graded. A sheet that arrives after the close is refused.\n\n## Assumptions\n- **Oversized first batch:** sheets beyond 2,000 in the first batch are dropped and counted.\n- **Failed grading:** a sheet whose grading ends without a score counts as `failed` and frees its slot. That happens on a scoring 4xx rejection or when retries run out.\n- **No de-duplication:** a re-sent sheet is not de-duplicated; sheet IDs are assumed unique per session. To retry a burst safely, send it with the same `burst_id`.\n- **Brief miscount:** `waiting` and `grading` can be off by up to 10 for a moment while a slot moves a sheet from the queue to grading.\n- **Send during opening:** a send during the brief opening of a session is answered `full` (try again). `start_session` returns only after the first batch is queued.\n- **Unknown session:** a send to a session number that doesn't exist comes back as `session_ended`, the same as a send to an ended session.\n\n## Processes\nI started one Dex server (PID 42904) and stopped it by that PID. I left the other processes on the machine alone.\n\nTo run it again, start a Dex server and then `python controller.py --address HOST:PORT serve`. I did not run `dexcli visualize` on the Flows.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 101682,
+    "cache_read_input_tokens": 2398665,
+    "output_tokens": 28793,
+    "output_tokens_details": {
+      "thinking_tokens": 12534
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 101682,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1109,
+        "cache_read_input_tokens": 119576,
+        "cache_creation_input_tokens": 1318,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1318
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9346325000000002,
+  "num_turns": 28
+}

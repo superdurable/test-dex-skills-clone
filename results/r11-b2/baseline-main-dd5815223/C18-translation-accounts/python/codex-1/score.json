@@ -1,0 +1,18 @@
+{
+  "run_id": "c6f6375d",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "translation.py:139 Translation is its own Flow type, registered with VendorAccount in one Registry (controller.py:189), vendor called in StartVendorTranslation.execute (translation.py:116-120); a top-level Flow with stable ID translation-<submission> (model.py:33, submission.py:26-31)"},
+    "2": {"pass": false, "reason": "account.py:89-111 + translation.py:101-111: permits granted by offer RPC, released only by CheckTranslations polling describe_flow on a 10s Timer (account.py:28-53), and waiting runs re-offer on a 15s+jitter Timer with head-only grants; this is the failing 'counter checked and retried with a Timer', and freed slots stay idle while documents wait"},
+    "3": {"pass": true, "reason": "account.py:106-111 offer_translation refuses with 'full' at len(WAITING)>=500 under the INTAKE lock; WAITING is the waiting list of exact run identities, reconciled against Flow state (account.py:62-71), not a drifting counter; the refused document stays in its Translation Flow"},
+    "4": {"pass": true, "reason": "account.py:113-119 close_intake sets draining under the same INTAKE lock as offer_translation, clears WAITING and wakes the loop; account.py:94-95 refuses offers; granted runs finish as top-level Flows; ReleasePlaces graceful_complete when no active runs (account.py:72-74); cleared waiting documents stay in their Translation Flows and re-offer (translation.py:60-68)"},
+    "5": {"pass": true, "reason": "model.py:24-26 account_number = sha256(customer_id) % 4 + 1, used everywhere via account_id(account_number(...)) (translation.py:38, controller.py:96)"},
+    "6": {"pass": true, "reason": "controller.py:120-127 starts a Submission Flow whose ID is the submission number and returns at once; the Translation Flow it starts loops on durable Timers after any refusal (translation.py:53-58, 101-111), across restarts (verified in .verify/full.py)"},
+    "7": {"pass": true, "reason": "translation.py:76-96 starts the closed account with IdReusePolicy.ALLOW_IF_NOT_RUNNING and re-offers on the next Timer; already-started returns 'retrying'; translations are top-level Flows with IDs from the submission number, vendor key is the translation run_id (translation.py:119), never repeated by a later document"},
+    "8": {"pass": true, "reason": "controller.py:102-112 reads INTAKE/WAITING/RUNNING via client.get_attributes; waiting=len(WAITING), running=len(RUNNING), both updated under the INTAKE lock (lags up to one reconcile interval after a run ends)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs (account.py:89-119) only read/write Attributes and publish WAKE; all Attributes/Channel declared (account.py:87, translation.py:155, submission.py:67); Flow types Submission/Translation/VendorAccount unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

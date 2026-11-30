@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-27T20:51:13Z",
+  "finished_at": "2026-11-27T20:53:13Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa process is built in Python on Dex SDK 1.45.17, and the two paths I ran locally work. The 3-day overdue and 14-day expiry paths ran nowhere, because they only fire on real 3- and 14-day timers. I haven't looked at `dexcli visualize` further than a grep for \"error\", which only matched a Step explanation, and its `diagnostics` list was not read.\n\nI ran the demo on my own `dexcli dev` (port 28911, PID 58527). I stopped only that PID, and it has exited.\n\n**What I ran**\n- **Approved:** the traveler's screen went from empty to `received` to `approved`. The pickup slot was accepted and the outcome was `completed`.\n- **Refused:** the status went to `refused` and the outcome was `refused`.\n- **Retried start:** a second start with the same application number attached to the same run.\n\n**How the process works**\n- **Submission:** the application number is the portal reference, so repeats count as one submission. After 5 failed tries the outcome is `submission failed` and staff are notified.\n- **Security check:** one poll loop looks up the status. A separate 3-day wait runs alongside it. If the wait ends first, the outcome is `check overdue`, staff are notified and the polling stops. A refused check ends as `refused`.\n- **Pickup:** after approval the process waits for the slot. The traveler's choice is rejected if the check isn't approved yet or the application has already finished.\n- **14-day limit:** a timeout handler withdraws the case through the portal, notifies the traveler and sets the outcome to `expired`.\n- **Status screen:** `watch_check_status` returns the current status, then each change, and it may skip statuses that pass quickly. `get_state` serves anyone opening the screen later.\n\n**Files**\n- `visa/flow.py` holds the process.\n- `visa/services.py` holds the portal and notifier stand-ins, which return fixed results.\n- `visa/controller.py` starts the process, triggers the slot choice and reads state.\n- `run_demo.py` is the demo and `README.md` has the run steps.\n\n**Assumptions**\n- The Flow ID is the application number.\n- The poll interval is a start-input setting, 15 minutes by default (the demo uses 1 second).\n- If a status lookup fails 5 times, polling resumes, and the 3-day limit still applies.\n- The pickup slot is recorded but not booked with the consulate.\n- Every ending, including refused and expired, closes the application with its reason in the `outcome` field.",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 64228,
+    "cache_read_input_tokens": 905728,
+    "output_tokens": 14233,
+    "output_tokens_details": {
+      "thinking_tokens": 3937
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 64228,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 828,
+        "cache_read_input_tokens": 82901,
+        "cache_creation_input_tokens": 539,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 539
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.48988280000000006,
+  "num_turns": 17
+}

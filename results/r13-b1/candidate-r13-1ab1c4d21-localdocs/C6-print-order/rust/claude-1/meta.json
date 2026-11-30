@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-28T09:07:52Z",
+  "finished_at": "2026-11-28T09:09:34Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built and tested end to end. It's a Rust Dex Flow plus a small command-line controller. I ran a 3-photo order against the provided render service on my own `dexcli dev`. I injected two 503 faults, and the order still came out ready with a correct packing summary. I did not test an order that exhausts its hour of retries, a 200-photo order, or a Worker restart mid-order. I've stopped the `dexcli dev` and Worker I started, by PID. The harness processes were not touched.\n\n**How it works** (`src/flow.rs`, one Flow per order, Flow ID = order number)\n- **Accepting an order:** the first step sets the status to `rendering` and starts one render step per photo, all at once. It also starts one step that waits for all of them.\n- **Rendering and retries:** each photo's step calls `POST /render/photos`. Each call has a 5.5-minute timeout, and a step is retried for up to an hour, with backoff of 2 to 60 seconds. A photo's retries never re-render the order's other photos.\n- **Ready and packing summary:** each photo reports its result once. When all have reported, the waiting step builds the packing summary, sets the status to `ready`, and completes the order with that summary. The summary has the photo count and one entry per photo, in order-line order.\n\n**Controller** (`src/main.rs`)\n- `worker`: runs the Dex Worker.\n- `start <order.json>`: places an order. It is safe to repeat for the same order number, and it rejects orders with fewer than 1 or more than 200 photos.\n- `status <order>`: prints JSON with `status` and `packing_summary`.\n- `wait <order> [secs]`: waits for the order to finish, then prints the same JSON.\n\n**Assumptions**\n- If a photo still fails after the full hour of retries, the order is marked `failed: photo <id> could not be rendered` and the Flow fails. It never becomes `ready`. You didn't say what should happen here, so I chose this.\n- The status is `rendering`, `ready` or `failed: …`. `status` prints `unknown` if you ask before the Flow has written anything, or for an order number that was never started.\n- The Dex server address comes from `DEX_SERVER_ADDRESS`, defaulting to `127.0.0.1:8801`.\n- I did not run `dexcli visualize` on the Flow.\n\nI also added a short `README.md` with the commands.",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 70284,
+    "cache_read_input_tokens": 840146,
+    "output_tokens": 9311,
+    "output_tokens_details": {
+      "thinking_tokens": 1666
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 70284,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 793,
+        "cache_read_input_tokens": 89187,
+        "cache_creation_input_tokens": 309,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 309
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4583166,
+  "num_turns": 15
+}

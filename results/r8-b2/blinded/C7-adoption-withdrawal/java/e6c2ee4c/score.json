@@ -1,0 +1,23 @@
+{
+  "run_id": "e6c2ee4c",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type; StartHomeVisit.execute starts it via Client with stable ID home-visit-HV-<n> (ClientVisitGateway.java:33) and AwaitVisitResult waits durably on visit-results Channel fed by recordVisitResult RPC (AdoptionApplicationFlow.java:112-118,157-160): the accepted alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (Main.java:38); start input HomeVisitRequest matches (AdoptionApplicationFlow.java:137); service call in PollVisit.execute (HomeVisitFlow.java:90); PASSED/FAILED returned as output (HomeVisitFlow.java:121) and delivered to the application through the RPC Channel or read from visit-outcome in ReconcileVisit, equivalent durable mechanism"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes to withdrawals Channel (AdoptionApplicationFlow.java:84); visit wait anyOf(withdrawals, visitResults, timer) at :157; counselor wait anyOf(withdrawals, decisions) at :245"},
+    "4": {"pass": true, "reason": "CloseWithdrawn.execute calls gateway.stopVisit -> client.stopFlow before forceComplete (AdoptionApplicationFlow.java:280-287, ClientVisitGateway.java:72); not found/not active/closing handled, still-running retries (ClientVisitGateway.java:74-87); Client reaches the Flow via constructor-injected gateway acting as provider (bound after Client creation, like the reference holder)"},
+    "5": {"pass": true, "reason": "withdrawals declared first in both waits (:158, :245) and every Execute checks WITHDRAWN status first (:165, :218, :251); status lock shared by withdraw/decide RPCs and ApplyVisitResult (:79,:91,:212); a winning reconcile Timer still sees the WITHDRAWN status set atomically with the publish"},
+    "6": {"pass": true, "reason": "CloseWithdrawn ends with forceComplete(WITHDRAWN) and status WITHDRAWN (AdoptionApplicationFlow.java:83,287); after the decision AwaitCounselorDecision forceCompletes with it (:254-255) and nothing waits for withdrawal afterwards; withdraw after decision returns NO_CHANGE (:87)"},
+    "7": {"pass": true, "reason": "decide RPC publishes to decisions Channel (AdoptionApplicationFlow.java:107); a non-PASSED visit goes to DECLINED forceComplete without the counselor (:229-231)"},
+    "8": {"pass": true, "reason": "HomeVisitFlow.startOptions sets timeout(21 days) with handler that forceFails (HomeVisitFlow.java:33-37,51-56), used by application start, partner start and retry (ClientVisitGateway.java:29, AdoptionController.java:80,107)"},
+    "9": {"pass": true, "reason": "application-status Attribute: HOME_VISIT_PENDING in start options (:60), AWAITING_COUNSELOR (:226), APPROVED/DECLINED (:105,:229), WITHDRAWN (:83); stopped-visit-number Attribute (:282); read via getAttributes (AdoptionController.java:65-66)"},
+    "10": {"pass": true, "reason": "submitApplication starts with Flow ID application-<number> (AdoptionController.java:36-39)"},
+    "11": {"pass": true, "reason": "client.invokeRPC(rpc(n)::withdraw) and ::decide on application-<n> (AdoptionController.java:46,55,121-123)"},
+    "12": {"pass": true, "reason": "getApplication reads status and stoppedVisitNumber through client.getAttributes (AdoptionController.java:65-70); withdrawal only via RPC, StopFlow only on visit Flows (:94)"},
+    "13": {"pass": true, "reason": "waitFor methods only build Conditions (AdoptionApplicationFlow.java:156-161,244-246; HomeVisitFlow.java:81-86); visit service call and stopFlow are in Execute (HomeVisitFlow.java:90, AdoptionApplicationFlow.java:280)"},
+    "14": {"pass": true, "reason": "All 7 Attributes and 3 Channels in AdoptionApplicationFlow schema (:72-73), both HomeVisitFlow Attributes (HomeVisitFlow.java:47); Flow types unique; StartHomeVisit Step type has no '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

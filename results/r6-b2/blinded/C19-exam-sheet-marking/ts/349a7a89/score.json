@@ -1,0 +1,18 @@
+{
+  "run_id": "349a7a89",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "GradingJob is a top-level Flow in the same Registry (main.ts:8) started by LaunchGrading with a stable ID (flows.ts:38) and scored in ScoreSheet.execute (flows.ts:75), but the session learns the result only from ReportGrading (flows.ts:86); a grading that exhausts its 3 attempts (flows.ts:73) or a LaunchGrading/ReportGrading that exhausts its retry budget never reports, no failure route or reconcile Timer exists (flow.md child jobs rule), so the slot stays in active forever and the ending rule no longer holds"},
+    "2": {"pass": true, "reason": "Flow ID session-<number> (flows.ts:9, main.ts:27); first batch committed atomically with the start via InitialAttribute and dispatched by the start Step DispatchSheets (flows.ts:20-27); controller refuses empty or >2000 batches (main.ts:26), so no sheet can be lost before the first Step"},
+    "3": {"pass": true, "reason": "Single DispatchSheets loop fills active up to exactly 10 under the sessionState lock (flows.ts:25) and frees a slot only on recordGrading (flows.ts:59); equivalent durable bound, all free slots refilled while sheets wait"},
+    "4": {"pass": true, "reason": "submitSheet refuses at waiting.length >= 2000 (flows.ts:50) under lockAttributes sessionState (flows.ts:65), the same lock DispatchSheets holds (flows.ts:19), so concurrent sends are serialized; controller returns 'full' as 409 and RpcLockConflictError as 503 retry (main.ts:33,68)"},
+    "5": {"pass": true, "reason": "active list changed under the sessionState lock by DispatchSheets (+) and recordGrading (-); when waiting and active are empty DispatchSheets returns forceCompleteIfChannelsEmpty on the wake Channel with fallback DispatchSheets (flows.ts:28), and every accepted sheet publishes to wake (flows.ts:53), so a sheet accepted at that moment is not lost; equivalent mechanism"},
+    "6": {"pass": true, "reason": "FlowNotActiveOrNotFoundError/FlowClosingError from the send RPC map to 409 'ended' (main.ts:58-61); the send route never starts a session and the start uses IdReusePolicy.DISALLOW (main.ts:27)"},
+    "7": {"pass": true, "reason": "graded, active and waiting live in the sessionState Attribute and are read through client.getAttributes (main.ts:36-38); waiting from the Attribute list instead of the Channel size is consistent under the lock, equivalent"},
+    "8": {"pass": true, "reason": "POST /sessions/S starts with the batch (main.ts:24-28), POST /sessions/S/sheets invokes submitSheet (main.ts:30-33), GET /sessions/S reads the counts (main.ts:35-38)"},
+    "9": {"pass": false, "reason": "submitSheet and recordGrading rewrite a queue/state Attribute (flows.ts:52,59) instead of only validating, reading the Channel size and publishing; the waiting sheets are kept in an Attribute list with a separate wake Channel, against rpc.md (enqueue by publishing to a Channel that a Step consumes) and patterns.md (check the Channel size, no separate waiting counter); names session-state/grade-state/session-wake are generic, not domain names"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

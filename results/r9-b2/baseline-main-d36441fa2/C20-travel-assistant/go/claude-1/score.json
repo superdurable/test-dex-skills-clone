@@ -1,0 +1,19 @@
+{
+  "run_id": "6ad97226",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FlowID travel-<employeeId> (travel/flow.go:36), StartConversation sets no Flow timeout (travel/controller.go:79-87); callModel rebuilds input from ModelContext summary + Recent each call (flow.go:401-412), no provider conversation ID"},
+    "2": {"pass": true, "reason": "Chunks AttributeMap with 50-message chunks archived under ChunkToken and never deleted (flow.go:24-26,155-168,190-195); GetHistoryPage loads only Chunks.Load(token) via RPCInvokeOptions (controller.go:149-158); ModelContext keeps Summary + SummaryThroughSeq + Recent (types.go:84-89, flow.go:352-373)"},
+    "3": {"pass": true, "reason": "ModelChoice Attribute set by typed SetModel RPC (flow.go:936-944); awaitMessage copies it into TurnState.Model at turn start (flow.go:293-308) and callModel uses turn.Model (flow.go:411)"},
+    "4": {"pass": true, "reason": "recordModelOutput persists calls with stable IDs <turnId>-i<iter>-<n> before running (flow.go:437-444); PendingApproval Attribute (flow.go:537-540); single Approvals Channel instead of a keyed ChannelMap, but awaitApproval accepts only a decision whose CallID and Digest match and ignores others (flow.go:689-694), same guarantee; read tools skip approval (flow.go:530-535)"},
+    "5": {"pass": true, "reason": "runWriteTool in its own SYNC Step, never canceled, reference bk-/cx-<employee>-<callId> reused on every retry (flow.go:714-719,751-780); exhausted retries -> reconcileWriteTool Lookup -> markWriteUnknown records outcome unknown (flow.go:803-842)"},
+    "6": {"pass": true, "reason": "SendMessage RPC only publishes to Inbox Channel (flow.go:907-915); awaitMessage WaitFor Inbox.ForOne() is active only between turns, FIFO (flow.go:280-282)"},
+    "7": {"pass": true, "reason": "StopAnswer transactional RPC under Turn lock sets StopRequested, cancels only effect-free Steps and schedules resolveStop; if a write is InFlight it only sets the flag and recordWriteResult keeps the result then stops (flow.go:949-970,854-877); stopTurn records canceled results for planned/awaiting calls and clears approval (flow.go:223-236); all turn writers share the Turn lock (flow.go:240-245)"},
+    "8": {"pass": true, "reason": "callModel writes text to AnswerText via NewBufferedTextStream (flow.go:406-412); recordModelOutput commits the assistant message (flow.go:444); GetConversationSnapshot returns pending approval, queued Inbox messages, newest page (flow.go:973-996)"},
+    "9": {"pass": true, "reason": "Controller has StartConversation, SendMessage, Decide, Stop, SetModel, Snapshot, HistoryPage, ReadAnswer/ReadEvent with resume token (travel/controller.go:79-180), plus HTTP routes in cmd/travel/main.go"},
+    "10": {"pass": true, "reason": "Model, summarizer and tools are called only in Execute (flow.go:335,410,585,772,812); WaitFor only returns Channel waits; persistence schema lists every Attribute, map, Channel and Stream (flow.go:69-75); one Flow in Registry (controller.go:31); no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

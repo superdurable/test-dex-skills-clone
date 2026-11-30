@@ -1,0 +1,19 @@
+{
+  "run_id": "076bbf8f",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingJobFlow is its own Flow type in the same Registry (MarkingApplication.java:34); StartGrade starts it via Client with stable ID grading-<n> and requestId (MarkingSessionFlow.java:169-175), ObserveGrade waits durably by Timer + describeFlow on the claimed runId (:194-221); ScoreSheet calls scoring in Execute (GradingJobFlow.java:71-75). Top-level child alternative, limit and ending rule hold."},
+    "2": {"pass": true, "reason": "One Flow per session, ID marking-<key(sessionNumber)> (Marking.java:29); controller refuses an empty first batch and caps it at 2,000 before start (MarkingController.java:116-128); the batch is set as start Attributes and the first Step Dispatch starts the slots, so a sheet sent before Dispatch is appended under the same lock and not lost (alternative to a Channel publish)."},
+    "3": {"pass": true, "reason": "Dispatch moves at most MAX_ACTIVE=10 jobs into queue.active under the progress lock and chains itself while slots and waiting sheets remain (MarkingSessionFlow.java:115-132); SettleGrade reschedules Dispatch when a slot frees (:303-308). Durable bounded pool, not one fork per sheet."},
+    "4": {"pass": true, "reason": "RPC admit is lockAttributes=\"progress\" (the same lock as Dispatch/SettleGrade) and refuses at current.waiting()==2000 before appending (MarkingSessionFlow.java:55,72-73); controller maps FULL to 429 send again later and retries lock conflicts then 503 (MarkingController.java:163-167,284). The waiting list lives in an Attribute, so the 1,000 Channel limit does not apply."},
+    "5": {"pass": true, "reason": "In-progress count (active list/beingGraded) +1 in Dispatch and -1 in SettleGrade, both under the progress lock that the admit RPC also takes; SettleGrade force-completes only when waiting and active are both empty in the locked snapshot (MarkingSessionFlow.java:296-300). Equivalent to ForceCompleteIfChannelsEmpty: an accepted sheet is either seen in the snapshot or refused as ENDED."},
+    "6": {"pass": true, "reason": "admit on a closed Flow catches FlowClosing/FlowNotActiveOrNotFound/FlowNotFound, reads progress.ended and returns ENDED -> HTTP 410 (MarkingController.java:168-176,285); the station path never restarts the session (start uses IdReusePolicy.DISALLOW, :126)."},
+    "7": {"pass": true, "reason": "Progress Attribute holds graded, beingGraded, waiting (Marking.java:18-19), updated under the lock in every writer, read through Client.getAttributes in GET /sessions/{n} (MarkingController.java:226-229). Waiting count from the Attribute instead of a Channel size is equivalent here."},
+    "8": {"pass": true, "reason": "POST /sessions/{n} starts with the first batch, POST /sessions/{n}/sheets invokes the admit RPC, GET /sessions/{n} reads the counts (MarkingController.java:87-97)."},
+    "9": {"pass": true, "reason": "No SubFlow Steps; no '-' in Step types; admit only validates, checks size and appends (plus a Dispatch movement), no external call (MarkingSessionFlow.java:55-88); all Attributes declared (MarkingSessionFlow.java:46, GradingJobFlow.java:43); two distinct Flow types; only Dispatch takes from the waiting list."},
+    "10": {"pass": true, "reason": "ScoreSheet sets executeMethodTimeout and heartbeatTimeout to 62 min (>1h), maximumAttempts(1) bounds retries, and the blocking HTTP call has a 60.5 min client timeout (GradingJobFlow.java:59-67,89)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "74af0a0b",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:104-124 SubmitApplication passes context.getFlowId() as portal reference, maximumAttempts(5), onExecuteFailureProceedTo(RecordSubmissionFailure); :136-142 records SUBMISSION_FAILED and notifies staff with stable key <flowId>-submission-failed"},
+    "2": {"pass": true, "reason": "VisaApplicationFlow.java:168-199 PollSecurityCheck loops lookupCheckStatus(..., LOOKUP_CALL_TIMEOUT 10s) + Thread.sleep(30s) in one execute until the status changes, then commits and goTo itself; unchanged status is a normal branch"},
+    "3": {"pass": true, "reason": "VisaApplicationFlow.java:178 recordHeartbeat(current) each unchanged round with the last reported status; 30s interval + 10s call timeout within the one-minute default heartbeat timeout (comment :43); resume state is the committed lastReported in PollInput"},
+    "4": {"pass": false, "reason": "VisaApplicationFlow.java:212-229 3-day Timer watchdog started at submission, but its Execute notifies staff and records CHECK_OVERDUE unconditionally; the Step that records the result (PollSecurityCheck :155-199) takes no application-status lock, so an approval committing at the 3-day boundary races the watchdog and staff get an overdue notice for an approved application. Not the rubric's shared-lock + still-open check, and not the same no-race guarantee"},
+    "5": {"pass": true, "reason": "VisaApplicationFlow.java:194-196 REFUSED sets check-status and application-status REFUSED and returns forceComplete(REFUSED)"},
+    "6": {"pass": true, "reason": "VisaApplicationFlow.java:175-188 Stream write only when status differs from lastReported, check-status Attribute committed with every change incl. RECEIVED/IN_REVIEW; VisaApplicationController.java:95-125 getAttributes for fresh screen and readStream with resume token"},
+    "7": {"pass": true, "reason": "VisaApplicationFlow.java:262-270 RPC choosePickupSlot publishes to pickup-slot-choices; :241-258 AwaitPickupSlot waits forOne and completes with the slot"},
+    "8": {"pass": true, "reason": "VisaApplicationController.java:54-64 timeout(14 days) + FlowTimeoutPolicy.HANDLER; VisaApplicationFlow.java:277-285 handleTimeout withdraws by Flow-ID reference, sets EXPIRED, notifies traveler with key <flowId>-expired"},
+    "9": {"pass": true, "reason": "VisaApplicationController.java:40-42 flowId visa-application-<number>; :48-67 start with 14-day timeout; :71-92 invokeRPC choosePickupSlot; :95-107 getAttributes; :116-125 readStream with resume token"},
+    "10": {"pass": true, "reason": "WaitFor only returns Timer/Channel waits (:212-214, :241-243); PollSecurityCheck declares no lock (:155-164)"},
+    "11": {"pass": true, "reason": "VisaApplicationFlow.java:90-93 PersistenceSchema.of lists all 5 Attributes, pickup-slot-choices Channel and check-status-changes Stream; names are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

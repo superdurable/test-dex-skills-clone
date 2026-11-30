@@ -1,0 +1,20 @@
+{
+  "run_id": "b5b7d594",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa/flow.py:105-117 SubmitApplication maximum_attempts=5 with on_execute_failure_proceed_to(RecordSubmissionFailed), reference = application_number (L123); RecordSubmissionFailed L86-96 notifies staff with key <number>:submission-failed and sets submission failed"},
+    "2": {"pass": true, "reason": "PollSecurityCheck.execute L154-178 loops in one Execute, lookup wrapped in asyncio.wait_for(..., 20) (L162-164), not-ready is a normal branch, sleeps poll_interval"},
+    "3": {"pass": false, "reason": "heartbeat each round (L177) and checkpoint via get_last_heartbeat_value (L157), but the production poll interval is 2 min (flow.py:271, app.py:53) against heartbeat_timeout 2 min (L148), plus up to 20 s lookup and 20 s RPC: interval + call timeout exceeds the heartbeat timeout every round"},
+    "4": {"pass": false, "reason": "WatchCheckDeadline (L183-206) has a 3-day Timer from submission but never reads the check status: it notifies staff and records check overdue unconditionally; its APP_STATUS lock is not the lock of the status recorder RPC (CHECK_REVISION, L297), and the status commit (RPC, L167-169) is separate from the cancel decision (L174-176), so overdue can be recorded after approved/refused was committed"},
+    "5": {"pass": true, "reason": "refused -> go_to RecordRefusal canceling the watchdog (L175-176); RecordRefusal L215-217 sets application-status refused and force_complete"},
+    "6": {"pass": true, "reason": "no Stream; equivalent Attribute-match design: every change committed at once through record_check_status (L297-307) into check-status plus ordered check-history and check-revision; controller.py:69-92 delivers each history entry live via wait_for_attribute_match(check-revision > n), and get_state reads current status for a fresh screen; history makes every change visible (unlike a bare watermark)"},
+    "7": {"pass": true, "reason": "RPC choose_pickup_slot (L309-321) publishes to pickup-slot-choices; AwaitPickupSlot (L233-246) waits for_one and completes"},
+    "8": {"pass": true, "reason": "app.py:25-31 timeout=14 days, FlowTimeoutPolicy.HANDLER; handle_timeout (L324-334) withdraws only when case-number is set with key <number>:withdraw, notifies traveler with key, sets expired, force_complete"},
+    "9": {"pass": true, "reason": "Flow ID = application number (controller.py:45-47), 14-day start options, invoke_rpc choose_pickup_slot (L52), get_attributes status (L59), live read via wait_for_attribute_match on check-revision instead of readStream (equivalent for this Stream-less design, L85)"},
+    "10": {"pass": true, "reason": "WaitFor only Timer (L188) and Channel (L235); polling Step declares no lock (L144-152)"},
+    "11": {"pass": true, "reason": "get_persistence_schema (L290-294) declares all Attributes and the pickup-slot-choices Channel; no Stream used; domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

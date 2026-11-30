@@ -1,0 +1,18 @@
+{
+  "run_id": "4f246e5a",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingJob is its own top-level Flow (grading-job.ts:53) in the same Registry (application.ts:13), ScoreSheet calls the scoring service in Execute (grading-job.ts:47); StartGrading starts it via Client with stable Flow ID gradingNumber + requestId (marking-session.ts:129-135) and CheckGrading waits durably on a Timer loop (marking-session.ts:161-192); slot limit and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<n> (domain.ts:7, controller.ts:27); first batch stored atomically as initial Attributes and dispatched by start Step DispatchSheets (marking-session.ts:56-66,85-111); empty or >2000 batch refused at main.ts:69-72, and an empty start would still be safe because DispatchSheets ends only under the same queue lock admitSheet uses"},
+    "3": {"pass": true, "reason": "Equivalent durable bound: DispatchSheets reserves min(waiting, MAX_GRADING - active) under queue lock (marking-session.ts:98-110); SettleGrading frees a slot and re-dispatches while sheets wait (marking-session.ts:209-221, shouldDispatch :77-81); never more than 10 active"},
+    "4": {"pass": true, "reason": "admitSheet locks queue (marking-session.ts:251) and refuses at waiting.length >= 2000 (:269-271) before appending, so concurrent sends are serialized; controller maps full to 429 Retry-After and lock conflict to retry_later 503 (controller.ts:160-166, main.ts:41-55); queue is an Attribute so the Channel message limit does not apply"},
+    "5": {"pass": true, "reason": "Equivalent mechanism: the active slot list is +1 in DispatchSheets and -1 in SettleGrading under the same queue lock (marking-session.ts:93,203); DispatchSheets sets status ended and gracefulComplete only when waiting and active are both empty (:101-106), and admitSheet checks status ended under that lock (:254-256), so a sheet accepted at that moment is always seen and graded"},
+    "6": {"pass": true, "reason": "admitSheet returns ended after the end (marking-session.ts:254-256); FlowNotActiveOrNotFound/FlowClosing are mapped to ended via the retained progress Attribute (controller.ts:146-158) and HTTP 410 (main.ts:47); sendSheet never restarts the session (startSession uses DISALLOW, controller.ts:29)"},
+    "7": {"pass": true, "reason": "progress Attribute holds graded, grading, waiting (marking-session.ts:15-22), updated in the same locked commits as the queue; read through client.getAttributes (controller.ts:48-58) and GET /sessions/:n (main.ts:79-82)"},
+    "8": {"pass": true, "reason": "MarkingController.startSession (controller.ts:24), sendSheet (:42), readSession (:48), exposed by HTTP routes in main.ts:67-92"},
+    "9": {"pass": true, "reason": "No SubFlow Steps and no '-' in Step types; admitSheet only validates, checks size, appends and records state (no external I/O); all Attributes declared (marking-session.ts:248, grading-job.ts:69); Flow types MarkingSession/GradingJob unique; only DispatchSheets removes waiting sheets"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "03c85f1c",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FlowIDForEmployee = travel-<employeeId> (travel/flow.go:51); StartFlow without Timeout (travel/application.go:88); callModel rebuilds input from SummaryAttr + prev/current chunks each call (travel/flow.go:220-254), no provider conversation ID"},
+    "2": {"pass": true, "reason": "Chunked MessagesMap, 50 per chunk, archived chunks never deleted (travel/history.go:98-108); HistoryPage loads one instance via GetAttributes+ReadAttributeMapInstance (travel/application.go:195); Summary.CoveredThrough explicit range, model gets summary + uncovered recent (travel/flow.go:228-254, types.go:72)"},
+    "3": {"pass": true, "reason": "ModelChoiceAttr set by typed RPC SetModelChoice with lock (travel/flow.go:663,692); awaitUserMessage copies it into TurnState.Model at turn start (travel/flow.go:164-173); callModel uses turn.Model"},
+    "4": {"pass": true, "reason": "commitModelReply stores tool_call message and TurnState.Pending with CallID+Fingerprint before running (travel/flow.go:300-347); ChannelMap Approvals keyed by CallID (flow.go:422); DecideApproval checks CallID+fingerprint+Decided under TurnAttr lock (flow.go:704-727); read tools go straight to runReadTool"},
+    "5": {"pass": true, "reason": "runWriteTool own Step, ref = FlowID:CallID (travel/flow.go:480), FindOperation before/after, retries reuse ref, ExecuteDurability Sync (flow.go:470-506); exhausted retries -> recoverWriteTool records unknown (flow.go:518-525)"},
+    "6": {"pass": true, "reason": "SendUserMessage only publishes to Channel UserMessages with RequestID = message ID (travel/flow.go:681-689, application.go:127); awaitUserMessage sole consumer ForOne, re-entered only after a turn ends (flow.go:147-179)"},
+    "7": {"pass": true, "reason": "StopAnswer RPC (TurnAttr lock) cancels callModel/commitModelReply/runReadTool/awaitApproval/commitToolResult only in model/awaiting_approval and schedules resolveStoppedTurn; in tool_running only sets StopRequested, commitToolResult keeps result then resolves (travel/flow.go:732-765, 542-576); closeTurn records canceled result, clears Pending, adds stop notice (flow.go:582-601); no StopFlow"},
+    "8": {"pass": true, "reason": "AnswerStream start/delta/end written while model streams (travel/flow.go:246-260); commitModelReply saves assistant message (flow.go:300-306); GetConversationSnapshot returns recent window, PendingApproval, Queued via PendingMessages, OlderToken (flow.go:770-805)"},
+    "9": {"pass": true, "reason": "cmd/controller/main.go:80-124 covers open, send, approve, stop, model, /state snapshot, /history page, /answer ReadStream with resume token (travel/application.go:82-231)"},
+    "10": {"pass": true, "reason": "Model/tools called only in Execute (WaitFor only Until/AnyOf/Skip, flow.go:147,208,421); all Attributes/Map/Channels/Stream in GetPersistenceSchema (flow.go:73-79); EmployeeInput carries only employee ID, services injected via constructor"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

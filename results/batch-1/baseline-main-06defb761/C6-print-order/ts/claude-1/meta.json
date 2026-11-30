@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-24T19:59:04Z",
+  "finished_at": "2026-11-24T20:00:47Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built in TypeScript on `@superdurable/dex` 1.45.16. It type-checks. I ran a 200-photo demo order against a local `dexcli dev` server. It went from `rendering` to `ready`, with 200 photos in the summary and 200 distinct photo IDs. I stopped the dev server afterward.\n\nI did not run the failure path, where a photo exhausts its hour of retries.\n\n**How an order works** (`PrintOrderFlow` in `src/print-order-flow.ts`)\n- One Dex Flow runs per order. It starts one parallel branch per photo, so all photos render at the same time and an order takes about as long as its slowest photo.\n- Each photo has its own render attempts and its own retries, for up to an hour. Retrying one photo never re-renders another, and a slow or failing photo doesn't hold up the rest.\n- Each photo's result is reported exactly once, and the order waits until every photo has reported.\n- When all photos are rendered, the order gets its packing summary: the photo count plus each photo's render result. It is saved on the order and is also the order's final output.\n- If a photo is still failing after the hour, the order ends as `failed` instead of `ready`. The summary then shows which photos failed. I chose this because you said an order is ready only when every photo is rendered. Say so if you'd rather it do something else, such as wait for staff to intervene.\n\n**Controller** (`src/controller.ts`)\n- `submitOrder` starts an order. It is safe to call twice for the same order. It rejects an order with fewer than 1 or more than 200 photos, or with duplicate photo IDs.\n- `getOrderState` returns `rendering`, `ready` or `failed`, plus the packing summary once there is one.\n\n**Fake service:** `src/fake-render-service.ts` stands in for the render service and returns a fixed result per photo.\n\n**To run it:** start `dexcli dev`, then run `DEX_FLOW_SERVICE_ADDRESS=<dex address> npx tsx src/controller.ts`."
+}

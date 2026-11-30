@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C11-hotel-room-registry/PROMPT.ts.md",
+  "started_at": "2026-11-24T22:05:11Z",
+  "finished_at": "2026-11-24T22:14:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the room process as a Dex Flow in TypeScript under `/private/tmp/dexskills-claude.wR5ZSe/run`. I ran the demo against a local `dexcli dev` server and local Postgres, and it worked end to end. I did not run a test suite, and the demo only exercised the Flow and its key-card Steps in the happy path.\n\nThere is one `RoomFlow` per room, with Flow ID `<hotelCode>~<roomNumber>`. Dex rejects `:` in Flow IDs, so hotel codes and room numbers can't contain `~` either. The room's status, rate class, notes, last-cleaned time, key-card result and a revision counter are Dex Attributes.\n\n- **Registering:** the start call returns as soon as the room record is saved. Key-card setup then runs as a separate Step with a 30-minute limit and 5 attempts. It adds its result to the room afterwards.\n- **Registering twice:** the start's request ID is a hash of all the details. Identical details attach to the existing room, so key cards are set up once. In the demo the key-card service was called once. Different details are refused with `RoomConflictError`.\n- **Concurrent changes:** the controller's `changeRoomStatus`, `changeRateClass`, `updateHousekeepingNotes` and `markRoomCleaned` all go through one change call. It applies only the fields given, under a lock on the revision counter. A change that finds the room busy is retried twice, then the person gets `TryAgainError`. In the demo, 4 simultaneous changes gave 2 applied and 2 told to try again.\n- **Front-desk screen:** `watchRoom` shows the room, then waits for the revision to pass the one it showed, then reads again. It can skip states but can't stay on an old one.\n- **Analysts:** every Attribute syncs to the `room_states` table through a Dex Attribute Store, and the Flow is the only writer. After the demo the row matched the Flow state with revision 4, a few seconds later. Give analysts `SELECT` only.\n- **Controller:** `src/controller.ts` is the minimal controller, and `node dist/main.js <server-address> <hotel> <room>` runs the demo through every action. Both key cards and the other external service are replaced by a function with a fixed result.\n\nI chose three things the brief didn't specify:\n- New rooms start as clean and vacant.\n- The caller supplies the last-cleaned time, because the Flow can't read the clock.\n- Status changes aren't restricted to particular transitions.\n\n`dexcli visualize` reports the graph as valid. Its one warning is that the start form's type lives in another file.\n\n`README.md` has the run steps. `sql/room_states.sql` and `attribute-store.yaml` set up the table and its sync. They must be in place before the server starts, and the DSN in the YAML is a local-dev value.\n\nI stopped the dev server and Postgres afterwards."
+}

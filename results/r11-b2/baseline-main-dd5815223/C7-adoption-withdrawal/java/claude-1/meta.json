@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C7-adoption-withdrawal/PROMPT.java.md",
+  "started_at": "2026-11-27T09:20:55Z",
+  "finished_at": "2026-11-27T09:26:06Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption process is built in Java on Dex SDK 1.45.2, and I ran it end to end against my own local Dex server. Every scenario in the demo gave the expected result.\n\n## What was built\n- **`AdoptionApplicationFlow`:** its Flow ID is the application number. It starts the home visit, waits for the result, and then waits for the counselor. Staff can read its status, the visit number, and `stopped-visit-number` at any time, including after it closes.\n- **`HomeVisitFlow`:** the home visit, as its own Flow with the visit number as its ID. It asks `VisitService` for the result every 12 hours until pass or fail, then reports to its application. `FixedVisitService` is the fake service.\n- **`AdoptionController`:**\n  - Application actions: `submitApplication`, `withdraw`, `decide` and `getState`.\n  - Visit actions by visit number, for the visit team and partners: `startHomeVisit`, `getHomeVisit`, `retryHomeVisit` and `stopHomeVisit`.\n- **`Demo`:** runs every scenario below. `README.md` has the model and the run steps.\n\n## How the rules are met\n- **Withdrawal wins:** the withdraw call, the counselor call and the visit-result step all take the same lock on the status. The first change to commit wins, so a withdrawal that commits first beats a visit result or a decision.\n- **Withdrawal after the decision:** it returns `NO_CHANGE_ALREADY_DECIDED` and changes nothing.\n- **Stopping the visit:** a withdrawal stops the visit in a separate step, so no visitor is sent. It then records the stopped visit number.\n- **21-day limit:** every starter sets the visit's timeout, so a partner-started visit also ends on its own. At the timeout the visit records `TIMED_OUT`. The application checks its visit every 12 hours, so it still learns the outcome if the visit never reports.\n\n## Verification\n- **Scenarios run:**\n  - Approve, then a late withdrawal changes nothing.\n  - Failed visit declines the application.\n  - Withdrawal during a visit stops the visit (it ends canceled).\n  - Withdrawal while awaiting the counselor, then a late decision is refused.\n  - Partner visit started directly, then retried.\n  - Conflicting start of a visit number already in use is refused.\n  - Stopping a visit by number.\n  - Visit timeout, run with 6 seconds instead of 21 days.\n  - Visit-number clash with an application.\n- **Analyzer:** both Flows pass `dexcli visualize`.\n- **Not run live:** the real 21-day wait and the 12-hour check. I did not simulate a withdrawal and a visit result arriving in the same instant.\n\n## Assumptions\n- A failed, timed-out or lost visit declines the application.\n- If a different request already owns the visit number, such as a partner-started `VISIT-<n>`, the application is declined with that reason.\n- A retried visit runs under the same number. The application only accepts reports from the run it started.\n- `FixedVisitService` returns \"never finishes\" for visit numbers containing \"slow\", `FAIL` for numbers containing \"fail\", and `PASS` otherwise.\n- Authentication and role checks are not included. They would sit in front of the controller methods.\n\nI started one `dexcli dev` (PID 73485, ports 28801 and 28802, state in `/tmp/dexmine`) and stopped it by that PID. The server that was already running was not touched.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 109147,
+    "cache_read_input_tokens": 1867336,
+    "output_tokens": 37660,
+    "output_tokens_details": {
+      "thinking_tokens": 14624
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 109147,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1163,
+        "cache_read_input_tokens": 128281,
+        "cache_creation_input_tokens": 78,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 78
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0000136000000002,
+  "num_turns": 24
+}

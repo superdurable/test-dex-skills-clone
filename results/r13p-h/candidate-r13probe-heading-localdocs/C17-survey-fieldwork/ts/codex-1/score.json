@@ -1,0 +1,18 @@
+{
+  "run_id": "38d51a8e",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow in the same Registry (registry.ts:19) with Flow ID derived only from the fieldwork number (domain.ts:28-34); StartPanels.execute starts it with stable requestId stableKey(runId, fieldworkNumber, 'admit') and ignoreAlreadyStarted (study.ts:102, fieldwork.ts:275-281); on FlowAlreadyStartedError it checks the persisted identity incl. study runId and records admissionConflict as its own state (study.ts:105-117); results arrive durably via recordPanelResult RPC -> Channel (study.ts:217-222); retry path uses ALLOW_IF_NOT_RUNNING with a new requestId (fieldwork.ts:279, controller.ts:71-85)"},
+    "2": {"pass": true, "reason": "StartPanel calls POST /panel/fieldwork with reference stableKey(flowId, runId, 'panel-start'), stable across Execute retries (fieldwork.ts:82); WatchPanel waits a durable poll Timer and CheckPanel reads status repeatedly until completed/failed/stopped (fieldwork.ts:108-151); completes with responseCount or an explicit failed outcome (gracefulComplete with status failed, fieldwork.ts:148,210), a business-equivalent end state"},
+    "3": {"pass": false, "reason": "No Flow timeout is set on any start (startFieldwork fieldwork.ts:275-281 passes no timeout); the 30-day limit is a Timer.byDuration deadline inside WatchPanel.waitFor (fieldwork.ts:47-50,106,110) that needs a Worker to end the run"},
+    "4": {"pass": false, "reason": "Results come only from the child's PublishOutcome report (fieldwork.ts:204-211, study.ts:135-141); there is no reconcile Timer or Client read of the child's terminal state, so a fieldwork closed by Client StopFlow/terminate (or any close that skips PublishOutcome) never reports and a full study waits forever in CollectPanelResults (study.ts:127-130)"},
+    "5": {"pass": false, "reason": "hasEnded counts admissionConflict jobs as ended (study.ts:33) and the quorum uses that count (study.ts:143,149), so a rejected admission counts toward ceil(n/2); also no reconcile read, so a StopFlow-closed child never counts and the quorum can stall"},
+    "6": {"pass": true, "reason": "After quorum StopOutstandingPanels sends the requestStop RPC to every claimed job without an outcome, skipping admission conflicts (study.ts:180-184); the child's StopPanel calls POST /panel/fieldwork/{n}/stop (fieldwork.ts:168-177, panel-service.ts:32-39); stopped numbers are listed from outcomes with reason quick-study (study.ts:58); Client is passed through the Flow constructor (study.ts:209-211)"},
+    "7": {"pass": true, "reason": "Report is the completion output gracefulComplete(report) and stored in the studyState Attribute (study.ts:145-147), read via client.getAttributes in GET /studies/{n}/report (controller.ts:101-108)"},
+    "8": {"pass": true, "reason": "POST /studies starts StudyFlow with Flow ID studyFlowId(studyNumber) (controller.ts:96-99, study.ts:224-229); GET /studies/{n}/report reads the report Attribute (controller.ts:101-108); fieldwork Flow ID is the fieldwork number"},
+    "9": {"pass": true, "reason": "WaitFor methods only wait (fieldwork.ts:104-113,186; study.ts:127-130); all panel and Client calls are in Execute; the only RPC lock (requestStop on stopRequest, fieldwork.ts:273) is not declared by any Step; all Attributes and Channels are in the persistence schemas (fieldwork.ts:251-253, study.ts:215); Flow types FieldworkFlow and StudyFlow are unique"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

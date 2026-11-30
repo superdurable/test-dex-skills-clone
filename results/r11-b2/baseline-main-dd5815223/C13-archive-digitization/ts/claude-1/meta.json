@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C13-archive-digitization/PROMPT.ts.md",
+  "started_at": "2026-11-27T10:28:24Z",
+  "finished_at": "2026-11-27T10:34:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The digitization process and its controller are built. Two of three scenarios ran against a local Dex server. I didn't test a server restart in the middle of a run.\n\n**What I ran** (on my own `dexcli dev`, since stopped by PID):\n- **Full run:** a 3-box collection ended with both kinds at 3 boxes and \"finished\".\n- **Stop mid-box:** I started 5 boxes and stopped them while OCR was working on box 1. That box finished and nothing new started. Both kinds ended at 1 box and \"stopped\". A retried start attached to the same run, and a second stop after the end did nothing.\n- **Visualize:** `dexcli visualize` reports the Flow graph as valid with no diagnostics.\n\n**How it works:**\n- **Structure:** one Flow per collection. Text recognition and color correction run side by side as two loops that never wait for each other, one box per pass.\n- **Restart safety:** the \"boxes done\" counter is saved together with each finished box. After a restart a lane resumes at its first unfinished box and never repeats a finished one. A box that was mid-flight at a crash is redone, with the same request key as before.\n- **Pause:** the 1-minute pause is a durable timer before the next box, with none after the last. A stop cuts it short.\n- **State for archivists:** the controller's `status` returns, for each kind, boxes done, its state (running, finished, stopped or failed) and whether it stopped early. It also says whether the digitization has ended.\n\n**Files** (all under the current directory):\n- `src/digitization-flow.ts`: the Flow.\n- `src/services.ts`: stand-in services with fixed results.\n- `src/app.ts`: worker and client wiring.\n- `src/controller.ts`: `start`, `stop`, `status`, `waitUntilEnded`, plus a demo `main`.\n- `src/verify.ts`: the stop-scenario check.\n- `README.md`: the design model, run steps and assumptions.\n\n**Assumptions:**\n- **Stop** stops both kinds. If one kind has already finished, it stays \"finished\".\n- **Pause scope:** the 1-minute pause applies per service between consecutive boxes.\n- **Failure rule (my addition):** if a service call fails three times for a box, that kind ends as \"failed\" and the other kind carries on.\n- **Flow ID and timeout:** the Flow ID is `digitization-<collectionId>` and can't be reused. The Flow timeout is 45 days.\n- **TypeScript version:** `dexcli visualize` only works with `typescript@5`, so the project pins it. Version 7 breaks the analyzer.\n\nTo run it, build with `npm i && npm run build`, start `dexcli dev`, then run `DEX_FLOW_SERVICE_ADDRESS=<server> node dist/controller.js <collection> <boxCount>`.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 71879,
+    "cache_read_input_tokens": 1869830,
+    "output_tokens": 21080,
+    "output_tokens_details": {
+      "thinking_tokens": 5631
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 71879,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 940,
+        "cache_read_input_tokens": 89953,
+        "cache_creation_input_tokens": 1138,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1138
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.685411,
+  "num_turns": 28
+}

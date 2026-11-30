@@ -1,0 +1,21 @@
+{
+  "run_id": "9880fb92",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreementFlow per agreement; startAgreement validates ExportCount<=0 -> ForceFail (parking/agreement.go:271); scheduleExport.WaitFor uses a durable dex.Timer (agreement.go:303); NextDue=nil once number==ExportCount bounds the schedule (agreement.go:345)."},
+    "2": {"pass": true, "reason": "scheduleExport.Execute returns GoToMany(scheduleExport(nextDue), sumExportTakings(slot)) in one decision (agreement.go:367); anchored schedule nextDue=at+6h from the due time (agreement.go:341), so export time never shifts it."},
+    "3": {"pass": true, "reason": "Different but equivalent mechanism: ChangeNextExport (agreement.go:157) records run-now/skip override under the progress lock and publishes wake-scheduler, which the wait sees via AnyOf(Timer, wakeScheduler.ForOne()) (agreement.go:302-305); Execute treats run-now as the Timer firing and skip counts without exporting, restarting the rhythm from override.At (agreement.go:315-367)."},
+    "4": {"pass": true, "reason": "Last occurrence uses GoTo without a next wait (agreement.go:355-359); recordExportResult returns GracefulComplete only when Booked+Skipped==ExportCount (agreement.go:100-101,481), so an unresolved failure (not counted) keeps the run open; no ForceComplete."},
+    "5": {"pass": true, "reason": "Reference fmt.Sprintf(\"parking/%s/%d\", ctx.FlowID(), number) (agreement.go:338), carried in the booking and reused on operator retry (agreement.go:208-211); booking call is in bookExport.Execute (agreement.go:411)."},
+    "6": {"pass": true, "reason": "bookExport: MaximumAttempts 3, TotalDuration 7h with 2h method timeout, ExecuteFailure -> recordFailedExport (agreement.go:401-407); recordFailedExport writes export number and RecoveryError().Detail into AttributeMap failed-exports (agreement.go:432-444); the agreement continues."},
+    "7": {"pass": true, "reason": "Equivalent mechanism without a wait Step: failure branch DeadEnds (agreement.go:447) and the Flow stays open; transactional RPC ResolveFailedExport returns NextSteps to bookExport with the same Booking/reference (retry) or recordExportResult{Skipped} (skip) (agreement.go:200-212); neither ends the agreement."},
+    "8": {"pass": true, "reason": "ResolveFailedExport takes export number + round, reads failed-exports/<n>, checks round, deletes it and moves the Step in one commit under the progress lock shared with recordFailedExport (agreement.go:147-150,185-212,425); no Channel messages, so no leftover decision; schedule branch independent."},
+    "9": {"pass": true, "reason": "GetStatus read-only RPC returns Done=Booked+Skipped and the Failed list with Reason from failed-exports (agreement.go:215-245); count writers scheduleExport/recordExportResult/RPCs all hold the progress Execute/RPC lock (agreement.go:294,462)."},
+    "10": {"pass": true, "reason": "cmd/parking-sync/main.go:139 StartFlow with ExportCount and flowID parking-agreement-<agreement>; run-now/skip-next/retry-failed/skip-failed via InvokeRPCWithOptions (main.go:177, 219-236); status via InvokeRPC GetStatus (main.go:160)."},
+    "11": {"pass": true, "reason": "scheduleExport.WaitFor only builds a Timer and Channel Condition (agreement.go:301-306); exportInterval = 6*time.Hour production constant (agreement.go:15)."},
+    "12": {"pass": true, "reason": "GetPersistenceSchema declares agreement-progress, failed-exports and wake-scheduler (agreement.go:123-127); single Flow type ParkingAgreementFlow in the Registry (main.go:53)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

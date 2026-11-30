@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C20-travel-assistant/PROMPT.go.md",
+  "started_at": "2026-11-27T20:02:03Z",
+  "finished_at": "2026-11-27T20:11:13Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built and running on the real SDK (Go, `sdk-go v1.45.16`). I checked it against a `dexcli dev` I started myself. I stopped only the processes I started (the `dexcli dev` stack and the worker); the harness's processes are untouched. `dexcli visualize` reports no errors, only the warnings listed under known gaps.\n\n**Where things are**\n- `travel/flow.go` holds the whole Flow. The analyzer needs one file, and `travel/types.go` holds the shared types.\n- `fakes/` holds the fixed-result services.\n- `app/` holds the Worker/Client wiring and the controller.\n- `cmd/controller` is the command-line entry point.\n- `README.md` has the run commands.\n- Each employee gets one Flow, `travel-<employee>`, that never closes.\n- The controller's `start` is safe to repeat.\n- The other controller commands are `send`, `stop`, `approve`, `reject`, `set-model`, `state`, `history` and `stream`.\n\n**What I ran against it**\n- **Search:** a flight search was answered in a streamed reply.\n- **Approval and retries:** a booking waited for approval, and the state showed it. The fake `FL999` times out right after booking; the retry reused the same reference and produced one booking. A repeated approve did not run it twice.\n- **Queueing:** messages sent while an answer was running were answered in order afterwards.\n- **Stop:** Stop mid-answer ended it at once. Stop after approval returned `write_in_progress`; the booking finished and its result was saved.\n- **Long history:** with 113 messages the summary took over the oldest ones. History still paged correctly through `olderToken`.\n- **Model switch:** the choice applies from the next answer.\n\n**How the main requirements work**\n- **Approval:** it is tied to the call ID and a hash of the exact tool name and arguments. A decision for anything else is rejected.\n- **Booking and cancelling:** the reference is derived from the Flow and call ID, so it is the same on every retry. If retries run out, the result is recorded as \"outcome unknown\" with that reference.\n- **Stop:** it cancels only the model call, waits and read-only tools. Once a booking or cancellation has started, Stop never cancels it.\n- **History:** it is stored in chunks of 100 and never pruned. The model gets only a summary plus at most 30 recent messages.\n\n**Assumptions and known gaps**\n- **Partial answers:** text streamed before a Stop is not saved to history.\n- **One tool call per answer:** the model makes at most one tool call per answer, with a cap of 6 rounds per turn.\n- **History size:** history lives in Dex state, which has a default limit of 64 MiB per Flow run. At tens of thousands of short messages that fits. Much larger messages would need old chunks archived outside Dex.\n- **Stop retries:** Stop and approve can briefly hit a lock conflict with a running step, so the controller retries them.\n- **Warnings:** `dexcli visualize` still warns that the analyzer can't see `endTurn` being scheduled from the Stop RPC. It also warns about the `turn` attribute lock and one group shape. This SDK version has no lock-requirement option to silence the lock warning.\n- **Duplicate messages:** a retried send is deduplicated by its message ID only if the caller keeps that ID.\n- **Run history:** I did not test running the Flow for years, so I can't say how its step history grows over that time.",
+  "usage": {
+    "input_tokens": 88,
+    "cache_creation_input_tokens": 127137,
+    "cache_read_input_tokens": 4691721,
+    "output_tokens": 54867,
+    "output_tokens_details": {
+      "thinking_tokens": 21341
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 127137,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1153,
+        "cache_read_input_tokens": 145134,
+        "cache_creation_input_tokens": 1215,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1215
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.5265660999999997,
+  "num_turns": 45
+}

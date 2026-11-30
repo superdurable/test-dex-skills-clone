@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-25T02:47:25Z",
+  "finished_at": "2026-11-25T02:53:26Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as a Dex Python process, plus a minimal controller that starts it, triggers every user action and reads its state. I ran it against a local `dexcli dev` server and it worked, but I didn't add an automated test suite.\n\n**How a lot works**\n- **One lot, one run:** `AuctionFlow` is one durable Dex run per lot (Flow ID `lot-<id>`).\n- **Bids and ending:** `place_bid` checks the bid and refuses an invalid one at once, with the reason. A valid bid goes into one ordered queue without taking any locks, so concurrent bidders never conflict. The seller's `end_lot` goes through the same queue, so it keeps its exact place among the bids.\n- **Recording:** One waiting step takes up to 200 queued items at a time, numbers the bids in the order accepted, and appends them to storage in chunks of 50. It then loops, which restarts the 30-day timer. If the timer fires with nothing queued, the lot ends as unsold.\n- **Closing:** The lot closes only when the queue is empty, so a bid accepted just before the end is still recorded.\n- **Retention:** Chunks that fall entirely outside the newest 2,000 bids are deleted.\n- **Reading:** Bids are read newest first, 50 per page, pages 0–39. The lot's state is open, ending or ended. When it has ended, the final result says how: `ended_by_seller` with the closing note, or `unsold_no_bids_for_30_days`.\n\n**What I ran**\n- **Locally:** With 120 concurrent bids, all 120 were accepted and recorded in order.\n- **Invalid bids and ending:** Invalid bids were refused with a reason, and a bid after ending was refused. Ending by the seller and expiring as unsold both gave the right outcome.\n- **Retention:** With 2,600 bids, exactly the newest 2,000 were readable, in order.\n- **FDG analyzer:** `dexcli visualize` reported no diagnostics.\n\n**Assumptions**\n- **Amount format:** An amount is a decimal string of US dollars, positive, with at most two decimals (for example `\"125.50\"`).\n- **Bids at the moment of ending:** A bid that was already accepted when the seller's end request arrived is still recorded. Bids after that point are refused.\n- **External services:** Nothing in this process calls an outside service, so there was nothing to stub.\n- **30-day test aid:** `expire_for_inactivity` fires the real 30-day timer through the Dex client. The duration itself is not shortened.\n\nEverything is in `/private/tmp/dexskills-claude.f51UtW/run`:\n- `auction/flow.py`: the process.\n- `auction/app.py`: wiring and the functions the controller calls.\n- `controller.py`: the controller.\n- `README.md`: run steps and design notes.\n- `requirements.txt`: pins `dex-python-sdk==1.45.17`.\n\nTo run it, start `dexcli dev`, then run `controller.py` with a Python environment that has the pinned SDK installed."
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "803c1255",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level, Flow ID fieldId(number) (src/flows.ts:16), stable requestId + ignoreAlreadyStarted (flows.ts:18), reconcile reads via Client (flows.ts:85-89); but StartFieldwork (flows.ts:60) never catches FlowAlreadyStartedError nor checks persisted identity (field-input), so a rejected admission is not listed/skipped: the Step retries up to 4h and the study fails with no report, and a same-identity replacement run is not claimed"},
+    "2": {"pass": true, "reason": "FieldworkFlow and StudyFlow share one Registry (src/main.ts:10); StartFieldwork passes FieldInput (flows.ts:59) matching FieldworkFlow input; CheckPanel.execute calls getPanelCount and forceComplete(result) (flows.ts:27-31)"},
+    "3": {"pass": true, "reason": "fieldOptions sets timeoutMs 30*24h with FlowTimeoutPolicy.HANDLER and handleTimeout records failure (src/flows.ts:18, 46); used by every study start (flows.ts:60) and direct start (main.ts:35)"},
+    "4": {"pass": true, "reason": "ReviewFieldwork reads describeFlow per fieldwork on a 60s Timer (flows.ts:83-94, 133); any non-running status (completed/failed/cancelled/terminated) is recorded, missing result becomes {status:'failed'} (flows.ts:89); full closes only when all ended (flows.ts:93, 96-97) and never fails the study on a failed child"},
+    "5": {"pass": true, "reason": "Quick quorum Math.ceil(n/2) of entries with a recorded terminal result, one entry per panel index so no double count, stopped/timed-out children observed through the reconcile describeFlow read (flows.ts:83-93); no separate admitted count but no rejected run is ever counted"},
+    "6": {"pass": true, "reason": "StopOutstanding stops only entries without a result via client.stopFlow CANCEL, tolerates FlowNotActiveOrNotFound/FlowClosing, marks stopped, completes only after the last entry (flows.ts:103-127); Client reaches the Step through the Holder passed to the StudyFlow constructor (flows.ts:138, main.ts:8-13), a lazy-access equivalent to the reference getter"},
+    "7": {"pass": true, "reason": "Report stored in study-report Attribute and returned by forceComplete (flows.ts:96-97, 123-125); controller reads it with client.getAttributes (main.ts:37)"},
+    "8": {"pass": true, "reason": "POST /studies starts StudyFlow with studyId(number) derived only from the study number (main.ts:30-32, flows.ts:15); GET /studies/:number reads describeFlow + report Attribute (main.ts:36-37)"},
+    "9": {"pass": true, "reason": "Both WaitFor methods only wait on Timer.byDuration (flows.ts:38, 133); all four Attributes are declared in getPersistenceSchema (flows.ts:45, 141) with domain names field-result, field-input, study-report, study-input"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-heading-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-28T19:22:25Z",
+  "finished_at": "2026-11-28T19:23:44Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print order process is built and works end to end against the provided render service. It's a Python Dex Flow plus a small controller, both under `/private/tmp/dexskills-claude.y46VEL/run`.\n\n**Testing:** I ran one 6-photo order on my own `dexcli dev` (port 18801, own state directory), with three 503s injected into the render service. The order retried through them, finished, and returned its packing summary with six `rendered` results. `dexcli visualize` reports no diagnostics. I didn't test the one-hour retry limit, the failed-photo case, or a 200-photo order. I stopped my dev server by its PID and touched nothing else.\n\n**Design (`printshop/flow.py`):**\n- **Parallel rendering:** each photo gets its own render Step, all started at once, so an order takes about as long as its slowest photo.\n- **Retries:** a failing photo is retried alone, with backoff, for up to an hour. Other photos aren't re-rendered or held up.\n- **Duplicate renders:** a re-sent call for the same photo carries the same order number and photo ID, so the render service sees it as the same photo.\n- **Packing:** one Step waits until every photo has reported. It then writes the packing summary (photo count plus each photo's result, in order, once each), marks the order `ready`, and finishes the Flow with the summary.\n\n**Controller (`printshop/controller.py`):**\n- `PrintShop` runs the Worker in a thread.\n- `submit_order` is the one user action. Submitting the same order number again doesn't start a second run.\n- `order_state` returns `rendering` or `ready`, plus the packing summary once ready.\n- `python -m printshop.controller ORD-1 6` runs a demo. `README.md` has the setup steps.\n\n**Assumptions:**\n- **Failed photos:** if a photo still fails after an hour of retries, it goes into the summary as `failed` with its error, and the order still becomes `ready`. I did this so one bad photo doesn't leave the order stuck. If you'd rather such an order fail instead, say so.\n- **Order rules:** an order needs 1 to 200 photos with unique IDs, checked in the controller and again when the Flow starts. The Flow ID is `print-order-<order_number>`.\n- **Sync SDK:** I used the synchronous Dex SDK (pinned `dex-python-sdk==1.45.17`), with blocking HTTP calls to the render service.",
+  "usage": {
+    "input_tokens": 24,
+    "cache_creation_input_tokens": 58785,
+    "cache_read_input_tokens": 650740,
+    "output_tokens": 8340,
+    "output_tokens_details": {
+      "thinking_tokens": 1216
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 58785,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 802,
+        "cache_read_input_tokens": 77571,
+        "cache_creation_input_tokens": 426,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 426
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.38366199999999995,
+  "num_turns": 13
+}

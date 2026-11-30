@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C20-travel-assistant/PROMPT.ts.md",
+  "started_at": "2026-11-25T01:41:56Z",
+  "finished_at": "2026-11-25T01:56:28Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the travel assistant as one long-lived Dex Flow per employee. It type-checks, and an end-to-end scenario passes against a real local `dexcli dev` server.\n\nThe scenario covers:\n- queue order and the model switch;\n- approval, then a booking-service timeout after booking, retried with the same reference so there is one booking;\n- a declined cancellation that never runs;\n- Stop during an answer;\n- Stop after approval, where the booking result is kept;\n- 102 messages read back in 2 pages, with a summary.\n\nTo run it, start `dexcli dev`, then `DEX_FLOW_SERVICE_ADDRESS=<server address> npm run demo`.\n\nThe Flow ID is `travel-<employeeId>`, and the files are:\n- `src/flow.ts`: the process.\n- `src/controller.ts`: the controller. It has `startConversation`, `sendMessage`, `decideApproval`, `stop`, `setModel`, `getState` (the reload view), `getHistoryPage` and `watchAnswer` (live text and events).\n- `src/services.ts`: the fixed-result fakes for the model, summarizer, flight search, policy, book and cancel.\n- `src/app.ts` and `src/demo.ts`: wiring and the scenario.\n- `README.md`: the full design and assumptions.\n\n**How it behaves**\n- **Message order:** messages queue in a first-in, first-out channel. A repeated `messageId` is dropped.\n- **History:** it is stored in chunks of 100 messages and never deleted. The model gets a summary plus the unsummarized messages. When 60 are unsummarized, all but the newest 20 are summarized.\n- **Approvals:** the exact request is saved, so it survives a reload. The saved request is what runs, not what the decision payload says. A request waits with no deadline.\n- **Booking and cancelling:** each approval is used once. The service reference is the same on every retry and recovery step. If retries run out, it retries once more with the same reference. If that fails, it records \"outcome unknown, do not rebook\".\n- **Stop:** it cancels only the model call, read-only tools and approval waits. Once an approval is committed, the booking or cancellation finishes and its result is kept. Calls that never started get a \"canceled\" result.\n- **Model switch:** the choice is copied when an answer starts.\n- **Live view:** the answer text streams to the screen. This is best effort, and a reload rebuilds from saved state.\n\n**Assumptions**\n- The cancel service accepts a caller reference and ignores a repeat of one it has already handled, as booking does.\n- A Stop that arrives after approval but before the service call still lets the operation run.\n- Messages have no timestamps, because the process avoids the wall clock.\n- A queued message enters history only when its answer starts. Until then it appears under `snapshot.queued`.\n- A model answer can request at most 4 tool calls.\n- Years of Step history in a single Flow is a risk I did not tune. Check Dex history retention settings with operations.\n- The installed `dexcli visualize` doesn't support TypeScript, so I didn't generate the flow graph. The `dex:` comment directives are on every Step."
+}

@@ -1,0 +1,22 @@
+{
+  "run_id": "437032e2",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:51-73 三个 RPC 只发布 Answer(含 note) 到 Channel，唯一写入是 answer-window，且与等待 Step Execute 共用锁(:103)，符合 item 4(a) 例外；无外部调用、不写结果"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:93-97 一个 AwaitSupplierAnswer 等 AnyOf(confirmations, declines, cancellations, 48h Timer)；:114 先查 hasTimerFired，再按 getConditionResults 路由到 CONFIRMED/DECLINED/CANCELLED"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:66-72 窗口首个提交即关闭，至多一条答复入队；:113 Execute 每条分支关窗；TakeLateAnswer(:136) 只取那唯一一条已录入答复，之后无 Step 再改结果"},
+    "4": {"pass": true, "reason": "定义(a)：confirm/decline/cancel RPC 在共享 answer-window 锁下检查并关窗、同一提交发布(:51-73)，后到者得 WINDOW_CLOSED；另 AnyOf 中 confirmations 声明在 declines 之前(:94-95)"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:194-196 HandOffToFulfilment.execute 仅在 CONFIRMED 分支(:166-168)调用，传 context.getFlowId() 作稳定幂等键；RPC 中无此调用"},
+    "6": {"pass": true, "reason": "finish(:162-171) 由分支 Step 写 outcome/outcome-reason/note Attribute 并 forceComplete(result)；PurchaseOrderController.read(:61-72) 用 client.getAttributes 读取"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:119 Timer 分支 finish(\"CANCELLED\",\"SUPPLIER_TIMEOUT\") -> StepDecision.forceComplete(\"CANCELLED\")(:171)，正常完成而非失败"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:23-28 client.startFlow(flow, flowId(poNumber), ...)，Flow ID = purchase-order-<poNumber>，带 requestId 与 ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:44-57 newRpcStub(flowId) + invokeRPC(stub::confirm/declinePurchaseOrder, Answer(note))；捕获 FlowNotActiveOrNotFoundException/FlowClosingException 并返回 WINDOW_CLOSED"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.read(:61-72) 读 outcome Attribute(未决为 PENDING)；Main.java:67 把 RPC 返回 RECORDED 与读到的 state 分开返回，不把 RPC 成功当结果"},
+    "11": {"pass": true, "reason": "cancelPurchaseOrder(:61-64) 发布到 cancellations，其 forOne 在同一 AnyOf(:96)；Execute(:129-130) 走 BUYER_CANCELLED；决定后窗口已关返回 WINDOW_CLOSED；控制器 :52 通过 invokeRPC 触发，未用 StopFlow"},
+    "12": {"pass": true, "reason": "waitFor(:92-98) 纯返回 Condition；Execute 仅依据 hasTimerFired、Channel 结果与 size(窗口快照，:116) 决定，无外部调用"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:45-46 PersistenceSchema 声明全部 Attribute(含 answer-window)和 3 个 Channel；Main.java:30 Registry 只注册一个 PurchaseOrderFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

@@ -1,0 +1,26 @@
+{
+  "run_id": "15c218e8",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "TypeScript solution: package.json pins @superdurable/dex 1.45.17, Flow in src/expense-flow.ts"},
+    "1": {"pass": true, "reason": "src/expense-flow.ts:32 RouteClaim `amount_usd <= 500` goTo ReimburseClaim, else goTo EscalateToFinance (:38) and the run waits for a decision RPC; equivalent to `> 500` needs approval"},
+    "2": {"pass": true, "reason": "Alternative mechanism: src/expense-flow.ts:51-62 EscalateToFinance waits on a durable Timer to submittedAtMs+3 days (claims.ts:25,35-37), decide RPC cancels it (:145,151); both lock `review`, so decision vs timer is serialized; no sleep or poll; production value is 3 days"},
+    "3": {"pass": true, "reason": "After escalation EscalateToFinance deadEnds (:61) and no Timer remains; the director decides only through the decide RPC (:129-153), so there is no deadline"},
+    "4": {"pass": true, "reason": "src/expense-flow.ts:130-136 compares decision.role with claimView awaiting role derived from the `review` Attribute (escalated) or the deadline (claims.ts:44), returning accepted:false wrong_role; controller.ts:68 maps it to HTTP 409"},
+    "5": {"pass": true, "reason": "decide RPC locks `review` (:127, writesRequireLock :13), checks awaiting is non-null (:131) and sets decided (:141) atomically; the loser gets already_decided -> 409 (controller.ts:68) or a lock conflict retried then refused"},
+    "6": {"pass": true, "reason": "claims.ts:20,104-107 optional comment; review Attribute stores the full Decision including comment on reject (expense-flow.ts:141,149) and claimView returns it (claims.ts:58)"},
+    "7": {"pass": true, "reason": "Payroll call in ReimburseClaim.execute (expense-flow.ts:81-86) via payroll.ts:13-36 at the provided service; reference claimId(claim_number) = expense-sha256(claim number) (claims.ts:27-29), stable; log shows timeout_after_apply then duplicate with the same reference"},
+    "8": {"pass": true, "reason": "expense-flow.ts:76-77 executeRetry totalDurationMs 24h then ExecuteFailure.proceedTo(WaitForPayroll), which waits 60s and loops back (:94-99); never marks paid on failure"},
+    "9": {"pass": true, "reason": "Auto path goTo ReimburseClaim (:33); manager and director approvals schedule StepMovement.of(ReimburseClaim) from the RPC (:146); reject has no nextSteps (:149-152)"},
+    "10": {"pass": false, "reason": "Status is not held in an Attribute: controller-side claimView (claims.ts:39-48, called at controller.ts:20) derives approved, pending_manager, pending_finance_director from the amount, an absent `review`, and the controller's Date.now() (claims.ts:44), so the awaiting-director value is not set by the Step that causes the move; payment-number is stored (expense-flow.ts:84)"},
+    "11": {"pass": true, "reason": "controller.ts:41-48 client.startFlow with Flow ID claimId(claim_number), claim in InitialAttribute, IdReusePolicy.DISALLOW, content-derived requestId + ignoreAlreadyStarted; changed fields raise FlowAlreadyStartedError -> 409 (:92-93)"},
+    "12": {"pass": true, "reason": "controller.ts:23-35,63-68 client.invokeRPCWithOptions(flow.decide, flowId, decision) with role, actor, optional comment; refusal returned to caller as 409/403 with reason"},
+    "13": {"pass": true, "reason": "controller.ts:15-21 client.getAttributes(flowId, submission, review, payment) on the same Flow ID; no history parsing or local copy"},
+    "14": {"pass": true, "reason": "WaitFor methods (:51-55, :94-96) only build Timers, no external calls; payroll only in Execute; clock use: Timer duration computed from Date.now() toward a fixed deadline stored at start (result-equivalent, noted)"},
+    "15": {"pass": true, "reason": "decide RPC (:129-153) only validates, writes `review`, and returns nextSteps/cancelingSteps; no payroll call"},
+    "16": {"pass": true, "reason": "getPersistenceSchema (:121-123) declares submission, review, payment; no Channels; Registry holds one Flow type ExpenseClaim (main.ts:18)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 17
+}

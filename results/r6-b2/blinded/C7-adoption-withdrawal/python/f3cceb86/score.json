@@ -1,0 +1,23 @@
+{
+  "run_id": "f3cceb86",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (home_visit_flow.py:137); StartHomeVisit.execute starts it through the Client with stable Flow ID HV-<application number> (gateways.py:28-41) and the result comes back durably via RPC record_visit_outcome -> VISIT_OUTCOMES Channel (application_flow.py:178-185): the accepted alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (composition.py:35); start input HomeVisitRequest built from the application (gateways.py:29-32); visit service called in Execute (home_visit_flow.py:51,71); pass/fail reported back as VisitOutcome and read in AwaitHomeVisit.execute (application_flow.py:95), visit output graceful_complete(outcome) (home_visit_flow.py:129)"},
+    "3": {"pass": true, "reason": "withdraw_application publishes WITHDRAWALS (application_flow.py:164); AwaitHomeVisit waits any_of(WITHDRAWALS, VISIT_OUTCOMES, Timer) (:77-81); AwaitCounselorDecision waits any_of(WITHDRAWALS, COUNSELOR_DECISIONS) (:111)"},
+    "4": {"pass": true, "reason": "Withdrawal in AwaitHomeVisit -> CloseWithdrawn.execute calls stop_visit (client.stop_flow) before graceful_complete (application_flow.py:120-131); FlowClosingError->stopped, FlowNotActiveOrNotFoundError->not running, no failure (gateways.py:43-52); Client reached through gateway passed in the Flow constructor (application_flow.py:140), a local holder like the reference"},
+    "5": {"pass": false, "reason": "Counselor tie is decided by RPC lock order, not by the withdrawal: decide_application sets the final status and withdraw_application rejects any non-open status (application_flow.py:159-161,170-176), so a decision committed first (or winning the lock on a simultaneous arrival) beats a withdrawal sent before the Step consumed it; README admits 'first to commit wins' and the simultaneous race is unverified"},
+    "6": {"pass": true, "reason": "Withdrawal ends with status withdrawn and graceful_complete(ApplicationResult(..., WITHDRAWN)) (application_flow.py:131,115,162); after the decision AwaitCounselorDecision completes with the decision and no later Step waits; late withdraw returns accepted=False (:160-161)"},
+    "7": {"pass": true, "reason": "decide_application publishes COUNSELOR_DECISIONS (application_flow.py:175); failed visit sets DECLINED and graceful_complete without the counselor (:99-101)"},
+    "8": {"pass": false, "reason": "No Flow timeout on the visit (gateways.py:34-41, controller.py:64-70); VisitDeadline.execute needs the VISIT_OUTCOME lock (home_visit_flow.py:115) that PollVisitResult's polling Execute holds for its whole method call, up to a 22-day attempt timeout and 23-day retry budget (:81-85), so a never-finishing visit cannot end at 21 days"},
+    "9": {"pass": true, "reason": "STATUS initial awaiting_home_visit via start options (controller.py:36), then awaiting_counselor_decision/approved/declined/withdrawn (application_flow.py:97,99,162,173); STOPPED_VISIT_NUMBER set on stop (:130); read with client.get_attributes (controller.py:52-58)"},
+    "10": {"pass": true, "reason": "client.start_flow(application_flow, application_number, ...) with Flow ID = application number (controller.py:39)"},
+    "11": {"pass": true, "reason": "invoke_rpc on withdraw_application and decide_application with the application number (controller.py:41-48,95)"},
+    "12": {"pass": true, "reason": "get_application reads STATUS and STOPPED_VISIT_NUMBER through client.get_attributes (controller.py:50-58); withdrawal only through the RPC, no stop_flow on the application"},
+    "13": {"pass": true, "reason": "All wait_for methods only build Waits (application_flow.py:74-81,110-111; home_visit_flow.py:105-106); visit service, start_flow and stop_flow run in Execute (home_visit_flow.py:51,71; application_flow.py:58,128)"},
+    "14": {"pass": true, "reason": "All 6 Attributes and 3 Channels in ApplicationFlow schema (application_flow.py:151-155) and 4 Attributes in HomeVisitFlow schema (home_visit_flow.py:153-154); domain Flow/Step type names; no SubFlow Step"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

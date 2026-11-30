@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C7-adoption-withdrawal/PROMPT.ts.md",
+  "started_at": "2026-11-25T01:51:41Z",
+  "finished_at": "2026-11-25T01:57:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption application is built with the Dex TypeScript SDK (`@superdurable/dex` 1.45.16), and the main journeys pass against a local `dexcli dev` server. Both flows pass `dexcli visualize` with no diagnostics.\n\n## What's in it\n- **`src/adoption-application-flow.ts`** holds `AdoptionApplicationFlow`, with Flow ID `application-<number>`.\n  - It starts the home visit, then waits for the visit result or a withdrawal.\n  - After a passed visit it waits for the counselor's decision or a withdrawal.\n  - A failed or timed-out visit declines the application.\n  - It has Dex Web Summary and Display views.\n- **`src/home-visit-flow.ts`** holds `HomeVisitFlow`, a separate top-level Flow whose Flow ID is the visit number (`visit-<n>` for applications).\n  - It asks the visit service for a visitor, then polls for pass or fail, and reports the result back to the application.\n  - It has its own `stopHomeVisit` RPC, which cancels the request at the visit service so no visitor is sent.\n  - Its own 21-day timer ends a visit nobody stopped. This also covers partner-started visits.\n- **`src/services.ts`** replaces the visit service with fixed results. A visit number containing `slow` never finishes, `fail` fails, and anything else passes.\n- **`src/controller.ts`** has the actions: start an application, withdraw, decide, start a partner visit, stop a visit, and read state. `src/server.ts` is a thin HTTP wrapper over it, with no UI.\n- **`README.md`** has the run commands, and `scripts/` holds the acceptance scripts.\n\n## How the rules are enforced\n- **Withdrawal wins:** withdrawing and deciding take the same lock on the application status. Whichever commits first decides. A withdrawal before the decision wins, and one after it changes nothing. A withdrawal that arrives together with a visit result is checked first.\n- **Which visit was stopped:** staff read it from `stoppedVisitNumber` in the application state. It is set only when the withdrawal actually stopped the visit.\n\n## What I ran\nThese checks ran against a real server:\n- a passed visit then approval, with a late withdrawal ignored\n- a failed visit declining the application\n- a withdrawal during a running visit, which stopped the visit (`stoppedVisitNumber` set and the visit flow closed)\n- a withdrawal followed by a decision, which was rejected\n- the 21-day deadline, tested by skipping its Timer, which ended the visit as `timed_out`\n\nI did not test the 6-hourly reconcile check, which the application uses if a visit report never arrives.\n\n## Assumptions\n- **Visit number:** the visit number is `visit-<applicationNumber>`.\n- **Withdrawal after a failed visit:** a failed visit declines the application, which counts as decided, so a later withdrawal is ignored.\n- **Visit closed without a result:** a visit that someone else closes (for example stopped directly in Dex) without a result is treated as failed, and the application is declined.\n- **Visit timeout:** a visit timeout also declines the application.\n- **Stopping a visit:** stop a visit through its `stopHomeVisit` RPC or `controller.stopVisit`, not Dex's raw stop, so the visit service request is cancelled.\n- **Authorization:** the controller does no authorization, so enforce it in your own trusted layer.\n- **Dex Web actions:** I added no Dex Web action buttons, and `HomeVisitFlow` has no Summary or Display view.\n- **TypeScript version:** use TypeScript 5. The FDG analyzer crashes on TypeScript 7, so `package.json` pins 5.\n\nTo run it, start `dexcli dev`, then `npm run build && npm start`. The server address defaults to `localhost:8801`."
+}

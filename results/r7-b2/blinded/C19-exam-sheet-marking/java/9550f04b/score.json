@@ -1,0 +1,18 @@
+{
+  "run_id": "9550f04b",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow is its own Flow (SheetGradingFlow.java:10, scoring in GradeSheet.execute :69-81), same Registry (MarkingController.java:31); session starts it as a top-level Flow with stable ID/requestId (MarkingSessionFlow.java:177-185) and waits durably via gradingReports ChannelMap + reconcile Timer (:202-221), the accepted alternative"},
+    "2": {"pass": true, "reason": "Flow ID = session number (MarkingController.java:73); OpenSession publishes the batch to waitingSheets and goToMany 10 workers (MarkingSessionFlow.java:123-135); controller refuses empty or >2000 first batch before start (MarkingController.java:62)"},
+    "3": {"pass": true, "reason": "fixed pool of MAX_GRADING=10 HandleSheet workers each Wait.until(waitingSheets.forOne()) and loop back from FinishSheet (MarkingSessionFlow.java:132-133,154,272)"},
+    "4": {"pass": true, "reason": "submitSheet @RPC(lockAttributes=outstanding) refuses at waiting>=2000 before publish (MarkingSessionFlow.java:76-90); Steps lock the same Attribute (:65-67); controller maps SESSION_FULL_RETRY_LATER and lock conflict to retry later (MarkingController.java:92-99); equivalent locked counter instead of Channel size"},
+    "5": {"pass": false, "reason": "uses plain forceComplete when locked counter outstanding hits 0 (MarkingSessionFlow.java:264-270) instead of ForceCompleteIfChannelsEmpty, but OpenSession overwrites outstanding with set(sheets.size()) (:118) while submitSheet accepts before OPEN (:78 only checks ENDED, :89 +1); a sheet sent before the first Step makes the counter undercount and the session force-completes with a sheet still waiting or being graded, so the guarantee is not equivalent"},
+    "6": {"pass": true, "reason": "controller maps FlowNotActiveOrNotFound/FlowClosing/FlowNotFound to SESSION_ENDED (MarkingController.java:95-96); startSession uses IdReusePolicy.DISALLOW so no new run under the same number (:74)"},
+    "7": {"pass": true, "reason": "graded and grading Attributes plus waiting = outstanding - grading read through Client.getAttributes (MarkingController.java:103-110); derived from locked counters instead of Channel size RPC, meets the business need"},
+    "8": {"pass": true, "reason": "MarkingController.startSession (:61), submitSheet via invokeRPC (:81-100), getSessionCounts (:103), demo in main (:146-160)"},
+    "9": {"pass": true, "reason": "no SubFlows and no '-' in Step types; RPCs only validate, update locked counters and publish (MarkingSessionFlow.java:76-98); all Attributes/Channels in PersistenceSchema (:56-58, SheetGradingFlow.java:35); only HandleSheet consumes waitingSheets (:154)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

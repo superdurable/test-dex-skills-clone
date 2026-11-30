@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-27T11:02:13Z",
+  "finished_at": "2026-11-27T11:06:47Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction process is built with the Dex TypeScript SDK (1.45.16) in `/private/tmp/dexskills-claude.0mfhp2/run`. I ran the demo and a check script against a local `dexcli dev`, and both passed. The Flow also renders as a valid FDG graph with `dexcli visualize`. I stopped my own `dexcli dev` (PID 58898) and left the other processes alone.\n\n**How it works**\n- **One Flow per lot:** `LotAuctionFlow` in `src/lot-flow.ts`, with Flow ID `lot-<lotId>`. The design notes are in `docs/model.md`.\n- **Bidding:** `placeBid` refuses a missing bidder or a non-positive amount with a reason. A valid bid goes into a durable queue without taking any lock, so simultaneous bidders never conflict. One Step records the queued bids in acceptance order.\n- **Ending:** `endAuction` takes a closing note. Bids accepted before the end are recorded before the lot closes. Later bids are refused with \"The auction has ended.\"\n- **30-day expiry:** the waiting Step restarts a 30-day Timer after every batch of bids, and ends the lot as unsold when it fires.\n- **Retention and paging:** bids sit in chunks of 50, and the chunk 40 places older is deleted when a chunk fills. That keeps 2,000 to 2,049 recent bids. Page 0 is the newest 50, and `nextPage` is null at the oldest kept bid.\n- **Status:** a lot reads as open or ended, and an ended lot says how (`ended_by_seller` or `unsold_no_bids_30_days`).\n\n**Controller:** `src/controller.ts` (`AuctionController`) starts the Worker and Client and exposes `openLot`, `placeBid`, `endAuction`, `getLot` and `getBids(lotId, page)`.\n- It also has `operatorExpireInactivityTimer`, an operator and test action that fires the 30-day Timer.\n- `npm run demo` and `npm run check` run it against a Server; `README.md` has the commands. No external services were needed, so none are stubbed.\n\n**What I ran**\n- The check placed 2,300 bids in bursts of 100. All were accepted and 2,000 were retained. It then paged back to the oldest retained bid and expired the lot as unsold with the Timer skipped.\n- The demo placed 230 concurrent bids and ended the lot by seller. A second end request and a late bid were both refused.\n- The real 30 days were never waited out. I fired the Timer early with the operator action.\n\n**Assumptions**\n- **Unsold means unsold:** after 30 days without a bid the lot ends as unsold, even if earlier bids exist. That is how I read your wording.\n- **Delayed reads:** `placeBid` returns once the bid is durably queued, and it shows up in reads a moment later.\n- **Busy retries:** the Server allows 1,000 pending bids per queue. Under a burst the controller waits and retries instead of refusing a valid bid.\n- **Duplicate bids:** a client that resends a bid after a lost response can create a duplicate, because bids have no ID.\n- **Seller identity:** this is for the host application to enforce. `endAuction` is only seller-only at the controller boundary.\n- **TypeScript 5.9:** it is pinned because the FDG analyzer fails on TypeScript 7.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 82839,
+    "cache_read_input_tokens": 2163398,
+    "output_tokens": 25399,
+    "output_tokens_details": {
+      "thinking_tokens": 9081
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 82839,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1140,
+        "cache_read_input_tokens": 100972,
+        "cache_creation_input_tokens": 1079,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1079
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8018018000000001,
+  "num_turns": 30
+}

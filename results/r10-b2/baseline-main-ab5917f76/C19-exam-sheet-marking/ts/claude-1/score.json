@@ -1,0 +1,18 @@
+{
+  "run_id": "96820368",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow is its own Flow type in the same Registry (app.ts:13); StartGrading starts it via Client with stable ID = grading number and a stable requestId (session-flow.ts:192-198), waits durably on a report ChannelMap plus reconcile Timer (session-flow.ts:233-235); ScoreSheet.execute calls the scoring service (grading-flow.ts:85-86). Accepted top-level alternative; limit of 10 and ending rule hold."},
+    "2": {"pass": true, "reason": "Flow ID session--<n> (session-flow.ts:51); OpenSession publishes the first batch to waiting-sheets and goToMany 10 TakeSheet (session-flow.ts:124-131); controller refuses empty or >2000 first batch before start (main.ts:50-54)."},
+    "3": {"pass": true, "reason": "Fixed pool of MAX_CONCURRENT_GRADINGS=10 TakeSheet workers (session-flow.ts:131), each takes waitingSheets.forOne() (:143), grades through StartGrading/AwaitGrading/FinishSheet and returns to TakeSheet (:281); no per-sheet fork."},
+    "4": {"pass": true, "reason": "submitSheet RPC locks counters (session-flow.ts:321) and refuses at waitingCount>=2000 (:326) before publishing (:328); the derived waiting count is exact because TakeSheet consumes and does grading+1 under the same lock, so concurrent sends cannot overrun (equivalent mechanism); controller maps full to 429 send again later and retries lock conflicts (main.ts:81,104)."},
+    "5": {"pass": true, "reason": "grading counter +1 in TakeSheet (session-flow.ts:158) and -1 in FinishSheet (:268), both under counters lock (:107,148,260); FinishSheet sets closed and gracefulComplete in one commit when graded+failed==accepted (:274-278), and submitSheet refuses on closed under the same lock (:324). Different mechanism than ForceCompleteIfChannelsEmpty but with the same atomic guarantee for the end race (rubric rule 2)."},
+    "6": {"pass": true, "reason": "RPC answer ended and FlowNotActiveOrNotFound/FlowClosing/FlowNotFound map to 410 refused (main.ts:82,85-87); start uses IdReusePolicy.DISALLOW so no new run under the same session number (main.ts:60)."},
+    "7": {"pass": true, "reason": "counters Attribute holds graded and grading; waiting = accepted-grading-graded-failed, exact under the lock, read through client.getAttributes in GET /sessions/:n (main.ts:117-124); a different but equivalent mechanism to Channel size via RPC, and still readable after the end."},
+    "8": {"pass": true, "reason": "Controller starts a session with the first batch (main.ts:43-70), sends sheets through submitSheet RPC (main.ts:73-111), and reads counts (main.ts:114-137)."},
+    "9": {"pass": true, "reason": "No SubFlow Steps and no '-' in Step types; RPCs submitSheet/reportGrading only validate, update locked counters, and publish (session-flow.ts:321-337); all Attributes and Channels declared (session-flow.ts:313-317, grading-flow.ts:157-159); Flow types SessionFlow and GradingFlow unique; only TakeSheet consumes waiting-sheets (:143)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

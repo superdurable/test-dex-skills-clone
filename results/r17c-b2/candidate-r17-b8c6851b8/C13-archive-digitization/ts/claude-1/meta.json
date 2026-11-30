@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C13-archive-digitization/PROMPT.ts.md",
+  "started_at": "2026-11-30T04:09:41Z",
+  "finished_at": "2026-11-30T04:16:19Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The digitization process and a small HTTP controller are built, and a local run with the provided services behaved correctly. The 1-minute pause between boxes and the 2,000-box scale were not tested, and `dexcli visualize` was not run.\n\n**How it runs**\n- Each collection is one Dex flow, `DigitizationFlow`, with the ID `digitization-<collectionId>`. Its code is in `src/flow.ts`.\n- Text recognition and color correction run as two parallel chains. Neither waits for the other, and each goes from the first box to the last.\n- For each box a chain waits one minute, except before its first box. It then calls its service with the reference `<flowId>:<kind>:<box>`, so a repeated call is ignored by the service.\n- The done count is saved together with each finished box. After a restart a finished box is not processed again.\n- Each service call can take up to 20 minutes, so the Step timeouts are set to 2 hours.\n- When an archivist stops a digitization, each kind finishes the box it is on and starts no other. The flow ends when both kinds have completed or stopped.\n\n**Controller** (`src/main.ts`)\n- `POST /digitizations` with `{collectionId, boxCount}` starts a digitization. `boxCount` must be 1 to 2000.\n- `POST /digitizations/:id/stop` stops it. The optional `{kinds:[...]}` stops only the named kinds.\n- `GET /digitizations/:id` shows, for each kind, `boxesDone`, `totalBoxes`, `state` (running, completed or stopped), `stoppedEarly` and a `note`.\n- Status reads work after the flow has ended.\n\n**Checks I ran**\n- I ran a collection of 3 boxes against the provided services. Both kinds completed all 3 boxes.\n- I ran a collection of 5 boxes and stopped it after a few seconds. Both kinds finished box 1 and ended as stopped early.\n- Boxes were processed while my own `dexcli dev` server was shut down and restarted. Both collections resumed and finished correctly afterwards.\n- I stopped only the processes I started, by PID.\n\n**Assumptions**\n- Stopping applies to both kinds unless you name specific kinds.\n- A stop that arrives during the 1-minute pause takes effect when the pause ends.\n- If a service keeps failing on one box for 7 days, that kind stops early and the error is recorded in its `note`.\n- Starting the same collection twice with the same `boxCount` is treated as one start. A different request for a collection that already exists returns 409.\n- The controller reads the Dex server address from `DEX_FLOW_SERVICE_ADDRESS`, defaulting to `127.0.0.1:8801`. It reads the services address from `DEX_TEST_SERVICES_URL`.\n\nTo run it: `npm ci && npm run build && npm start`. The SDK `@superdurable/dex` and the other dependencies are declared in `package.json`. `README.md` has the same run and API notes.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 87105,
+    "cache_read_input_tokens": 2072493,
+    "output_tokens": 18343,
+    "output_tokens_details": {
+      "thinking_tokens": 4683
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 87105,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 990,
+        "cache_read_input_tokens": 105488,
+        "cache_creation_input_tokens": 829,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 829
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7392033000000002,
+  "num_turns": 27
+}

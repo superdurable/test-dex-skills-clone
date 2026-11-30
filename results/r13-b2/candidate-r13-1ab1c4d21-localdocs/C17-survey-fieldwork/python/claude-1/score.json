@@ -1,0 +1,18 @@
+{
+  "run_id": "231599e6",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow 是顶层 Flow，Flow ID=fieldwork number，StartAllFieldwork.execute 用稳定 Request ID 经 Client 启动并在 FlowAlreadyStartedError 时核对 JOB 身份（app/flows.py:210-221），但被拒的 admission 被记成 PanelOutcome(status=\"failed\") 写入 ENDED（app/flows.py:221,227），违反『rejected admission 单独记录，不得记为 ended 或 failed』"},
+    "2": {"pass": true, "reason": "同一 Registry（app/wiring.py:17），StartPanelFieldwork 用 `{flow_id}:{run_id}` 作为 panel reference（app/flows.py:69），AwaitFieldwork 以 30s 持久 Timer 循环查 status 直到终态（app/flows.py:79-91）；panel 失败以 outcome status=failed 结束，且 ALLOW_IF_NOT_RUNNING 允许重开，视为满足"},
+    "3": {"pass": true, "reason": "fieldwork_start_options 设 timeout=30 天、FlowTimeoutPolicy.HANDLER（app/flows.py:125-132），handle_timeout 先停 panel 再 force_complete（app/flows.py:109-117），无 Timer Step 也无 graceful 等待"},
+    "4": {"pass": false, "reason": "_read_outcomes 只读子 Flow 的 OUTCOME Attribute，从不读 Flow 终态（app/flows.py:171-187）；团队用 StopFlow 停掉或 Step 失败导致子 Flow 关闭且未写 OUTCOME 时，MonitorFieldwork（app/flows.py:245-252）永远不把它记为 ended，full study 永远不关闭"},
+    "5": {"pass": false, "reason": "同 item 4，被 StopFlow 停掉的 fieldwork 没有 OUTCOME，永不计入 quorum；且 needed_to_close 用 n 而非 min(ceil(n/2), admitted)（app/flows.py:161-163），被拒 admission 以 failed 进入 ENDED 计入 len(ended)（app/flows.py:221,227,249），quorum 会被它提前凑满"},
+    "6": {"pass": false, "reason": "StopRemaining 经 stop_fieldwork RPC 让子 Flow 调 panel stop（app/flows.py:85-86,278），但 Client 通过构造后 setter bind_client 注入（app/flows.py:331, app/wiring.py:19），违反『Client 经 Flow 构造器注入』；且对已被 StopFlow 关闭、无 OUTCOME 的 fieldwork，RPC 报错被吞、读不到 OUTCOME，StopRemaining（app/flows.py:280-294）每 2s 无限循环，study 不关闭"},
+    "7": {"pass": true, "reason": "WriteReport 写 REPORT Attribute 并以 graceful_complete(report) 作为完成输出（app/flows.py:310-312），controller report 命令经 Client 读取（controller.py:56）"},
+    "8": {"pass": true, "reason": "controller start-study 以 study number 为 Flow ID、Request ID `study:<number>` 启动（controller.py:52-54），report 读 REPORT 等 Attribute（controller.py:55-58）"},
+    "9": {"pass": true, "reason": "所有 wait_for 只返回 Timer/Channel（app/flows.py:79-80,237-238,262-263），没有任何 lock，panel 和 Client 调用都在 Execute 或 timeout handler；JOB/OUTCOME/STOP_REQUESTS 与 STUDY_STATUS/ENDED/STOPPED/REPORT 都在 schema 中（app/flows.py:107,339），Flow 类型唯一"}
+  },
+  "rubric_passed": 5,
+  "rubric_total": 9
+}

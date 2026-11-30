@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-29T02:55:23Z",
+  "finished_at": "2026-11-29T02:58:50Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built as a Dex Flow in Go, with a small HTTP controller that starts it, sends decisions and reads state. I ran it against a local `dexcli dev` and the real payroll service, and it worked in these cases:\n\n- **Auto-approval:** a 120 USD claim was approved and paid with no one deciding.\n- **Manager decision:** a 900 USD claim waited for the manager, was approved, then paid.\n- **Escalation:** I shortened the manager deadline to 6 seconds for testing. After it passed, a manager decision was refused and the finance director's approval was paid.\n- **Simultaneous decisions:** an approve and a reject arrived together. One was accepted and the other got `accepted:false` with HTTP 409.\n- **Payroll faults:** one `timeout_after_apply` and two `unavailable` failures were injected, and the claim was still paid once (one payment number).\n\nI did not test the real 3-day deadline, a rejection, or a long payroll outage. I did not test the retry past 24 hours or the 15-minute pause cycle.\n\nThe Dex Flow analyzer (`dexcli visualize`) reports no errors on `claims/flow.go`.\n\n**How it behaves**\n- **One Flow per claim:** the claim number is the Flow ID, so submitting the same claim number twice does not create a second claim.\n- **Decisions:** each decision names its role (`manager` or `finance_director`). It is admitted under one lock, so only one counts per stage. This also stops a decision slipping in at the moment of escalation. The response says whether it was accepted, and why not if it wasn't.\n- **Payment:** it uses the reference `expense-claim-<claimNumber>`. Payroll timeouts and outages are retried with the same reference, so the claim is paid once. Retries run for up to 24 hours, then the claim pauses 15 minutes and tries again, with no final give-up.\n- **Reading state:** `GET /claims/{n}` returns the status (`pending_manager`, `pending_finance_director`, `approved`, `rejected`, `paid`), who has to decide, the decisions with comments, and the payment number once paid.\n\n**Assumptions**\n- Exactly 500 USD is auto-approved; only amounts above 500 need a manager.\n- A manager decision must carry the claim's manager name as `actor`. Any `actor` is accepted for the finance director, since there is no identity system.\n- Status shows `pending_*` for a moment after a decision is accepted, until the Flow processes it.\n- The manager deadline is 72 hours. `EXPENSE_MANAGER_DEADLINE` overrides it for testing.\n\nI stopped the controller and the `dexcli dev` I started, by their recorded PIDs, and touched nothing else.\n\nTo run it, start `dexcli dev`, then run `go run ./cmd/controller -dex-address <server> -listen <addr>` with `DEX_TEST_SERVICES_URL` set. The HTTP routes and assumptions are also in `README.md`.\n\nFiles are in `/private/tmp/dexskills-claude.JAMfnt/run`:\n- `claims/flow.go`\n- `cmd/controller/main.go`\n- `README.md`",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 84659,
+    "cache_read_input_tokens": 1784866,
+    "output_tokens": 19081,
+    "output_tokens_details": {
+      "thinking_tokens": 3385
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 84659,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1063,
+        "cache_read_input_tokens": 102994,
+        "cache_creation_input_tokens": 877,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 877
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7080246000000001,
+  "num_turns": 24
+}

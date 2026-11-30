@@ -1,0 +1,19 @@
+{
+  "run_id": "521f4ce8",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID flowID(employee)=travel-<digest> (types.go:181), StartFlow without Flow timeout + IDReuseDisallow (controller.go:109); model input rebuilt from Summary+Recent each call (conversation.go:303), no provider conversation ID"},
+    "2": {"pass": true, "reason": "Different mechanism: archiveHistory moves immutable 64-entry pages to an app-owned archive (conversation.go:536, store.go:55) and History reads one page by key (controller.go:172), tail bounded in Attribute; model gets Summary (Through = explicit range, types.go:146) + 16 Recent; no history deleted"},
+    "3": {"pass": true, "reason": "selected-model Attribute changed by typed RPC SelectModel (conversation.go:112); takeMessage copies it into c.ActiveModel at turn start (conversation.go:262), generateAnswer uses ActiveModel"},
+    "4": {"pass": true, "reason": "recordModelOutput stores ToolRequest with stable ID (digest of employee/turn/tool/args) and awaiting_approval in state before running (conversation.go:351-359, 405); DecideApproval checks ApprovalID==Request.ID under state lock, Accept bool (conversation.go:136); search/policy run directly (conversation.go:339). RPC under lock instead of ChannelMap gives the same binding"},
+    "5": {"pass": true, "reason": "applyCardOperation is its own Step, SYNC, retries reuse the stored reference DXB-digest(employee,turn) after Lookup (conversation.go:403,441-462); exhaustion routes to reconcileCardOperation recording status unknown (conversation.go:471-476)"},
+    "6": {"pass": true, "reason": "SendMessage only publishes to Channel employee-messages (conversation.go:106); takeMessage WaitFor inbox.ForOne() is active only after archiveHistory returns to idle (conversation.go:236, 548), FIFO, no concurrent turn"},
+    "7": {"pass": true, "reason": "StopAnswer RPC (state lock) cancels only generateAnswer, records unstarted request as stopped, clears Request, marks stopped (conversation.go:159-187); in applying phase sets settling and recordCardResult keeps result (conversation.go:494-509); every turn Step rechecks phase under the same lock; no StopFlow"},
+    "8": {"pass": true, "reason": "generateAnswer writes drafts Stream per word (conversation.go:305-307); recordModelOutput commits assistant entry (conversation.go:361); GetConversation snapshot returns tail, pending approval, queued channel messages (conversation.go:190-216)"},
+    "9": {"pass": true, "reason": "Controller Start/Send/Approve(reject)/Stop/SetModel/History/Snapshot/ReadDraft with resume cursor (controller.go:95-194), CLI in cmd/travel/main.go"},
+    "10": {"pass": true, "reason": "Model called only in generateAnswer.Execute; takeMessage WaitFor only returns Until (conversation.go:236); schema lists state, selectedModel, inbox, drafts (conversation.go:27-33); one Flow type TravelConversation; no credentials in input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

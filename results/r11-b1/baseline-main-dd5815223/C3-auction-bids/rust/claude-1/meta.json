@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-27T10:58:10Z",
+  "finished_at": "2026-11-27T11:03:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction app is built in Rust with the Dex SDK (`dex-sdk` 1.45.8). It passed my local tests against my own `dexcli dev` (ports 28801 and 28802). I tested the unsold path by skipping the 30-day Timer and have not waited out the real 30 days.\n\n**How it works**\n- **One Flow per lot.** The Flow ID is the lot ID, in `src/auction/flow.rs`.\n- **Bids are never refused for concurrency.** The bid call checks the bidder and amount, and refuses with a reason if either is invalid or the lot has ended. Otherwise it queues the bid in the order accepted. It takes no lock, so simultaneous bidders never conflict.\n- **One writer stores the bids.** It is also the only place the 30-day clock runs, and every new bid restarts it.\n- **Ending the lot loses no bids.** When the seller ends it, or the 30 days pass, the lot finishes only once the bid queue is empty. If a bid arrives just as the 30 days run out, the lot stays open.\n- **Retention and paging.** Bids are stored in chunks of 50, one chunk per page. It keeps the 2,000 to 2,050 most recent bids and deletes older chunks automatically. Readers get 50 bids per page, newest first, and page back with `next_before`.\n- **Status.** `open`, `ended` (with the closing note) or `unsold`, readable after the Flow closes.\n\n**What I checked**\n- Invalid bids were refused with a reason.\n- 320 simultaneous bids from 8 threads had 0 refused.\n- The integration test (`tests/auction_integration.rs`) ended a lot during 3,000 attempted bids from 10 threads. 2,426 were accepted and every one was recorded. Retention stayed at 2,000 to 2,050, and pages were 50 each and strictly newest first.\n- Late bids and a second end request were refused.\n- `dexcli visualize` on the flow gave no errors.\n- I did not test a worker restart or a rolling deploy.\n\n**Assumptions**\n- **Amounts** are in whole US cents (`amount_cents`).\n- **Unsold** means ended by the 30-day timer, even if the lot had earlier bids.\n- **Recording delay.** A bid is \"accepted\" when the call returns, and it shows in reads a moment later. After the seller's end request, new bids are refused, except a few that race it. Those race bids are still recorded.\n- **External services.** The domain has none, so nothing was stubbed.\n\n**Running it**\n- **Controller.** `src/main.rs` is the controller. It starts the process, runs every action (open, bid, end, read status, read pages), and prints the results.\n- **Run commands.** The commands are in `docs/DESIGN.md`. The design is in that file too.\n- **Test aid.** `expire_inactivity_for_test` skips the 30-day timer for testing only.\n\nI stopped only the server I started, by its PID. The other servers on the machine were not touched.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 92238,
+    "cache_read_input_tokens": 2246095,
+    "output_tokens": 32137,
+    "output_tokens_details": {
+      "thinking_tokens": 11817
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 92238,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 993,
+        "cache_read_input_tokens": 110202,
+        "cache_creation_input_tokens": 1248,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1248
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9150435000000001,
+  "num_turns": 28
+}

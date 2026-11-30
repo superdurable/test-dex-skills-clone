@@ -1,0 +1,23 @@
+{
+  "run_id": "f712e1b4",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Alternative design: StartHomeVisit (adoption_application_flow.py:120-144) starts HomeVisitFlow through the Client with stable Flow ID visit-<application number> (home_visit_flow.py:131-158), and the result returns durably via record_visit_report RPC -> VISIT_REPORTS Channel (adoption_application_flow.py:311-317, app.py:62-72)"},
+    "2": {"pass": true, "reason": "Same Registry (app.py:78); start input VisitRequest matches (adoption_application_flow.py:128-135); visit service call in CheckVisitResult.execute (home_visit_flow.py:82-91); pass/fail returned as force_complete output and sent back through the report Channel the application reads (home_visit_flow.py:100-106, adoption_application_flow.py:186), the Channel route rubric item 1 allows"},
+    "3": {"pass": true, "reason": "withdraw_application publishes WITHDRAWALS (adoption_application_flow.py:295); AwaitHomeVisit waits any_of(WITHDRAWALS, VISIT_REPORTS, Timer) (170-174); AwaitCounselorDecision waits any_of(WITHDRAWALS, DECISIONS) (244)"},
+    "4": {"pass": true, "reason": "Withdrawal in AwaitHomeVisit -> StopHomeVisit.execute calls client.stop_flow on the visit number, treating FlowNotActiveOrNotFoundError/FlowClosingError as already ended, before graceful_complete (adoption_application_flow.py:178-180, 224-234); Client passed via constructor as a local late holder filled right after creation, like the reference (app.py:59,75,85)"},
+    "5": {"pass": true, "reason": "Definition (b) holds and goes further: WITHDRAWALS declared before DECISIONS/VISIT_REPORTS, and both Executes check the WITHDRAWAL_REQUESTED flag (set in the same commit as the publish, under STATUS lock) first (adoption_application_flow.py:178,248,286-295), so a withdrawal committed before the Step's locked snapshot always wins, Timer tie included"},
+    "6": {"pass": true, "reason": "Withdrawal -> STATUS withdrawn + graceful_complete(WITHDRAWN) (adoption_application_flow.py:178-180,248-250,234); after the decision is consumed the run completes approved/declined with no later wait (254-258), and a later withdraw answers no_change (289-290, controller.py:96-99)"},
+    "7": {"pass": true, "reason": "decide_application publishes DECISIONS (adoption_application_flow.py:308); failed visit -> STATUS declined + graceful_complete without the counselor (191-193)"},
+    "8": {"pass": true, "reason": "start_home_visit sets StartFlowOptions(timeout=21 days, timeout_policy=HANDLER) (home_visit_flow.py:33,151-157), used by both the application and the partner start (controller.py:149-154); handle_timeout -> ReportVisitResult -> force_complete (home_visit_flow.py:123-128,106)"},
+    "9": {"pass": true, "reason": "STATUS initial home_visit_pending through start options (adoption_application_flow.py:330), then awaiting_counselor/approved/declined/withdrawn in Executes; STOPPED_VISIT_NUMBER set in StopHomeVisit (232); read via client.get_attributes (controller.py:114-137)"},
+    "10": {"pass": true, "reason": "client.start_flow(flow, application.application_number, ...) (adoption_application_flow.py:334, controller.py:82-88)"},
+    "11": {"pass": true, "reason": "controller invoke_rpc on withdraw_application and decide_application with the application number (controller.py:90-111,183-187)"},
+    "12": {"pass": true, "reason": "Status and stopped visit number read through client.get_attributes (controller.py:116-120); withdraw goes through the RPC; stop_flow only targets visits (controller.py:174-180)"},
+    "13": {"pass": true, "reason": "wait_for methods are pure (adoption_application_flow.py:167-174,243-244; home_visit_flow.py:77-80); visit service and stop_flow calls are in Execute (home_visit_flow.py:83; adoption_application_flow.py:226)"},
+    "14": {"pass": true, "reason": "All 11 Attributes and 3 Channels in the application schema (adoption_application_flow.py:279-284) and 4 visit Attributes in the visit schema (home_visit_flow.py:120-121); Flow types unique; no SubFlow Step, and no Step type contains '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

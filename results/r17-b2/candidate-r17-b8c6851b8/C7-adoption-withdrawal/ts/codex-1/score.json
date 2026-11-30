@@ -1,0 +1,23 @@
+{
+  "run_id": "d4a255c7",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (home-visit.ts:245); StartApplicationVisit starts it through the Client with stable Flow ID home-visit.<visitNumber> (adoption.ts:89, home-visit.ts:49-69) and CheckApplicationVisit waits durably with a Timer and reads the run result (adoption.ts:161-176): the accepted client-start alternative"},
+    "2": {"pass": true, "reason": "Same Registry (main.ts:21); BookVisit POSTs with reference home-visit:<runId>, stable across retries (home-visit.ts:45-47,116-118); PollVisitService uses a durable Timer between status lookups (home-visit.ts:136-143) until RecordVisitStatus completes with pass or fail (home-visit.ts:156-161); the application reads visit_state (adoption.ts:139-157)"},
+    "3": {"pass": true, "reason": "No Channel, but a correct alternative: the withdraw RPC (adoption.ts:325-345) commits withdrawn under the applicationState lock and in the same commit cancels the waiting Steps (cancelingSteps) and starts the stop/close Steps (nextSteps); the settle Steps recheck status under that lock (adoption.ts:191,214), so withdrawal wakes the visit wait and the counselor stage"},
+    "4": {"pass": true, "reason": "StopFlow is replaced by the cooperative stop RPC on the exact run in Execute (adoption.ts:228-236; inactive errors treated as stopped, :77-79,233), which drives CancelVisit at the provider (home-visit.ts:195-203); ConfirmVisitStopped waits for the visit run to close before FinishWithdrawal (adoption.ts:250-260); the held branch skips the cancel safely because no booking can be in flight there (lock-guarded transitions, home-visit.ts:93,311-312); Client via constructor provider (adoption.ts:294, main.ts:20)"},
+    "5": {"pass": true, "reason": "Definition (c): README declares a durable 1-second settlement window; ApplyVisitResult and FinalizeCounselorDecision wait a Timer (adoption.ts:185-187,208-210) and a withdrawal inside it cancels or overrides them; decide returns only a pending ack and admits one pending decision (adoption.ts:315-322); all RPCs share the applicationState lock"},
+    "6": {"pass": true, "reason": "Withdrawal sets status withdrawn and FinishWithdrawal forceCompletes withdrawn (adoption.ts:270-278); after FinalizeCounselorDecision closes the run a later withdraw is refused (adoption.ts:327-329, controller.ts:131-133); defect noted: on the added identity_conflict path a withdraw during the settlement Timer leaves no active Step (adoption.ts:110,339,191), so the run never closes"},
+    "7": {"pass": true, "reason": "Decision RPC records pendingDecision under the lock and starts FinalizeCounselorDecision via nextSteps (adoption.ts:313-323), a correct alternative to a decision Channel; a failed visit declines without a counselor decision after the window (adoption.ts:196-197)"},
+    "8": {"pass": true, "reason": "Every visit start, including direct partner starts, uses timeoutMs 21 days with the HANDLER policy (home-visit.ts:65-67, timing.ts:1); handleTimeout cancels at the provider and closes the visit (home-visit.ts:296-308)"},
+    "9": {"pass": true, "reason": "application_state Attribute carries status awaiting_visit/awaiting_counselor/approved/declined/withdrawn set at each stage, plus stoppedVisitNumber and visitCancellation (adoption.ts:24-32,193,196,216,272-276,331-334), read through getFlowRunAttributes (controller.ts:76)"},
+    "10": {"pass": true, "reason": "startAdoption calls client.startFlow with Flow ID adoption.<applicationNumber> (adoption.ts:60-75, controller.ts:103)"},
+    "11": {"pass": true, "reason": "Controller invokes withdraw and decide RPCs on applicationFlowId(id) (controller.ts:128-129,142-143)"},
+    "12": {"pass": true, "reason": "Reads status and stoppedVisitNumber via client.getFlowRunAttributes (controller.ts:73-79); withdrawal goes through the withdraw RPC, never StopFlow on the application (controller.ts:126-135)"},
+    "13": {"pass": true, "reason": "Every waitFor returns only a Timer (home-visit.ts:136-138; adoption.ts:166-168,185-187,208-210,246-248); booking, status, cancel, startFlow and the stop RPC all run in Execute"},
+    "14": {"pass": true, "reason": "Schemas declare applicationState (adoption.ts:311) and visitDetails, visitState (home-visit.ts:269); no Channels; Flow types AdoptionFlow and HomeVisitFlow are unique; no SubFlow Step and no '-' in Step types"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

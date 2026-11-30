@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C10-visa-filing/PROMPT.java.md",
+  "started_at": "2026-11-25T02:08:28Z",
+  "finished_at": "2026-11-25T02:11:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the visa application process as a Dex Flow in Java, with a small controller and HTTP server on top. It compiles and `dexcli visualize` reports `valid: true` with no diagnostics. I ran the happy path against a local Dex dev server: start, approved, pickup slot chosen, completed. I did not run the failure paths (5 refused submissions, check overdue, 14-day expiry) or the live status stream end to end.\n\nThe code is under `/private/tmp/dexskills-claude.jUcyY0/run`, using `io.superdurable:dex-sdk` 1.45.2.\n- `VisaApplicationFlow.java` holds the process.\n- `VisaController.java` starts it, triggers the pickup slot, reads state and reads the live status changes.\n- `Main.java` is a minimal HTTP wrapper over the controller.\n- `FixedServices.java` has the stand-in portal and notifier. They return fixed results: the portal returns `CASE-<reference>` on submit and `approved` on every status lookup, and the notifier does nothing.\n\n**How it covers your rules**\n- **Submission:** the Flow ID is the portal reference, so repeated submissions count as one. Submission gets 5 tries. After that the status becomes \"submission failed\", staff are notified, and the application ends.\n- **Security check:** one long step looks up the status every 10 seconds and passes each change to a short step. That step stores the new status and writes it to a live stream. It then routes to approved, refused, or keeps waiting.\n- **Check overdue:** a separate 3-day timer runs alongside the polling. If the check is still unfinished when it fires, the status becomes \"check overdue\", staff are notified, and the application ends.\n- **Pickup slot:** after approval, the traveler's slot is published through the `choosePickupSlot` action. It is rejected unless the application is approved, and it can only be chosen once.\n- **14-day limit:** the Flow has a 14-day timeout with a handler. If the application is still going, the handler withdraws the case at the portal, sets \"expired\", notifies the traveler, and ends the application.\n- **Live status:** the current check status is stored on the Flow, so anyone opening the screen later reads it with `getState`. Every change is also written to a stream that `nextCheckStatusChange` reads with a resume token. The stream is best-effort, so the stored status is the real record.\n- **HTTP endpoints:**\n  - `POST /applications` starts an application.\n  - `POST /applications/{n}/pickup-slot` triggers the pickup slot.\n  - `GET /applications/{n}` reads the current state.\n  - `GET /applications/{n}/check-status?token=` long-polls for the next status change.\n\n**Assumptions**\n- The traveler is notified only on expiry, and staff only on \"submission failed\" and \"check overdue\". You didn't ask for other notifications.\n- A refused check ends the application as \"refused\". Choosing the slot ends it as \"completed\".\n- A failed status lookup counts as \"no change yet\" and polling continues. The 3-day timer is the only limit on that wait.\n- The portal's withdraw call is assumed to do nothing for an unknown reference. The expiry handler always calls it, even if submission never succeeded.\n- Dex Web's Summary and Display views use empty text for missing values, because the Java view code can't return nulls from a map literal. The Java SDK has no operator Actions, so none are defined.\n- The Flow's persistent state doesn't include the documents beyond the start input.\n\nTo run it, start `dexcli dev`, then run `mvn compile exec:java` with `DEX_SERVER=localhost:8801`. The HTTP server listens on port 8080."
+}

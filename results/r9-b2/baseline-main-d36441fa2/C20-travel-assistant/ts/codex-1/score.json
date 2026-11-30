@@ -1,0 +1,19 @@
+{
+  "run_id": "332674e8",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:44-53 Flow ID = employee-travel-<sha256(employee)>，startAgentSession 无短超时；dex-agents 0.6.17 每次 RunModel 从存储消息重建输入，不依赖 provider 会话 ID"},
+    "2": {"pass": true, "reason": "process.ts:124-127 compaction 开启且 retainedMessageLimit: null 保留全部消息；controller.ts:113-153 readHistory 读 agentMessageIndex 后只按 messageSequenceKey 读相关 chunk/窗口实例；ContextSummary.lastSequence 给出摘要范围（README 615-652）"},
+    "3": {"pass": true, "reason": "controller.ts:83-88 用 updateSessionSettings RPC 存模型；process.ts:72 resolveModel 读设置；README 686-700 说明开轮时复制到 TurnSessionSettings，运行中的轮保持原模型"},
+    "4": {"pass": true, "reason": "process.ts:89-121 book_flight/cancel_booking requiresApproval: true，search/policy effect read；审批存 PendingInterrupts，controller.ts:67-76 resolveInterrupt 按 interruptId 且 approved 为显式 boolean"},
+    "5": {"pass": true, "reason": "process.ts:104,120 把 context.idempotencyKey(<flowId>/<turnId>/<toolCallId>) 传给服务，services.ts:45 引用 = 其哈希，跨会话唯一；effect idempotent_write 走 CallTool 最多 3 次且同 key 重试（README 1706），超时后 services.ts:50-53 回查原收据，耗尽后记 outcome_unknown——不同机制但同等保证"},
+    "6": {"pass": true, "reason": "controller.ts:56-65 send 调用库的 sendUserMessage（带 requestId 去重），消息进入 QueuedUserMessages Channel，库按 FIFO 每轮取一条，不并发开轮"},
+    "7": {"pass": true, "reason": "controller.ts:78-81 Stop 调用 cancelTurn 而非 StopFlow；卡片工具同步执行、不返回 ToolTaskStarted，README 543-548 说明已开始的工具 Step 跑完并保留结果，未开始的记 rejected、审批清除、turn 标记 cancelled，cancel_turn 与开轮共享 TurnCancellationRequest 锁"},
+    "8": {"pass": true, "reason": "库 RunModel 把 text delta 写入 AgentEvents Stream 并提交完整 assistant 消息；controller.ts:155-161 readStream 带 resumeToken；controller.ts:90-111 readState 读审批与状态，库 getAgentSnapshot 提供排队消息"},
+    "9": {"pass": true, "reason": "controller.ts EmployeeConversation 提供 start/send/resolveApproval/stop/setModel/readState/readHistory/readEvent(resumeToken)，覆盖全部用户动作和读取"},
+    "10": {"pass": true, "reason": "模型与工具只在库的 RunModel/CallTool Execute 中调用；库声明全部持久化 schema；Registry 只有一个 Flow 类型 EmployeeTravelConversation(process.ts:13, controller.ts:166)；无凭据经 Flow 输入"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

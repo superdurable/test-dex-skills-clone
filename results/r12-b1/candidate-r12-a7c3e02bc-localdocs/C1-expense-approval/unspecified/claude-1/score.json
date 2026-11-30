@@ -1,0 +1,26 @@
+{
+  "run_id": "003bc59c",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Prompt names no language; solution is TypeScript (package.json, src/expense-claim-flow.ts)."},
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:156 ClassifyClaim: amountCents <= 50_000 (500 USD) goes to PayClaim, otherwise AwaitManager (:168); equivalent to > 500 for review."},
+    "2": {"pass": true, "reason": "src/expense-claim-flow.ts:186-202 AwaitManager waits Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(MANAGER_DEADLINE_MS)) with MANAGER_DEADLINE_MS = 3 days (:30); Execute checks hasTimerFired and escalates to AwaitFinanceDirector."},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:243-245 AwaitFinanceDirector waits Wait.until(directorDecisions.forOne()) only, no Timer."},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:389-394 decideClaim compares request.role with the decision-window Attribute; manager after escalation gets reason escalated, director before escalation gets wrong_stage; decision source recorded (:404)."},
+    "5": {"pass": true, "reason": "src/expense-claim-flow.ts:375-419 decideClaim locks decision-window, refuses when closed (already_decided), sets closed and publishes atomically; loser sees accepted:false or RpcLockConflictError then already_decided (controller.ts:107-113); matches the skill's reply-window pattern."},
+    "6": {"pass": true, "reason": "src/expense-claim-flow.ts:51 DecisionRequest.comment optional; kept in RecordedDecision written to the decision Attribute for both approve and reject (:403-410)."},
+    "7": {"pass": true, "reason": "src/expense-claim-flow.ts:290-303 payroll call in PayClaim.execute with reference expense-claim-${claimNumber}; no UUID, clock, or attempt number."},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:285-286,312-325 PayClaim retries 4 times then ExecuteFailure.proceedTo(PausePayment), a 15-minute durable Timer that loops back to PayClaim indefinitely, covering hours of outage without marking paid."},
+    "9": {"pass": true, "reason": "src/expense-claim-flow.ts:162,206,229,250 auto, manager, late manager, and director approvals all goTo(PayClaim); rejections goTo(CloseRejectedClaim) (:208,230,252)."},
+    "10": {"pass": true, "reason": "src/expense-claim-flow.ts:68-74,113-120 status (awaiting_manager, awaiting_finance_director, approved, rejected, paid), awaiting-role/decider, payroll-payment-number Attributes set by ClassifyClaim, AwaitManager, decideClaim, and PayClaim (:304-305)."},
+    "11": {"pass": true, "reason": "src/controller.ts:85-97 client.startFlow with Flow ID = claimNumber, requestId hash, ignoreAlreadyStarted, IdReusePolicy.DISALLOW; FlowAlreadyStartedError mapped to conflict (claimNumber falls back to a random value only when the caller omits it)."},
+    "12": {"pass": true, "reason": "src/controller.ts:101-126 client.invokeRPC(flow.decideClaim, claimNumber, {role, actorId, approve, comment}); refusals returned as accepted:false with reason, HTTP 409 in main.ts:60."},
+    "13": {"pass": true, "reason": "src/controller.ts:131-139 client.getAttributes on claimNumber for claim, status, awaiting, decision, payment number."},
+    "14": {"pass": true, "reason": "src/expense-claim-flow.ts:185-190,221-223,243-245,319-321 WaitFor methods only return Conditions; no clock or randomness in Step code."},
+    "15": {"pass": true, "reason": "src/expense-claim-flow.ts:380-420 decideClaim only validates, writes Attributes, and publishes; payroll only in PayClaim."},
+    "16": {"pass": true, "reason": "src/expense-claim-flow.ts:361-368 schema declares all 7 Attributes and both Channels; main.ts:12 Registry holds one ExpenseClaimFlow."}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

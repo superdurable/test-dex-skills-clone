@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.python.md",
+  "started_at": "2026-11-24T19:51:46Z",
+  "finished_at": "2026-11-24T19:54:49Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the revision round as one Dex Flow in Python. Both integration tests pass against a real local `dexcli dev` server, which I've since stopped. I used `dex-python-sdk` 1.45.17 from PyPI.\n\n**How it works**\n- **Checks in parallel:** the first Step starts one approval check per department, each with a 12-hour timeout. An adjustment moves on as soon as its own check passes.\n- **One adjustment at a time:** applying is open draft, compute, save, and the Flow holds a single \"turn\" token for that whole span. A department takes the token before opening its draft and returns it when it is saved, failed or withdrawn. The test confirms the started/finished windows never overlap.\n- **Retries:** each stage is a separate Step with 2 attempts. After the second failure the adjustment is recorded as failed. A failed save is retried without computing again; the test shows compute ran once and save twice.\n- **Withdrawn:** if compute reports the adjustment obsolete, nothing is saved and it is recorded as withdrawn.\n- **Nothing blocks the others:** every failure path records the outcome and returns the token.\n- **Report:** once every department is saved, failed or withdrawn, the Flow writes a plain-text table. It lists each department's outcome, start and finish time (UTC), and the failure reason. It is stored in the `round-report` attribute and returned as the Flow result.\n- **Test flags:** an adjustment can set `fail_open_draft`, `obsolete` or `fail_save`, and the fake spreadsheet service honours them.\n\nThe controller (`controller.py`) has `start_round`, which is the only user action, plus `get_progress`, `get_report` and `wait_for_report`. Running `python controller.py [host:port]` against a server starts a worker and runs a demo round. The Flow code is in `budget_round/flow.py`. `tests/test_round.py` is the integration test, and `README.md` has the commands.\n\n**Things you should know**\n- If a department's check returns \"not approved\", I record it as failed. Your spec didn't cover that case.\n- The report lists departments in the order they finished, not the order they were submitted.\n- When a draft is left open by a failed or withdrawn adjustment, nothing discards it. The spec didn't ask for that, but a real spreadsheet service may need it.\n- Dex Web will only show Step groups for a Python Flow. Python can't publish Dex Web display metadata such as summaries, so the report is read through the controller.\n- You asked for Python, so I used it, even though the Dex App Builder guidance assumes a Go backend.\n- Department names must be unique, non-empty and contain no `/`. Otherwise the round fails at start."
+}

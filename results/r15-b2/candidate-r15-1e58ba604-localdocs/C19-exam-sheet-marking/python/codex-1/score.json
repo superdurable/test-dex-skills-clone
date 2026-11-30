@@ -1,0 +1,19 @@
+{
+  "run_id": "b0ff4885",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Separate Flow type SheetGrading (marking/grading.py:98) registered in the same Registry (__main__.py:76); StartGrading starts it as a top-level Flow through the Client with stable ID GradeAttempt.flow_id and request_id (session.py:161-171); TrackGrading waits durably via a wait_for_flow GoTo loop (session.py:181-198); ScoreSheet.execute calls the scoring service (grading.py:70-81); the rubric accepts this top-level alternative"},
+    "2": {"pass": true, "reason": "One Flow per session, ID marking-session-<sha256(number)> (controller.py:30); the controller refuses empty or >2,000 first batches before start (controller.py:79), and the first batch is written atomically as initial Attributes SESSION/QUEUE at start (controller.py:91-99); first Step DispatchFirstBatch starts dispatch (session.py:119-122); a sheet sent before that Step enters the same queue under the lock, so none is lost (equivalent mechanism, no Channel)"},
+    "3": {"pass": true, "reason": "Dispatch reserves min(waiting, 10 - being_graded) slots under the SESSION lock (session.py:133-148); FinishGrading and enqueue reschedule Dispatch while sheets wait, so all 10 slots stay used (session.py:99,235-239); bounded and durable, not one fork per sheet"},
+    "4": {"pass": true, "reason": "submit_sheet is @rpc(lock_attributes=(SESSION.lock(),)) and refuses at state.waiting >= 2,000 (session.py:261-273); Dispatch and FinishGrading lock the same Attribute, so concurrent sends are serialized; the controller retries lock conflicts and reports full/busy as 'send again later' (controller.py:56-69, __main__.py:24,31); the queue is an AttributeMap, so maxChannelMessages does not apply"},
+    "5": {"pass": true, "reason": "being_graded inside SESSION is +N in Dispatch and -1 in FinishGrading, both locking SESSION (session.py:142-148,215-230); FinishGrading checks waiting==0 and being_graded==0 and force_completes in the same locked commit (session.py:231-234); submit_sheet takes the same lock and fails with a lock conflict instead of slipping in, so a sheet accepted at that moment is still in waiting and blocks the close; equivalent to ForceCompleteIfChannelsEmpty because the queue is a locked Attribute rather than a Channel"},
+    "6": {"pass": true, "reason": "Controller.submit catches FlowClosing/FlowNotActiveOrNotFound/FlowNotFound and returns 'closed' (controller.py:27,127-129), and the RPC returns 'closed' when state.closed is set (session.py:264-265); submit never starts a Flow, and start uses IdReusePolicy.DISALLOW (controller.py:94)"},
+    "7": {"pass": true, "reason": "SessionState.graded/being_graded/waiting are in Attribute SESSION (session.py:31-40), read through Client get_attributes in Controller.counts (controller.py:131-144); waiting is the size of the locked AttributeMap queue (equivalent to a Channel size)"},
+    "8": {"pass": true, "reason": "Controller.start/submit/counts (controller.py:77-144), CLI start/submit/session subcommands (__main__.py:93-107)"},
+    "9": {"pass": true, "reason": "No SubFlow Step; RPCs submit_sheet/regrade_sheet only validate, check counts, and write queue Attributes under a lock (no external calls); SESSION/QUEUE/JOBS/REGRADE_REQUESTS declared (session.py:259), RESULT declared (grading.py:107); Flow types MarkingSession/SheetGrading are unique; only Dispatch removes entries from the queue (session.py:141)"},
+    "10": {"pass": true, "reason": "ScoreSheet sets execute_method_timeout=heartbeat_timeout=1h2m (>1h) and maximum_attempts=1 (grading.py:39-41,62-67); the async httpx call runs under asyncio.timeout(1h10s) and sees async cancellation (grading.py:77-81)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

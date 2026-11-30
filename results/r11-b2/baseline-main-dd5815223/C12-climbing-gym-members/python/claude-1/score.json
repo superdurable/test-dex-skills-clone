@@ -1,0 +1,18 @@
+{
+  "run_id": "b5ad826e",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<id> (gym_flow.py:46 flow_id_for); started by gym_api.py:29 open_gym with no Flow timeout; closed as a unit by close_gym RPC (gym_flow.py:259) publishing to CLOSE_REQUESTS so RunGym graceful_complete (gym_flow.py:144-149); members and check-ins are AttributeMaps of that Flow"},
+    "2": {"pass": true, "reason": "MEMBERS AttributeMap of Bucket dict card->Member (gym_flow.py:60,127); partition_of = sha256 truncated mod PARTITION_COUNT (gym_flow.py:37-39); controller loads only that instance (gym_api.py:49-53) and RPCs read only MEMBERS.get(context, partition_of(card)) (gym_flow.py:172,190,212)"},
+    "3": {"pass": true, "reason": "Single canonical_card (strip all whitespace, upper) gym_flow.py:32-34, used by controller before hashing (gym_api.py:56) and by every RPC as hash input and dict key (gym_flow.py:165,183,207)"},
+    "4": {"pass": true, "reason": "register/update lock only the card's partition instance via RPCInvokeOptions.lock_attribute_map_instances (gym_api.py:52); RpcLockConflictError retried with backoff, then 'retry' reported (gym_api.py:43-47,61); update_member merges only supplied fields onto the locked read so both concurrent edits survive (gym_flow.py:195-202)"},
+    "5": {"pass": true, "reason": "PARTITION_COUNT = 4096 fixed constant with persisted-layout comment (gym_flow.py:23-25)"},
+    "6": {"pass": true, "reason": "LOG_STATE Attribute (archived_chunks,total) + CHECKINS 'current' chunk; check_in archives a full chunk to immutable fixed-width token instance in the same RPC (gym_flow.py:226-236); all CHECKINS writers share the singleton LOG_STATE lock (gym_flow.py:217,259), the documented coordination-lock form"},
+    "7": {"pass": true, "reason": "get_checkin_page reads one chunk loaded by controller per token (gym_api.py:84-87), returns reversed entries and the older token (gym_flow.py:239-256); archived chunks never rewritten so older pages are stable; malformed/unknown tokens are explicit errors"},
+    "8": {"pass": true, "reason": "controller.py demo/CLI + gym_api.py: open_gym start_flow, register/update with partition lock+load, get_member with load, check_in with CHECKINS.load(current), page with chunk load, close_gym (gym_api.py:25-96, controller.py:58-85)"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, CHECKINS, LOG_STATE, CLOSED, CLOSE_REQUESTS) covers every declared value (gym_flow.py:127-131,160); single domain Flow type GymFlow in Registry (controller.py:35)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

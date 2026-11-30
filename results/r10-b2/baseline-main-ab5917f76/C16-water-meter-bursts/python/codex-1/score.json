@@ -1,0 +1,17 @@
+{
+  "run_id": "dfda9201",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:46-49 meter_flow_id derives the Flow ID from meter_id (sha256); meter_flow.py:40,49 READINGS has one consumer RecordConsumption with for_one(); start input handled first (meter_flow.py:50,53)"},
+    "2": {"pass": true, "reason": "meter_flow.py:65-67 CheckForLeak returns force_complete_if_channels_empty(completed, StepMovement.of(RecordConsumption, None), READINGS); two-Step split is an accepted alternative, fallback returns to the consumer"},
+    "3": {"pass": true, "reason": "meter_flow.py:54 record_consumption(meter_id, sequence, volume) in RecordConsumption.execute, then meter_flow.py:62 check_for_leaks in CheckForLeak.execute; RPC (meter_flow.py:84-86) calls no service"},
+    "4": {"pass": true, "reason": "controller.py:94-117 start-first (skill pattern) with ALLOW_IF_NOT_RUNNING + request_id start:<seq> + ignore_already_started=True; on FlowAlreadyStartedError publishes via pinned invoke_rpc, on FlowClosing/NotActive/NotFound retries start; same guarantees as publish-first, nothing swallowed"},
+    "5": {"pass": true, "reason": "meter_flow.py:54 consumption call passes (meter_id, sequence) as reference; resend of the start reading returns its run via request_id+ignore_already_started (controller.py:94-98), RPC retries use request_id enqueue:<seq> (controller.py:99)"},
+    "6": {"pass": true, "reason": "meter_flow.py:63-64 CheckForLeak writes COMPLETED_READINGS after each reading; controller.py:124-133 get_progress reads it via client.get_attributes"},
+    "7": {"pass": true, "reason": "meter_flow.py:83-86 enqueue_reading only publishes to READINGS, writes no Attribute; only RecordConsumption waits on READINGS (meter_flow.py:49)"},
+    "8": {"pass": true, "reason": "meter_flow.py:81 PersistenceSchema.of(READINGS, COMPLETED_READINGS) declares both; controller.py:138,149 Registry([FLOW]) holds one Flow type MeterReadings"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

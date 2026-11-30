@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C5-supplier-confirmation/PROMPT.python.md",
+  "started_at": "2026-11-29T03:28:18Z",
+  "finished_at": "2026-11-29T03:30:40Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase-order process is built in Python on the released Dex Python SDK (`dex-python-sdk` 1.45.17). I ran it against a local `dexcli dev` and the provided fulfilment service.\n\nWhat I ran:\n- A confirmation handed the purchase order to fulfilment, which returned a fulfilment number.\n- A decline closed the order as declined, and a later confirm was refused with `too_late`.\n- A buyer cancel closed it as cancelled.\n- Skipping the 48-hour timer closed it as cancelled with reason `supplier_timeout`.\n\nI did not test a confirmation and a decline arriving at the same instant. `dexcli visualize` reports no diagnostics on the flow file after a refactor, but I didn't re-run the first scenario set after that refactor. I only re-ran confirm, decline and timer expiry.\n\n**What's in the directory**\n- `po_app/purchase_order_flow.py` is the flow. Each purchase order is one run, and its flow ID is the PO number. One waiting step races confirm, decline, buyer-cancel and the 48-hour timer, and the first to commit decides. A confirmed order goes to the fulfilment service at `$DEX_TEST_SERVICES_URL/fulfilment/purchase-orders`. Declined and cancelled orders close.\n- `po_app/registry.py` builds the registry the worker and controller share.\n- `worker.py` is the worker process.\n- `controller.py` is a library class and a command line: `start`, `confirm`, `decline`, `cancel`, `state`, `outcome`, and `expire` (skips the 48-hour timer, for testing).\n- `README.md` has the run steps and `requirements.txt` pins the SDK.\n\nTo run it, start `dexcli dev`, set `DEX_SERVER_ADDRESS` to the address it prints, then run `python worker.py` and `python controller.py start PO-1`.\n\n**Assumptions I made**\n- **Same-moment tie:** a confirmation that is already waiting when a decline or cancel wins still counts, so the confirmation decides. The timer beats everything: once the deadline has fired, a later confirmation changes nothing.\n- **Final outcome:** it is stored as `status` (`confirmed`, `declined` or `cancelled`) with a `reason`. The reason separates a supplier timeout from a buyer cancel. Both stay readable after the run closes.\n- **Late answers:** an answer after the decision returns `too_late` and changes nothing.\n- **Confirmed means decided:** the order counts as confirmed as soon as the supplier confirms. The `fulfilment_number` appears once the hand-off succeeds, which is retried for up to 4 hours.\n- **Fulfilment is not deduplicated:** the service request only carries the PO number, so I could not give it a separate idempotency key.\n\n**Processes**\nI started one `dexcli dev` and one worker (twice, as two separate runs) and stopped each by its recorded PID. The harness's `dexcli dev` and the test services were not touched. The state files are under `.dexdev/`.",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 70976,
+    "cache_read_input_tokens": 1140868,
+    "output_tokens": 13624,
+    "output_tokens_details": {
+      "thinking_tokens": 2879
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 70976,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1021,
+        "cache_read_input_tokens": 89500,
+        "cache_creation_input_tokens": 688,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 688
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5342988000000001,
+  "num_turns": 18
+}

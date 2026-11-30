@@ -1,0 +1,18 @@
+{
+  "run_id": "af3ddf19",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number and started from StartFieldworks.execute (study-flow.ts:117) with ignoreAlreadyStarted, but the Request ID is start-<fieldworkNumber> (fieldwork-flow.ts:154), not bound to the complete request, and controller.startFieldwork (controller.ts:55) uses the same default, so another team's run for that number is silently tracked without an identity check; a rejected admission is recorded as state failed (study-flow.ts:127-131) instead of its own state"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (registry.ts:26); input matches FieldworkInput passed at study-flow.ts:117-122; panel call in RunFieldwork.execute (fieldwork-flow.ts:62); ReportFieldworkEnd completes with the count or forceFail (fieldwork-flow.ts:122-125)"},
+    "3": {"pass": true, "reason": "fieldworkStartOptions sets timeoutMs 30 days with FlowTimeoutPolicy.FAIL (fieldwork-flow.ts:130-137, types.ts:65), used by every start path including the study, direct start, and retry"},
+    "4": {"pass": true, "reason": "CollectResults closes the full study only when every fieldwork has a result (study-flow.ts:182, needed=n); failures are recorded as failed outcomes; the reconcile Timer reads describeFlow/fieldworkOutcome and records stopped/timed-out runs as ended (study-flow.ts:48-57, 168-179); rejected entries are listed, not waited for"},
+    "5": {"pass": false, "reason": "Quorum is Object.keys(known).length >= ceil(n/2) (study-flow.ts:28-30, 182) and known is seeded with rejected admissions (study-flow.ts:127-135), so a fieldwork number the solution itself identified as owned by another request counts toward the quorum; the threshold is not min(ceil(n/2), admitted)"},
+    "6": {"pass": true, "reason": "StopRunningFieldworks (unlocked) calls client.stopFlow TERMINATE on every fieldwork without a recorded result, excluding rejected ones, records stoppedFieldworkNumbers, treats already-closed as ended or stopped, then closes (study-flow.ts:230-257); Client via constructor clientProvider (study-flow.ts:65-68)"},
+    "7": {"pass": true, "reason": "Report written to the study-report Attribute and returned as gracefulComplete output (study-flow.ts:210-211, 255-257); Controller.getReport reads it through Client.getAttributes (controller.ts:28-31)"},
+    "8": {"pass": true, "reason": "Controller.startStudy uses Flow ID = studyNumber with a request-bound Request ID (controller.ts:19-25); getReport and waitForReport read the report (controller.ts:28-51)"},
+    "9": {"pass": true, "reason": "CollectResults.waitFor only waits on a Channel and Timer (study-flow.ts:155-157); no locks are declared, so no Client call runs under an RPC lock; all Attributes and the fieldwork-ended Channel are in the persistence schemas (study-flow.ts:84, fieldwork-flow.ts:37); Flow types unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

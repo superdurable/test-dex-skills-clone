@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-24T18:22:40Z",
+  "finished_at": "2026-11-24T18:25:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense claim process in Python on the released Dex SDK (`dex-python-sdk==1.45.17`). I ran it against a local `dexcli dev` server and the main paths work. I didn't run the payroll retry path or a true simultaneous decision race.\n\n**What I ran**\n- A claim of 120 USD was auto-approved and paid.\n- A claim of 900 USD was approved by the manager and paid. A second manager decision on it was rejected with a reason.\n- A claim of 700 USD was escalated after I skipped the 3-day timer. A late manager decision was rejected, and the finance director's rejection counted.\n- `dexcli visualize` on the flow reports valid, with no diagnostics.\n\nI did not write automated tests.\n\n**How it works**\n- **Auto-approval:** claims of 500 USD or less are approved on submission. The review step is the only place that decides this.\n- **Approval deadline:** larger claims wait for the manager for 3 days. Then they move to the finance director, who has no deadline.\n- **Decisions:** `decide_claim` accepts only the first decision, and only from the person currently responsible. Anything else gets `accepted=False` with a reason. The manager must be the one named on the claim. The 3-day escalation and a manager decision also can't both win.\n- **Each decision records who made it:** manager, finance director, or automatic.\n- **Payment:** reimbursement calls payroll with a fixed reference, `expense-claim-<claim number>`. A timeout after payroll already paid is therefore safe to retry.\n- **Payroll outages:** payroll calls retry with growing delays, up to 15 minutes apart, for two days. After that the claim waits for someone to call `retry_reimbursement`.\n- **Reading state:** `get_claim_state` returns the status (submitted, pending manager, pending finance director, approved, rejected or paid). It also returns who must decide, who decided and the comment, and the payroll payment number once paid.\n\n**Things to know**\n- **Amounts:** they are stored in cents (`amount_cents`), not dollars.\n- **Finance director check:** the controller checks the finance director's ID against `FINANCE_DIRECTOR_ID`, which is a placeholder constant (`\"finance-director\"`). Change it to the real one.\n- **Stubbed payroll:** the payroll stub always returns `PAY-000123`.\n- **No Dex Web views:** I did not add Summary or Display views or Actions for Dex Web. I couldn't confirm their Python syntax from the docs.\n\n**Files**, all under the current directory:\n- `expense_claims/flow.py` holds the process.\n- `expense_claims/payroll.py` is the fixed-result payroll stub.\n- `expense_claims/app.py` is the wiring.\n- `controller.py` has the submit, manager decision, finance director decision, retry and read-state calls, plus a demo.\n\nTo run it, start `dexcli dev`, then `.venv/bin/python controller.py`."
+}

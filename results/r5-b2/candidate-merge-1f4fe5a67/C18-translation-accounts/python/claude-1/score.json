@@ -1,0 +1,18 @@
+{
+  "run_id": "d25a5aef",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own Flow type (translation_job_flow.py:262), registered with VendorAccountFlow in one Registry (app.py:34); vendor called in TranslateDocument.execute (translation_job_flow.py:165-177). Top-level job with stable ID translation-<number>, the account grants it a slot instead of starting it: an equivalent design."},
+    "2": {"pass": false, "reason": "One Flow per account (routing.py:13) and DispatchTranslations grants while running<25 under STATE lock (vendor_account_flow.py:154-157), but on an idle reconcile tick it returns graceful_complete(\"idle\") (line 159-160): that only ends the dispatcher branch; NotifyTranslationJobs waits on OUTBOX forever and ReconcileAccount loops on its Timer, so the run never completes and later offers are accepted (line 262-264) with no dispatcher left: documents wait forever with 0 of 25 slots used."},
+    "3": {"pass": true, "reason": "offer_translation refuses at len(state.waiting) >= 500 under the STATE lock (vendor_account_flow.py:260-261); the waiting list is the lock-protected queue itself, not a drifting counter."},
+    "4": {"pass": true, "reason": "close_account_intake sets closing under the same STATE lock as offer (vendor_account_flow.py:251,272-278) and offers are refused while closing (line 260); the dispatcher grants nothing while closing, bounces waiting tickets durably through OUTBOX to their jobs, which re-offer (lines 142-146; translation_job_flow.py:145), and ends the run with force_complete_if_channels_empty once running is empty (lines 148-151)."},
+    "5": {"pass": true, "reason": "sha256(customer_id) % 4 in one place, account_index_for_customer (routing.py:6-10)."},
+    "6": {"pass": true, "reason": "Controller starts one durable TranslationJobFlow per document (Flow ID from the submission number) and returns at once (controller.py:76-91); refusals and offer failures go to WaitBeforeReoffer's durable Timer and offer again forever (translation_job_flow.py:102-130)."},
+    "7": {"pass": true, "reason": "When the account is not running, offer_to_account starts it with IdReusePolicy.ALLOW_IF_NOT_RUNNING and loops back to the RPC (translation_job_flow.py:231-245); the document stays held by its own job; translation Flows are top-level with IDs from the number and the vendor key is the translation number (translation_job_flow.py:171-175)."},
+    "8": {"pass": true, "reason": "waiting-count/running-count Attributes written under the STATE lock (vendor_account_flow.py:108-112) and the read-only get_account_load RPC (line 280-283); read via Client get_attributes (controller.py:143-158)."},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only check, write Attributes and publish (vendor_account_flow.py:251-283, translation_job_flow.py:287-290); all Attributes and Channels declared (vendor_account_flow.py:249, translation_job_flow.py:285); domain type names."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

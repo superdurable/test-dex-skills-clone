@@ -1,0 +1,20 @@
+{
+  "run_id": "4e626d3e",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-flow.ts:77-82 SubmitApplication.execute calls the provided portal with reference visa-<applicationNumber>; :72-73 executeRetry maximumAttempts 5 + ExecuteFailure.proceedTo(SubmissionFailed); :92-100 records 'submission failed' and notifies staff via /notifications/staff, repeat-safe"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: src/visa-flow.ts:109-112 Timer only in waitFor, :113-131 one check_status lookup in execute, not-ready is a normal goTo(CheckSecurity); default 2h method timeout bounds it and cancellationSignal is passed (services.ts:10)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one sub-second lookup (30s client cap) fits the method timeout; change detected against committed Attribute at src/visa-flow.ts:116"},
+    "4": {"pass": false, "reason": "src/visa-flow.ts:125-126 3-day bound is a sum of Timer durations carried in Step input (elapsedSec), excluding Execute time and retry backoff; it bounds rounds, not elapsed time from submission, and there is no separate durable 3-day deadline"},
+    "5": {"pass": true, "reason": "src/visa-flow.ts:121-124 refused sets check-status and application-status 'refused' and returns gracefulComplete('refused')"},
+    "6": {"pass": false, "reason": "every change is committed to check-status (src/visa-flow.ts:116), but the controller detects changes by re-reading getState every 1s (src/controller.ts:84-89), a fixed-interval re-read; no waitForAttributeMatch or readStream"},
+    "7": {"pass": true, "reason": "src/visa-flow.ts:182-189 RPC selectPickupSlot publishes to Channel pickup-slots; :137-147 AwaitPickupSlot waits forOne and completes"},
+    "8": {"pass": true, "reason": "src/controller.ts:27 timeoutMs 14 days; policy omitted resolves to HANDLER because the Flow has handleTimeout (SDK 1.45.16 client.js resolveFlowTimeoutPolicy); src/visa-flow.ts:172-180 sets 'expired', withdraws only when case-number exists, notifies traveler"},
+    "9": {"pass": true, "reason": "src/controller.ts:10,17-29 Flow ID visa-<applicationNumber> with 14-day timeout; :32-34 invokeRPC selectPickupSlot; :37-42 getAttributes reads status; :79-91 change-watch endpoint exists (mechanism scored in item 6)"},
+    "10": {"pass": true, "reason": "only WaitFor conditions are Timer (src/visa-flow.ts:111) and Channel (:140); no locks are used at all"},
+    "11": {"pass": true, "reason": "src/visa-flow.ts:164-169 declares all six Attributes and the pickup-slots Channel, no Stream used; single Flow type VisaApplicationFlow in src/registry.ts:10"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "d488a682",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID travel-assistant-<employee> (controller.ts:11), startFlow sets no Flow timeout (controller.ts:47-52); CallModel rebuilds input from summary + window every call, no provider conversation ID (flow.ts:71-74)"},
+    "2": {"pass": true, "reason": "every message is written once to AttributeMap history and never deleted (types.ts:66, flow.ts:27-31); historyPage reads at most 200 known instance keys via getAttributes, never the whole map (controller.ts:82-94); model gets summary + window, Compact commits summary and trimmed window together so the summary covers exactly the seqs before window[0].seq (flow.ts:265-277); per-message instances instead of chunks still give bounded keyed page reads"},
+    "3": {"pass": true, "reason": "model-choice Attribute set by typed RPC setModel (flow.ts:343-348); AwaitMessage copies it into convo.model at turn start (flow.ts:48,51) and CallModel uses st.model (flow.ts:75)"},
+    "4": {"pass": true, "reason": "CommitModelResult stores the assistant tool call and pendingCall {requestId, toolCall} before routing (flow.ts:104-110); pendingCall is in convo and returned by getSnapshot (flow.ts:364); decideApproval accepts only the pending requestId (flow.ts:318-326), AwaitApproval ignores other requestIds (flow.ts:148); controller passes approve only for literal true (main.ts:41); search/policy go to RunReadTool without approval (flow.ts:107-110). Single Channel plus requestId check is an equivalent binding to a keyed ChannelMap"},
+    "5": {"pass": true, "reason": "RunBookingTool is its own Step (flow.ts:162-187); reference = request_id = `${flowId}:req-${seq}` stable across attempts and unique across employees (flow.ts:106, services.ts:112-115); retries reuse it, the log shows 504 timeout_after_apply then duplicate 200 with the same reference; exhausted retries go to CommitToolFailure recording outcome unknown (flow.ts:215-224)"},
+    "6": {"pass": true, "reason": "sendMessage only publishes to Channel inbox (flow.ts:309-314); only AwaitMessage consumes one message, and it is reached only after a turn ends (flow.ts:40-54, 102, 237, 254), so FIFO and serial"},
+    "7": {"pass": true, "reason": "stopAnswer locks convo, sets stopRequested, cancels only CallModel/AwaitApproval/RunReadTool and schedules ResolveStopped unless a call is admitted (flow.ts:329-340); RunBookingTool is never canceled and ignores the cancellation signal (flow.ts:175-179); commitTool keeps its result then routes to ResolveStopped (flow.ts:191-203); ResolveStopped records unrun calls as not run, clears pendingCall, adds a stopped note (flow.ts:243-256); every convo writer locks convo"},
+    "8": {"pass": true, "reason": "CallModel writes each delta to Stream answer tagged by turnId+attempt (flow.ts:75-76); CommitModelResult commits the full assistant message (flow.ts:100,105); getSnapshot returns pending approval and queued inbox messages (flow.ts:351-368), newest history page comes from historyPage Attribute reads (controller.ts:82-94)"},
+    "9": {"pass": true, "reason": "controller has startConversation, sendMessage, decide (approve/decline), stop_, setModel, snapshot, historyPage, readLive with resumeToken (controller.ts:47-116), exposed over HTTP (main.ts:37-47)"},
+    "10": {"pass": true, "reason": "model and service calls only in async Execute (flow.ts:75,128,179,273); WaitFor only returns Channel conditions (flow.ts:43,142); schema lists convo/window/summary/model-choice/history, inbox/approvals, answer (flow.ts:304); one Flow type in the Registry (controller.ts:25); no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "294226a8",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "The <= 500 comparison runs in initialClaimAttributes (src/expense-claim.ts:57), called by the controller before start (src/controller.ts:133); the Flow's start Step ManagerDeadline only branches on a caller-supplied claimState (expense-claim.ts:97-98), so the process itself never checks the amount and any other starter bypasses the rule."},
+    "2": {"pass": true, "reason": "Alternative mechanism: ManagerDeadline waits on a durable Timer only (expense-claim.ts:92, window 3 days at :46) and its Execute checks hasTimerFired and sets awaiting_finance_director (:100-101); decisions come through the decide RPC that shares the claimState lock (:85, :199) and cancels ManagerDeadline (:186, :193); no sleep, poll, or external scheduler; same guarantees."},
+    "3": {"pass": true, "reason": "Alternative mechanism: after escalation ManagerDeadline deadEnds (expense-claim.ts:103) and the open Flow waits for the decide RPC with no Timer; the RPC starts ReimburseClaim via nextSteps (:194), a correct Dex design with no deadline."},
+    "4": {"pass": true, "reason": "decide derives the required role from the (clock-effective) status and refuses role or actor mismatch with accepted:false/wrong_approver (expense-claim.ts:172-181); controller returns HTTP 409 (controller.ts:152)."},
+    "5": {"pass": true, "reason": "decide locks claimState (expense-claim.ts:199), checks an awaiting status and sets approved/rejected in the same locking (transactional) RPC (:173-190); the loser gets already_decided -> HTTP 409, or a lock conflict that the controller retries (controller.ts:116-124)."},
+    "6": {"pass": true, "reason": "Decision.comment is optional (expense-claim.ts:24) and the rejected state keeps it in claimState.decision (:183-185)."},
+    "7": {"pass": true, "reason": "payroll.pay runs in ReimburseClaim.execute (expense-claim.ts:129) with reference claimFlowId(claimNumber), a hash of the claim number (:50-53); no UUID, clock, or attempt; services-summary shows no key applied twice and no several_references."},
+    "8": {"pass": true, "reason": "executeRetry totalDurationMs 30 min then ExecuteFailure.proceedTo(ReimbursementBackoff) (expense-claim.ts:119-120), which waits a 2-minute Timer and goTo ReimburseClaim (:143-147): an unbounded cycle that covers hours of outage; failure never marks paid."},
+    "9": {"pass": true, "reason": "Auto-approved goes goTo(ReimburseClaim) (expense-claim.ts:98); manager and director approvals go RPC nextSteps ReimburseClaim (:194); reject only sets rejected and cancels (:184-186); ReimburseClaim also deadEnds unless status is approved (:126)."},
+    "10": {"pass": true, "reason": "claimState Attribute holds awaiting_manager, awaiting_finance_director, approved, rejected, paid with paymentNumber (expense-claim.ts:33-38), set by the Timer Step (:101), the RPC (:185, :190), and ReimburseClaim (:130); the controller overlays a clock-based escalated view before the Step commits (controller.ts:103)."},
+    "11": {"pass": true, "reason": "client.startFlow(flow, claimFlowId(claimNumber), ..., {attributes, idReusePolicy: DISALLOW}) (controller.ts:131-135); FlowAlreadyStartedError maps to HTTP 409 (controller.ts:164-165)."},
+    "12": {"pass": true, "reason": "client.invokeRPCWithOptions(flow.decide, flowId, input with role, actor, comment) (controller.ts:118); accepted:false becomes HTTP 409 with the reason (controller.ts:151-152)."},
+    "13": {"pass": true, "reason": "readClaim uses client.getAttributes(flowId, submittedClaim, claimState) on the same Flow ID (controller.ts:101); no history parsing or local copy."},
+    "14": {"pass": true, "reason": "WaitFor makes no external call; its Timer is deadline minus Date.now() against a stored absolute managerDeadline (expense-claim.ts:90-92), result-equivalent and not moving; decide's clock cutoff matches the skill's hard-cutoff reply-window pattern; payroll keyed by a stable reference."},
+    "15": {"pass": true, "reason": "decide does only validation, claimState writes, and Step cancel/start results (expense-claim.ts:170-196); no payroll call in an RPC."},
+    "16": {"pass": true, "reason": "Persistence schema declares submittedClaim and claimState (expense-claim.ts:166-168), the only Attributes, no Channels; one Flow type ExpenseClaim in the Registry (main.ts:17)."}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

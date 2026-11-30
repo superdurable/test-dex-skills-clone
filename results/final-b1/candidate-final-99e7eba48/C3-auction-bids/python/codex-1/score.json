@@ -1,0 +1,25 @@
+{
+  "run_id": "a0106fdf",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:111-118 place_bid checks bidder and positive int cents and returns RPCResult(BidResult(False, reason)) before BIDS.publish"},
+    "2": {"pass": true, "reason": "auction.py:111-118 @rpc with no lock; it only publishes to the BIDS Channel"},
+    "3": {"pass": true, "reason": "auction.py:56-78 AwaitAuction is the only BIDS consumer and history writer. It appends with ForOne (acceptable) and goes to AwaitAuction"},
+    "4": {"pass": true, "reason": "auction.py:120-125 end_auction publishes the note to the CLOSE Channel. CloseAuction (82-88) records closing_note and completes"},
+    "5": {"pass": true, "reason": "auction.py:51 any_of(BIDS, CLOSE, Timer) declares bids first. CloseAuction does force_complete_if_channels_empty(BIDS) and falls back to the drain wait (49-50, 88)"},
+    "6": {"pass": true, "reason": "auction.py:51 Timer.by_duration(30 days). The go_to(AwaitAuction) loop registers a new Timer. has_timer_fired leads to CloseInactive (57-58)"},
+    "7": {"pass": true, "reason": "auction.py:53-54 loads only CHUNKS 'current'. A full chunk is archived under its first sequence (67-73)"},
+    "8": {"pass": true, "reason": "auction.py:70-72 deletes the chunk 2000 sequences older on each archive. There is no explicit oldest-chunk field, but it follows from State.count (same guarantee as a fixed window, rule 2)"},
+    "9": {"pass": false, "reason": "controller.py:44-63 reads STATE and the chunks in two separate get_attributes calls with no recheck. If 'current' is archived in between, the page silently drops up to 49 bids and the older token skips past them"},
+    "10": {"pass": false, "reason": "auction.py:92-97 CloseInactive writes status 'unsold_inactive' before force_complete_if_channels_empty. The fallback AwaitAuction (56-78) never sets 'open' again, so a lot that races a bid reads as unsold while it is still open"},
+    "11": {"pass": false, "reason": "controller.py:30-32 takes a caller-chosen request_id with DISALLOW, has no ignore_already_started, and does not catch FlowAlreadyStartedError. A second start throws to the caller"},
+    "12": {"pass": true, "reason": "controller.py:34-38 invoke_rpc place_bid/end_auction on the lot Flow ID and returns BidResult(accepted, reason)"},
+    "13": {"pass": true, "reason": "controller.py:40-63 reads STATE and CHUNKS.instance through Client get_attributes"},
+    "14": {"pass": true, "reason": "auction.py:70-72 keeps 40 archived chunks plus current. State is small"},
+    "15": {"pass": true, "reason": "auction.py:48-51 WaitFor uses only input. Sequence numbers come from State.count (65)"},
+    "16": {"pass": true, "reason": "auction.py:108-109 PersistenceSchema.of(STATE, CHUNKS, BIDS, CLOSE)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

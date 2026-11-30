@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C7-adoption-withdrawal/PROMPT.ts.md",
+  "started_at": "2026-11-24T21:46:16Z",
+  "finished_at": "2026-11-24T21:52:21Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption application process is built in TypeScript with Dex. I ran every journey against a local `dexcli dev` server and they behaved as specified. `dexcli visualize` reports no errors. It shows three warnings that the application-number, applicant and animal attributes have no direct access in the source. One thing I did not test is the 21-day limit actually firing.\n\n**Process**\n- **Home visit (`src/home-visit-flow.ts`):** this is its own job, and the visit number is its Flow ID. The visit team and partner shelters can look it up, retry it and stop it by that number. It asks the fake visit service for pass or fail. It also ends itself as `fail` after 21 days, with end reason `timed-out`. I set that limit inside the job, so it holds even when a partner starts the visit directly. The server accepted a 21-day step limit when the visit started.\n- **Application (`src/adoption-application-flow.ts`):** it starts the visit, waits for the result, and then waits for the counselor. A failed visit declines the application, and a passed one goes to the counselor.\n- **Withdrawal:** it shares one lock with the counselor decision and checks the saved status first, so a withdrawal always wins. It stops a visit that is still running and records the stopped visit number. Once the counselor has decided, a withdrawal changes nothing.\n- **Reading state:** staff read the status and the stopped visit number, also after the application has closed.\n\n**Controller (`src/controller.ts`)**\n- Actions: submit, withdraw, approve and decline.\n- Reads: application state and visit state.\n- Visits: a partner can start one directly, and the visit team can stop one.\n\n**Fakes and demo**\n- The visit service is a fake in `src/services.ts`. A visit number ending in `-slow` never finishes, `-fail` fails, and anything else passes.\n- `src/demo.ts` runs five journeys: approve then a late withdrawal, a failed visit, withdrawal during a visit, withdrawal then approve, and a partner visit that the team stops.\n- To run it, start `dexcli dev` in one terminal, then run `npm run demo`.\n\n**Decisions to confirm**\n- A visit that times out, or that the visit team stops, counts as a failed visit. The application is then declined.\n- `stoppedVisitNumber` is only set when the withdrawal really stopped a running visit. If the visit had already ended, it stays empty, and `visitNumber` still shows which visit it was.\n\n`typescript` is pinned to version 5 because the `dexcli visualize` analyzer failed on version 7."
+}

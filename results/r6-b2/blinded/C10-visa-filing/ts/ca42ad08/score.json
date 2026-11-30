@@ -1,0 +1,20 @@
+{
+  "run_id": "ca42ad08",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-flow.ts:120-146 SubmitApplication Execute uses reference = applicationNumber, executeRetry.maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailed); :160-167 records 'submission failed' and notifies staff with stable key `${flowId}:submission-failed`, safe to repeat"},
+    "2": {"pass": true, "reason": "src/visa-flow.ts:192-223 PollCheckStatus loops lookup (15 s AbortSignal.timeout) + sleep inside one Execute; unchanged status is a normal branch; on change it commits and goTo(PollCheckStatus) (commit-then-resume shape, no Timer self-loop)"},
+    "3": {"pass": true, "reason": "src/visa-flow.ts:215 recordHeartbeat(input.lastStatus) each round; :181-185 heartbeat 210 s >= 60 s interval + 15 s call timeout + 10 s; resume state is the committed lastStatus in the input, so no checkpoint read is needed"},
+    "4": {"pass": false, "reason": "src/visa-flow.ts:248-267 AwaitCheckDeadline waits a 3-day Timer but takes no lock shared with the result-recording Step and never checks whether the check is still open; it relies on :208 withCancelingSteps(..., AwaitCheckDeadline), so a Timer firing as approval commits sends a spurious 'check overdue' staff notification from a canceled Execute (race, contrary to the watchdog-lock rule)"},
+    "5": {"pass": true, "reason": "src/visa-flow.ts:204-212 refused sets check-status and application-status 'refused' and returns forceComplete('refused'), no retry"},
+    "6": {"pass": false, "reason": "No Stream anywhere (src/visa-flow.ts:342-347 schema has no stream); src/controller.ts:92-127 watches the check-revision watermark with waitForAttributeMatch, which may skip intermediate changes, instead of readStream with a resume token; Attribute commits per change (:204-206) are correct"},
+    "7": {"pass": true, "reason": "src/visa-flow.ts:362-376 RPC choosePickupSlot publishes to pickup-slots Channel; :279-287 SelectPickupSlot waits pickupSlots.forOne() and completes"},
+    "8": {"pass": true, "reason": "src/visa-flow.ts:378-394 timeoutMs 14 days with timeoutHandlerOptions; policy defaults to HANDLER because the Flow implements handleTimeout (SDK 1.45.16 client.js resolveFlowTimeoutPolicy); :350-360 withdraws idempotently by reference (passes undefined case number when none), records 'expired', notifies traveler with stable key"},
+    "9": {"pass": false, "reason": "src/controller.ts:40-45 starts with visa-<n> and 14-day startOptions, :51 invokes choosePickupSlot, :63 reads Attributes, but never reads a Stream with a resume token"},
+    "10": {"pass": false, "reason": "src/visa-flow.ts:186 PollCheckStatus declares executeLockAttributes [checkRevision.lock()] on the multi-day polling Execute, holding a lock for the whole polling wait; WaitFor calls nothing external"},
+    "11": {"pass": true, "reason": "src/visa-flow.ts:342-347 declares all six Attributes and the pickup-slots Channel used; no Stream is used; names are domain names"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 11
+}

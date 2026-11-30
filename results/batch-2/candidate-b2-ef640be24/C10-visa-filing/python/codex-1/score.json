@@ -1,0 +1,20 @@
+{
+  "run_id": "eac6cdfe",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa.py:46-55 Submit uses application_number as portal reference, maximum_attempts=5, on_execute_failure_proceed_to(SubmissionFailed); :60-64 notifies staff with stable key and records 'submission failed'"},
+    "2": {"pass": true, "reason": "visa.py:72-89 PollCheck loops lookup with asyncio.wait_for 10s, heartbeat, sleep(20) in one execute until the status changes; unchanged is a normal branch"},
+    "3": {"pass": true, "reason": "visa.py:70 heartbeat_timeout 1 min; :88 heartbeat(status) each unchanged round with the last reported status; 20s + 10s fits; resume state is the committed check-status read at :73"},
+    "4": {"pass": false, "reason": "visa.py:94-103 3-day Timer watchdog started at submission, but CheckDeadline takes no lock and checks no status: it notifies staff and records 'check overdue' unconditionally, relying only on cancellation by the approval decision (:83); an approval committing at the 3-day boundary races it and staff get an overdue notice for an approved application. Not the shared-lock + still-open check, and not the same no-race guarantee"},
+    "5": {"pass": true, "reason": "visa.py:84-86 refused sets check-status and phase 'refused', force_complete('refused')"},
+    "6": {"pass": true, "reason": "visa.py:78-87 Stream write only when status != committed check-status; CHECK Attribute set with every change and committed with the decision (intermediate statuses go_to PollCheck); controller.py:31-36 get_attributes and read_stream with resume token"},
+    "7": {"pass": true, "reason": "visa.py:130-135 RPC choose_pickup publishes to pickup Channel; :107-114 AwaitPickup waits for_one, records slot, completes"},
+    "8": {"pass": true, "reason": "controller.py:23-25 timeout=14 days, FlowTimeoutPolicy.HANDLER; visa.py:137-145 handle_timeout withdraws by reference (case number may be None), notifies traveler with key, records 'expired'"},
+    "9": {"pass": true, "reason": "controller.py:22 Flow ID = application number, 14-day timeout; :27-29 invoke_rpc choose_pickup; :31-33 get_attributes; :35-36 read_stream with resume_token"},
+    "10": {"pass": true, "reason": "WaitFor only returns Timer/Channel (:94-95, :108-109); no Execute locks anywhere"},
+    "11": {"pass": true, "reason": "visa.py:127-128 PersistenceSchema.of(DATA, PHASE, CASE, CHECK, SLOT, PICKUP, PROGRESS) covers every Attribute, Channel and Stream"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "ddf7b522",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow (home_visit_flow.py:152); StartHomeVisit starts it via client.start_flow with stable Flow ID VISIT-<n> and hashed request_id (application_flow.py:133, home_visit_flow.py:56-87) and waits durably on the visit-results Channel fed by record_visit_result RPC (application_flow.py:312) - the accepted alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (app.py:39); start input HomeVisitRequest matches (application_flow.py:126); visit service called in CheckVisitResult.execute (home_visit_flow.py:108); pass/fail returned via graceful_complete output and reported to the application through RPC->Channel (home_visit_flow.py:142-149), which AwaitHomeVisit reads (application_flow.py:165)"},
+    "3": {"pass": true, "reason": "withdraw_application publishes to WITHDRAWALS (application_flow.py:299); AwaitHomeVisit waits any_of(WITHDRAWALS, VISIT_RESULTS, Timer) (application_flow.py:156) and AwaitCounselorDecision waits any_of(WITHDRAWALS, COUNSELOR_DECISIONS) (application_flow.py:223)"},
+    "4": {"pass": true, "reason": "Withdrawal in AwaitHomeVisit routes the visit number to CloseWithdrawn, whose Execute calls client.stop_flow and treats FlowNotFound/FlowNotActiveOrNotFound/FlowClosing as stopped before graceful_complete (application_flow.py:164, 247-257); Client provider injected via constructor (application_flow.py:263, app.py:38), same pattern as the reference"},
+    "5": {"pass": true, "reason": "Withdrawal Channel declared first in both waits and every Execute checks pending withdrawals (loaded via execute_load_channels) before anything else, so even if the reconcile Timer wins canonical order the withdrawal still wins (application_flow.py:101-102, 157, 163, 223, 226); state lock makes RPC admission and decision consumption serializable"},
+    "6": {"pass": true, "reason": "Withdrawal ends with graceful_complete(WITHDRAWN) and application-state=withdrawn (application_flow.py:255-257); decision consumption completes the run (application_flow.py:228-232) and later withdraw_application returns no_change on terminal state (application_flow.py:295)"},
+    "7": {"pass": true, "reason": "decide_application publishes to COUNSELOR_DECISIONS (application_flow.py:308); a non-pass visit result sets declined and completes without waiting for the counselor (application_flow.py:173-175)"},
+    "8": {"pass": false, "reason": "Visit starts with a 21-day timeout but timeout_policy=HANDLER (home_visit_flow.py:78-79); handle_timeout goes to ReportVisitOutcome, which only graceful_completes (home_visit_flow.py:175-185, 149) while CheckVisitResult keeps re-arming its 6h poll loop (home_visit_flow.py:106-111), so a still-pending visit never ends after 21 days (GracefulComplete waits for every active Step)"},
+    "9": {"pass": true, "reason": "application-state goes submitted (start attribute, controller.py:73) -> visit_in_progress -> awaiting_counselor -> approved/declined/withdrawn (application_flow.py:141, 171, 173, 230, 255); stopped-visit-number set in CloseWithdrawn (application_flow.py:254); both read via get_attributes (controller.py:107)"},
+    "10": {"pass": true, "reason": "submit_application calls client.start_flow with Flow ID = application_number (controller.py:76-78)"},
+    "11": {"pass": true, "reason": "controller invokes withdraw_application and decide_application RPCs via client.invoke_rpc on the application Flow ID (controller.py:85-100, 173)"},
+    "12": {"pass": true, "reason": "get_application_status reads application-state and stopped-visit-number with client.get_attributes (controller.py:106-127); withdrawal goes through the RPC, stop_flow is only used on visit Flows (controller.py:158-165)"},
+    "13": {"pass": true, "reason": "wait_for methods only build Waits (application_flow.py:155-160, 222-223; home_visit_flow.py:103-106); visit service call and stop_flow are in Execute (home_visit_flow.py:108, application_flow.py:249)"},
+    "14": {"pass": true, "reason": "All Attributes and Channels are in each PersistenceSchema (application_flow.py:279-291, home_visit_flow.py:171-173); Flow/Step types are domain names without '-' (AdoptionApplicationFlow, HomeVisitFlow, StartHomeVisit, AwaitHomeVisit, CloseWithdrawn, ...)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

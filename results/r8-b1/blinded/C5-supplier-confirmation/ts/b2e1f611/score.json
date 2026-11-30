@@ -1,0 +1,22 @@
+{
+  "run_id": "b2e1f611",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/purchase-order-flow.ts:206-227 confirm/decline RPCs only check answerWindow under its lock and publish the note to confirmations/declines; no outcome write, no external call"},
+    "2": {"pass": false, "reason": "src/purchase-order-flow.ts:71-76 has the AnyOf with a durable 48h Timer and buyer cancel, but execute (78-107) never calls context.hasTimerFired(); it treats 'no result on any Channel' as expiry (105-107), which the rubric and the skill rule forbid"},
+    "3": {"pass": true, "reason": "src/purchase-order-flow.ts:79 the locked Execute closes answerWindow and RPCs refuse afterwards (207-208); TakeAnswerAdmittedBeforeDeadline (113-141) only takes answers committed before that lock, as the skill's reply-window skeleton defines, and decides once"},
+    "4": {"pass": true, "reason": "definition (b): src/purchase-order-flow.ts:71-74 confirmations declared before declines, and execute checks confirmations first (80-86, 122-128); README.md:17 states the definition"},
+    "5": {"pass": true, "reason": "src/purchase-order-flow.ts:159-167 HandOffToFulfilment.execute on the confirmed branch only, idempotencyKey `${context.flowId}:fulfilment`; not in an RPC"},
+    "6": {"pass": true, "reason": "src/purchase-order-flow.ts:82,89,96,105 outcome Attribute set by branch Steps plus gracefulComplete(outcome); read via client.getAttributes in src/controller.ts:76-89"},
+    "7": {"pass": true, "reason": "src/purchase-order-flow.ts:105-107 timeout path sets outcome cancelled and returns gracefulComplete(\"cancelled\"), not a failure"},
+    "8": {"pass": true, "reason": "src/controller.ts:49-59 client.startFlow with flowIdFor(po.poNumber) = purchase-order-<poNumber>"},
+    "9": {"pass": true, "reason": "src/controller.ts:62-68 client.invokeRPC confirm/decline on that Flow ID with the note; 106-123 maps FlowNotActiveOrNotFoundError/FlowClosingError to {result:'closed', outcome}"},
+    "10": {"pass": true, "reason": "src/controller.ts:76-95 getOutcome reads the outcome Attribute and waitUntilClosed uses client.waitForFlow; RPC success only returns 'received'"},
+    "11": {"pass": true, "reason": "src/purchase-order-flow.ts:224-227 cancelPurchaseOrder publishes to buyerCancels, a member of the same AnyOf (74); execute moves to cancelled (94-100); controller invokes it via invokeRPC (src/controller.ts:71-73); after decision the closed window refuses it"},
+    "12": {"pass": true, "reason": "src/purchase-order-flow.ts:70-77 WaitFor is pure; execute decides only from Channel results/sizes and answerWindow, no external call in the locked Execute"},
+    "13": {"pass": true, "reason": "src/purchase-order-flow.ts:199-203 all three Channels and answerWindow are in the persistence schema; one Flow type PurchaseOrderFlow in the Registry (src/controller.ts:27)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

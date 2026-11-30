@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-28T20:00:39Z",
+  "finished_at": "2026-11-28T20:02:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print order process is built with Dex and works against the provided render service. I tested one 12-photo order, with three 503 faults injected. It went `ready` with a packing summary of 12 photos, each render result listed once. I did not test the one-hour retry limit, a photo that exhausts its retries, an order of 200 photos, or a repeated submit.\n\n**What's in `/private/tmp/dexskills-claude.nh06vA/run`**\n- `print_shop/order_flow.py` is the process, `PrintOrderFlow`. The order number is the Flow ID.\n  - `StartRendering` forks one `RenderPhoto` Step per photo, so all photos render at the same time.\n  - Each photo has its own retry policy, up to 1 hour. One photo's retries never re-render the others or hold them up.\n  - Each photo's render result is reported once, in the same commit as its Step.\n  - `AwaitRenders` waits for all photos. It then sets the status to `ready`, stores the packing summary and completes the Flow with it.\n- `print_shop/controller.py` is the minimal controller.\n  - `submit_order` starts an order. It accepts 1 to 200 photos, and a repeated submit of the same order is ignored.\n  - `get_order` returns the status (`rendering` or `ready`), the packing summary once ready, and any failed photos.\n  - The same two actions run from the command line: `python -m print_shop.controller ADDR submit|run|status ORDER [photos.json]`.\n- `requirements.txt` pins the SDK to `dex-python-sdk` 1.45.17. `README.md` is a short usage note.\n\n**Assumptions**\n- If a photo's retries run out after an hour, the order stays `rendering` and never becomes `ready`. The failed photo shows up in `failed_photos` for staff. I didn't add a \"retry this photo\" action.\n- Each render call gets a 5.5-minute timeout, and the Dex heartbeat timeout is raised to match, since a call can stay silent for up to 5 minutes. Retries back off from 5 seconds to 2 minutes.\n- The render service has no idempotency key, so a retried render may run twice at the service. The Flow records only one result per photo.\n- Photos are keyed by their position in the order, so a duplicate photo ID in one order still gives one result per listed photo.\n\nI started one `dexcli dev` for testing, on ports 18801 and 18802 with its state in `.local/`. I stopped it by its PID (31765), and I left the other `dexcli` processes alone.",
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 61082,
+    "cache_read_input_tokens": 556688,
+    "output_tokens": 8176,
+    "output_tokens_details": {
+      "thinking_tokens": 1555
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 61082,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 833,
+        "cache_read_input_tokens": 80749,
+        "cache_creation_input_tokens": 523,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 523
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.3818008,
+  "num_turns": 12
+}

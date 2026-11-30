@@ -1,0 +1,18 @@
+{
+  "run_id": "11670ddd",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow is its own Flow type (src/sheet-grading-flow.ts:125), registered with the session in one Registry (src/registry.ts:35), GradeSheet.execute calls the scoring service (sheet-grading-flow.ts:71-79); the session starts it via Client with stable Flow ID gradingNumberOf + requestId (marking-session-flow.ts:174-180) and waits durably on ChannelMap report + reconcile Timer (AwaitGrading, :217-247) - the allowed top-level alternative, limit of 10 and ending rule hold"},
+    "2": {"pass": true, "reason": "One Flow per session, ID marking-session-<number> (types.ts:151, controller.ts:45); OpenSession publishes the first batch to the waiting Channels and goToMany 10 TakeSheet slots (marking-session-flow.ts:114-118); controller refuses an empty batch and >2,000 before startFlow (controller.ts:41-42)"},
+    "3": {"pass": true, "reason": "Fixed pool of MAX_CONCURRENT_GRADING=10 slots (marking-session-flow.ts:116); each TakeSheet takes one sheet with forOne (:135), runs StartGrading/AwaitGrading/FinishSheet and returns to TakeSheet (:281), so at most 10 and all slots used while sheets wait"},
+    "4": {"pass": true, "reason": "submitSheet RPC locks counters (marking-session-flow.ts:325) and refuses with 'full' when open-grading >= 2000 (:334-336), else publishes; equivalent locked waiting count instead of Channel size, serialized with TakeSheet/FinishSheet on the same lock; 4 Channels of <=500 fit the 1000 default (:66-73); controller returns 'full' and maps lock conflicts to retry then 'full' (controller.ts:75-87)"},
+    "5": {"pass": true, "reason": "Equivalent atomic mechanism: TakeSheet (+1 grading, :144-145) and FinishSheet (-1, :264-271) both hold counters lock; FinishSheet at open==0 sets closed=true and gracefulComplete in one commit (:272-278), and admission checks closed under the same lock (:328-330), so a sheet accepted earlier keeps open>0 and a later one is refused; idle slots woken via slotWake and deadEnd (:140-143); no unlocked size check, no silence Timer"},
+    "6": {"pass": true, "reason": "RPC returns 'ended' while closing (marking-session-flow.ts:328-330); controller maps FlowNotActiveOrNotFoundError/FlowClosingError to 'ended' (controller.ts:80-81) and never restarts the session (start uses IdReusePolicy.DISALLOW, controller.ts:48)"},
+    "7": {"pass": true, "reason": "counters Attribute holds graded and grading, waiting = open - grading from the same locked Attribute (types.ts:16-25), read through client.getAttributes (controller.ts:94-107); equivalent to Channel size and exact because consumption and +1 happen in one locked Step"},
+    "8": {"pass": true, "reason": "MarkingController.startSession (controller.ts:39), sendSheet via invokeRPCWithOptions (:62-88), getSessionStatus (:91-108); main.ts:18-28 drives them"},
+    "9": {"pass": true, "reason": "No SubFlow Steps, Step types have no '-'; RPCs only validate, read state, publish and set Attributes under lock (marking-session-flow.ts:325-347); all Attributes/Channels declared (:317-319, sheet-grading-flow.ts:143-145); Flow types MarkingSessionFlow/SheetGradingFlow unique; only TakeSheet consumes waiting-sheets-* (:135)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

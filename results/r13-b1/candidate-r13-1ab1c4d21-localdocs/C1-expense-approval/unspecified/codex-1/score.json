@@ -1,0 +1,26 @@
+{
+  "run_id": "18ce0110",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "unspecified 变体选择 TypeScript：package.json 依赖 @superdurable/dex 1.45.16，src/*.ts"},
+    "1": {"pass": true, "reason": "src/expense-claim.ts:75 RouteClaim.execute 用 amount_usd <= 500 走 ReimburseClaim，否则 goTo(AwaitManager)，与 > 500 等价，两条出边"},
+    "2": {"pass": true, "reason": "src/expense-claim.ts:94-97 AwaitManager.waitFor 为 Wait.anyOf(decisionSignal.forOne(), Timer.byDuration)，生产窗口 managerWindowMs=72h（:35）；Execute（:100-106）在 claim 锁下按状态而非 hasTimerFired 判断，未决即升级，保证等价；时长由存储的截止时间减 Date.now() 计算，结果等价"},
+    "3": {"pass": true, "reason": "src/expense-claim.ts:115-117 AwaitFinanceDirector.waitFor 只有 Wait.until(decisionSignal.forOne())，无 Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim.ts:203-207 decide RPC 在锁下由 claim 状态和存储的 manager_deadline 算出当前角色（claim.ts:44-49），角色不符返回 accepted:false wrong_stage，controller.ts:179 映射为 409"},
+    "5": {"pass": true, "reason": "src/expense-claim.ts:198-216 decide 锁 claimState、校验仍待决、写入 approved/rejected 并 publish；第二个调用者得到 already_decided（:47-52）或锁冲突后重试得到同一拒绝，controller.ts:179 返回 409"},
+    "6": {"pass": true, "reason": "src/claim.ts:17 Decision.comment 可选；expense-claim.ts:212-214 把含 comment 的 decision 写入 claim Attribute，rejected 状态保留它"},
+    "7": {"pass": true, "reason": "支付在 ReimburseClaim.execute（expense-claim.ts:148），调用提供的 payroll 服务（payroll.ts:15），reference=expense-claim:<claim_number>（payroll.ts:14），不含 UUID/时钟/attempt；服务日志无重复 apply"},
+    "8": {"pass": true, "reason": "src/expense-claim.ts:134-142 重试 totalDurationMs 4h，耗尽后 ExecuteFailure.proceedTo(AwaitPayrollRetry)，60s Timer 后回到 ReimburseClaim（:160-166），可覆盖数小时宕机，不吞错误"},
+    "9": {"pass": true, "reason": "自动批准（:75）、经理批准（:102）、总监批准（:120）都 goTo(ReimburseClaim)；rejected 走 deadEnd（:103,:121），ReimburseClaim 还校验 status===approved（:147）"},
+    "10": {"pass": true, "reason": "claim Attribute 含 pending_manager/pending_finance_director/approved/rejected/paid（claim.ts:25-29）及 payment_number，由 decide RPC、AwaitManager.execute（:104）、ReimburseClaim.execute（:149）写入；自动批准由 start 时的 InitialAttribute 写入"},
+    "11": {"pass": true, "reason": "controller.ts:123-128 client.startFlow，Flow ID 由 claim number 派生（claim.ts:40-42），IdReusePolicy.DISALLOW + 稳定 requestId + ignoreAlreadyStarted；详情不同则 FlowAlreadyStartedError 映射为 409（:189-190）"},
+    "12": {"pass": true, "reason": "controller.ts:140 client.invokeRPCWithOptions(flow.decide, flowId, command) 携带 role 和可选 comment，稳定 requestId；拒绝通过 409 返回（:179），锁冲突有界重试"},
+    "13": {"pass": true, "reason": "controller.ts:116 client.getAttributes(flowId, claimState) 读状态和 payment_number；claimView（claim.ts:51-73）只按存储的截止时间叠加展示角色"},
+    "14": {"pass": true, "reason": "WaitFor 只读 Attribute 无外部调用；Execute 不用时钟决策；RPC 以时钟对比 Flow 存储的截止时间做准入（skill 的 close-reply-window 硬截止做法）；WaitFor 的 Timer 时长由同一固定截止时间计算，结果等价，记入 notes"},
+    "15": {"pass": true, "reason": "decide RPC（expense-claim.ts:200-217）只做校验、写 claimState、publish decisionSignal，无 payroll 调用"},
+    "16": {"pass": true, "reason": "expense-claim.ts:191-193 schema 声明 claimState 和 decisionSignal，为全部 Attribute/Channel；Registry 只有一个 ExpenseClaimFlow（main.ts:16）"}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

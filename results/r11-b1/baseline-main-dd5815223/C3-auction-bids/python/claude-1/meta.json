@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-27T10:56:36Z",
+  "finished_at": "2026-11-27T11:05:07Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The lot auction is built with Dex in Python. I ran it against a local `dexcli dev` and it worked. I haven't run any automated tests beyond the two demo scripts.\n\n**What I ran**\n- **`demo.py`:**\n  - It refused the invalid bids with a reason.\n  - It accepted 2,300 concurrent bids with no refusals.\n  - It kept the newest 2,000 bids, paging newest first.\n  - It showed the seller ending the auction, and a second end attempt and a later bid both being refused. The Flow closed as ended, with the closing note.\n- **`demo_unsold.py`:** I skipped the 30-day timer with `dexcli`, and the lot ended as unsold.\n- **Graph check:** `dexcli visualize` reports the Flow as valid.\n\n**How it works**\n- **Flow:** there is one `LotAuctionFlow` per lot, with Flow ID `lot-auction-<lot id>`.\n- **Bids:** the bid action checks the bid and queues it without taking a lock, so concurrent bidders never block each other. A single recorder step appends them in acceptance order and restarts the 30-day timer on each batch.\n- **Closing:** the Flow only closes once no accepted bid is still queued, so no accepted bid is lost.\n- **Reads:** `lot_status` returns open, ended by the seller (with the note), or unsold. `bids_page(lot, page)` returns 50 bids per page, newest first. Both work after the lot closes.\n- **Retention:** the newest 2,000 to 2,049 bids are kept.\n- **Controller:** `AuctionController` in `auction/app.py` starts the worker and client, opens a lot, places bids, ends the auction, and reads status and pages.\n\n**Assumptions** (also in `README.md`)\n- **Amounts:** bids are US dollars stored as whole cents. A bid under one cent is refused.\n- **Bursts:** Dex allows 1,000 queued messages per Channel. `place_bid` retries with backoff for up to about 2 minutes when a burst fills it, then answers \"busy\". A burst larger than the recorder can drain would eventually be refused.\n- **Retried bids:** bids have a sequence number but no ID or timestamp. A caller that retries after an unknown outcome could create a duplicate bid.\n- **Long-lived lots:** there is no restart of the Flow for lots open many years, so its step history keeps growing.\n- **Stubs:** no external services are involved, so nothing is stubbed.\n\nI stopped only my own `dexcli dev` (PID 54207, ports 18801 and 18802). I did not touch any other process.\n\nFiles are in `/private/tmp/dexskills-claude.18dT25/run`:\n- `README.md`\n- `requirements.txt`\n- `demo.py`\n- `demo_unsold.py`\n- `auction/flow.py`\n- `auction/app.py`",
+  "usage": {
+    "input_tokens": 86,
+    "cache_creation_input_tokens": 86064,
+    "cache_read_input_tokens": 3286058,
+    "output_tokens": 26805,
+    "output_tokens_details": {
+      "thinking_tokens": 8959
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 86064,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 962,
+        "cache_read_input_tokens": 105156,
+        "cache_creation_input_tokens": 120,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 120
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9410838000000001,
+  "num_turns": 44
+}

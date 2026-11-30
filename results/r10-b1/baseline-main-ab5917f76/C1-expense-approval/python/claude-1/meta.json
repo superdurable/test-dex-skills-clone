@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-27T04:16:19Z",
+  "finished_at": "2026-11-27T04:20:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built with Dex in Python (`dex-python-sdk` 1.45.17), with a controller that starts it, triggers every user action and reads its state. I ran the claim journeys and a payroll-retry check against my own `dexcli dev`, and they passed. A claim that only two people decide at the same instant went through sequentially in my run, so the true simultaneous case wasn't exercised.\n\n**What I ran:**\n- **Journeys:** `demo.py` covers auto-approval and payment, manager approve and reject, wrong-manager and wrong-role decisions, and the 3-day escalation to the finance director. It also covers a late decision after the claim was settled, and a retried submit.\n- **Payroll timeout:** `check_payroll_retry.py` makes payroll pay and then time out twice. The claim ended up paid after 3 calls and exactly 1 payment.\n- **Not run:** retries exhausting after 2 days of payroll downtime, which hands the claim to a person. That path is built but untested.\n\n**How it works:**\n- **Flow:** there is one `ExpenseClaimFlow` run per claim, with Flow ID `expense-claim-<claim number>`.\n- **Approval:** claims of 500.00 USD or less are approved automatically. Larger claims wait for the employee's manager for 3 days, then move to the finance director, who has no deadline. After the move, only the director's decision counts.\n- **Decisions:** the first accepted decision wins, and every other caller gets `accepted=False` with a reason. Each decision records whether it came from the manager, the finance director or the system.\n- **Payment:** reimbursement uses the same payroll reference on every attempt (`expense-claim-<number>`). It retries with growing delays, capped at 5 minutes, for 2 days.\n- **If payroll stays down:** after 2 days of retries the claim records a note. A finance `retry_payment` action then triggers another attempt.\n- **State:** the controller reads status (`awaiting_manager`, `awaiting_finance_director`, `approved`, `rejected`, `paid`), who must decide now, the decision, and the payroll payment number.\n\n**Assumptions (also in `README.md`):**\n- Amounts are stored in cents. Exactly 500.00 USD is auto-approved.\n- Authentication is out of scope. The Flow checks that a manager decision comes from the claim's manager, but any caller can act as finance director.\n- A rejection is final.\n- If the manager's decision commits just before the deadline Step runs, it still counts.\n- `skip_manager_deadline` is a demo hook that skips the 3-day wait.\n- `dexcli visualize` reports no errors and two `lock_requirement_not_declared` warnings. I didn't author Dex Web Summary or Display views.\n\nEverything is in `/private/tmp/dexskills-claude.PF5iWY/run`. Start with `expense_claims/flow.py` and `expense_claims/controller.py`. Run the demo with `PYTHONPATH=. .venv/bin/python demo.py HOST:PORT`.\n\nI started one process, `dexcli dev` (PID 91352, ports 63621/63622), and stopped it by that PID. I didn't touch any other process.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 93272,
+    "cache_read_input_tokens": 2272993,
+    "output_tokens": 26971,
+    "output_tokens_details": {
+      "thinking_tokens": 7936
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93272,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1069,
+        "cache_read_input_tokens": 111204,
+        "cache_creation_input_tokens": 1280,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1280
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8702093,
+  "num_turns": 31
+}

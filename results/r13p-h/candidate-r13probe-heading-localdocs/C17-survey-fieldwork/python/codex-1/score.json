@@ -1,0 +1,18 @@
+{
+  "run_id": "ac049441",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level Fieldwork Flow with ID fieldwork_id(number) (model.py:19) and a stable Request ID from LaunchPanel Execute (app.py:53-64) are correct and reports go to a Channel plus a reconcile read, but there is no rejected-admission path: on a mismatched existing run launch_panel re-raises (app.py:70-72), LaunchPanel retries forever and AwaitAdmissions.for_n(n) (study.py:91-93) never fires; no rejected state is recorded"},
+    "2": {"pass": true, "reason": "Same Registry (app.py:24); StartPanel sends reference key(flow_id, run_id) (fieldwork.py:62-63,107), stable across Execute attempts; CheckPanel waits a durable Timer then reads the status until it ends (fieldwork.py:125-133); completes with the count or with a failed outcome (fieldwork.py:162,215), the failure is carried in the output and fieldwork-status instead of failing the Flow"},
+    "3": {"pass": false, "reason": "No Flow timeout on any fieldwork start (app.py:55-60,90-94, start_options fieldwork.py:51-55 only adds Attributes); the 30-day limit is a Timer in AwaitFieldworkEnd.wait_for (fieldwork.py:148-152), which needs a Worker to end the run"},
+    "4": {"pass": false, "reason": "Full study closes when len(results)==len(runs) (study.py:152), but the reconcile read_panel_outcome only reads the ORIGINAL_OUTCOME Attribute (app.py:121-130), never the child's Flow status; a team StopFlow or any abnormal run end leaves no outcome, so the study stays open forever"},
+    "5": {"pass": false, "reason": "Quorum (count+1)//2 counted once per panel via a dict (study.py:56-58,135,147) is right, but the same Attribute-only reconcile (app.py:121-130) never counts a manually StopFlow'd fieldwork, so the quorum can stall and after the quorum the study waits for that panel's outcome forever (study.py:152)"},
+    "6": {"pass": true, "reason": "After the quorum STOP_TARGETS is committed and one RequestPanelStop per unfinished admitted run invokes the run-checked stop_fieldwork RPC (study.py:155-168,184-186; app.py:99-109); the child's StopPanel calls POST /panel/fieldwork/{n}/stop (fieldwork.py:178-186); stopped numbers are listed in the report (study.py:201-203); the Client comes in through constructor callables"},
+    "7": {"pass": true, "reason": "StudyReport is the graceful_complete output and the study-report Attribute (study.py:211-214), read through get_attributes in app.report (app.py:142-143)"},
+    "8": {"pass": true, "reason": "CLI start-study uses Flow ID study_id(study_number) and a request-bound Request ID (app.py:27-38); report command reads the study-report Attribute (__main__.py:76-80)"},
+    "9": {"pass": true, "reason": "Every WaitFor waits only on Timers/Channels (fieldwork.py:125-126,147-153; study.py:92-93,109-119); panel and Client calls are in Execute; no locks declared; all Attributes and Channels are in both persistence schemas (fieldwork.py:247-250; study.py:236-240); Flow types Study and Fieldwork are unique"}
+  },
+  "rubric_passed": 5,
+  "rubric_total": 9
+}

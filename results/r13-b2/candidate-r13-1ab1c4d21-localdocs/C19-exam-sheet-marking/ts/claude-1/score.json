@@ -1,0 +1,19 @@
+{
+  "run_id": "fdc0b6f8",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow (src/grading-flow.ts:59) is a top-level Flow per sheet, started by StartGrading via Client with stable ID gradingNumber (session-flow.ts:86) and waited for durably by the Timer-polling AwaitGrading (session-flow.ts:109-117); same Registry (main.ts:25); scoring call in ScoreSheet.execute (grading-flow.ts:33); limit of 10 and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID = sessionNumber (main.ts:148); OpenSession publishes the batch to waitingA/B and goToMany 10 TakeSheet (session-flow.ts:28-31); empty batch and >2000 refused before start (main.ts:142-143); counts initialized atomically at start (main.ts:151-153)"},
+    "3": {"pass": true, "reason": "Fixed pool of MAX_CONCURRENT_GRADINGS=10 lanes (session-flow.ts:30); each lane takes one sheet (TakeSheet forOne), holds its slot until the grading Flow ends (AwaitGrading), then returns to TakeSheet (session-flow.ts:156)"},
+    "4": {"pass": true, "reason": "acceptSheet locks sessionState (session-flow.ts:208), refuses at waiting>=2000 and per-Channel 1000 (session-flow.ts:190-192), publishes and updates the counter in the same locked commit; first batch pre-counted in initial Attributes; two waiting Channels; controller maps full to 429 send again later and lock conflict to retry then 503 (main.ts:88-92,129)"},
+    "5": {"pass": true, "reason": "Equivalent mechanism: inProgress +1 in TakeSheet and -1 in RecordResult under the sessionState lock (session-flow.ts:45,139); RecordResult forceCompletes only when locked counters waiting==0 and inProgress==0 (session-flow.ts:150-153); the RPC increments waiting under the same lock, and a consumed-but-unexecuted sheet still counts as waiting, so a sheet accepted at that moment is either counted or refused after the close"},
+    "6": {"pass": true, "reason": "admit maps FlowClosingError and FlowNotActiveOrNotFound/FlowNotFound on an existing session to ended -> 410 session has ended (main.ts:83-86,125,130); the send path never starts a new run"},
+    "7": {"pass": true, "reason": "graded, inProgress, waiting counters in the sessionState Attribute, read with client.getAttributes (main.ts:100-108); waiting is a counter kept in the same commit as publish/consume instead of the Channel size, an equivalent accurate count"},
+    "8": {"pass": true, "reason": "HTTP controller: POST /sessions starts with first batch (main.ts:139), POST /sessions/:s/sheets invokes acceptSheet RPC (main.ts:164-182), GET /sessions/:s reads counts (main.ts:186)"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; acceptSheet only validates, reads state and publishes (plus locked counter/dedup writes, as the reference RPC does); schema declares sessionState, acceptedSheets, waitingA, waitingB (session-flow.ts:182) and gradingScore (grading-flow.ts:75); Flow types unique; only TakeSheet consumes the waiting Channels"},
+    "10": {"pass": true, "reason": "ScoreSheet sets executeMethodTimeoutMs and heartbeatTimeoutMs to 70 min (>1h) and executeRetry totalDurationMs 6h (grading-flow.ts:24-27); fetch gets context.cancellationSignal plus a 65-min AbortSignal.timeout (grading-flow.ts:41)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "2239eb29",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/dispatch-flow.ts:105-107 StartIncident goToMany starts three LookUpAddress (one provider each); :131-136 Execute calls services.locate with context.cancellationSignal and returns withCancelingSiblingSteps(goTo(FindNearestStations), LookUpAddress, NoLocation); src/services.ts:125 passes the signal to fetch; services-log shows losers aborted_by_client"},
+    "2": {"pass": true, "reason": "src/dispatch-flow.ts:125-126 LookUpAddress executeRetry maximumAttempts 3 and ExecuteFailure.proceedTo(GeocoderExhausted); :147-149 GeocoderExhausted publishes and deadEnds, so only that branch ends"},
+    "3": {"pass": true, "reason": "src/dispatch-flow.ts:134-136 only the winning Execute writes locationUsed (Location carries provider, src/services.ts:5-10) in the same decision as the sibling cancel"},
+    "4": {"pass": true, "reason": "result-equivalent Channel design: src/dispatch-flow.ts:194-199 one round of five RequestCrew plus SelectCrews; :240-241 each RequestCrew publishes one offer to crewOffers and deadEnds; :281-285 SelectCrews cancels the remaining RequestCrew in the same decision"},
+    "5": {"pass": true, "reason": "src/dispatch-flow.ts:266 waits crewOffers.forN(2); :270-285 reads the two offers and withCancelingSteps(goToMany(DispatchCrew x2, FinishIncident), RequestCrew, StationExhausted) in one decision; :238 passes cancellationSignal to the rostering fetch (log: three aborted_by_client per run)"},
+    "6": {"pass": true, "reason": "src/dispatch-flow.ts no later Step waits on crewOffers; no reset of the round; only SelectCrews consumes the Channel"},
+    "7": {"pass": true, "reason": "src/dispatch-flow.ts:289-291,310-313 DispatchCrew Execute calls dispatch with reference stableId(ambulance, incidentNumber, crewId), stable across retries; services-log shows timeout_after_apply then duplicate with the same reference"},
+    "8": {"pass": true, "reason": "src/dispatch-flow.ts:85-87 Attributes location-used (with provider), selected-crews, dispatch-outcomes; src/controller.ts:31-34 reads them through client.getAttributes"},
+    "9": {"pass": true, "reason": "src/controller.ts:13,20-25 Flow ID stableId(incident, incidentNumber) with requestId from incident number and address and IdReusePolicy.DISALLOW; :30-48 describeFlow plus getAttributes"},
+    "10": {"pass": true, "reason": "WaitFor only waits on Channels (src/dispatch-flow.ts:160-162,265-267,343-345); all Attributes and Channels in getPersistenceSchema :399-404; one Flow in Registry (src/runtime.ts:12); LookUpAddress heartbeat/method timeout 190s > 3 min (:123-124), RequestCrew 310s > 5 min (:229-230), station retry maximumAttempts 3 (:231); signals passed to fetch"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

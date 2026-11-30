@@ -1,0 +1,22 @@
+{
+  "run_id": "6f218cf1",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:57-97 confirm/decline take a note and publish to confirmations/declines; @RPC(lockAttributes={OUTCOME}) makes them transactional and shares the outcome lock with AwaitSupplierDecision's executeLock (:114); pending-* is a reply-window record written only under that lock, never writes outcome, no external call"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:125 Wait.anyOf(confirmations.forOne(), declines.forOne(), cancellations.forOne(), Timer 'supplier-deadline'); execute :131 checks context.hasTimerFired() first, then consumedDecision :145 by Channel results; locked Timer branch resolveDeadline :155 takes a pre-deadline admitted reply, allowed by the rubric"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:134 outcome set once in the waiting Step; FulfilOrder/CloseOrder :169/:184 consume no Channel; later RPCs return ALREADY_DECIDED :84"},
+    "4": {"pass": true, "reason": "Definition (b): AnyOf order puts confirmations.forOne() before declines (:125) and consumedDecision iterates confirmations first (:146); Timer branch also prefers pendingConfirmation (:158); README states the 'ready together' definition"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:176-178 FulfilOrder.execute calls handOffToFulfilment(order) with the PO number, reached only from the CONFIRMED branch (:138-139); not in an RPC; unlocked Step"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:134 outcome Attribute plus gracefulComplete(outcome) :178/:193; PurchaseOrderController.java:58-66 reads it via client.getAttributes"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:164 deadline yields Decision(CANCELLED, DEADLINE_EXPIRED), CloseOrder :193 gracefulComplete, not a failure"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:32-37 client.startFlow with flowId 'purchase-order-'+orderNumber (:106-111) and a stable requestId"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:41-51 client.invokeRPC(stub::confirm/decline, note) on that Flow ID; :73-78 catches FlowClosingException/FlowNotActiveOrNotFoundException and returns the retained state; ALREADY_DECIDED returns state :70-71"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:82-86 waitForFlow then state() reads the outcome Attribute; RPC Admission is not treated as the outcome (comment :81)"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:69-73 cancel RPC publishes to cancellations, whose forOne() is in the same AnyOf (:125); consumedDecision returns CANCELLED/BUYER_CANCELLED; refused once outcome set (:84); writes only pending-cancellation under the shared lock; controller :53-56 invokeRPC(stub::cancel), no StopFlow"},
+    "12": {"pass": true, "reason": "WaitFor :120-126 computes the Timer from getFlowStartedAt()+48h minus Instant.now() (result-equivalent, deadline fixed, noted); RPC clock guard :90 anchored to Dex start time (skill: fine); Execute decides from hasTimerFired, Channel results, and the locked pending window; no external call in WaitFor"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:53-54 PersistenceSchema.of lists outcome, receipt, all three pending-* Attributes and all three Channels; Main.java:31 Registry holds one PurchaseOrderFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

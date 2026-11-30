@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-30T04:18:51Z",
+  "finished_at": "2026-11-30T04:21:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built on Dex (Python SDK 1.45.18). All 7 integration tests pass against a `dexcli dev` I started and the provided payroll service.\n\n**Delivered**\n- `expense_claims/flow.py` has the process: one Flow per claim, with Flow ID `claim-<number>`.\n- `expense_claims/controller.py` has the controller and CLI. Its `worker` command runs the Worker. `submit` starts a claim, `decide` triggers an approve or reject, and `status` reads the claim state.\n- `tests/test_claims.py` has the integration tests, and `README.md` has usage notes.\n- `pyproject.toml` declares `dex-python-sdk==1.45.18` and `httpx` as runtime dependencies. `pytest` and `pytest-asyncio` are under a `test` extra.\n\n**How it behaves**\n- **Approval:** claims of 500 USD or less are approved automatically. Larger claims wait for the manager, with a 3-day timer racing the decision.\n- **Escalation:** after 3 days the claim moves to the finance director, who has no deadline. From then on only the finance director's decision is accepted.\n- **Decision roles:** each decision records its role (manager, finance director or automatic).\n- **Concurrent decisions:** the decision call and the escalation share one lock, so only one decision counts. The other caller gets `accepted: false` with a reason.\n- **Payment:** the payroll reference is `expense-claim-<number>`, the same on every retry, so a timeout after payment cannot pay twice. A 503, a 504 or a network error is retried for up to 14 days, with backoff capped at 5 minutes. If retries run out, the status becomes `PAYMENT_FAILED`.\n- **State reads:** a read returns status, who has to decide, the decision, and the payroll payment number once paid. It does not go through a Worker.\n\n**Assumptions** (also in the README)\n- Only the claim's named manager can decide at the manager stage. The finance director's identity isn't checked, since no directory was given.\n- Statuses are `PENDING_MANAGER`, `PENDING_FINANCE_DIRECTOR`, `APPROVED` (awaiting payment), `REJECTED`, `PAID` and `PAYMENT_FAILED`.\n- Resubmitting an existing claim number is an error, and the amount must be above 0.\n- The 3-day deadline can be overridden with `EXPENSE_MANAGER_DEADLINE_SECONDS`. The tests set it to 4 seconds.\n\n**Processes:** I started one `dexcli dev` (PID 46875, port 18801) and stopped it by that PID. I didn't touch any other process.",
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 67362,
+    "cache_read_input_tokens": 760374,
+    "output_tokens": 15235,
+    "output_tokens_details": {
+      "thinking_tokens": 3900
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 67362,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 899,
+        "cache_read_input_tokens": 85503,
+        "cache_creation_input_tokens": 1071,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1071
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4978874000000001,
+  "num_turns": 14
+}

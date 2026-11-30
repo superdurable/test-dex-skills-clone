@@ -1,0 +1,21 @@
+{
+  "run_id": "f2b8c934",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingTreasuryFlow per agreement (main.ts:58); AwaitNextExport.waitFor waits on a durable Timer to the anchored 6h mark (flow.ts:71-74); totalExports from start input bounds the schedule (flow.ts:85); positive-integer check only in the controller (main.ts:56), not in StartAgreement"},
+    "2": {"pass": true, "reason": "AwaitNextExport.execute returns goToMany(ExportTakings(n), AwaitNextExport) in one decision and advances nextDueMs from the previous due time (flow.ts:80-86), an accepted anchored schedule"},
+    "3": {"pass": true, "reason": "Alternative mechanism: runNextExportNow/skipNextExport RPCs take the same state lock as AwaitNextExport.execute, cancel AwaitNextExport (picked at commit), start ExportTakings and/or the next wait, and reset nextDueMs=now+6h (flow.ts:200-226); same guarantees, no race with the Timer firing"},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (flow.ts:85, 209, 223-224); settle() returns gracefulComplete only when no export is scheduled, inflight, or waiting for a decision, else deadEnd (flow.ts:43-48); no forceComplete"},
+    "5": {"pass": true, "reason": "bookTakings is called in ExportTakings.execute with reference `${flowId}:export:${n}` (flow.ts:106-108), stable across retries, operator retries, and restarts"},
+    "6": {"pass": true, "reason": "executeRetry maximumAttempts 3, totalDurationMs 24h, executeMethodTimeoutMs 3h, heartbeatTimeoutMs 3h, ExecuteFailure.proceedTo(RecordFailure) (flow.ts:95-101); RecordFailure records exportNumber and recoveryError.detail (flow.ts:138-141); cancellationSignal passed to fetch (flow.ts:104, services.ts:28)"},
+    "7": {"pass": true, "reason": "AwaitDecision waits on one keyed ChannelMap entry carrying retry|skip, equivalent to AnyOf(retry, skip) (flow.ts:153-155); retry goes back to ExportTakings with the same exportNumber, skip records skipped and settles only that branch (flow.ts:160-166)"},
+    "8": {"pass": true, "reason": "ChannelMap export-decisions keyed by export number (flow.ts:37, 154); resolveFailedExport takes exportNumber and, under the state Attribute lock, checks the failed entry, rejects a second decision, marks it, and publishes in one commit (flow.ts:229-240); schedule branch independent"},
+    "9": {"pass": true, "reason": "agreement-state holds bookedCount, skippedExports, and failed[{exportNumber,reason}] (flow.ts:14-23), every writer holds stateLock (Execute locks and RPC locks); controller reads via getAttributes and summarize (main.ts:31-36, flow.ts:243-254)"},
+    "10": {"pass": true, "reason": "Controller startFlow with totalExports and Flow ID = agreementId (main.ts:58); invokeRPC for runNextExportNow, skipNextExport, resolveFailedExport(n, retry|skip) (main.ts:70-81); state read via client.getAttributes (main.ts:32)"},
+    "11": {"pass": true, "reason": "WaitFor methods only read an Attribute and build Timer/Channel waits (flow.ts:71-75, 153-155); production EXPORT_INTERVAL_MS = 6h (flow.ts:9)"},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares agreementState and the ChannelMap decisions (flow.ts:195-197); one Flow type ParkingTreasuryFlow in the Registry (main.ts:14)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

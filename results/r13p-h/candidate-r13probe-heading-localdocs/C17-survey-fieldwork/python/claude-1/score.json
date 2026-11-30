@@ -1,0 +1,18 @@
+{
+  "run_id": "8afddf7b",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number and a stable Request ID from Execute (study_flow.py:71-72), but on FlowAlreadyStartedError it joins the existing run with no business-identity check and has no rejected-admission state (study_flow.py:73-74); FW-{study}-{panel} (models.py:13) can also collide across studies"},
+    "2": {"pass": true, "reason": "same Registry (app.py:24), start input FieldworkJob matches; panel start reference flow_id:run_id stable per run (fieldwork_flow.py:29); durable Timer poll loop until a non-running status, then RESULT with count or failed status (fieldwork_flow.py:36-48)"},
+    "3": {"pass": false, "reason": "30-day Flow timeout with HANDLER is set (study_flow.py:45-50), but handle_timeout returns go_to(ReportOutcome) whose graceful_complete waits for the still-active AwaitFieldwork poll loop (fieldwork_flow.py:90-100, 66), the rubric's named fail"},
+    "4": {"pass": true, "reason": "full study closes only when every fieldwork number has an outcome from reports or the reconcile Timer, which reads RESULT or a FAILED/CANCELED/TERMINATED status via the Client (study_flow.py:99-109, 117-129); failures are listed, not fatal"},
+    "5": {"pass": true, "reason": "quick closes at len(ended) >= ceil(n/2), outcomes keyed by distinct fieldwork number, every terminal status counts, reconcile covers StopFlow (study_flow.py:93-114)"},
+    "6": {"pass": true, "reason": "StopRemaining calls the panel stop and the request_stop RPC for every fieldwork without an outcome before CloseStudy, and records the numbers in the report (study_flow.py:141-166); Client via the constructor-passed Runtime"},
+    "7": {"pass": true, "reason": "REPORT Attribute plus the graceful_complete output (study_flow.py:165-166), read through the Client in app.py:91-94"},
+    "8": {"pass": true, "reason": "controller starts the study with Flow ID study-<number> (app.py:47-50) and reads the report Attribute (app.py:91-94, controller.py:32-37)"},
+    "9": {"pass": true, "reason": "both wait_for methods only return Waits (fieldwork_flow.py:37-38, study_flow.py:89-90); no locks declared; all Attributes and Channels in the persistence schemas (fieldwork_flow.py:83, study_flow.py:181); Flow types StudyFlow and FieldworkFlow are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C2-stock-transfer/PROMPT.python.md",
+  "started_at": "2026-11-25T02:44:03Z",
+  "finished_at": "2026-11-25T02:48:19Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The stock-transfer process is built as a Dex Flow in Python. It works on a local `dexcli dev` server for a completed transfer, a refused one and a failure with reversal. I used a 5-second retry window for the failure test, so the real 1-hour and 1-day waits were never run.\n\nThe 5-second window is set only in `failure_demo.py`; the Flow itself uses 1 hour and 1 day. `dexcli visualize` reports the Flow as valid with no diagnostics.\n\n**How it behaves**\n- **Refusal:** the first step checks that the source has enough units. If it doesn't, the transfer is marked refused and nothing changes. Invalid requests (quantity of zero or less, or the same source and destination) are also refused.\n- **Stages:** the four stages run in your order: dispatch note, remove from source, arrival note, add to destination. Each uses a stable reference of the form `<transfer_id>/<operation>`, so retries never apply a change twice.\n- **Retries:** each stage keeps retrying for up to 1 hour.\n- **Reversal:** if a stage is still failing after that, a reversal step undoes the stages newest first and marks the transfer failed. It retries for up to 1 day. If it still fails, the transfer is marked failed with `reversal=incomplete`, and staff must correct the stock by hand.\n- **Status:** staff can read the status at any time as in progress, completed, refused or failed. The same read also returns the current stage, the reason and the reversal state.\n\n**Controller:** `transfers/controller.py` has `start_transfer`, which is the only user action. It also has `get_transfer_state` and `wait_until_finished`. Starting the same transfer ID twice counts as one transfer.\n\n**Assumptions**\n- **Reversal calls:** I assumed the warehouse's reversal calls take their own reference plus the original operation's reference. Reversing something that was never applied is assumed to do nothing. That makes it safe to reverse the stage that timed out, which may or may not have been applied.\n- **Stock check:** the check and the removal are not atomic across concurrent transfers. The warehouse's own removal is the last guard.\n- **Failed stock check:** if the stock check itself keeps failing for 1 hour, the transfer ends as failed. There is nothing to undo.\n\nTo try it, run `dexcli dev` in one shell and `.venv/bin/python main.py` in another. The README has the details.\n\nFiles are in the current directory:\n- `transfers/flow.py`\n- `transfers/warehouse.py`\n- `transfers/controller.py`\n- `main.py`\n- `failure_demo.py`\n- `README.md`\n- `requirements.txt`"
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.ts.md",
+  "started_at": "2026-11-24T19:54:16Z",
+  "finished_at": "2026-11-24T19:56:50Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the revision round as one Dex Flow, `BudgetRevisionRoundFlow`, in TypeScript with `@superdurable/dex` 1.45.16. I ran it against a local `dexcli dev` server with a five-department round. The result was what I expected:\n\n| Department | Test flag | Outcome |\n| --- | --- | --- |\n| north | none | saved |\n| central | none | saved |\n| south | `failOpenDraft` | failed after 2 attempts |\n| east | `obsolete` | withdrawn |\n| west | `failSave` | failed after 2 attempts |\n\nThe report listed each department's outcome with start and finish times. The applying windows did not overlap, and the state stayed readable after the round closed. I only ran this one scenario. I did not write an automated test suite, and I did not test a Worker restart.\n\n**How it works**\n- **Approvals:** every department's approval check starts at once. Each check can run up to 12 hours and is retried up to 3 times. When a check passes, the adjustment joins a queue.\n- **One at a time:** a single coordinator step takes one queued adjustment, runs all three stages for it, then takes the next. That is what keeps two adjustments from being between draft and save together.\n- **Stages:** open draft, compute and save are separate steps, each allowed 2 attempts. A failed save retries without computing again.\n- **Obsolete:** if compute reports the adjustment obsolete, it is recorded as withdrawn and nothing is saved.\n- **Isolation:** a failed or withdrawn adjustment is recorded and the coordinator moves on, so it never blocks the others.\n- **Report:** when every department has an outcome, the Flow builds the report, which is readable text, and stores it. The text lists each outcome with its start and finish times.\n\n**Controller:** `src/controller.ts` has `startRound`, `getRoundState` and `waitForReport`. Starting a round is the only user action, since approvals and spreadsheet calls come from the services. Starting the same round ID twice attaches to the same run.\n\n**Choices I made where the brief was silent**\n- A department whose approval is rejected, or whose check fails 3 times, is recorded as `failed` with a reason. Its start time shows \"never started\".\n- \"Started\" is the moment the coordinator picks the adjustment up. \"Finished\" is the moment its outcome is recorded.\n- A draft that was opened and then failed or was withdrawn is not discarded, because the brief did not ask for that.\n\n**To run it:** start `dexcli dev`, then run `DEX_FLOW_SERVICE_ADDRESS=127.0.0.1:8801 npm run demo`. The Flow is in `src/flow.ts` and the fake services are in `src/services.ts`. Everything is in `/private/tmp/dexskills-claude.IjUqmP/run`."
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C17-survey-fieldwork/PROMPT.python.md",
+  "started_at": "2026-11-28T06:17:00Z",
+  "finished_at": "2026-11-28T06:27:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I've built both flows in Python on Dex SDK 1.45.17, plus a command-line controller. I ran full and quick studies against the provided panel service and a local `dexcli dev` I started on its own ports. I never exercised the path where a quick study stops fieldwork that is still running, so that is unverified. I also never ran the 30-day timeout handler, and I didn't run `dexcli visualize` or add the FDG annotations.\n\n- **Fieldwork job:** each fieldwork is its own job, identified by its fieldwork number (`FW-<study>-<panel>`).\n  - It starts the panel with a reference tied to that run, so a repeat start is safe.\n  - It then checks the panel every 30 seconds.\n  - It records the response count, failed or stopped.\n  - A stop is a request to the job, which tells the panel service to stop.\n  - After 30 days a timeout handler stops the fieldwork at the panel and records the result.\n- **Study:** the study number is its ID.\n  - It starts all panels' fieldwork in batches, joining fieldwork that is already running for the same panel and questionnaire.\n  - It checks progress every 15 seconds.\n  - A full study closes when every panel has ended.\n  - A quick study closes at half the panels, rounded up. It then stops the rest, retrying until each has ended, and the report lists the ended panels and the stopped fieldwork numbers.\n- **Controller:** `controller.py` has commands `worker`, `start-study`, `report`, `start-fieldwork`, `fieldwork` and `stop-fieldwork`. Researchers read the report with `report <study>`.\n\nWhat I tested:\n- **Full study:** completed and failed panels both appeared in the report.\n- **Quick study:** it closed at half the panels. By the time it closed, no fieldwork was still running, so the stopped list in the report was empty.\n- **Standalone fieldwork:** started it, stopped it straight away, and it ended as stopped.\n- **Fixes:** one run failed on an unset list read and another on a wrong ID-reuse name; both are fixed.\n\nI stopped only the two processes I started, by PID.\n\nAssumptions:\n- Progress is polled, because other teams can start fieldwork directly.\n- A fieldwork stopped by someone else counts as ended.\n- A matching running fieldwork is joined.\n- If the same fieldwork number is already running with a different questionnaire, the study reports that panel as failed and never stops it.\n- A study start with the same study number is treated as a repeat.\n- A retry or reopen of a fieldwork starts a new run once the previous one has ended.\n\nEverything is in the run directory. Setup is in `README.md`, and the code is in `app/flows.py` and `controller.py`.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 81834,
+    "cache_read_input_tokens": 1734631,
+    "output_tokens": 20685,
+    "output_tokens_details": {
+      "thinking_tokens": 7064
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81834,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 898,
+        "cache_read_input_tokens": 100297,
+        "cache_creation_input_tokens": 749,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 749
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7077411000000001,
+  "num_turns": 24
+}

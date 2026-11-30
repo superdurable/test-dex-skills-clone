@@ -1,0 +1,25 @@
+{
+  "run_id": "6c196a7d",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "objective_note": "job.json had visualize=error because the harness ran it without node_modules (typescript_analyzer_failed). Re-ran in a scratch copy after npm ci: dexcli v1.48.0 visualize src/flow.ts --schema-version 2.0 gives valid=true, no diagnostics. Workspace not modified.",
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.ts:158-161 StartRound returns goToMany with one StepMovement to CheckApproval per adjustment, each branch calls the approval service in its own Step"},
+    "2": {"pass": true, "reason": "src/flow.ts:105 single sheetTurn Channel; published once in StartRound (154); AcquireSheet waitFor sheetTurn.forOne() (208); released only by SaveSheet (294), WithdrawAdjustment (315), failApplication (329); no Attribute lock"},
+    "3": {"pass": true, "reason": "OpenDraft (218), ComputeFigures (240), SaveSheet (269) are separate Steps, each executeRetry TWO_ATTEMPTS maximumAttempts 2 (110); a save retry does not recompute"},
+    "4": {"pass": true, "reason": "OpenDraft/ComputeFigures/SaveSheet each ExecuteFailure.proceedTo a FailApplication-* Step (228, 251, 279) that records failed and publishes the token (320-330); AcquireSheet Execute is sync with no external call"},
+    "5": {"pass": true, "reason": "ComputeFigures on 409 obsolete goes to WithdrawAdjustment (256-257), which records withdrawn and publishes the token in one Execute then deadEnd (306-316); save skipped. Separate sync release Step instead of same Execute keeps the same guarantees"},
+    "6": {"pass": true, "reason": "CheckApproval moves to AcquireSheet as soon as result is passed (184-186); any branch may take the token via forOne, no department chain"},
+    "7": {"pass": true, "reason": "FinalizeRound (393-411) waits concluded.forN(adjustments.length), every terminal path calls conclude(); completes with all rows; startedAt set at token acquisition (212), finishedAt at each section exit (291, 313, 327)"},
+    "8": {"pass": true, "reason": "gracefulComplete(writeReport(...)) (410) plus reportData/reportText Attributes (135-136), read by controller via client.getAttributes (controller.ts:81)"},
+    "9": {"pass": true, "reason": "AcquireSheet waitFor only forOne (207-209), Execute only sets a stage Attribute and goTo OpenDraft (210-213); token released only at section exits"},
+    "10": {"pass": true, "reason": "controller.ts:51 client.startFlow(flow, body.roundId, {adjustments}, {requestId, ignoreAlreadyStarted}) with a per-round Flow ID such as 2026-Q4"},
+    "11": {"pass": true, "reason": "controller.ts:74 client.waitForFlow and controller.ts:81 client.getAttributes(roundFinished, reportText, reportData); only a read-only status RPC, no user-action RPC"},
+    "12": {"pass": true, "reason": "Only WaitFors are AcquireSheet (208) and FinalizeRound (402), both pure Channel waits; branch decisions use input and service replies (184, 256)"},
+    "13": {"pass": true, "reason": "getPersistenceSchema (450-455) declares all Attributes/AttributeMaps and both Channels; sheetTurn only ever carries \"token\" (154, 294, 315, 329)"},
+    "14": {"pass": true, "reason": "No withCancelingSiblingSteps or stop path anywhere in src/flow.ts; all branches end with deadEnd or gracefulComplete"},
+    "15": {"pass": true, "reason": "CheckApproval executeMethodTimeoutMs and heartbeatTimeoutMs 4h30m (175-176) > 4h, signal passed (182-183); ComputeFigures method and heartbeat 10 min (248-249) > 5 min, cancellationSignal passed (255); retry bounded at 2 attempts"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 15
+}

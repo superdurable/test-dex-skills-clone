@@ -1,0 +1,18 @@
+{
+  "run_id": "56a6d66e",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<gymID> (gym/service.go:86,91), no Flow timeout; close-gym Channel via CloseGymRequest RPC ends it with GracefulComplete (gym/flow.go:207-224); members and check-ins are Flow Attributes written by RPCs"},
+    "2": {"pass": true, "reason": "member-partitions AttributeMap of MemberBucket{map card->Member} (gym/flow.go:51-54,95); PartitionOf = FNV-1a % 1024 (flow.go:118-122); controller locks+loads only that instance (service.go:165-172); lookup reads one instance with ReadAttributeMapInstance (service.go:208-210), same guarantee as an RPC read"},
+    "3": {"pass": true, "reason": "CanonicalCard (gym/flow.go:102-114) drops whitespace and upper-cases; used by Service before PartitionOf (service.go:161,202) and by RPCs as dictionary key (flow.go:241,264)"},
+    "4": {"pass": true, "reason": "Register/Update lock only LockAttributeMap(Members, partition) per invocation (service.go:171); read-modify-write under that lock with partial patch (flow.go:263-293); RPCLockConflictError retried with same request ID then ErrBusy (service.go:129-145)"},
+    "5": {"pass": true, "reason": "MemberPartitionCount = 1024 documented as PERSISTED LAYOUT that needs rehash migration (gym/flow.go:13-16)"},
+    "6": {"pass": true, "reason": "checkin-log-state cursor (NextSequence) + checkin-log-chunks map with current chunk; full chunk archived to ArchiveKey(firstSeq) in the same RecordCheckIn call (gym/flow.go:297-328), locked by LogCursor + current (flow.go:174, service.go:231)"},
+    "7": {"pass": true, "reason": "GetCheckInPage reads one chunk instance per token, reverses to newest first, returns computed older token ArchiveKey(first-100) (gym/service.go:250-290); archived chunks never rewritten, no enumeration"},
+    "8": {"pass": true, "reason": "cmd/controller/main.go:42-124 opens gym, registers, duplicate register, looks up, concurrent updates, 20 concurrent registers, 250 check-ins, pages each twice, closes gym; Service passes partition/chunk lock+load options (service.go:169-172,229-233)"},
+    "9": {"pass": true, "reason": "GetPersistenceSchema declares GymStatus, GymIdentity, Members, LogCursor, LogChunks and CloseGym Channel (gym/flow.go:162-167); single GymFlow type in Registry (service.go:48)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

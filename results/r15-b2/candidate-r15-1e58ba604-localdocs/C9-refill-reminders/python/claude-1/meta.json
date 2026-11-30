@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C9-refill-reminders/PROMPT.python.md",
+  "started_at": "2026-11-29T02:05:23Z",
+  "finished_at": "2026-11-29T02:07:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built and ran correctly in a local test. I tested it against my own `dexcli dev` and the provided SMS gateway, using Python and `dex-python-sdk` 1.45.17. I've stopped the two processes I started (by PID); the harness's processes are untouched. I didn't run `dexcli visualize`, so the Flow graph isn't checked.\n\n**Files** (all in the current directory)\n- `refill_reminder_flow.py` is the process. There is one Flow per prescription, and the Flow ID is the prescription ID.\n- `app.py` holds the Worker and Client wiring.\n- `controller.py` is the controller. `serve` runs the Worker plus a small HTTP API:\n  - `POST /prescriptions` starts a reminder run.\n  - `POST /prescriptions/{id}/refill` and `POST /prescriptions/{id}/stop` record the refill and the STOP reply.\n  - `GET /prescriptions/{id}` reads the state.\n- The same actions also work from the command line: `start`, `refill`, `stop` and `state`.\n- `README.md` has the setup and run commands, and `requirements.txt` pins the SDK.\n\n**How it behaves**\n- **Scheduling:** the entered time is read in its own time zone. Reminders then go out every 3 days, counted from when the previous one was sent. A time in the past goes out right away.\n- **Unreadable time:** an unreadable time, such as \"tomorrow-ish\", sends the first reminder right away, and the state shows `first_time_unreadable: true`. In my test it did not fail or get stuck.\n- **Ending:** refill and STOP both go through one call, and the first one recorded wins.\n  - `end_requested_by` shows it immediately. `ended_by` is set once the process has actually stopped, and the run then completes.\n  - The reminder step re-checks the end request just before each send. A reminder already mid-send may still arrive.\n  - A repeat call after the end, or a call from the other cause, is harmless and reports the original cause.\n- **No duplicates:** each SMS uses the reference `<prescription>-reminder-<n>`. A gateway timeout after sending makes Dex retry with the same reference. In my test I injected one timeout, and the prescription still showed one reminder sent.\n- **Visibility:** the state shows `reminders_sent`, `last_sent_at`, `next_reminder_at`, the entered text and the due time. State stays small, so months of reminding is fine.\n- **Repeated start:** starting the same prescription again with identical details does nothing. Different details return HTTP 409.\n\n**Assumptions**\n- The time format is `YYYY-MM-DD HH:MM[:SS] <IANA zone>`. A nonexistent or ambiguous daylight-saving time uses the standard library's default handling.\n- If a refill and a STOP arrive together, the first one recorded is the reported cause.\n- The SMS text is a generic \"Time to refill your prescription <id>\" unless the start request supplies a `message`.\n- The controller has no authentication.",
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 78423,
+    "cache_read_input_tokens": 850890,
+    "output_tokens": 13914,
+    "output_tokens_details": {
+      "thinking_tokens": 4082
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78423,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1008,
+        "cache_read_input_tokens": 97069,
+        "cache_creation_input_tokens": 566,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 566
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.537973,
+  "num_turns": 14
+}

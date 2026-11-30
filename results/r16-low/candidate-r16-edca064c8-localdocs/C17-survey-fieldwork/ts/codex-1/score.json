@@ -1,0 +1,18 @@
+{
+  "run_id": "c8454fd9",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level FieldworkFlow, Flow ID fieldworkId(number) derived only from the number (domain.ts:27-34); start uses stable requestKey(study runId, full request) + ignoreAlreadyStarted + ALLOW_IF_NOT_RUNNING (fieldwork.ts:192-205); on FlowAlreadyStartedError claims only when persisted job panelId/questionnaire match via readRun, else {admitted:false} (fieldwork.ts:212-217); rejected kept in roster.notAdmitted, never tracked/stopped/counted (study.ts:96-104); results durable in outcomes Attribute via Client reconcile (study.ts:122-149)"},
+    "2": {"pass": true, "reason": "Same Registry (main.ts:31), start input FieldworkRequest matches (study.ts:80); BeginPanel starts panel with the per-start reference Attribute set once at start (fieldwork.ts:50,203), PollPanel loops on a durable Timer until terminal (fieldwork.ts:75-83); panel failure ends the run with a recorded failed outcome (forceComplete with {status:failed}) instead of a Flow failure, an equivalent business result"},
+    "3": {"pass": true, "reason": "Every start sets timeoutMs 30 days with FlowTimeoutPolicy.HANDLER (fieldwork.ts:201-202); handleTimeout publishes a deadline stop that StopPanel turns into a panel stop and forceComplete, no Timer Step or GracefulComplete (fieldwork.ts:176-179,111-121)"},
+    "4": {"pass": true, "reason": "ReconcileStudy reads each admitted run's terminal state through the Client on a Timer (describeFlow/getAttributes/readRun, fieldwork.ts:232-249), records failed/stopped/unavailable as ended, and closes only when results.length === admitted.length (study.ts:150); a Client StopFlow by the team is observed as closed run -> run_unavailable"},
+    "5": {"pass": true, "reason": "Quick closes the stop phase at results >= ceil(n/2) (study.ts:153-154) and closes when all admitted ended, so admitted < threshold works; no admitted closes at once (study.ts:103); results keyed by panelId so each counts once (study.ts:124,139); only roster.admitted counted"},
+    "6": {"pass": true, "reason": "At quorum, one StopAdmittedFieldwork per unfinished admitted run (study.ts:155-160) invokes the transactional requestStop RPC (fieldwork.ts:251-263); the child's StopPanel calls POST /panel/fieldwork/{n}/stop (fieldwork.ts:117); study waits for those outcomes and lists stoppedFieldworkNumbers and notAdmitted (study.ts:45-46,40); Client via FieldworkJobs in the StudyFlow constructor (study.ts:210)"},
+    "7": {"pass": true, "reason": "Report saved in study-report Attribute and returned as forceComplete output (study.ts:53,103,150), read by readStudy via getAttributes (study.ts:241)"},
+    "8": {"pass": true, "reason": "POST /studies starts with Flow ID studyId(studyNumber) and request-derived Request ID (study.ts:230-235, controller.ts:47-51); GET /studies/{n}/report reads the Attribute (controller.ts:53-60)"},
+    "9": {"pass": true, "reason": "All WaitFor are Timer or Channel only (fieldwork.ts:65,75,97,129; study.ts:90,120); start/stop/panel calls in Execute; no locked RPC (readRun/requestStop take no lock, fieldwork.ts:182-183) so no refused caller; all Attributes and Channels declared (fieldwork.ts:163, study.ts:226); Flow types Fieldwork/Study unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

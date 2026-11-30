@@ -1,0 +1,48 @@
+{
+  "run_id": "a9aae109",
+  "case": "C17-survey-fieldwork",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "FieldworkFlow is its own top-level Flow; startStudyFieldwork.Execute starts one per panel through the injected Client with stable Flow ID FieldworkNumber + Request ID start:<number>, IDReuseDisallow (study.go:172-189, fieldwork.go:270-277); results arrive durably via ReportFieldwork RPC -> FieldworkReports Channel (study.go:94-99); the allowed top-level design"
+    },
+    "2": {
+      "pass": true,
+      "reason": "app.go:36 NewRegistry([]dex.Flow{Study, Fieldwork}); start input FieldworkRequest matches runPanelFieldwork; CheckFieldwork called in Execute (fieldwork.go:183); ends ForceComplete(outcome) or ForceFail (fieldwork.go:240-244)"
+    },
+    "3": {
+      "pass": true,
+      "reason": "FieldworkStartOptions sets Timeout=FieldworkMaxDuration (30*24h, types.go:11) with TimeoutHandler + HandleTimeout that fails and reports (fieldwork.go:101-139); used by study, direct start, and retry"
+    },
+    "4": {
+      "pass": true,
+      "reason": "awaitFieldworkEnds consumes every completion message into PanelRecords until all panels recorded (study.go:240-278); finishFullStudy lists each panel's count or FailureReason (study.go:309-324, panelResult); a failed fieldwork never fails the study. Channel collection replaces AllOf with the same durability; the only AnyOf is over Channel+Timer, not over children, and the study closes only when every panel has a record (study.go:277), never on the first end"
+    },
+    "5": {
+      "pass": true,
+      "reason": "Each fieldwork publishes one durable report; awaitFieldworkEnds closes at len(done) >= QuickQuorum=(n+1)/2 (study.go:279, types.go:88). Stable child Flow IDs, so the self-loop never restarts children; the 6h Timer is the skill's reconcile for silent (externally stopped) children, not the quorum mechanism; the rubric's self-loop fail rests on per-execution SubFlow IDs, which does not apply to FieldworkNumber IDs; Timer reconcile follows skill flow.md:95"
+    },
+    "6": {
+      "pass": true,
+      "reason": "stopRemainingFieldwork calls StopFlow(CancelFlow) for every unrecorded fieldwork, records it as PanelStopped (or ended if it had just ended), then finishQuickStudy lists EndedPanels and StoppedFieldwork (study.go:343-401); study closes only after every stop was accepted; Client via NewStudyFlow constructor (study.go:36). One Step instead of per-panel close messages, same guarantees with idempotent retries"
+    },
+    "7": {
+      "pass": true,
+      "reason": "Report is the study-report Attribute and the GracefulComplete output (study.go:318-324, 395-401); read via Client GetAttributes in ReadStudy (study.go:119-131)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "controller POST /studies -> StartStudy with Flow ID study-<studyNumber> (study.go:108, types.go:80); GET /studies/{number}/report reads the Attribute (cmd/controller/main.go:141-154)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "No SubFlows; WaitFor only returns Channel/Timer conditions (study.go:219-221); all Attributes, AttributeMap, and Channel declared in GetPersistenceSchema (study.go:50-55, fieldwork.go:90-92); domain names throughout"
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

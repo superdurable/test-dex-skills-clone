@@ -1,0 +1,20 @@
+{
+  "run_id": "60dd6e60",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "print_order.py:102-111 StartPhotoRenders returns go_to_many(*PHOTO_OUTCOMES.fork(...)) with one RenderPhoto branch per input photo; each branch retries on its own"},
+    "2": {"pass": true, "reason": "print_order.py:174-175 PackOrder.wait_for waits on PHOTO_OUTCOMES.for_all_branches(input); branches end with dead_end, never completing the run"},
+    "3": {"pass": true, "reason": "print_order.py:177-195 PackOrder.execute builds PackingSummary(len(outcomes), results) from branch_results and graceful_complete(summary), also writing ORDER_STATE ready"},
+    "4": {"pass": true, "reason": "print_order.py:153-158 and 165-168 report_branch_result + dead_end in the same Execute (equivalent to end_branch; result commits with the decision, retries do not report twice); exactly one report per branch on success, guard, or failure route"},
+    "5": {"pass": true, "reason": "print_order.py:120-125,139-144 render POST in async Execute; execute_method_timeout and heartbeat_timeout 5m20s > 5 min call; RetryPolicy(total_duration=1h); async cancellation via the coroutine; failure route to RecordRenderFailure"},
+    "6": {"pass": true, "reason": "print_order.py:62-66,83,194 ORDER_STATE Attribute carries status rendering/ready/failed and packing_summary; run output is also the summary (line 195)"},
+    "7": {"pass": true, "reason": "controller.py:65-76 client.start_flow(flow, flow_id(order.order_number), order, options) with Flow ID print-order-<sha256(order_number)>"},
+    "8": {"pass": true, "reason": "controller.py:79-81 client.get_attributes(flow_id(order_number), ORDER_STATE) reads status and summary (Attribute read allowed by the rubric); no RPC calls"},
+    "9": {"pass": true, "reason": "print_order.py:69-74,87-92 RenderWork holds order_number, line, its own Photo, and the JoinRound only"},
+    "10": {"pass": false, "reason": "print_order.py:130-139 guard computes remaining = first_attempt_at + 1h - datetime.now(UTC) and wraps the render in asyncio.timeout(min(remaining, 5m10s)), cutting a running attempt short at the deadline and discarding a success the retry budget allowed (RetryPolicy.total_duration does not end a running attempt)"},
+    "11": {"pass": true, "reason": "print_order.py:210-211 PersistenceSchema.of(ORDER_STATE, PHOTO_OUTCOMES) declares the Join; one PrintOrderFlow per Registry (controller.py:98,144)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

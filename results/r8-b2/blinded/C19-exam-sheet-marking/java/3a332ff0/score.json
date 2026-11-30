@@ -1,0 +1,18 @@
+{
+  "run_id": "3a332ff0",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow.java:25 is its own Flow type in the same Registry (Main.java:28); ScoreSheet.execute calls the scoring service (GradingFlow.java:76); SessionFlow.StartGrading starts it as a top-level Flow with stable ID gradingNumber (SessionFlow.java:196) and AwaitGrading waits durably on a ChannelMap report plus a reconcile Timer (SessionFlow.java:222) - the allowed top-level alternative, limit and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID session-<number> (SessionFlow.java:70); OpenSession publishes the batch and goToMany 10 TakeSheet (SessionFlow.java:139-147); 2,000 checked in controller before start (MarkingController.java:40); empty batch completes at once under the session-state lock, but submitSheet refuses while state is null (SessionFlow.java:94), so no sheet sent before the first Step is lost - the skill's intake-gate design"},
+    "3": {"pass": true, "reason": "fixed pool of 10 TakeSheet workers (SessionFlow.java:144) each WaitFor waitingSheets.forOne() (SessionFlow.java:161) and RecordOutcome returns the slot to TakeSheet (SessionFlow.java:284); no per-sheet fork"},
+    "4": {"pass": true, "reason": "@RPC(lockAttributes=session-state) checks waiting()>=2000 then publishes (SessionFlow.java:91-103); OpenSession, TakeSheet and RecordOutcome take the same lock, so concurrent sends cannot overrun; controller returns SESSION_FULL_RETRY_LATER (MarkingController.java:56-57). RpcLockConflictException is not caught (optional per rubric)"},
+    "5": {"pass": true, "reason": "equivalent mechanism: outstanding counter (waiting+grading) changed under the session-state lock by submitSheet (+1, same commit as publish, SessionFlow.java:103-104), TakeSheet (grading+1, :173) and RecordOutcome (-1, :269-271); RecordOutcome forceCompletes only at outstanding==0 under that lock (:277-281), so a concurrently accepted sheet is either counted first or refused - same guarantee as ForceCompleteIfChannelsEmpty, no Channel-size check in code"},
+    "6": {"pass": true, "reason": "controller maps FlowNotActiveOrNotFoundException/FlowClosingException to SESSION_ENDED via describeEnded (MarkingController.java:60-70); RPC also refuses when !open (SessionFlow.java:97); start uses IdReusePolicy.DISALLOW so no restart (MarkingController.java:48)"},
+    "7": {"pass": true, "reason": "session-state Attribute holds graded, grading and outstanding (Models.java:16); waiting = outstanding - grading is kept exact under the same lock as each publish; sessionStatus reads all in one Client getAttributes (MarkingController.java:77-86) - counter instead of Channel size, same business information"},
+    "8": {"pass": true, "reason": "MarkingController.startSession (:39), sendSheet (:53), sessionStatus (:77), driven by Main.java:53-58"},
+    "9": {"pass": true, "reason": "no SubFlows; RPCs only validate, read state, publish and update the admission counter (SessionFlow.java:91-112), no external calls; all Attributes/Channels in PersistenceSchema (SessionFlow.java:85, GradingFlow.java:49); SessionFlow and GradingFlow unique; only TakeSheet consumes waitingSheets"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

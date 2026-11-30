@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C20-travel-assistant/PROMPT.go.md",
+  "started_at": "2026-11-27T09:06:29Z",
+  "finished_at": "2026-11-27T09:21:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built and works end to end against a real Dex Server. The 8 end-to-end journeys pass; the last one, which waits out a 16-second retry budget, was run on its own.\n\nThe FDG check (`dexcli visualize travel/flow.go --lint app`) is valid. One lint warning remains: it wants lock requirements declared on the Attributes, which SDK v1.45.16 has no API for. All writers do share one lock.\n\nI used Go with `sdk-go v1.45.16` and `blob-cache-go v0.1.2`. I started one `dexcli dev` of my own (PID 69796) on ports 48711 and 48712 and stopped only that PID and its child; both are gone. The test harness's processes were not touched.\n\nEach employee has one long-lived Flow, `travel-<employeeId>`, with no timeout. `app/` holds the controller, which starts a conversation, triggers every user action and reads the state, and `cmd/travel` serves it as JSON over HTTP. The model, travel service and history archive are fixed-result fakes in `fakes/`. The README has the full design and the run commands.\n\nHow the requirements are met:\n- **Approval and no double run:**\n  - **Approval:** a booking or cancellation waits for the employee's answer to that exact request (call ID plus a hash of its arguments). The Flow accepts one answer per request.\n  - **Booking and cancelling:** the booking or cancellation reference is derived from the Flow ID and call ID, so every retry is recognised as a repeat. A booking that times out after booking is charged once.\n  - **Unconfirmed outcome:** if retries run out, the result is saved as \"unknown outcome\", not \"failed\", and nothing repeats it.\n- **Queued messages:** each message is saved to history when sent and answered in order. An answer only sees history up to its own message.\n- **Stop:** it ends the model call or the approval wait at once. A booking or cancellation that has already started finishes and its result is kept. Calls that never started get a \"canceled\" result, so no call is left without a result.\n- **Long history:** history is stored in 100-message pages and read page by page. The model gets a summary plus the recent window (at most 40 messages). Older pages move to a history archive and are removed from the Flow, because a Flow run has a 64 MiB state budget.\n- **Screen:** live answer text and events come from `ReadLive`. After a reload, `State` and `History` give the saved history and any waiting approval.\n- **Model switch:** the setting is copied into each answer when it starts, so a switch applies from the next answer.\n\nAssumptions I made:\n- **Authentication:** the HTTP layer trusts the `{e}` in the path; the company gateway must map the signed-in user to it.\n- **Stopped answers:** a stopped answer is saved as a \"(Stopped by the employee.)\" marker. The partial text it streamed is not kept in the saved history.\n- **Booking status:** there is no booking-lookup tool, so an unknown outcome has to be checked outside the assistant before rebooking.\n- **Chunk size:** the 100-message page size is part of the stored layout and cannot be changed for a running conversation.\n- **Queue limit:** at most 100 messages can wait for an answer; further sends are refused with a reason.\n\nTo run it, start `dexcli dev` yourself, then `go run ./cmd/travel -dex 127.0.0.1:48711 -http 127.0.0.1:8080`. The tests are `DEX_ADDRESS=127.0.0.1:48711 go test ./e2e -count=1 -v`. Without `DEX_ADDRESS` they skip.",
+  "usage": {
+    "input_tokens": 86,
+    "cache_creation_input_tokens": 194417,
+    "cache_read_input_tokens": 6150030,
+    "output_tokens": 101005,
+    "output_tokens_details": {
+      "thinking_tokens": 40409
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 194417,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1194,
+        "cache_read_input_tokens": 213350,
+        "cache_creation_input_tokens": 279,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 279
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 2.4028929999999993,
+  "num_turns": 45
+}

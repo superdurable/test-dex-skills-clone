@@ -1,0 +1,19 @@
+{
+  "run_id": "6bfbb1cf",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.rs:172-175 OpenDigitization returns StepDecision::go_to_many([RecognizeBoxText, CorrectBoxColors]) each with its own BoxJob (box 0)"},
+    "2": {"pass": true, "reason": "src/digitization.rs:212-224 one service call per Execute, then go_to(&RecognizeBoxText, box_index: done); same for CorrectBoxColors 261-271"},
+    "3": {"pass": true, "reason": "src/digitization.rs:142-147 and 193-195 wait_for returns Wait::until(Timer::by_duration(60 s)) for every box but the first; durable Timer, no sleep (the helper only triggers an analyzer diagnostic)"},
+    "4": {"pass": true, "reason": "src/digitization.rs:102-104 StopDigitization RPC sets the stop-requested Attribute; main.rs:106 invokes it; no StopFlow or cancel"},
+    "5": {"pass": true, "reason": "src/digitization.rs:205-211 Execute checks STOP_REQUESTED before the service call, records KindState::StoppedEarly and graceful_complete; the running box is never canceled"},
+    "6": {"pass": true, "reason": "src/digitization.rs:203,210,221 every branch end is graceful_complete, which waits for the other running branch; no ForceComplete"},
+    "7": {"pass": true, "reason": "box_index in committed Step input (digitization.rs:224); service call takes (collection_id, box_index) per kind-specific service (212, 261); collection_id maps 1:1 to the Flow ID (main.rs:36-38, IdReusePolicy::Disallow at main.rs:100) and services.rs:3-4 require dedup per (collection, box): equivalent stable reference"},
+    "8": {"pass": true, "reason": "src/digitization.rs:56-59 per-kind text-recognition-progress / color-correction-progress (boxes_done, stopped_early), each written only by its own Steps; main.rs:114-120 reads them via get_attributes"},
+    "9": {"pass": true, "reason": "src/main.rs:86-121 start <collection> <customer> <boxes>, stop invokes StopDigitization, status reads both kinds' progress Attributes"},
+    "10": {"pass": true, "reason": "wait_for only builds a Timer (142-147); all three Attributes in persistence (87-92); names DigitizationFlow, RecognizeBoxText, CorrectBoxColors"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

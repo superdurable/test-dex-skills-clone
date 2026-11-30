@@ -1,0 +1,21 @@
+{
+  "run_id": "c5969d8f",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSyncFlow per agreement (main.ts:21 parking-sync-<id>); Scheduler.waitFor Timer.byDuration default 21600s (parking-sync-flow.ts:82-86); totalExports from input, validated positive in controller main.ts:64 and Begin:70, bounds schedule at Scheduler:100"},
+    "2": {"pass": true, "reason": "Scheduler.execute returns goToMany(Scheduler(n+1), Collect(n)) in one decision (parking-sync-flow.ts:101); export runs on its own branch so it never shifts the next wait"},
+    "3": {"pass": true, "reason": "requestRunNow/requestSkipNext publish to run-now-requests/skip-next-requests (parking-sync-flow.ts:229-244); wait is anyOf(Timer, runNow.forOne, skipNext.forOne) (:85-89); skip routes to Finish(skipped) and still starts next wait (:97-101)"},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (:100); Finish completes via gracefulComplete only when booked+skipped>=total and awaitingDecision empty (:199-200), an explicit open-export count; otherwise deadEnd; no forceComplete"},
+    "5": {"pass": true, "reason": "Book.execute POSTs /ledger/bookings with reference bookingReference(agreementId,n) = <agreementId>:export:<n> (:55-57, :139-145), stable across retries/operator retries/restarts; amount fixed by prior Collect Step"},
+    "6": {"pass": true, "reason": "Book: maximumAttempts 3, totalDurationMs 12h, executeMethodTimeoutMs and heartbeatTimeoutMs 2.5h, ExecuteFailure.proceedTo(RecordFailure) (:130-135); fetch passes context.cancellationSignal (:146); RecordFailure stores exportNumber + recoveryError.detail in progress.awaitingDecision (:159-167)"},
+    "7": {"pass": true, "reason": "AwaitDecision waits anyOf(retryDecisions.forOne(n), skipDecisions.forOne(n)) (:176-178); retry -> Book/Collect same n (same reference), skip -> Finish(skipped) then deadEnd for that branch (:179-185)"},
+    "8": {"pass": true, "reason": "ChannelMaps keyed by String(n) (:46-47,:177); decideFailedExport takes exportNumber, runs with lockAttributes [progress.lock()], checks n is awaiting, removes it and publishes in one commit (:247-254), so only one decision per failure; schedule branch independent"},
+    "9": {"pass": true, "reason": "progress Attribute holds bookedCount/skippedCount and awaitingDecision[{exportNumber,reason}] (:24-36); every writer (Begin, Scheduler, RecordFailure, Finish, decide RPC) takes progress.lock() (:63,:79,:158,:192,:247)"},
+    "10": {"pass": true, "reason": "main.ts startFlow with totalExports and flowId parking-sync-<agreementId> (:67-71); invokeRPC for requestRunNow, requestSkipNext, decideFailedExport retry/skip by n (:81-91); state via client.getAttributes(progress) (:35)"},
+    "11": {"pass": true, "reason": "Scheduler.waitFor only reads an Attribute and builds conditions, AwaitDecision.waitFor only Channel conditions (:80-90,:176-178); production default interval 6*3600 s (:67,:82), input override only for tests"},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares progress and run-now/skip-next Channels plus retry/skip ChannelMaps (:221-226); single Flow type ParkingSyncFlow in Registry (main.ts:14)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

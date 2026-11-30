@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-24T19:25:13Z",
+  "finished_at": "2026-11-24T19:29:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the transfer process as one Dex Flow in TypeScript, with a small controller. It passes three integration tests against a local `dexcli dev` server. It does not cover the 1-hour and 1-day retry limits (see \"Not tested\" below).\n\n**How it works**\n- Each transfer is one Flow, and the Flow ID is the transfer ID. Dex Web can find and manage it by that ID. The Flow decides the outcome.\n- The first step checks the source stock, plus a quantity that is a positive whole number. If the check fails, the transfer is refused and nothing changes.\n- The four stages run in order: dispatch note, remove from source, arrival note, add to destination. Each stage retries with backoff for up to 1 hour, with a 30-second limit per attempt.\n- Every warehouse call uses the reference `<transferId>:stage-N`, and reversals use `<transferId>:stage-N:reverse`. A retry after a timeout repeats the same operation instead of applying it twice.\n- If a stage still fails after 1 hour, the process reverses the stages in the opposite order, retrying each reversal for up to 1 day. Then it marks the transfer failed.\n- The stage that kept failing may have been applied before its timeout. So the process repeats that stage's call first (safe, same reference) and reverses it only if it applied.\n- If the source or destination refuses the stock change itself, the process reverses what was already done and marks the transfer failed.\n- If reversal still fails after 1 day, the transfer is marked `failed` with a reason saying the reversal is incomplete and needs manual correction. The brief didn't say what to do here, so I chose this.\n- Staff can read the status at any time: `in-progress`, `completed`, `refused` or `failed`. The status also appears in Dex Web.\n\n**What you get**\n- **Controller:** `requestTransfer` is the only user action. `getTransferState` reads the status, including after the Flow has closed.\n- **Warehouse system:** the external service is replaced by `src/warehouse-service.ts`, which returns fixed results. The tests use an in-memory warehouse that applies each reference once.\n- **Checks:** the type check passes, and the flow diagram (`dexcli visualize`) is valid with no diagnostics. The three tests are a completed transfer with stock moved, a refusal with nothing changed, and a source refusal after the dispatch note that ends reversed and failed. They need `dexcli dev` running first.\n\n**Not tested**\n- The 1-hour and 1-day retry limits, and a reversal after a real outage. Testing them would mean waiting for the real durations. I kept the real durations in the code and did not shorten them.\n- I did not run the one-hour failure path or the one-day reversal limit against a real outage.\n\n**Notes**\n- The `dexcli` analyzer failed on the latest TypeScript (7.x), so the project pins TypeScript 5.9.3.\n- I skipped the plugin's online version check.\n\nEverything is in `/private/tmp/dexskills-claude.35p4AC/run`. Start with `src/transfer-flow.ts`, and `README.md` lists the commands."
+}

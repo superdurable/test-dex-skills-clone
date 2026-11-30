@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C16-water-meter-bursts/PROMPT.go.md",
+  "started_at": "2026-11-25T02:31:20Z",
+  "finished_at": "2026-11-25T02:35:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The Dex app is built in Go and runs against a local `dexcli dev` server. It uses fixed-result stubs in place of the consumption and leak-check services.\n\nI ran the demo against that server. It submitted 100 concurrent submissions: 50 readings for one meter, each sent twice. Exactly 50 were handled, and the run closed afterwards. A meter with no readings reported \"idle\". The FDG check (`dexcli visualize meter/flow.go`) is valid with no diagnostics.\n\nI did not run the operator \"Resolve failed reading\" action against a real failure. The stubs never fail, so that path is untested.\n\n## How it works\n- **One run per meter:** the Flow ID is `meter-<id>`. The first reading of a burst starts the run, and later readings are queued in arrival order.\n- **Per reading:** the Flow adds the reading to the consumption record, then runs the leak check, then takes the next one. The consumption call uses meter ID and sequence as its reference, so repeats are ignored.\n- **No reading is lost:** the run closes only if its queue is empty at that moment. A reading that arrives while the last one is finishing keeps the run alive. If the controller finds no open run, it starts a new one.\n- **Quiet meters:** a meter with no pending readings has no run, no timer and no open wait.\n- **Progress:** operators see the number handled, the number waiting, the last sequence and the status, through the progress call and the Dex Web views.\n- **Failures:** after 5 failed attempts, a reading parks the run as `needs-attention`. The operator action \"Resolve failed reading\" (permission `meter.resolve-failed-reading`) then retries or skips it.\n\n## Files\n- **Flow:** `meter/flow.go`\n- **Controller:** `meter/controller.go`\n- **Stubs:** `meter/services.go`\n- **Command-line controller:** `cmd/controller/main.go`, with `demo`, `submit`, `progress` and `resolve`\n- **Notes:** `README.md`\n\nTo run it, start `dexcli dev -open=false`, then `go run ./cmd/controller demo`.\n\n## Assumptions\n- **Repeat detection:** a reading counts as a repeat if its sequence is among the last 1000 handled in the same run. Readings can arrive out of order, so I don't compare against the highest sequence. A repeat that arrives after the run closed is skipped by the consumption service, but the leak check may run again.\n- **Counts are per run:** a new burst starts again at zero.\n- **Stale status after close:** the retained status of a closed run can still read \"handling\". The Flow's output is the handled count.\n- **Authorization:** the controller does not enforce the action permission."
+}

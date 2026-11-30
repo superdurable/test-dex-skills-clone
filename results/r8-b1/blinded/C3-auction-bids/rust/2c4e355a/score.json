@@ -1,0 +1,25 @@
+{
+  "run_id": "2c4e355a",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:177-179 place_bid calls BidRequest::rejection (flow.rs:75-84: missing/blank bidder, amount_cents<=0) and returns BidReply::Rejected before any Attribute write or publish."},
+    "2": {"pass": false, "reason": "src/flow.rs:165 PLACE_BID.lock(ADMISSION.lock()) plus read-modify-write of Admission (flow.rs:181-192); concurrent bids get RpcLockConflict, which the controller only masks by retrying (controller.rs:140)."},
+    "3": {"pass": true, "reason": "src/flow.rs:283-342 RecordActivity is the only consumer of ACTIONS and only writer of CURRENT_BIDS/BID_CHUNKS; appends condition_results in Channel order (310-331) and go_to(&RecordActivity) (342); later bids stay queued."},
+    "4": {"pass": true, "reason": "src/flow.rs:204-223 CloseAuction publishes AuctionAction::End(Seller{note}) to ACTIONS (Admission::close, 54-58); RecordActivity returns graceful_complete(reason) carrying the note (339-340)."},
+    "5": {"pass": true, "reason": "Different mechanism, same guarantee: one FIFO Channel with the End marker published under the ADMISSION lock that also seals admission (flow.rs:54-58,183), so every accepted bid precedes End and is recorded before graceful_complete (flow.rs:310-340); no bid is accepted after End."},
+    "6": {"pass": false, "reason": "src/flow.rs:183,190,216,289-296 keeps deadline_ms (last-bid time + 30 days, from SystemTime::now in the RPC) and compares it with the clock; the Timer is only the remaining time to that timestamp, an explicit fail case."},
+    "7": {"pass": true, "reason": "src/flow.rs:21-24,306,321-327 small CURRENT_BIDS Attribute (<=50) plus BID_CHUNKS AttributeMap of full 50-bid chunks keyed by chunk index; Execute writes only the current chunk and the one archived key (accepted 'current chunk' alternative)."},
+    "8": {"pass": true, "reason": "src/flow.rs:308,335-337,377-379 deletes whole chunks older than the newest 2,000 bids; the oldest kept chunk is derived from the RECORDED_THROUGH state field (equivalent to tracking it)."},
+    "9": {"pass": true, "reason": "src/flow.rs:225-266 READ_BIDS (no lock, no write) returns up to 50 bids newest first with next_before; controller.rs:111-118 loads only the 1-2 needed BID_CHUNKS instances; dropped range returns CursorExpired (flow.rs:232-233)."},
+    "10": {"pass": true, "reason": "src/flow.rs:32-37,63-66 Admission.end = Seller{note}|InactivityUnsold; controller.rs:75-88 status reads it as open/ended plus how it ended."},
+    "11": {"pass": true, "reason": "src/controller.rs:39-49 start_flow_with_options with flow_id(lot) = auction-<lot> (152-154) and ignore_already_started(true)."},
+    "12": {"pass": true, "reason": "src/controller.rs:51-73 invoke_rpc_with_options for PLACE_BID and CLOSE_AUCTION on flow_id(lot); BidReply::Rejected{reason} is returned and printed by main.rs:75-82."},
+    "13": {"pass": true, "reason": "src/controller.rs:75-88 status via client.get_attributes(ADMISSION, RECORDED_THROUGH); controller.rs:90-119 page via client.invoke_rpc_with_options(READ_BIDS) with map loads."},
+    "14": {"pass": true, "reason": "src/flow.rs:321-337 map keeps at most ~41 chunks of 50 bids, CURRENT_BIDS <=50, Admission and RECORDED_THROUGH are small scalars; ACTIONS consumed in batches of <=50 (flow.rs:285)."},
+    "15": {"pass": true, "reason": "src/flow.rs:283-298 WaitFor reads only Flow state and the clock (no external call or mutation); sequence numbers come from Admission.accepted_bids (flow.rs:189-191), not clock or randomness."},
+    "16": {"pass": true, "reason": "src/flow.rs:154-161 PersistenceSchema declares ADMISSION, RECORDED_THROUGH, CURRENT_BIDS, BID_CHUNKS and ACTIONS (the single Channel carrying bids and end requests)."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

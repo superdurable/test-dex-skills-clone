@@ -1,0 +1,52 @@
+{
+  "run_id": "60b70703",
+  "case": "C19-exam-sheet-marking",
+  "objective": {
+    "compile": "pass",
+    "visualize": "fail"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "GradingFlow (src/grading-flow.ts:128) is its own Flow type registered in the same Registry (src/main.ts:17); ScoreSheet.execute calls POST /scoring/scores (grading-flow.ts:46-56,89); the session starts it through the Client with the stable ID GR-<session>-<sheet> (session-flow.ts:85,176) and follows it in GradeSheet with a heartbeated WaitForFlow loop that a retried attempt re-attaches to (session-flow.ts:188-197); this is the allowed top-level-Flow design"
+    },
+    "2": {
+      "pass": true,
+      "reason": "Flow ID session-<n> (controller.ts:14); OpenSession publishes the first batch and starts 10 workers via goToMany (session-flow.ts:96-113); the controller refuses an empty batch or more than 2,000 sheets before the start (controller.ts:32-35); an RPC before OpenSession gets not-ready (session-flow.ts:273-276)"
+    },
+    "3": {
+      "pass": true,
+      "reason": "OpenSession starts exactly MAX_CONCURRENT_GRADINGS=10 TakeSheet workers (session-flow.ts:10,110-112); each takes one sheet with Wait.anyOf(queue0.forOne(), queue1.forOne()) (151; AnyOf consumes only the selected Condition), grades it, and FinishSheet loops back to TAKE (232); the bound holds under the documented 1m-1h scoring, the only overshoot needs GradeSheet's 4h retry budget to run out (see notes)"
+    },
+    "4": {
+      "pass": true,
+      "reason": "submitSheets refuses with full when queued total >= MAX_WAITING or the shard is at 1000 (session-flow.ts:283-287); the check and publish are serialized by RPC lockAttributes [sessionLock.lock()] (301), the same lock OpenSession/TakeSheet/FinishSheet take; two Channels of 1000 respect the default maxChannelMessages; full -> 429, RpcLockConflictError -> busy 429 (controller.ts:58,177-179)"
+    },
+    "5": {
+      "pass": true,
+      "reason": "Different but equivalent mechanism: grading +1 in TakeSheet and -1 in FinishSheet under sessionLock (session-flow.ts:145,219-226); FinishSheet forceCompletes only when grading==0 and the locked queued counter is 0 (227-231); the admitting RPC takes the same lock, and a locking RPC waiting during the close fails with FLOW_CLOSING, so no accepted sheet is lost; queued is decremented only after TakeSheet's Execute, so a consumed-but-unprocessed sheet still blocks the close"
+    },
+    "6": {
+      "pass": true,
+      "reason": "submitSheets maps FlowNotActiveOrNotFoundError/FlowClosingError/FlowNotFoundError to ended (409) or unknown session (404) after describeFlow, never restarting (controller.ts:60-68,175-176); the session start uses DISALLOW (controller.ts:40)"
+    },
+    "7": {
+      "pass": true,
+      "reason": "sessionStats Attribute holds graded, grading and the waiting count queued, maintained under the session lock (session-flow.ts:27-37,74); getSession reads it through client.getAttributes (controller.ts:77-87); a lock-maintained waiting counter instead of a Channel-size RPC is equivalent and still readable through the Client"
+    },
+    "8": {
+      "pass": true,
+      "reason": "MarkingController.startSession (controller.ts:31), submitSheets via invokeRPCWithOptions (50-71), getSession counts (74-92), plus an HTTP surface (154-194)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "No SubFlows and no '-' in Step types (OpenSession, TakeSheet, GradeSheet, GradeFailed, FinishSheet, ScoreSheet); the RPC only validates, checks counts, publishes and records counters (session-flow.ts:270-295); every Attribute, AttributeMap and Channel is declared (session-flow.ts:257-262, grading-flow.ts:143-145); Flow types GradingFlow and MarkingSessionFlow are unique; only TakeSheet consumes the queues"
+    },
+    "10": {
+      "pass": true,
+      "reason": "ScoreSheet sets executeMethodTimeoutMs 75 min (>1h) and heartbeatTimeoutMs 2 min, with a heartbeat every 15 s while the fetch runs (grading-flow.ts:81-86,102-108); default retry policy; context.cancellationSignal is linked to the fetch AbortSignal and a 70-min client timeout (92-95)"
+    }
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

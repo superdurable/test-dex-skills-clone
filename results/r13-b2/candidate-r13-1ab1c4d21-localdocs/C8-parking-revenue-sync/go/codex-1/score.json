@@ -1,0 +1,21 @@
+{
+  "run_id": "2ab0fc17",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per agreement; StartAgreement ForceFail when Exports<1 (agreement.go:127), claim bounds the schedule by Claimed<Total (agreement.go:40), WaitForExport.WaitFor waits a durable dex.Timer (agreement.go:151)"},
+    "2": {"pass": true, "reason": "WaitForExport.Execute returns GoToMany(ReadTakings(job), WaitForExport(nextSlot)) in one decision (agreement.go:169-172); anchored on next.DueAt+6h, which the rubric allows"},
+    "3": {"pass": true, "reason": "Alternative mechanism: RPC OverrideNext claims the slot under the agreement lock, starts ReadTakings or counts a skip, starts WaitForExport(now+6h) and CancelSteps(WaitForExport) in one commit (agreement.go:179-206); stale-slot guard DeadEnds a raced Timer (agreement.go:159); same atomicity as AnyOf(Timer, RunNow, Skip)"},
+    "4": {"pass": true, "reason": "Last claim starts no next wait (agreement.go:166-167); explicit count: CompleteAgreement only when Done()==Total and pending failures are not done (agreement.go:318, 229, 194); it returns GracefulComplete, not ForceComplete (agreement.go:372)"},
+    "5": {"pass": true, "reason": "Booking in BookExport.Execute (agreement.go:292) with reference parking:<FlowID>:<export number> (services.go:51), stable across retries, operator retries and restarts; IDReuseDisallow at start (main.go:173); services-summary applied_more_than_once empty"},
+    "6": {"pass": true, "reason": "BookExport MaximumAttempts 3, TotalDuration 7h, ExecuteMethodTimeout and HeartbeatTimeout 2h1m (agreement.go:277-282), ctx passed via NewRequestWithContext (services.go:80); ExecuteFailure route RecordFailure stores number and RecoveryError().Detail in the agreement Attribute (agreement.go:339-346)"},
+    "7": {"pass": true, "reason": "Alternative to a wait Step: durable failure record plus RPC ResolveFailed; retry restarts ReadTakings or BookExport for the same export number (same reference), skip counts it and ends only that branch (agreement.go:226-238); a Flow with no active Steps stays open for RPCs (skills core/step.md:85)"},
+    "8": {"pass": true, "reason": "ResolveFailed takes export number and round, checks the pending entry and deletes it in the same commit under LockAttribute(Agreement) (agreement.go:95, 220-224); no message exists to leave over; schedule branch runs independently"},
+    "9": {"pass": true, "reason": "agreement Attribute holds Booked, Skipped (Done()) and Failures map with reasons (agreement.go:14-33); every Step writer takes ExecuteLockAttributes on it (agreement.go:123,147,306,331,360) and RPCs lock it"},
+    "10": {"pass": true, "reason": "Controller starts with export count and Flow ID = agreement ID (main.go:172), invokes OverrideNext (run-now/skip-next) and ResolveFailed(n, round) via InvokeRPCWithOptions (main.go:201-222), reads via GetAttributes (main.go:187)"},
+    "11": {"pass": true, "reason": "WaitFor only returns a Timer (agreement.go:151), no external call; exportInterval = 6 * time.Hour (agreement.go:10)"},
+    "12": {"pass": true, "reason": "The only Attribute agreement is in GetPersistenceSchema (agreement.go:87); no Channels; one Flow type ParkingAgreement in the Registry (main.go:86)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

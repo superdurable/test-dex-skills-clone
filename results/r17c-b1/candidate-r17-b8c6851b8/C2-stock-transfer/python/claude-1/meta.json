@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C2-stock-transfer/PROMPT.python.md",
+  "started_at": "2026-11-30T04:23:51Z",
+  "finished_at": "2026-11-30T04:31:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the transfer process as a Dex Flow in Python, with a small controller to run it. I tested it against the provided warehouse service: normal completion, refusal, and a stage failure with reversal all behaved as specified.\n\n**What I tested** (against my own `dexcli dev` and the provided warehouse service):\n- **Normal transfer:** completed. The service's stock endpoint showed no change for my 5-unit test transfers, so I didn't verify stock counts that way.\n- **Injected one-off faults:** I injected a 504 on stock removal and 503s on ledger notes, and the transfer still completed. I didn't isolate the 504 case.\n- **Insufficient stock:** the transfer was refused, and nothing changed.\n- **Persistent failure of the final add-units stage:** I shortened the 1-hour limit to 15 seconds for this test. The transfer reversed its stages and ended `failed` (\"all done stages reversed\"), with two reversal timeouts injected on the way.\n\nI did not test the real 1-hour and 1-day limits. The service's fault timers seem to run faster than wall-clock, so time-based faults expired early. I used count-based faults instead.\n\n**How it behaves:**\n- **Stock check:** the first step checks the source stock. If it is short, or the quantity is zero or negative, the transfer is `refused` and nothing changes.\n- **Stages:** the dispatch note, stock removal, arrival note and stock addition run in that order. Each retries for up to 1 hour.\n- **Reversal:** if a stage still fails, it reverses that stage and all earlier ones, last first, retrying for up to 1 day. Then it sets the status to `failed`.\n- **No double changes:** every warehouse operation uses a fixed reference built from the transfer ID and stage, so retries and timeouts never apply a change twice.\n- **Status:** one of `in_progress`, `completed`, `refused` or `failed`, plus a short detail line and the last stage reached. Staff can read it at any time.\n\n**Controller:**\n- `python controller.py [--dex-address HOST:PORT] worker` runs the worker.\n- `start ID PRODUCT SOURCE DEST QTY [NOTE]` starts a transfer.\n- `status ID` reads its status.\n- `wait ID [SECONDS]` waits for it to finish, then prints the status.\n\n**Assumptions:**\n- Transfer IDs are unique per transfer. Starting the same ID again returns the existing transfer.\n- The failed stage is reversed too, because it may have been applied before a timeout. Reversing an operation that never happened changes nothing.\n- If the reversal also runs out its day, the transfer is still marked `failed`, with a detail asking for manual reconciliation.\n- The 1-hour limit is checked after an attempt fails, so the last attempt can run a little past it.\n- The status's \"last stage\" field only updates when a stage succeeds, so while a stage is retrying it shows the previous stage.\n- The code reads two optional test-only environment variables, `STAGE_RETRY_SECONDS` and `REVERSAL_RETRY_SECONDS`. Unset, the limits are 1 hour and 1 day.\n\nI stopped only the two processes I started (my `dexcli dev` and my worker), by PID. I also cleared the faults I had registered on the service.\n\nThe code is in `transfers/flow.py`, `transfers/warehouse.py` and `controller.py`. The manifest `pyproject.toml` pins `dex-python-sdk==1.45.18` and `requests`, and `README.md` has the run commands.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 71992,
+    "cache_read_input_tokens": 1434579,
+    "output_tokens": 15668,
+    "output_tokens_details": {
+      "thinking_tokens": 3365
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 71992,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1183,
+        "cache_read_input_tokens": 90393,
+        "cache_creation_input_tokens": 811,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 811
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5881899,
+  "num_turns": 22
+}

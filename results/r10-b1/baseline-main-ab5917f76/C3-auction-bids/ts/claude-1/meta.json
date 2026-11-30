@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-27T04:32:19Z",
+  "finished_at": "2026-11-27T04:38:31Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction is built with Dex in TypeScript, and the demo run against a local dev server passed all its checks.\n\nThe demo is `src/main.ts`. It covers the following:\n- **Invalid bids:** a bid with no bidder, a zero amount or a negative amount is refused with a reason.\n- **Concurrent bids:** 230 bids placed at once were all accepted, recorded in order, and read back newest first in pages of 50.\n- **Seller end:** a bid sent after the seller ended the auction was refused, and the 230 earlier bids still counted.\n- **Retention:** after 2,300 bids the lot kept 2,050 of the newest.\n- **Unsold:** a lot with no bids ended as unsold when the 30-day timer was skipped.\n\nI did not run any other checks. The Flow type-checks and `dexcli visualize` reports no diagnostics. The demo skips the 30-day timer rather than waiting it out, and the duration in the code is still 30 days.\n\nHow it works:\n- **Flow:** there is one Dex Flow per lot, with the Flow ID `auction-<lotId>`.\n- **Bidding:** a bid only checks its input and joins a durable queue, so bidders never block each other. One step records the queued bids in the order they were accepted, and each recorded bid restarts the 30-day timer.\n- **Ending:** when the seller ends the auction or the timer fires, any bid still queued is recorded first. A bid accepted just before the end is never lost.\n- **History:** bids are stored in chunks of 50, one chunk per page. At most 40 older chunks are kept, so the lot keeps between 2,000 and 2,049 of the newest bids.\n- **Reading:** open or ended, how it ended, the total bid count and the bid pages come from stored state, so they still work after the lot closes.\n\nAssumptions:\n- **Unsold means no bids for 30 days:** a lot that had bids and then sat idle for 30 days also ends as unsold (`unsold-no-bids-30-days`). A bid arriving just as the 30 days run out wins and restarts the timer.\n- **Bids after the end:** they are refused with \"The auction has ended.\"\n- **Amounts and lot IDs:** amounts are plain dollar numbers with no rounding or minimum increment. The caller supplies the lot ID.\n- **Queue limit:** the Dex server holds at most 1,000 queued bids per lot. If bidders outrun recording, the controller waits and retries the same bid with the same request ID, so it is neither refused nor duplicated.\n- **Pruned pages:** asking for an older page that has been dropped raises `PageNotFoundError`.\n- **No summary views:** the Flow graph has step groups and explanations only.\n- **TypeScript 5.9.3:** the Flow graph analyzer fails on TypeScript 7, so I pinned 5.9.3.\n\nI started one process, a `dexcli dev` server (PID 12493, ports 18801 and 18802, state in `.devstate`), and stopped it by that PID. The README has the run commands and the full process model.\n\nFiles are in `/private/tmp/dexskills-claude.KS9gR7/run`:\n- `README.md`\n- `src/auction-flow.ts`\n- `src/controller.ts`\n- `src/app.ts`\n- `src/main.ts`",
+  "usage": {
+    "input_tokens": 90,
+    "cache_creation_input_tokens": 89948,
+    "cache_read_input_tokens": 3558868,
+    "output_tokens": 28953,
+    "output_tokens_details": {
+      "thinking_tokens": 8871
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 89948,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1096,
+        "cache_read_input_tokens": 107899,
+        "cache_creation_input_tokens": 1261,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1261
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0053887999999997,
+  "num_turns": 47
+}

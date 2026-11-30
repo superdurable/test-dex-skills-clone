@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-24T21:59:27Z",
+  "finished_at": "2026-11-24T22:04:35Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in Python with the released Dex SDK (`dex-python-sdk` 1.45.17). I ran it end to end against a local `dexcli dev` server, and every path behaved as specified except one check noted below. The background dev server exited because I stopped it, so that notification is expected.\n\n**Flow:** `VisaApplicationFlow` (`visa_app/process.py`) runs one Flow per application, with ID `visa-application-<number>`.\n- **Submission:** the first step submits with a reference we choose, `visa-<application number>`, so repeats count as one submission. It gets 5 attempts. After that the status is \"submission failed\" and staff are notified.\n- **Security check:** one step polls the portal until the status changes. A short following step commits the new status and routes on approved or refused. A separate 3-day durable timer step closes the application as \"check overdue\" and notifies staff if the check is still open. Approval cancels that timer.\n- **Pickup:** after approval, the traveler's slot choice (`choose_pickup_slot`) is the one user action. It is registered as a Dex Web Action with permission `visa.pickup.choose`. It rejects a blank slot, a slot chosen before approval, and a second choice.\n- **14-day limit:** this is the Flow's own timeout, with a handler. The handler withdraws the case at the portal, notifies the traveler, and records \"expired\". It withdraws by our own reference, so it still works if a submission's result was lost.\n- **Live status:** each check-status change goes to a Dex Stream and to durable Attributes. `watch_check_status` returns the current status first, then each later change. If the Stream drops a change, it re-reads the Attributes and emits what was missed.\n\n**Controller:** `visa_app/controller.py` has `start_application`, `choose_pickup_slot`, `get_state` and `watch_check_status`. A repeated start for the same application is accepted once. `visa_app/services.py` holds the portal and notifier stubs, which return fixed results.\n\n**What I ran:**\n- **`run_demo.py`:** approve then pickup, refused, and check overdue. The watcher saw `not started → received → in review → approved`, and a watcher opened later saw `approved` straight away. The overdue case used a skip of the 3-day timer through the Client.\n- **`run_demo_failures.py`:**\n  - A portal that always refuses was tried exactly 5 times and ended as \"submission failed\".\n  - Expiry ran the handler: the application ended as \"expired\", the case was withdrawn, and the traveler was notified.\n- **`dexcli visualize`:** it reports `valid: true` with no diagnostics.\n\n**Not tested as specified:** I could not skip the real 14-day Flow timeout (`dexcli flow skip-timer` rejected every step type I tried). So `run_demo_failures.py` starts that one Flow with a 5-second timeout, in the script only. The process code keeps 14 days, and the 14-day timer itself was never exercised.\n\nI also added a poll interval parameter (default 30 seconds, 1 second in the demos). It is operational only, not a business duration.\n\nTo rerun, use the commands in `README.md`. The `pyproject.toml` and `uv.lock` pin the SDK, and `build/` holds the visualizer output."
+}

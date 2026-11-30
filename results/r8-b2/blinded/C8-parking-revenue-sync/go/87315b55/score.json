@@ -1,0 +1,21 @@
+{
+  "run_id": "87315b55",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-running ParkingAgreementFlow per agreement; assignExport.WaitFor uses a durable dex.Timer to an anchored 6h deadline (agreement/flow.go:317-321); StartInput.Validate rejects count<1 and openAgreement ForceFails on it (flow.go:29-31,298-299); Assigned==Exports bounds the schedule (flow.go:357,362)."},
+    "2": {"pass": true, "reason": "assignExport.Execute returns GoToMany(assignExport(NextAt), sumTakings(item)) in one decision (flow.go:365); NextAt=cutoff+6h is an anchored schedule, so export time never shifts the rhythm (flow.go:343-344)."},
+    "3": {"pass": true, "reason": "Alternative mechanism: RunNext/SkipNext lock agreementState, record Override for the named next slot and publish scheduleWake (flow.go:179-197); the wait is AnyOf(Timer, scheduleWake.ForOne()) so it sees the request; run-now exports with cutoff=Override.At, skip counts the slot and starts the next wait, rhythm restarts from that moment (flow.go:329-360). Same durability and no lost or double-counted command; stale wakes loop back (flow.go:332-334)."},
+    "4": {"pass": true, "reason": "Final slot starts no next wait (flow.go:357-363); explicit count Booked+Skipped==Exports (flow.go:79-81) routes to closeAgreement with GracefulComplete only after every export is booked or skipped (flow.go:431-432,232-235,354-355,472); pending failures keep the Flow open via DeadEnd (flow.go:358,458)."},
+    "5": {"pass": true, "reason": "Reference \"parking:\"+base64(FlowID)+\":\"+number (flow.go:340) is frozen in the Booking input and sent by bookExport.Execute (flow.go:401-402); retries reuse the input and operator retry only bumps Round, never the reference (flow.go:210-214)."},
+    "6": {"pass": true, "reason": "bookExport: ExecuteRetry MaximumAttempts 3, TotalDuration 7h with 2h method timeout (covers 3x2h plus default backoff), ExecuteFailure -> recordFailure (flow.go:387-393); recordFailure stores number and RecoveryError detail in failed-exports AttributeMap (flow.go:447-458)."},
+    "7": {"pass": true, "reason": "Alternative mechanism: no operator-wait Step; RetryExport RPC claims the failure and returns NextSteps bookExport with the same Booking/reference (flow.go:205-216); SkipFailedExport claims it, Skipped++ and ends that branch, closing only if done (flow.go:219-238). Neither ends the agreement; DeadEnd keeps the Flow open for these RPCs (SDK decision.go:87-88)."},
+    "8": {"pass": true, "reason": "Decisions keyed by export number and Round (FailedExportAction, flow.go:166-169); takeFailure reads and deletes that exact instance in the same commit (flow.go:241-254) with an exact instance load at invocation (controller.go:53-56), serialized by agreementState lock that every failed-exports writer declares (flow.go:149-154,444) — equivalent to a whole-map coordination lock; no message is left to decide a later failure; schedule branch keeps running."},
+    "9": {"pass": true, "reason": "Read-only GetStatus RPC returns Done/Booked/Skipped and Waiting failures with Reason (flow.go:257-276,97-110); counts are written only under the agreementState Execute/RPC lock (flow.go:294,314,416,152)."},
+    "10": {"pass": true, "reason": "Controller.Start uses StartFlow with export count and Flow ID \"parking-\"+id (controller.go:21-35,114-116); RunNext/SkipNext/RetryExport/SkipFailedExport via InvokeRPCWithOptions (controller.go:37-84); Status via GetStatus RPC with Client GetAttributes fallback after close (controller.go:86-111)."},
+    "11": {"pass": true, "reason": "WaitFor only waits on Timer and Channel, no external call (flow.go:317-322); exportInterval const is 6h in production (flow.go:16)."},
+    "12": {"pass": true, "reason": "PersistenceSchema declares agreement, failed-exports and schedule-command (flow.go:134-138); Registry holds one domain-named ParkingAgreementFlow (cmd/parking/main.go:56-57)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

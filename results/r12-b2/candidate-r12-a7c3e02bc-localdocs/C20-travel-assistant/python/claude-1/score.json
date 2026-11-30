@@ -1,0 +1,19 @@
+{
+  "run_id": "a95636a1",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:25 Flow ID travel-<employee_id>, controller.py:42 StartFlowOptions has no Flow timeout; flow.py:146 ModelCall rebuilds input from META.summary + RECENT each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.py:46/80-96 HISTORY AttributeMap in 50-message chunks (current + immutable archives keyed by start, nothing deleted); controller.py:72 page read loads one chunk via RPCInvokeOptions HISTORY.load(token); flow.py:343-347 Compact keeps summary + RECENT with Meta.summarized_upto range (models.py:52)"},
+    "3": {"pass": true, "reason": "flow.py:409-414 set_model RPC writes CONFIG; flow.py:125-128 AwaitMessage copies it into Turn.model at turn start, ModelCall uses turn.model"},
+    "4": {"pass": true, "reason": "flow.py:186-196 AfterModel persists ToolCall(call_id, name, args, digest) in TURN + history before running; flow.py:48/236 ChannelMap APPROVALS keyed by call_id; flow.py:397-407 decide_approval checks call_id+digest, only approved=True runs ExecuteWrite (flow.py:246); read tools go to RunReadTool without approval (flow.py:197)"},
+    "5": {"pass": true, "reason": "flow.py:189-190 reference = hash(flow_id|call_id), stored in ToolCall and reused on every ExecuteWrite retry (flow.py:256-274, own Step); exhausted retries go to WriteFailed which records a failed/confirmed outcome via read-only lookup, never a new reference (flow.py:279-291)"},
+    "6": {"pass": true, "reason": "flow.py:372-381 send_message publishes to Channel INBOX (FIFO) with dedupe; AwaitMessage (flow.py:113-129) consumes one only after a turn ends; RPC never writes the transcript"},
+    "7": {"pass": true, "reason": "flow.py:383-394 stop_turn (TURN lock, transactional) cancels ModelCall/AfterModel/RunReadTool/AfterTool/AwaitApproval and schedules ResolveTurn; in PHASE_WRITING only sets stop_requested so ExecuteWrite finishes and AfterTool keeps the result (flow.py:307-309); ResolveTurn records canceled call + stopped marker, clears approval (flow.py:316-331); no StopFlow"},
+    "8": {"pass": true, "reason": "flow.py:49/145 ANSWER_TEXT Stream written via buffered_text while streaming; AfterModel commits the assistant message (flow.py:182/192); get_snapshot (flow.py:417-430) returns pending approval, queued messages, latest history page"},
+    "9": {"pass": true, "reason": "controller.py: start_conversation, send_message, approve/reject, stop, set_model, history_page, snapshot, read_live(resume_token)"},
+    "10": {"pass": true, "reason": "Model/tools only in execute (flow.py:146/217/268/345), WaitFor only Wait.until; flow.py:367-369 schema lists all 10 Attributes/Map/Channels/Streams; app.py:31 single Flow type in Registry; no credentials in input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

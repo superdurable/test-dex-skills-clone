@@ -1,0 +1,18 @@
+{
+  "run_id": "8fb73ac7",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:85 BeginMigration returns go_to_many(ReadExportPage, WriteCatalogPage); reader publishes to PAGES at flow.py:116, writer consumes PAGES.for_one() at flow.py:146"},
+    "2": {"pass": true, "reason": "flow.py:114-125 one fetch_page per Execute, go_to(ReadExportPage, ReadCursor(next cursor)) keeps the cursor in Step input; flow.py:100-101 execute_method_timeout and heartbeat_timeout both 3 minutes"},
+    "3": {"pass": true, "reason": "Single WriteCatalogPage branch looping on itself (flow.py:182) with Wait.until(PAGES.for_one()) (flow.py:146); one message per page published in export order (flow.py:116), records written sequentially in order (flow.py:167-170)"},
+    "4": {"pass": true, "reason": "flow.py:170 write_record in the writer's Execute with reference f\"{migration_number}:{record.record_number}\"; services.py:58-60 fake dedups by reference"},
+    "5": {"pass": true, "reason": "Last page carries is_last (accepted end-flag alternative, flow.py:115-116) on the same Channel; writer completes only on it (flow.py:175-181). Reader ends with graceful_complete(None) (flow.py:121), which per skills step.md:84 waits for the active writer, so no write is lost"},
+    "6": {"pass": true, "reason": "flow.py:179-181 graceful_complete(MigrationReport(..., records_read, records_written))"},
+    "7": {"pass": true, "reason": "records-read written only in ReadExportPage (flow.py:117), records-written only in WriteCatalogPage (flow.py:174); controller.py:48-50 reads them via get_attributes during the run"},
+    "8": {"pass": true, "reason": "controller.py:20-21 Flow ID catalog-migration-<number>; controller.py:46-54 get_attributes for both counts; controller.py:56-65 wait_for_flow + single_output(MigrationReport) with long-poll re-poll"},
+    "9": {"pass": true, "reason": "wait_for only returns Wait.until (flow.py:145-146), no external call; PersistenceSchema.of declares all Attributes and PAGES Channel (flow.py:210-212); domain names CatalogMigrationFlow, ReadExportPage, WriteCatalogPage"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

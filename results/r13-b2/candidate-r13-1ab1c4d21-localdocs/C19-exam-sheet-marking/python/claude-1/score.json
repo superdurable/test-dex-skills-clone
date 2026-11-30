@@ -1,0 +1,19 @@
+{
+  "run_id": "346581fb",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradeSheetFlow (marking/grade_flow.py:117) is its own Flow in the same Registry (marking/app.py:30); StartGrading (session_flow.py:85-106) starts it via Client with stable Flow ID grading_number, AwaitGrading waits durably on the RESULTS ChannelMap plus a reconcile Timer; ScoreSheet calls scoring in Execute (grade_flow.py:56-60). Accepted top-level alternative; limit 10 and ending rule hold."},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<number> (models.py:9, controller.py:80); Intake publishes the first batch to SHEETS_A/B and GoToMany 10 TakeSheet (session_flow.py:55-62); empty batch ends only via _finish_if_idle under LOCK, which counts any pre-Intake RPC sheet in WAITING; controller caps the batch at 2,000 before start (controller.py:73)."},
+    "3": {"pass": true, "reason": "Fixed pool of MAX_CONCURRENT=10 TakeSheet slots (session_flow.py:62, models.py:6); each takes one sheet via AnyOf for_one (only the winning Condition consumes), grades it, and RecordOutcome goes back to TakeSheet (session_flow.py:173)."},
+    "4": {"pass": true, "reason": "submit_sheet locks LOCK=WAITING.lock() shared with Intake/TakeSheet/RecordOutcome (session_flow.py:192), refuses 'full' at WAITING>=2000 (session_flow.py:202) else publishes; two Channels of 1,000 each balanced by _publish; controller maps lock conflict after retries and 'full' to send again later (controller.py:92-96)."},
+    "5": {"pass": true, "reason": "GRADING +1 in TakeSheet and -1 in RecordOutcome under LOCK (session_flow.py:79,165); end uses force_complete after WAITING==0 and GRADING==0 under the same lock every admitting RPC takes (session_flow.py:42-46), WAITING drops only when a taking Execute commits: equivalent atomic guarantee to ForceCompleteIfChannelsEmpty since the lock is held until the closing decision commits and later locking RPCs fail FLOW_CLOSING/not-found."},
+    "6": {"pass": true, "reason": "controller.send_sheet maps FlowNotActiveOrNotFoundError/FlowClosingError/FlowNotFoundError to session_ended (controller.py:94-95); start uses IdReusePolicy.DISALLOW so no new session run (controller.py:74-75)."},
+    "7": {"pass": true, "reason": "GRADED, GRADING, and WAITING are Attributes read via client.get_attributes (controller.py:121-132); WAITING is a lock-guarded counter instead of a Channel-size RPC, an exact equivalent that also reads after the end."},
+    "8": {"pass": true, "reason": "MarkingController.start_session, send_sheet/send_burst (RPC submit_sheet), session_status (controller.py:65-132)."},
+    "9": {"pass": true, "reason": "No SubFlow-starting Step has '-' in its type; submit_sheet only validates, updates counters, and publishes, record_grade only publishes; all Attributes/Channels in both PersistenceSchemas (session_flow.py:188-190, grade_flow.py:127-128); Flow types unique; only TakeSheet consumes SHEETS_A/B."},
+    "10": {"pass": true, "reason": "ScoreSheet sets execute_method_timeout=80m and heartbeat_timeout=2m with a background heartbeat every 30s while the call runs in a thread (grade_flow.py:50-66); default bounded retry plus failure route to ScoreFailed; CancelledError cancels the task; HTTP client timeout 65m."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

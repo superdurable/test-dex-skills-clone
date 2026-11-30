@@ -1,0 +1,18 @@
+{
+  "run_id": "e46bafac",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow (src/grading-flow.ts:40) calls the scoring service in ScoreSheet.execute (:32-36); registered with MarkingSession in one Registry (src/application.ts:23); StartGrading starts it as a top-level Flow with stable ID grade.<session>.<sheet> and Request ID (src/marking-session.ts:127-136), AwaitGrading waits durably via Timer polling (:168-178); limit and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID session.<number> (src/domain.ts:26); first batch and counters committed as initial Attributes at start (src/controller.ts:23-26), DispatchSheets start Step dispatches it (src/marking-session.ts:66,95); empty batch and >2000 refused before start (src/controller.ts:32)"},
+    "3": {"pass": true, "reason": "DispatchSheets reserves a slot (grading+1) under the sessionState lock and waits only on completions at MAX_GRADING (src/marking-session.ts:63-64,102-108); dispatches whenever grading<10 and a sheet waits; equivalent bounded durable mechanism"},
+    "4": {"pass": true, "reason": "submitSheet locks sessionState (src/marking-session.ts:211) shared with DispatchSheets execute (:57), refuses at waiting===MAX_WAITING (:222), else publishes alternately to evenSheets/oddSheets (:225-229); controller maps full and lock conflict to retry_later (src/controller.ts:70-76)"},
+    "5": {"pass": true, "reason": "grading counter +1/-1 by DispatchSheets under the sessionState lock (src/marking-session.ts:80-85,102-104); closes only when waiting===0&&grading===0 under the same lock that submitSheet takes to admit (:88-91,211), so an admitted sheet is never lost; equivalent atomic locked-reservation design instead of forceCompleteIfChannelsEmpty"},
+    "6": {"pass": true, "reason": "FlowClosingError/FlowNotActiveOrNotFoundError mapped to session_closed (src/controller.ts:65-69), RPC also returns session_closed when state.closed (src/marking-session.ts:215-216); startSession uses IdReusePolicy.DISALLOW and never restarts"},
+    "7": {"pass": true, "reason": "graded, grading and waiting counters in sessionState Attribute (src/marking-session.ts:17-23,37) kept exact under the lock; read through client.getAttributes in getSession (src/controller.ts:84-88); waiting counter equivalent to Channel size plus undispatched first-batch sheets"},
+    "8": {"pass": true, "reason": "MarkingController.startSession, submitSheet (invokeRPCWithOptions), getSession (src/controller.ts:30,53,79) wired to src/cli.ts:18-23"},
+    "9": {"pass": true, "reason": "No SubFlows; submitSheet only validates, checks the waiting bound, publishes and records the locked reservation (src/marking-session.ts:211-233); all Attributes/Channels in schemas (src/marking-session.ts:200-205, src/grading-flow.ts:55-57); Flow types MarkingSession/GradingFlow unique; only DispatchSheets consumes even/odd Channels"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

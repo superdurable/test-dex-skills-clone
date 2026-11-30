@@ -1,0 +1,18 @@
+{
+  "run_id": "d373b10c",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "migration.py:69-70 StartMigration go_to_many(FetchPage, AwaitPage); FetchPage publishes PAGES (:86), AwaitPage consumes it (:95)."},
+    "2": {"pass": false, "reason": "One page per FetchPage execution with page_number in ReadPage input (:79,:89), call timeout 70 s (:79) and method timeout 90 s (:76), but no heartbeat_timeout and no heartbeat during the up-to-one-minute fetch, so the default one-minute heartbeat timeout can fail a healthy attempt."},
+    "3": {"pass": true, "reason": "Single consumer chain AwaitPage (PAGES.for_one(), :95) -> WriteRecord per record by offset (:112-117) -> AwaitPage (:120); pages published in export order (:86)."},
+    "4": {"pass": true, "reason": "WriteRecord Execute calls write_record(branch, migration_number, record) with Record.number (:20,:112-113); one record per Step."},
+    "5": {"pass": true, "reason": "Accepted alternative: the last page (last=True) from the reader's last execution is the end marker (:86-88); the writer graceful_completes only after the last record (:118-119) or on an empty last page (:99-101)."},
+    "6": {"pass": true, "reason": "Completion output Counts(read, written) (:40-42,:101,:119)."},
+    "7": {"pass": true, "reason": "READ set only by FetchPage (:85), WRITTEN only by WriteRecord (:114), besides zero init in StartMigration (:67-68); controller status reads both via get_attributes (controller.py:54-56)."},
+    "8": {"pass": false, "reason": "Flow ID derived from the migration number (controller.py:14-15), start (:43-52) and status counts (:53-56) exist, but no command waits for the Flow or reads its completion output (no wait_for_flow / single_output anywhere)."},
+    "9": {"pass": true, "reason": "wait_for only declares Wait.until(PAGES.for_one()) (:94-95); PersistenceSchema.of(READ, WRITTEN, PAGES) (:133); Flow/Step types CatalogMigration, StartMigration, FetchPage, AwaitPage, WriteRecord are domain names."}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

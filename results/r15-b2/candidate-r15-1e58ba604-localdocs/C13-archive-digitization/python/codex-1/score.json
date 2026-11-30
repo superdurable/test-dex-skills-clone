@@ -1,0 +1,20 @@
+{
+  "run_id": "85680f1a",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization.py:165 BeginDigitization returns go_to_many(AdmitOcrBox, AdmitColorCorrectionBox), each with its own input; per-kind Attributes OCR_PROGRESS/COLOR_PROGRESS, own references (box_reference with service) and own admission Steps keep the kinds apart"},
+    "2": {"pass": true, "reason": "digitization.py:139-150,212-214 one box per RecognizeBox/CorrectBoxColor Execute; box number from committed progress Attribute, loop Admit -> box Step -> Admit (equivalent to moving to itself with the next box)"},
+    "3": {"pass": true, "reason": "digitization.py:184,238 durable Timer.by_duration(1 minute) in the WaitFor of the next box's admission Step; no sleep in Execute"},
+    "4": {"pass": true, "reason": "digitization.py:304-310 request_stop RPC durably sets STOP_REQUESTED and publishes to per-kind stop Channels; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "digitization.py:120,186-192 admission Execute checks stop-requested under the kind's progress lock shared with the RPC (lock_attributes at :304) before the service call, records phase stopped and graceful_complete; the running box Step is never canceled (stronger boundary)"},
+    "6": {"pass": true, "reason": "digitization.py:192,213,222,246,267,276 every branch end uses graceful_complete, so the run closes only after both branches end; no ForceComplete"},
+    "7": {"pass": true, "reason": "digitization.py:80-82,94,139 reference from collection_id (Flow ID is its 1:1 hash at :75), service, and box number; box count advances in the progress Attribute committed with the box Step; services-summary shows 3 duplicates and no key applied twice"},
+    "8": {"pass": true, "reason": "digitization.py:57-58,142-149,189 per-kind TrackProgress Attributes (boxes_done, phase stopped) written only by that kind's Steps; controller.py:58-77 reads them and exposes stopped_early"},
+    "9": {"pass": true, "reason": "controller.py:46-55 start with collection and box count; controller.py:81-95 invokes request_stop RPC; controller.py:62-78 reads both kinds' progress via get_attributes"},
+    "10": {"pass": true, "reason": "digitization.py:180-184,234-238 WaitFor reads Attributes only; digitization.py:299-302 schema declares all 4 Attributes and 2 Channels; one Flow type ArchiveDigitization in the Registry (controller.py:113)"},
+    "11": {"pass": true, "reason": "digitization.py:66-72,203-206,257-260 method and heartbeat timeout 23 min (> 20 min), bounded retry (8 attempts, 4 h); async httpx call under asyncio.timeout (:90) observes cancellation"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

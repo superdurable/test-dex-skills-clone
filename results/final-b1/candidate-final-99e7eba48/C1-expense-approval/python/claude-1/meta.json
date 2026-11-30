@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-25T02:39:54Z",
+  "finished_at": "2026-11-25T03:02:41Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built in Python on Dex SDK 1.45.17 (`dex-python-sdk`). The three claim journeys passed against a local `dexcli dev`, and `dexcli visualize` reports the Flow graph as valid. The payroll test I wrote passes. The long payroll outage ran only as a throwaway probe and isn't in the repo.\n\n## What I tested\n- **Demo run:** a 120 USD claim was auto-approved and paid. A 900 USD claim was approved by the manager, paid, and a second decision on it was refused. A 2,000 USD claim moved to the finance director after the manager deadline was skipped. The late manager decision was refused and the director's rejection counted.\n- **Payroll test:** it makes the first two payroll calls time out, as if the answer was lost. The claim still ends `paid` with payment number `PAY-expense-claim-<number>`, and every call used the same reference.\n- **Payroll outage:** the failure route was reached about 35 seconds after the claim was approved, with status still `approved` and payroll state `payroll-unavailable-retrying`. I did not wait through the 15-minute retry timer.\n\n## Files\n- `expense_claims/flow.py`: `ExpenseClaimFlow`, one Flow per claim, with Flow ID `expense-claim-<claim number>`.\n- `expense_claims/services.py`: the fake payroll service. It returns `PAY-<reference>`, so repeated calls with one reference are one payment.\n- `expense_claims/controller.py`: `ClaimController` has `submit_claim`, `manager_decides`, `finance_director_decides` and `get_claim`. `Application` wires the worker and client, and `python -m expense_claims.controller <server>` runs a demo.\n- `tests/test_payroll.py` and `run_local_tests.sh`: the payroll test, run against a throwaway local server.\n- `README.md`: how to run it and a summary of the behavior.\n\n## How it behaves\n- **Auto-approval and escalation:** claims of 500.00 USD or less are approved and paid straight away. Larger ones wait for the manager for 3 days, then move to the finance director, who has no deadline.\n- **Competing decisions:** only one decision is ever accepted. The other person gets a reply with `accepted=False` and the reason. This also covers a manager answering after escalation, a second decision, the wrong manager, and a closed claim.\n- **Decision at the deadline:** a decision accepted just as the 3 days run out is still honored.\n- **Payment:** payroll is called with the reference `expense-claim-<number>`. After short retries it waits 15 minutes and tries again, indefinitely, so an outage of hours or a timeout after paying leads to one payment.\n- **State:** `get_claim` returns the status (awaiting manager, awaiting finance director, approved, rejected or paid) and who must decide. It also returns the decision with its role, decider and comment, the payroll payment number once paid, and the payroll state. It works for finished claims too.\n\n## Assumptions\n- Amounts are stored in integer cents (`amount_cents`), and the 500 USD limit is inclusive.\n- The manager must match the manager named on the claim. Any finance-director identity is accepted. The controller is the place to check who is calling.\n- The 3-day deadline and the 15-minute payroll retry delay are fixed in code. The controller has `skip_manager_deadline` to fire the 3-day timer for testing.\n- There are no Dex Web Summary, Display or Action definitions. I couldn't open the Python FDG reference to confirm the syntax, so I left them out rather than guess it. The state read goes through the controller.\n- A repeated `submit_claim` with identical content is accepted. Different content under the same claim number is rejected.\n\nTo run it: `dexcli dev`, then `PYTHONPATH=. .venv/bin/python -m expense_claims.controller 127.0.0.1:8801`."
+}

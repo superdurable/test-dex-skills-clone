@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C4-budget-revision/PROMPT.ts.md",
+  "started_at": "2026-11-28T08:58:06Z",
+  "finished_at": "2026-11-28T09:02:43Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The round process is built, and I ran it against a `dexcli dev` I started on its own ports. I tested it with the provided spreadsheet service and its fault injection. The approval service answered normally and I injected no approval faults, so approval retries and non-\"passed\" results are untested. I stopped only the processes I started (the app and my own `dexcli dev`).\n\n**What I ran:**\n- **Mixed outcomes:** four departments, with a compute \"obsolete\" fault on one, two save outages on another and one draft-open outage on a fourth. The report listed two saved, one withdrawn, one failed, and no two start-to-finish windows overlapped.\n- **Plain runs:** a two-department round saved both.\n- **Empty round:** it ended at once with an empty report.\n- **Analyzer:** `dexcli visualize` reports the Flow as valid.\n\n**How it works** (`src/flow.ts`, one Flow with the round ID as Flow ID):\n- **Approvals:** the start step launches one approval check per department, all in parallel. The step timeout is 4.5 hours, above the service's 4-hour limit.\n- **One at a time:** a department whose check passes waits for a single token. It holds the token from open draft through compute to save, and every exit hands it back, so applications never overlap.\n- **Stages:** open, compute and save are separate steps with 2 attempts each. A failed save retries without computing again.\n- **Failed and withdrawn:** a stage that fails twice records `failed`. A compute \"obsolete\" answer records `withdrawn`. Either way the token is released, so nothing blocks the others.\n- **Report:** when every department has an outcome, the round writes a text report and a JSON report with each department's outcome, start time and finish time. The Flow returns it as its output.\n\n**Controller** (`src/controller.ts`; `npm start` runs it together with the worker; README has the env vars):\n- **Start:** `POST /rounds` with `{roundId, adjustments:[{department, amountUsd}]}`. Starting the same round with the same list again is safe.\n- **Read:** `GET /rounds/:id` for per-department state, `GET /rounds/:id/wait?ms=` to wait for the end, and `GET /rounds/:id/report[?format=json]` for the finance report (404 until the round ends).\n- **Approvals:** there is no approval endpoint, since the approval service decides those.\n\n**Assumptions:**\n- Each department has at most one adjustment; duplicates are rejected.\n- An approval answer other than `passed`, or an approval call that fails twice, is recorded as `failed`. Those rows show `-` for start and finish, because nothing was applied.\n- \"Started\" is when the department gets the sheet turn. \"Finished\" is when its save, withdrawal or failure is recorded.\n- A failed save leaves its draft open in the spreadsheet service, because there is no cancel call.\n- The spreadsheet service returns `sheet_version` as a string, so the code accepts both strings and numbers.\n- I pinned `typescript@5`. TypeScript 7 (native) makes `dexcli visualize` crash.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 92294,
+    "cache_read_input_tokens": 2227699,
+    "output_tokens": 27875,
+    "output_tokens_details": {
+      "thinking_tokens": 7073
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 92294,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1021,
+        "cache_read_input_tokens": 110600,
+        "cache_creation_input_tokens": 906,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 906
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8708039,
+  "num_turns": 28
+}

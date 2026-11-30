@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C5-supplier-confirmation/PROMPT.ts.md",
+  "started_at": "2026-11-24T19:40:14Z",
+  "finished_at": "2026-11-24T19:41:46Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase order process is built in TypeScript on the released `@superdurable/dex` 1.45.16. It compiles, and `dexcli visualize` reports no diagnostics for it. I did not run it against a Dex Server, so none of the flows below have been exercised end to end.\n\n**Files**\n- `src/purchase-order-flow.ts` holds the process.\n- `src/controller.ts` is the minimal controller.\n- `src/external.ts` is the fulfilment service replaced by a function that returns a fixed receipt.\n\n**How it works**\n- **Start:** each purchase order is one Flow, with ID `purchase-order-<id>`. The first Step sets the status to \"awaiting-supplier\".\n- **Deciding:** one waiting Step races four things: supplier confirmation, supplier decline, buyer cancellation, and a 48-hour timer. The first to arrive decides.\n  - If several are ready at the same moment, confirmation wins, then decline, then buyer cancel.\n  - Once decided, nothing later changes the outcome.\n- **After deciding:**\n  - A confirmation sets the outcome to \"confirmed\" and hands the order to fulfilment, with a retry policy and a stable idempotency key.\n  - A decline, a buyer cancel, or the 48 hours running out sets the outcome and closes the Flow.\n  - If the fulfilment handoff fails, the order stays confirmed and its status becomes \"confirmed-handoff-failed\".\n- **Reading the outcome:** the outcome and its note are stored on the Flow and can be read after it closes.\n\n**Controller actions**\n- `placePurchaseOrder`, `confirm`, `decline` and `cancel` (the buyer's cancel) trigger the user actions.\n- `getState` reads the status, outcome, note and fulfilment reference.\n- A late answer returns `{accepted: false, outcome}` with the stored outcome. This also covers the case where the Flow has already closed.\n- `expireSupplierDeadline` fires the 48-hour timer so you can test the timeout without shortening the real duration.\n- `waitUntilClosed` and `stop` are also there.\n\n**To run it**\n- Run `npm run build` first, because the decorators need compiling.\n- Start a Dex Server, for example with `dexcli dev`.\n- Then run `PurchaseOrderController.create(serverAddress, blobCacheDir)` from `dist`.\n\n`dexcli visualize` needed a TypeScript 5 compiler, passed with `--typescript-compiler`. I used a throwaway install in `/tmp/ts5`, because the TypeScript version in `node_modules` here (a newer major) isn't accepted."
+}

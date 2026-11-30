@@ -1,0 +1,19 @@
+{
+  "run_id": "b216fc3d",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "dispatch_flow.py:59-61 LocateIncident forks GEO Join into three GeocodeAddress executions (one provider each, async execute at :68-70); ChooseLocation waits GEO.for_branches(round,1) (:82) and cancels GeocodeAddress/GeocodeFailed in the same decision (:88). A different mechanism (first-1-of-3 cancelling Join, allowed by SKILL.md 'Race branches as Steps': 'or a Join for the first k of n'), same durability/no-race guarantees; async handler task is canceled by the SDK (context.is_cancellation_requested doc), so the asyncio.sleep fake closes."},
+    "2": {"pass": true, "reason": "dispatch_flow.py:67 RetryPolicy(maximum_attempts=3).on_execute_failure_proceed_to(GeocodeFailed); GeocodeFailed (:74-76) end_branch with location=None, and ChooseLocation re-waits for the next result (:89-91), so the run keeps going."},
+    "3": {"pass": true, "reason": "dispatch_flow.py:85-88 only the first successful result is written: LOCATION.set (Location includes provider, services.py:7-10) in the same decision as with_canceling_steps; written by the join Step rather than the winning branch, same single-writer/same-commit guarantee."},
+    "4": {"pass": true, "reason": "dispatch_flow.py:100-103 AskStations forks STATIONS Join with five RequestCrew branches plus ChooseCrews; RequestCrew ends with STATIONS.end_branch(crew) (:112), Crew carries station, crew, eta_minutes (services.py:12-16)."},
+    "5": {"pass": true, "reason": "dispatch_flow.py:118 Wait.until(STATIONS.for_branches(round,2)); :120-124 reads branch_results and returns go_to_many(dispatch) .with_canceling_sibling_steps(RequestCrew) in one decision; async RequestCrew task is canceled by the SDK."},
+    "6": {"pass": true, "reason": "No for_remaining_branches anywhere in dispatch_flow.py; the STATIONS round is never reset or waited again after ChooseCrews."},
+    "7": {"pass": true, "reason": "dispatch_flow.py:131-134 DispatchCrew.execute calls dispatch_crew with reference f'{incident.number}:{crew.station}', stable across retries; one Step execution per crew."},
+    "8": {"pass": true, "reason": "Attributes LOCATION (with provider field), DISPATCHED_FIRST, DISPATCHED_SECOND (dispatch_flow.py:48-50, set at :87,:136-138); controller.py:36 reads them via client.get_attributes."},
+    "9": {"pass": true, "reason": "controller.py:30-32 flow_id='incident-'+incident, start_flow with Incident(number,address) and request_id hash; :36 get_attributes reads location and crews."},
+    "10": {"pass": true, "reason": "wait_for methods only build Join conditions (:81-82,:117-118,:144-145); PersistenceSchema.of declares all 3 Attributes and 3 Joins (:163); domain type names; GeocodeAddress and RequestCrew each set execute_method_timeout/heartbeat_timeout 5 min (:67,:109)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

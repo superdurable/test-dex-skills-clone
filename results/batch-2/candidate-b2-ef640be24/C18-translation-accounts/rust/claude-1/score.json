@@ -1,0 +1,18 @@
+{
+  "run_id": "30bc917a",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow (src/translation.rs:49) is registered with AccountFlow in one Registry (src/registry.rs:8-13); DispatchDocuments starts it through the Client with Flow ID translation-<submission> (src/account.rs:235-250) and frees the slot durably via FINISHED_TRANSLATIONS + Timer reconcile; vendor call in Translate.execute (src/translation.rs:135-139)"},
+    "2": {"pass": true, "reason": "One Flow per account account-N (src/model.rs:67); DispatchDocuments takes WAITING_DOCUMENTS.range(1, 25 - running) only while running < 25 (src/account.rs:192-196), so all 25 slots fill and never exceed"},
+    "3": {"pass": false, "reason": "offer_document refuses on state.waiting.len() (src/account.rs:76), an Attribute list that DispatchDocuments and HandBackWaitingDocuments update (:224, :294), not the WAITING_DOCUMENTS Channel size; rubric names this as a fail"},
+    "4": {"pass": true, "reason": "Close RPC uses the same ACCOUNT_STATE lock as the offer (src/account.rs:123-126) and offers are refused after it (:73); documents consumed after the close are returned (:225-233); CLOSE_REQUESTS wakes the idle dispatcher, HandBackWaitingDocuments returns every waiting document to its submission (:287-300), and the run force-completes once running and waiting are empty (:264-266)"},
+    "5": {"pass": true, "reason": "FNV-1a % 4 in account_for_customer (src/model.rs:80-87), used only in RouteSubmission (src/submission.rs:109)"},
+    "6": {"pass": false, "reason": "After an unclear offer result the epoch+1 re-offer is answered Accepted by the dedupe (src/account.rs:70-71) while the queued message keeps the old epoch; AwaitStart ignores events of another epoch (src/submission.rs:223-226), so a Returned sent at close (src/account.rs:292) is dropped and the document is never offered again"},
+    "7": {"pass": true, "reason": "On not-found the submission starts AccountFlow with AllowIfNotRunning and offers again, otherwise re-offers later (src/submission.rs:151-174); translations are top-level Flows keyed by submission number and the vendor key is context.flow_id() translation-<submission> (src/translation.rs:134-138)"},
+    "8": {"pass": true, "reason": "account_overview reads ACCOUNT_STATE through the Client: waiting.len() and running.len(), maintained under the ACCOUNT_STATE lock (src/controller.rs:80-108)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only write Attributes and publish (src/account.rs:63-101, src/submission.rs:60-66); all Attributes and Channels declared (src/account.rs:113-119, src/submission.rs:79-83, src/translation.rs:77-81); domain names"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

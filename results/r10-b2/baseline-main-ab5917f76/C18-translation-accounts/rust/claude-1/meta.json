@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C18-translation-accounts/PROMPT.rust.md",
+  "started_at": "2026-11-27T01:53:10Z",
+  "finished_at": "2026-11-27T02:00:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation service is built in Rust on Dex SDK 1.45.8 and lives in `translation/`. I ran it against a local `dexcli dev` for submit, translate, close, reopen, stop and retry. I did not test the 500-document refusal, restarting servers mid-job, or a vendor failure, and there are no automated tests.\n\n**How it works**\n- **Submission:** each submission is a durable Flow, and its Flow ID is the submission number. It offers the document to the customer's account. If the account refuses, it waits on a durable Timer and offers again, so nothing is lost across restarts.\n- **Accounts:** each of the 4 vendor accounts is one long-lived Flow. A stable hash of the customer ID picks the account, so a customer's documents always land on the same one.\n  - **Limits:** the account refuses new documents at 500 waiting. It has 25 worker Steps, so at most 25 translations run at once.\n  - **Closing intake:** an operator can close intake. Documents still waiting go back through new submissions and running translations finish. The account then shuts down, and the next document sent to it starts it again.\n- **Translation:** each translation is its own Flow, and its Flow ID is the translation number. It calls the vendor, polls on a durable Timer, and frees the account's slot when it ends.\n- **Vendor service:** the vendor service is a fixed-result stand-in in `src/vendor.rs`.\n\n**Controller**\n- **Submit:** `submit_document` returns the submission number at once.\n- **Look up:** `get_submission` and `get_translation` read state.\n- **Retry:** `retry_translation` re-submits a failed, canceled or terminated translation under the same number, through the account limits.\n- **Stop:** `stop_translation` stops a running translation.\n- **Close:** `close_account_intake` closes an account's intake.\n- **Operator view:** `account_loads` shows waiting and running counts per account.\n- **Running it:** run `cargo run -- <dex-address>` for a stdin command loop, or add `demo` for a short scripted run. `README.md` has the model and the shortened-timer environment variables for local testing.\n\n**Assumptions**\n- Stopping a translation only works once it has started. A document still in a waiting list has no job yet.\n- A duplicate offer after an unknown RPC outcome could briefly count one waiting document twice. The translation itself is never started twice.\n- A shut-down account is shown as closed and may still read as active until the platform purges its retained state.\n\n`dexcli visualize` reports no errors. It warns that the translation start input is declared in another file.\n\nMy own `dexcli dev` has stopped. I did not touch any other process.",
+  "usage": {
+    "input_tokens": 66,
+    "cache_creation_input_tokens": 98718,
+    "cache_read_input_tokens": 2718596,
+    "output_tokens": 38146,
+    "output_tokens_details": {
+      "thinking_tokens": 12328
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 98718,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 964,
+        "cache_read_input_tokens": 116701,
+        "cache_creation_input_tokens": 1229,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1229
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0483236,
+  "num_turns": 34
+}

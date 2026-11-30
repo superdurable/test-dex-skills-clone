@@ -1,0 +1,25 @@
+{
+  "run_id": "41136ee1",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:144-147 submit validates bidder/amount via validateBid and returns {queued:false, reason} before commands.publish"},
+    "2": {"pass": true, "reason": "src/auction.ts:142-156 lock-free RPC publishes to the commands Channel and writes only its own receipts instance; controller.ts:156-165 retries RESOURCE_EXHAUSTED without bound and controller.ts:66-73 polls until recorded, so contention never refuses a bid"},
+    "3": {"pass": true, "reason": "src/auction.ts:73,86-106 RunAuction is the only consumer of commands and only writer of bidLog, appends in Channel order with sequence from state and loops via goToMany(StepMovement.of(RunAuction)) at :114"},
+    "4": {"pass": true, "reason": "close command published by the same submit RPC (controller.ts:80); RunAuction records ending {kind:'seller', note} in state and forceComplete(auction.ending) at auction.ts:87-91 (one FIFO Channel instead of a separate Channel, still reaches the waiting Step)"},
+    "5": {"pass": true, "reason": "single FIFO Channel serializes bids and close: every bid before the close in Channel order is appended before forceComplete (auction.ts:86-91); later bids keep only the -1 marker and controller.ts:71 reports them as 'ended', so acceptance (receipt > 0) and close serialize"},
+    "6": {"pass": false, "reason": "auction.ts:80 decides unsold by a clock comparison (context.firstAttemptAt >= idleDeadline) instead of hasTimerFired, and auction.ts:71-73 derives the Timer duration from stored idleDeadline minus Date.now(); both are explicit fail conditions"},
+    "7": {"pass": true, "reason": "bidLog AttributeMap keeps one bid per instance in a 2,000-slot ring (bidSlot, auction.ts:44-46); each append writes only new instances and loads only the slots it will replace via executeLoadAttributeMapInstances (:109-116), an equivalent partitioned layout"},
+    "8": {"pass": true, "reason": "ring overwrite at auction.ts:96-104 bounds bidLog to 2,000 and deletes the evicted receipt; totalBids in state determines the oldest kept sequence (equivalent to an oldest-chunk field)"},
+    "9": {"pass": true, "reason": "controller.ts:106-129 bids() reads state plus at most 50 bidLog instances with one Client getAttributes, newest first, returns nextBefore cursor; a cursor into the evicted range returns a shorter or empty page (:112-113,122)"},
+    "10": {"pass": true, "reason": "state.ending holds {kind:'seller', note} or {kind:'inactivity', unsold:true}; controller.ts:91-104 status() returns open/ended with ending; no unsold status while bidding continues"},
+    "11": {"pass": true, "reason": "controller.ts:37-43 startFlow with Flow ID = auction (lot) ID and ignoreAlreadyStarted: true"},
+    "12": {"pass": true, "reason": "controller.ts:45-89 bid/close call invokeRPCWithOptions(this.flow.submit, auctionId, ...) at :151 and return {accepted:false, reason} from local validation or the RPC result"},
+    "13": {"pass": true, "reason": "controller.ts:110-116,131-142 page and status read through client.getAttributes (state and bidLog instances) with describeFlow fallback; no local copy"},
+    "14": {"pass": true, "reason": "bidLog bounded to 2,000 instances, receipts deleted with evicted bids (auction.ts:96-99), state Attribute holds only counters and the ending"},
+    "15": {"pass": true, "reason": "waitFor (auction.ts:70-74) calls no external system; sequence comes from state.totalBids (:94); acceptedAt from context.firstAttemptAt. Date.now() in waitFor is scored under item 6"},
+    "16": {"pass": true, "reason": "auction.ts:138-140 getPersistenceSchema declares state, bidLog, receipts and the commands Channel"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

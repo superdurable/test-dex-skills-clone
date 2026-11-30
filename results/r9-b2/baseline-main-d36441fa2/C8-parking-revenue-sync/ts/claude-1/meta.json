@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C8-parking-revenue-sync/PROMPT.ts.md",
+  "started_at": "2026-11-26T21:41:55Z",
+  "finished_at": "2026-11-26T21:52:34Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The agreement process and its controller are built in TypeScript on `@superdurable/dex` 1.45.16, and I ran them against a local `dexcli dev`. `tsc` passes and `dexcli visualize` returns `valid: true` for the Flow.\n\n**What I ran:** I started an agreement of 3 exports and ran export-now and skip-next. I made the fake ledger reject export 2, which failed after its 3 tries and showed up with the ledger's reason. A retry while the ledger was still failing put it back in the failed list. After I fixed the ledger, the retry booked it and the agreement completed with 3 of 3 exports done.\n\n**Not tested:** I did not wait out a real 6-hour timer, so the plain timer-driven path is untested. I also did not test two operators deciding the same failed export, or the lost-result run.\n\n**How it works**\n- **Rhythm:** One Flow per agreement. `ScheduleNextExport` waits for either 6 hours or an operator command. Whichever comes first counts as that export. It then starts the export as a parallel Step and waits a fresh 6 hours, so a slow export never shifts the rhythm.\n- **Booking:** `BookExport` sums the window and books it with the reference `<flowId>:export:<n>`. The same reference is used on every retry and on an operator retry, so each export is booked once.\n- **Failures:** After 3 failed tries, the reason is recorded and that export waits on its own operator decision. Later exports carry on meanwhile.\n- **Completion:** The Flow closes once the last export is done and every failed export has been retried or skipped.\n\n**Controller** (`src/controller.ts`):\n- `POST /agreements` starts an agreement.\n- `GET /agreements/:id` shows the number of exports done, how many were booked or skipped, and each failed export with its reason.\n- `POST /agreements/:id/export-now` and `POST /agreements/:id/skip-next` trigger the two operator actions.\n- `POST /agreements/:id/exports/:n/retry` and `POST /agreements/:id/exports/:n/skip` decide one failed export.\n- `POST /fake-ledger/fix` is only for the stand-in.\n\nThe takings source and the ledger are fixed-result functions in `src/services.ts`. Setting `LEDGER_REJECT_EXPORTS=2` makes the fake ledger reject those export numbers.\n\n**Assumptions I made**\n- **Takings window:** An export covers everything since the last booked export. An export the operator skips before it runs leaves its takings in the next export. A failed export the operator skips drops its takings, with no rebooking.\n- **Command queue:** Operator commands queue first-in first-out, one per export. A command sent after the last export is rejected.\n- **Timer drift:** The 6-hour timer starts a few milliseconds after the previous decision commits, so there is slight drift. The SDK has no absolute-time timer.\n- **Export timeout:** I gave each export attempt a 2.5-hour timeout to cover the stated 2 hours.\n- **TypeScript version:** TypeScript is pinned to 5.9.3 because the `dexcli visualize` analyzer crashes on version 7.\n\nMy own `dexcli dev` and the app process are stopped, and I stopped only those two. I removed the temporary `.dev` folder. The README has the commands and the full model.",
+  "usage": {
+    "input_tokens": 68,
+    "cache_creation_input_tokens": 78868,
+    "cache_read_input_tokens": 2474853,
+    "output_tokens": 28323,
+    "output_tokens_details": {
+      "thinking_tokens": 9876
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78868,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1111,
+        "cache_read_input_tokens": 96694,
+        "cache_creation_input_tokens": 1386,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1386
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8463233,
+  "num_turns": 36
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "03dcc495",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "internal/round/flow.go:262-271 startRound 对每个 adjustment 生成 MovementOf(checkApproval{}) 并 GoToMany，每个分支一个 checkApproval Step 并行检查"},
+    "2": {"pass": true, "reason": "flow.go:259 startRound 只发布一次 SlotToken；takeTurn.WaitFor 用 SlotToken.ForOne()（:339-341）；只有 concludeAdjustment 在 HoldsToken 时发回（:510-514），互斥覆盖 open/compute/save 三个 Step，无 Attribute lock"},
+    "3": {"pass": true, "reason": "openDraft/computeRevision/saveRevision 是三个独立 Step（:366,:406,:454），各自 ExecuteRetry MaximumAttempts 2（stageRetry :233-235, :416-418）；save 失败只重试 saveRevision"},
+    "4": {"pass": true, "reason": "takeTurn/openDraft/computeRevision/saveRevision 都配 ProceedToOnExecuteFailure 到 failed* Step（:336,:376,:419,:464），failed* 以 Outcome failed、HoldsToken true 转到 concludeAdjustment 记录并发回 token；是两步链路，保证等价"},
+    "5": {"pass": true, "reason": "computeRevision 遇 ErrObsolete 直接 GoTo concludeAdjustment（Outcome withdrawn, HoldsToken true, :425-429），跳过 save，concludeAdjustment 记录、发回 token 并 DeadEnd（:498-515）；记录和发回放在下一个 durable Step 而非同一 Execute，保证等价"},
+    "6": {"pass": true, "reason": "checkApproval 通过后 GoTo takeTurn（:305），takeTurn 用 ForOne 竞争 token，无部门间固定顺序链"},
+    "7": {"pass": true, "reason": "compileRoundReport WaitFor Finished.ForN(in.Count)（:524-526），GetConditionResults 汇总全部记录后 GracefulComplete(report)（:528-541）；开始时间在持有 token 后的 takeTurn.Execute 记录（:345），结束时间在 concludeAdjustment（:502）"},
+    "8": {"pass": true, "reason": "报告既是完成输出 GracefulComplete(report)（:540），也写入 Attribute round-report（:534），并有 GetRoundState RPC 可读（:165-192）"},
+    "9": {"pass": true, "reason": "takeTurn.WaitFor 只等 token（:339-341），Execute 只记录开始时间并 GoTo openDraft（:344-350），无外部调用；token 只在 concludeAdjustment 发回"},
+    "10": {"pass": true, "reason": "internal/app/app.go:100-112 StartRound 调 client.StartFlow，输入含 adjustment 列表，Flow ID 为 budget-round-<roundID>（:24），带 RequestID 和 IDReuseDisallow"},
+    "11": {"pass": true, "reason": "app.go:123-129 WaitForRound 先 WaitForFlow，再用查询型 RPC GetRoundState 读 round-report Attribute；该 RPC 无锁、可读已保留的关闭 run，未用 RPC 驱动流程"},
+    "12": {"pass": true, "reason": "takeTurn 和 compileRoundReport 的 WaitFor 只返回 Channel 条件（:339-341,:524-526），无外部调用；分支只依赖输入和服务结果"},
+    "13": {"pass": true, "reason": "GetPersistenceSchema 声明 RoundStatus/RoundReport/Records 和 SlotToken/Finished（:149-154）；SlotToken 只承载常量字符串 revision-slot（:38,:116）"},
+    "14": {"pass": true, "reason": "全文无 withCancelingSiblingSteps 或取消路径；所有分支以 DeadEnd 结束，只有 compileRoundReport 完成 run"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

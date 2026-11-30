@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C19-exam-sheet-marking/PROMPT.java.md",
+  "started_at": "2026-11-28T06:26:35Z",
+  "finished_at": "2026-11-28T06:37:05Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session process is built in Java on Dex SDK 1.45.2, with a small HTTP controller. On a local `dexcli dev`, `mvn test` showed a 40-sheet session grading with no more than 10 sheets graded at once. The session ended by itself, and a sheet sent afterwards was refused as ended. It also showed a full session turning away sheets and a regrade starting. Those two tests ran in separate runs. I fixed two things between runs and re-ran only the grading test, and the full-session test wasn't re-run.\n\nI also ran the real `Main` once and hit the HTTP controller with `curl`: start a session, send a sheet, read the counts and read a grading job. I didn't run a session to its end that way. I haven't tested a Worker restart or a Server failover.\n\n**How it works**\n- **Session:** each session is one long-lived Flow, `session-<n>`, handled by `SessionFlow`. Ten worker Steps each grade one sheet at a time, which is what holds you to 10 concurrent gradings.\n- **Waiting list:** the waiting list is split across two Dex channels, because Dex allows only 1,000 pending messages per channel. A sheet sent to a full session gets `FULL`, meaning send it again later.\n- **Ending:** the counts (waiting, being graded, graded, failed) change under one lock. The Step that finds nothing waiting and nothing being graded completes the Flow in that same commit. A sheet submitted at that moment is either counted first, so the session stays open, or refused afterwards as `ENDED`.\n- **Grading job:** `GradingFlow` is its own top-level Flow, and its ID is the grading number `G-<session>-<sheet>`. It calls the scoring service with that grading number on every attempt. Markers read it with `GET /gradings/{g}` and regrade it with `POST /gradings/{g}/regrade`.\n- **Controller:** `MarkingController` starts sessions, accepts bursts of sheets, regrades, and reads the counts and OPEN/ENDED state. It is exposed over HTTP by `Main`.\n\nTo run it, use the command in `README.md`. It reads `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`), `PORT` (default 8080) and `DEX_TEST_SERVICES_URL`. Worker slots default to 250, because the local server caps them at 256, and you can change them with `WORKER_SLOTS`.\n\n**Assumptions I made**\n- A sheet ID sent twice to the same session is accepted once.\n- A first batch of more than 2,000 sheets is rejected at session start.\n- A sheet whose scoring fails for good is counted as \"failed\", not \"graded\". Without that, the session could never end.\n- A regrade starts the grading job again but does not change the session's counts. It is refused while that grading is still running.\n- Starting the same session number again with the same sheets succeeds as a retry. Starting it with different sheets is refused as already existing.\n- Sending a sheet while the session briefly can't take it (lock conflict) is retried for a short time. If it still can't, the station gets `BUSY` and should send again later.\n- Workers don't hold a slot while idle, but each session in the middle of grading holds about 20 slots (10 grading steps plus 10 scoring calls). One process serves about 12 busy sessions at the default setting.\n\n**Processes:** I started one `dexcli dev` (PID in `.local/dex.pid`) and one `Main` (`.local/app.pid`). I stopped both by PID and left the other processes on the machine alone.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 111970,
+    "cache_read_input_tokens": 2534459,
+    "output_tokens": 33963,
+    "output_tokens_details": {
+      "thinking_tokens": 11607
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 111970,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1183,
+        "cache_read_input_tokens": 131063,
+        "cache_creation_input_tokens": 119,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 119
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0410598999999998,
+  "num_turns": 28
+}

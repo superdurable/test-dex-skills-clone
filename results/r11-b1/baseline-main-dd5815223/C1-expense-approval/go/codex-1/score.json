@@ -1,0 +1,25 @@
+{
+  "run_id": "5e0b21bd",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense/flow.go:195 RecordClaim uses AmountCents <= 50_000 (500 USD) -> GoTo(ReimburseClaim); otherwise sets AwaitingDecision and GoTo(AwaitManager) at :210"},
+    "2": {"pass": true, "reason": "expense/flow.go:227 AwaitManager.WaitFor AnyOf(decisionSignal.ForOne(), Timer) with deadline FlowStartedAt+72h (:17,:202); Execute :237 checks HasTimerFired and moves to AwaitFinanceDirector; Timer duration from time.Until but anchored to Dex-stamped start, result-equivalent"},
+    "3": {"pass": true, "reason": "expense/flow.go:260 AwaitFinanceDirector.WaitFor is Until(decisionSignal.ForOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "expense/flow.go:161 SubmitDecision refuses when decision.From/Actor differ from DecisionNeeded/AssignedApprover, set to FinanceDirector by AwaitManager Execute :238; refusal returned as accepted=false with reason"},
+    "5": {"pass": true, "reason": "expense/flow.go:129-131,:159,:166-176 RPC locks claimState, requires AwaitingDecision, sets Approved/Rejected and publishes in one commit; loser gets RPCLockConflict (retried in controller.go:115) then accepted=false 'already has an outcome'"},
+    "6": {"pass": true, "reason": "expense/flow.go:58 Decision.Comment omitempty; stored in State.Decision at :170 on both approve and reject paths"},
+    "7": {"pass": true, "reason": "expense/flow.go:306 payroll called only in ReimburseClaim.Execute with reference FlowID(claim.Number) (controller.go:28-30), stable across attempts; no UUID, clock or attempt number"},
+    "8": {"pass": true, "reason": "expense/flow.go:290-295 ExecuteRetry TotalDuration 24h, MaximumInterval 5m, then ProceedToOnExecuteFailure(WaitToRetryPayroll) which loops back after a 5m Timer (:325-330); errors are never swallowed"},
+    "9": {"pass": true, "reason": "expense/flow.go:199,:247,:270 auto, manager and director approvals all GoTo(ReimburseClaim); Rejected -> GracefulComplete at :249,:272"},
+    "10": {"pass": true, "reason": "expense/flow.go:76-87 claimState Attribute holds status, decision_needed_from (manager/finance_director), decision and payroll_payment_number; set by the RPC (:166), AwaitManager (:238) and ReimburseClaim (:313-315)"},
+    "11": {"pass": true, "reason": "expense/controller.go:55-68 StartFlow with FlowID(claim.Number), claim input, RequestID from input hash, IDReuseDisallow, AlreadyStarted.IgnoreError; FlowAlreadyStartedError for a different submission is returned as an error"},
+    "12": {"pass": true, "reason": "expense/controller.go:98 InvokeRPCWithOptions(FlowID(number), SubmitDecision, decision with From/Actor/Comment); returns DecisionResult{accepted,reason} which cmd/expenses/main.go:103,110 prints; lock conflicts retried, other errors returned"},
+    "13": {"pass": true, "reason": "expense/controller.go:74 client.GetAttributes(FlowID(number), ReadAttribute(claimState)) reads status and payment number"},
+    "14": {"pass": true, "reason": "expense/flow.go:225-227 WaitFor only builds Conditions (no external I/O); Step code takes no clock decision; Timer duration time.Until(FlowStartedAt+72h) is result-equivalent; RPC deadline check :163 compares clock with stored deadline, allowed by skill"},
+    "15": {"pass": true, "reason": "expense/flow.go:146-182 SubmitDecision only validates, Sets claimState and Publishes decisionSignal; no payroll call"},
+    "16": {"pass": true, "reason": "expense/flow.go:120-125 claimState and decisionSignal declared in GetPersistenceSchema; single ExpenseClaimFlow in Registry (cmd/expenses/main.go:68)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

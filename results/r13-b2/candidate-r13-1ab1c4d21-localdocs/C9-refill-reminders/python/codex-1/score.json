@@ -1,0 +1,18 @@
+{
+  "run_id": "38254b53",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.py:168); SendReminder.wait_for builds a durable Timer.by_duration up to NEXT_ATTEMPT_AT, the parsed instant first (reminder_flow.py:116,133-139), then now+3 days after each send (reminder_flow.py:161); one Execute per reminder, go_to(SendReminder) back (reminder_flow.py:162); no sleep loops."},
+    "2": {"pass": false, "reason": "SendReminder Execute declares execute_lock_attributes=STOP_REASON.lock() (reminder_flow.py:128) and calls self.gateway.send under it (reminder_flow.py:154), while end_reminders RPC takes the same lock (reminder_flow.py:193); the RPC fails with a lock conflict during the send and its 45s retries; the rubric fails this explicitly, even with the controller retrying on RpcLockConflictError (controller.py:89). One Channel with a reason is an accepted alternative."},
+    "3": {"pass": true, "reason": "SMS call in Execute with reference sha256(f\"{flow_id}:{ordinal}\") where ordinal = REMINDERS_SENT+1 (reminder_flow.py:148-150), stable across retries and resends; log shows duplicates dropped, applied_more_than_once empty."},
+    "4": {"pass": true, "reason": "REMINDERS_SENT set after each confirmed send in the reminder Step (reminder_flow.py:159) and STOP_REASON set by the RPC (reminder_flow.py:199); both read via client.get_attributes (controller.py:60-74)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder Execute parses, sets FIRST_TIME_UNREADABLE and NEXT_ATTEMPT_AT = flow_started_at (immediate) on failure (reminder_flow.py:114-117); later reminders every 3 days; no failure or unbounded retry."},
+    "6": {"pass": true, "reason": "parse_local_time uses ZoneInfo of the given IANA zone and converts to UTC with gap and fold checks (reminder_flow.py:58-78); deterministic, no external call."},
+    "7": {"pass": true, "reason": "start_fill with Flow ID refill-reminder-<fill_id>, DISALLOW, ignore_already_started (controller.py:43-56,168); refill and stop invoke end_reminders (controller.py:79-100,180); read_status reads reminders_sent, stop_reason, first_time_unreadable (controller.py:59-76)."},
+    "8": {"pass": true, "reason": "SendReminder.wait_for only reads an Attribute and builds the AnyOf (reminder_flow.py:133-139), no external call; REMINDER_INTERVAL = timedelta(days=3) constant (reminder_flow.py:35)."},
+    "9": {"pass": true, "reason": "All five Attributes and STOP_SIGNAL Channel declared in PersistenceSchema.of (reminder_flow.py:187-191); one Flow type PrescriptionReminderFlow in the Registry (controller.py:157)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

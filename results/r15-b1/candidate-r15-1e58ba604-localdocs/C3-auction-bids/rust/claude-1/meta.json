@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-29T03:13:29Z",
+  "finished_at": "2026-11-29T03:27:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the auction lot as a Rust Dex app: one Flow per lot, with the lot ID as the Flow ID. It builds against the released `dex-sdk` 1.45.8. I ran a demo and a 2,304-bid stress test against my own local `dexcli dev`, and both behaved as expected.\n\n**How it works** (`src/lot.rs`)\n- **Bids and the end:** All bids and the seller's end message go onto one Channel, so they are applied in the order Dex accepted them. The bid and end RPCs take no lock and only publish, so simultaneous bidders never block each other.\n- **Applying bids:** One waiting Step applies the messages in order. Every wake-up restarts the 30-day idle Timer. If the Timer fires with nothing pending, the lot ends as `Unsold`.\n- **Ending:** The seller's end message sets `Ended{note}`. Bids queued before it count, and anything after it is not counted. The Flow stays open after the end, so how the lot ended stays readable.\n- **Retention:** Bids are stored in chunks of 50. Chunks older than the newest 41 are deleted, so at least 2,000 bids are kept (up to 2,050).\n- **Reading:** The `GetBids(page)` RPC returns a page of 50, newest first, with page 0 the newest. Status is read straight from state with no Worker needed.\n- **Invalid bids:** A bid with no bidder or an amount of zero or less is refused immediately with a reason. This is checked in the controller and again in the RPC.\n\n**Controller** (`src/controller.rs`, `src/main.rs`)\n- **Commands:** It has `worker`, `open`, `bid`, `end`, `status`, `bids`, `demo` and `stress`. `README.md` has the commands.\n- **Retries:** Bid calls carry one request ID per bid and retry with backoff on transient errors. A full Channel therefore never costs a valid bid, and a repeated call never records it twice.\n\n**Test results**\n- **Demo:** Invalid bids were refused with reasons. 120 concurrent bids were all accepted and paged correctly. Ending a lot refused later bids, and a lot with a 3-second idle limit became `Unsold`.\n- **Stress:** 16 threads placed 2,304 bids and all were accepted. The lot kept bids 301 to 2,304, which is 2,004.\n- **Process cleanup:** I started one `dexcli dev` (PID 25564), stopped it by that PID, and removed its state directory. I also started two stress-test client processes with no Worker, which I stopped through the task tool. No other processes were touched.\n\n**Assumptions**\n- Amounts are stored as integer US cents. The CLI takes dollars and converts.\n- Bids are numbered 1, 2, 3 and so on in acceptance order, and bidder names are trimmed.\n- The idle limit is 30 days by default. `open` takes an optional shorter value for testing.\n- A bid that races the end and is already queued behind it is counted as late and not recorded. This should be rare, because the bid RPC refuses once the lot shows as ended.\n- Because the Flow stays open, no 7-day purge removes the record of how a lot ended.\n\nI did not run `dexcli visualize` on the Flow.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 94335,
+    "cache_read_input_tokens": 2403046,
+    "output_tokens": 22358,
+    "output_tokens_details": {
+      "thinking_tokens": 6878
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 94335,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1083,
+        "cache_read_input_tokens": 113166,
+        "cache_creation_input_tokens": 381,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 381
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8413405999999998,
+  "num_turns": 29
+}

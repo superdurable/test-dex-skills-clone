@@ -1,0 +1,23 @@
+{
+  "run_id": "0b58b45e",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/revision-round-flow.ts:142-150 StartRound 用 goToMany(departmentDone.fork(...)) 为每个 adjustment 开一个 CheckApproval 分支"},
+    "2": {"pass": true, "reason": "src/revision-round-flow.ts:141 fork 前只 publish 一次 turnToken；:213 AwaitTurn 用 turnToken.forOne() 等待；:289 SaveRevision 归还，互斥覆盖 open/compute/save 三个 Step"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveRevision 是三个独立 Step（:224/:244/:274），各自 stageOptions 中 executeRetry.maximumAttempts=MAX_ATTEMPTS=2（:77,:84）；save 重试不会重算"},
+    "4": {"pass": true, "reason": "AwaitTurn->FailHandoff(:209)、OpenDraft->FailOpenDraft(:232)、ComputeRevision->FailCompute(:252)、SaveRevision->FailSave(:282) 均为 ExecuteFailure.proceedTo，各释放 Step 记录 failed 并 turnToken.publish（:307,:325,:343,:361）"},
+    "5": {"pass": true, "reason": "src/revision-round-flow.ts:258-265 obsolete 时在同一 Execute 记录 withdrawn、publish token、departmentDone.endBranch 结束分支，不进入 SaveRevision（Join 的 endBranch 等价于 deadEnd）"},
+    "6": {"pass": true, "reason": "CheckApproval 通过后直接 goTo(AwaitTurn)（:179），各分支竞争同一 token，无部门间固定顺序链"},
+    "7": {"pass": true, "reason": "Join 方式：CollectReport.waitFor 用 departmentDone.forAllBranches(round)（:380），每条出口 endBranch 一条记录；start 在拿到 token 后 AwaitTurn.execute 记录（:218），finish 在 outcomeOf 离开 section 时记录（:101），gracefulComplete(report)（:401）"},
+    "8": {"pass": true, "reason": "报告是 completion output（:401）且写入 roundReport Attribute（:399），controller.ts:66,:84 通过 Client 读取"},
+    "9": {"pass": true, "reason": "AwaitTurn.waitFor 只等 token（:212-214），Execute 只记录进度并 goTo(OpenDraft)（:216-219）；token 只在 SaveRevision、obsolete 分支和四个失败 Step 释放"},
+    "10": {"pass": true, "reason": "controller.ts:42-54 client.startFlow(flow, `budget-revision-${roundId}`, {roundId, adjustments}, requestId/IdReusePolicy.DISALLOW)，每轮一个业务 Flow ID"},
+    "11": {"pass": true, "reason": "controller.ts:80-85 client.waitForFlow 后 result.singleOutput<RoundReport>()；controller.ts:64-77 也可 getAttributes 读报告和进度，无 RPC"},
+    "12": {"pass": true, "reason": "两个 WaitFor（:212,:379）只等 Channel/Join，不调用外部系统；分支只依赖输入和服务结果（:170,:258）"},
+    "13": {"pass": true, "reason": "getPersistenceSchema（:467-471）声明全部 Attribute、AttributeMap、turnToken 和 departmentDone.channelMap；turnToken 只承载 \"turn\""},
+    "14": {"pass": true, "reason": "全文无 withCancelingSiblingSteps 或取消路径，section Step 不会被取消"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

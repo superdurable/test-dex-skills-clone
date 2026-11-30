@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-27T21:56:16Z",
+  "finished_at": "2026-11-27T21:59:14Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the stock-transfer process in Java with Dex SDK 1.45.2. It compiles, `dexcli visualize` reports it valid (two warnings), and I ran the completed and refused paths against a local Dex stack. I did not run the failure and reversal path, because the fixed fake service never fails or times out.\n\n**What I ran:**\n- **Completed:** a 10-unit transfer ended COMPLETED.\n- **Refused:** a 500-unit transfer ended REFUSED, with the detail \"source has 100 units, 500 requested\".\n- **Retried start:** the same request sent twice attached to the same run.\n- **Conflicting start:** the same transfer ID with different details was rejected with 409.\n- **Unknown ID:** a status read for an unknown transfer ID returned 404.\n\n**How the process works:**\n- **Flow:** `StockTransferFlow` runs under the ID `transfer-<transferId>`. It checks stock first, then runs the four stages in order: source dispatch note, remove from source, destination arrival note, add to destination.\n- **Retries:** each stage retries for up to 1 hour.\n- **Reversal:** if a stage still fails, a recovery step reverses that stage and every earlier one, newest first. The failed stage is included because it may have been applied before a timeout. Reversal retries for up to 1 day, then the transfer is marked FAILED. If reversal also runs out, the status is FAILED with the detail \"REVERSAL INCOMPLETE\".\n- **Idempotency:** every warehouse call uses a reference built from the transfer ID and stage name, so retries are never applied twice. Reversals use `<ref>/reversal`.\n- **Status:** IN_PROGRESS, COMPLETED, REFUSED or FAILED is stored on the flow. It is set to IN_PROGRESS at start, so staff can read it at any time.\n- **Controller:** `TransferController` has two actions, `startTransfer` and `getStatus`. `Main` exposes them as `POST /transfers` and `GET /transfers/{id}`.\n- **Fake service:** `FakeWarehouseService` always reports 100 units in stock and every call succeeds.\n\n**Assumptions:**\n- **Caller-supplied ID:** the caller supplies the `transferId`. Start retries with the same request are safe.\n- **Invalid requests:** a malformed request (non-positive quantity, same source and destination, missing fields) gets a 400 and never starts a flow. It is not recorded as REFUSED.\n- **Reverse call:** reversals use one extra operation, `reverse(reversalRef, originalRef)`, which does nothing if the original was never applied.\n- **Stock gone mid-transfer:** if the source runs short at the remove stage, after the earlier check passed, the transfer is reversed and marked FAILED, not REFUSED. Refusal only happens before anything changes.\n- **Overall limit:** the whole flow has a 3-day timeout.\n\n**Processes:** I started my own `dexcli dev` (PID 6271) and the app (PID 6361), both on ports I chose, and stopped both by PID. I did not touch the existing harness processes.\n\nEverything is in `/private/tmp/dexskills-claude.8QSXyC/run`. The flow is in `src/main/java/com/acme/transfers/StockTransferFlow.java`, and the README has the run commands.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 81593,
+    "cache_read_input_tokens": 1455254,
+    "output_tokens": 22054,
+    "output_tokens_details": {
+      "thinking_tokens": 5767
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81593,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1122,
+        "cache_read_input_tokens": 99951,
+        "cache_creation_input_tokens": 854,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 854
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6925214,
+  "num_turns": 22
+}

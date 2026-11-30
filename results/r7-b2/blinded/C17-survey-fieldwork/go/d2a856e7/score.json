@@ -1,0 +1,18 @@
+{
+  "run_id": "d2a856e7",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with Flow ID = fieldwork number and stable RequestID+IgnoreError+IDReuseDisallow (fieldwork.go:248-261, study.go:141), but a FlowAlreadyStartedError from a number owned by another request is just returned (study.go:144-146): no business-identity check, no rejected admission; Step retries then the whole study fails and its other fieldwork keeps running"},
+    "2": {"pass": false, "reason": "Same Registry (app.go:36), panel call in collectResponses.Execute (fieldwork.go:103-125), but success returns GracefulComplete (fieldwork.go:225) while enforceFieldworkDeadline still waits on its 30-day Timer (fieldwork.go:76-78,157-159); GracefulComplete waits for active Steps, so a completed fieldwork stays running 30 days, then overwrites its outcome to failed and ForceFails (fieldwork.go:172-183): it never completes with the count"},
+    "3": {"pass": true, "reason": "Alternative mechanism: every run starts enforceFieldworkDeadline with a durable 30-day Timer that ends the Flow via ForceFail (fieldwork.go:76-78,157-183), regardless of who started it; not a Flow timeout but the run still ends on its own at 30 days"},
+    "4": {"pass": true, "reason": "Full study closes only when PanelOutcomes covers every panel (study.go:219-225); failures are recorded as failed outcomes, and a 6h reconcile Timer reads DescribeFlow+outcome Attribute so team stops/failed runs without a report count as ended (study.go:164-170,188-204,235-243, fieldwork.go:284-311)"},
+    "5": {"pass": true, "reason": "QuorumToClose=(n+1)/2 (types.go:83-88); outcomes keyed by panel so report and reconcile of one fieldwork count once (study.go:191,211); every terminal state counts via reconcile; admitted is always n here because a conflict fails the study (scored in item 1)"},
+    "6": {"pass": true, "reason": "closeQuickStudy StopFlow(Terminate)s every panel without a recorded outcome, treats not-active/closing as stopped or ended, records StoppedFieldwork, and only then closes (study.go:297-333, fieldwork.go:316-336); Client comes from the constructor provider (study.go:32)"},
+    "7": {"pass": true, "reason": "Report is the GracefulComplete output and the study-report Attribute (study.go:272,275-279,333), readable through the Client"},
+    "8": {"pass": true, "reason": "Controller starts study-<number> with a request-bound RequestID (study.go:100-114, main.go:63-72) and reads the report through the read-only GetStudyState RPC, which a retained terminal run can serve (app.go:78-82, main.go:73-78)"},
+    "9": {"pass": true, "reason": "WaitFors only use a Timer and a Channel (study.go:164-170, fieldwork.go:157-159); all Attributes and the Channel are declared in the schemas (study.go:48-53, fieldwork.go:59-61) with domain names"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

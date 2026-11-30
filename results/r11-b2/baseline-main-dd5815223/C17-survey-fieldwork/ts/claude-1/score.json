@@ -1,0 +1,18 @@
+{
+  "run_id": "245f617c",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow, Flow ID = fieldwork number, stable full-request Request ID, identity check and 'rejected' state, durable AttributeMap + reconcile all pass (study.ts:110-124, fieldwork.ts:115-126); but the delivered reopen path retryFieldwork (controller.ts:61-71) uses ALLOW_IF_PREVIOUS_FAILED while every business failure closes as COMPLETED via gracefulComplete (fieldwork.ts:55,84,96; study.ts:167-171), so retrying a failed fieldwork throws FlowAlreadyStartedError: the policy does not allow the needed closed state"},
+    "2": {"pass": true, "reason": "FieldworkFlow and StudyFlow share one Registry (app.ts:15); start input FieldworkRequest matches (study.ts:111-114); panel call in CheckResponses.execute (fieldwork.ts:74-84), completes with count or failed outcome"},
+    "3": {"pass": true, "reason": "fieldworkStartOptions sets timeoutMs = 30 days with FlowTimeoutPolicy.FAIL (fieldwork.ts:9,115-123), used by every study start (study.ts:113-114); no 30-day Timer Step"},
+    "4": {"pass": true, "reason": "Full study closes only when no record is 'running' (study.ts:148-151); hourly reconcile reads describeFlow + outcome Attribute, so failed, timed-out, cancelled/terminated children become 'failed' (study.ts:158-176); report lists count or failed (study.ts:93-97,214); rejected not waited"},
+    "5": {"pass": true, "reason": "Quick: ended (ended+failed) >= ceil(n/2) goes to stop, or all admitted ended closes, i.e. min(ceil(n/2), admitted) (study.ts:147-152); records keyed by panelId so no double count; stopped-by-team counted via reconcile; rejected never counted. Zero admitted closes at first hourly tick, not instantly (latency inherent to the reconcile design)"},
+    "6": {"pass": true, "reason": "StopRemainingFieldwork calls client.stopFlow CANCEL on every 'running' record only, treats not-active/closing as ended via reconcile, records 'stopped', then goes to CloseStudy (study.ts:180-201); stoppedFieldwork in report (study.ts:215); Client via constructor ClientHolder (study.ts:182,229-233)"},
+    "7": {"pass": true, "reason": "studyReport Attribute set and completion output gracefulComplete(report) (study.ts:218-220); read via client.getAttributes (controller.ts:37-40)"},
+    "8": {"pass": true, "reason": "startStudy uses Flow ID = studyNumber with hashed Request ID and ignoreAlreadyStarted (controller.ts:31-35); getStudyReport reads the Attribute (controller.ts:37-40)"},
+    "9": {"pass": true, "reason": "No WaitFor makes external or Client calls (only Timers, fieldwork.ts:69-73, study.ts:136-138); no locks at all, so no locked external call; all Attributes/AttributeMap declared (fieldwork.ts:108-110, study.ts:238-240); unique Flow types FieldworkFlow/StudyFlow"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

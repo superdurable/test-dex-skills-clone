@@ -1,0 +1,18 @@
+{
+  "run_id": "67df21dd",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID fieldworkID(number, attempt) (model.go:116) and launchFieldwork.Execute starts it with RequestID digest(attempt), IDReuseDisallow and an identity check (jobs.go:135-164), but a rejected admission (ErrConflict) is recorded as Status failed / reason fieldwork_number_conflict and published to panelEnded (study.go:114-121), i.e. recorded as ended/failed instead of its own state"},
+    "2": {"pass": true, "reason": "Same Registry (jobs.go:26); startPanel calls panel start with reference ctx.FlowID(), stable per attempt (fieldwork.go:94-102); pollPanel loops on a durable Timer and ForceCompletes with the count or a failed outcome (fieldwork.go:169-190); a completed run carrying a durable failed outcome meets the 'count or failure' requirement"},
+    "3": {"pass": true, "reason": "startAttempt sets a 30-day Flow timeout with TimeoutHandler (jobs.go:142-147); HandleTimeout cancels start/poll/recover and moves to stopPanel, which ForceCompletes after the panel stop (fieldwork.go:71-80, 222-244)"},
+    "4": {"pass": true, "reason": "Full study waits panelEnded.ForN(len(panels)) (study.go:78-88,161-163); watchFieldwork reconciles each child by DescribeFlow every 5s and records any non-running status, including team stops and StopFlow, as an ended outcome (study.go:137-149, jobs.go:263-281); failures are listed, not failing the study (study.go:174-179, 294-296)"},
+    "5": {"pass": false, "reason": "Quorum is ceil(n/2) over panelEnded (study.go:78-80), and a rejected admission is published to panelEnded as a conflict outcome (study.go:114-121), so it counts toward the quorum instead of min(ceil(n/2), admitted) over admitted fieldwork"},
+    "6": {"pass": true, "reason": "After the quorum collectOutcomes moves to stopRemaining for every non-ended panel (study.go:182-196); stopRemaining invokes the RequestStop RPC with a stable Request ID, skipping rejected claims (study.go:210-230); the child's stopPanel calls panel POST .../stop (fieldwork.go:232); publishQuickReport waits for every cleanup and lists stopped numbers (study.go:263-313)"},
+    "7": {"pass": true, "reason": "Report is the ForceComplete output and the studyReport Attribute (study.go:287-314), read through the Client in Jobs.Report/Study (jobs.go:80-113) and GET /studies/{number}/report (http.go:35-38)"},
+    "8": {"pass": true, "reason": "POST /studies starts StudyFlow with Flow ID study-<sha256(study number)> and a request-bound Request ID (jobs.go:51-69, http.go:22-30); GET /studies/{number}/report reads the report Attribute (http.go:35-38)"},
+    "9": {"pass": true, "reason": "Every WaitFor uses only Timers or Channel Conditions (fieldwork.go:126-137,169-171; study.go:133-135,161-163,206-208,239-241,263-269); the stopReason lock taken by RequestStop is held only by recoverPanel and HandleTimeout, which make no external or Client calls (fieldwork.go:44-46,198-211; jobs.go:145-147); all Attributes and Channels are in the schemas (fieldwork.go:36-40, study.go:45-50); StudyFlow and FieldworkFlow are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

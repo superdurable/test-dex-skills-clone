@@ -1,0 +1,18 @@
+{
+  "run_id": "a58f5f57",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "migration.py:57-62 StartMigration go_to_many(ReadExportPage, WriteRecords) runs reader and writer in parallel; no Channel, handoff goes through the SQLite spool (catalog_io.py:139-159) plus the export-progress Attribute; reading never waits for writing, accepted as a different mechanism (polling cost is scored in item 5)"},
+    "2": {"pass": true, "reason": "migration.py:79-110 one page per Execute, go_to(ReadExportPage) with the cursor in the export-progress Attribute committed with the decision (same retry/restart guarantee as cursor in input; spool page_number dedups a retried fetch); migration.py:72-74 method and heartbeat timeout 90s > 1 min; async httpx call (catalog_io.py:48-55) observes cancellation, default retry policy"},
+    "3": {"pass": true, "reason": "single WriteRecords branch (migration.py:115-152) writes spool positions in ORDER BY position (catalog_io.py:161-173) one record at a time, awaiting each POST; only one writer execution exists at a time, so export order holds without ForOne"},
+    "4": {"pass": true, "reason": "write_record in WriteRecords.execute (migration.py:144) sends record_number (catalog_io.py:79-93); services-summary.json shows 2400 applied, applied_more_than_once empty"},
+    "5": {"pass": false, "reason": "no end marker: WriteRecords/WaitForExport compare export-progress.records_read with records-written and loop on a 1s Timer (migration.py:129-134, 157-162), then graceful_complete on count equality; rubric explicitly fails an Attribute count comparison checked with a Timer"},
+    "6": {"pass": true, "reason": "migration.py:133,151 graceful_complete(MigrationResult(records_read, records_written))"},
+    "7": {"pass": true, "reason": "export-progress (records_read) set only in ReadExportPage (migration.py:99), records-written set only in WriteRecords (migration.py:149); controller.py:162-171 reads both via get_attributes during the run"},
+    "8": {"pass": true, "reason": "controller.py:144 flow_id catalog-migration-<migration_number>; status reads EXPORT and WRITTEN (controller.py:163); wait_for_flow returns MigrationResult (controller.py:93-106)"},
+    "9": {"pass": true, "reason": "only WaitFor (migration.py:158-162) reads own Attributes and sets a Timer, no external call; PersistenceSchema.of(EXPORT, WRITTEN) (migration.py:180-181), no Channel used; one Flow type CatalogMigration in Registry (controller.py:118)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

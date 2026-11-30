@@ -1,0 +1,20 @@
+{
+  "run_id": "272ea5f8",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:67-83 SubmitApplication.execute calls services.submit_application with reference_for(application_number) (flow.py:62-64), RetryPolicy(maximum_attempts=5) and on_execute_failure_proceed_to(SubmissionFailed); SubmissionFailed (flow.py:86-90) records 'submission failed' and routes to NotifyStaff, which calls the provided notifications.notify_staff (flow.py:143-146); repeat only re-sets the status and re-sends a notice, as in the reference"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurityStatus.wait_for returns Timer.by_duration(30s) (flow.py:104-107), execute makes one services.check_status lookup and goes to itself via _next_poll (flow.py:109-133); not-ready is a normal branch; Execute method timeout (default 2h) bounds the attempt, sync urllib call has a 15 s client timeout (services.py:7,21)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one sub-second lookup fits the Execute method timeout; change detected against the committed CHECK_STATUS Attribute (flow.py:111-113)"},
+    "4": {"pass": false, "reason": "3-day bound is a round count: MAX_POLLS = 3 days / 30 s + 1 (flow.py:18) checked in _next_poll (flow.py:130-133), README says 'counted, not wall-clock'; the rubric names a round limit used as the time bound as a fail, and lookup latency, retries and late Timers make it fire well after 3 days"},
+    "5": {"pass": true, "reason": "flow.py:117-119 refused sets application-status 'refused' and returns graceful_complete(REFUSED); no retry"},
+    "6": {"pass": true, "reason": "every observed change (received, in review included) is committed to check-status (flow.py:111-112); Controller.watch (main.py:65-83) reads the Attributes for a fresh screen and waits with client.read_stream(..., token, timeout=20s) using the resume token; the Stream is not the only record"},
+    "7": {"pass": true, "reason": "RPC choose_pickup_slot publishes to SLOT_CHANNEL after approval (flow.py:182-190); AwaitPickupSlot waits on SLOT_CHANNEL.for_one() and completes (flow.py:149-157)"},
+    "8": {"pass": true, "reason": "main.py:37-39 StartFlowOptions(timeout=14 days, timeout_policy=FlowTimeoutPolicy.HANDLER); handle_timeout (flow.py:192-202) withdraws the case only when case-number is set (portal withdraw by case number is idempotent), notifies the traveler, records 'expired'"},
+    "9": {"pass": true, "reason": "main.py:25-26,45 Flow ID visa-application-<n> with 14-day timeout; choose_slot invoke_rpc (main.py:48-49); state reads application-status/check-status via get_attributes (main.py:51-53); watch waits with read_stream and resume token (main.py:80-81)"},
+    "10": {"pass": true, "reason": "WaitFor only declares a Timer (flow.py:104-107) or a Channel (flow.py:150-151); no Execute lock at all, the RPC lock pickup-slot-requested (flow.py:182) is not held across the status call"},
+    "11": {"pass": true, "reason": "get_persistence_schema (flow.py:176-180) declares all 7 Attributes, SLOT_CHANNEL and CHECK_STREAM; one Flow type VisaApplicationFlow in Registry([FLOW]) (main.py:143)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C17-survey-fieldwork/PROMPT.python.md",
+  "started_at": "2026-11-25T01:13:34Z",
+  "finished_at": "2026-11-25T01:21:46Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the study and fieldwork flows in Python on Dex SDK 1.45.17, plus a minimal controller and a demo script. I ran the demo against a local `dexcli dev` server and it behaved as expected, except that the final retry result wasn't read back. There are no automated tests. I did not exercise the 30-day timeout, the daily reconcile, or a fieldwork finishing while the study stops the rest. `dexcli visualize` reported no diagnostics on `study_flow.py`; I did not read the output for `fieldwork_flow.py`.\n\n**How it works**\n- **Fieldwork:** each one is a top-level flow whose ID is the fieldwork number, so it can be looked up, stopped and retried by that number.\n  - It polls the fake panel service and records the response count, or a failure after 3 attempts.\n  - It then reports to its study.\n  - A shared start helper gives every fieldwork a 30-day limit, so other teams starting fieldwork directly get it too. If you start fieldwork some other way, the limit won't apply.\n- **Study:** it rejects an unknown kind, fewer than 2 or more than 500 panels, or duplicate panels. Otherwise it starts fieldwork on every panel.\n  - A full study closes when every fieldwork has ended.\n  - A quick study closes at half of its panels, rounded up, and stops the fieldwork still running. If a fieldwork finishes while it is being stopped, its result counts as ended, not stopped.\n  - The study also checks the fieldwork directly once a day, so a lost report doesn't stall it.\n- **Report:** researchers read it with `get_study_report`; it is empty until the study closes. It lists each panel that ended, with its response count or failure, plus the fieldwork numbers that were stopped.\n- **Demo:** it ran a full study with one failing panel, a quick study of 5 panels (3 finished, 2 stopped), and a rejected one-panel study. It also covered direct fieldwork: start, stop and retry. Only the stop's effect was printed: reading the outcome of a stopped fieldwork returned nothing.\n\n**Assumptions**\n- The fieldwork number is `<study number>-FW001`, `-FW002` and so on. The study flow ID is `study-<study number>`.\n- A fieldwork that hits the 30-day limit counts as failed with the reason \"ended after 30 days\". Fieldwork stopped by someone else before the study closes also counts as failed.\n- The first recorded result for a fieldwork wins. Retrying a fieldwork after its study has already recorded it doesn't change the study's report.\n- The panel service is fixed for the demo: a panel ID containing \"fail\" errors, one containing \"slow\" never finishes, and any other returns 120 responses.\n\nTo run it: start `dexcli dev -open=false -dex-port 8811 -web-port 8812`, then run `PYTHONPATH=. .venv/bin/python demo.py 127.0.0.1:8811`. Everything is under `/private/tmp/dexskills-claude.pCTa1U/run`; start with `README.md`, `survey/study_flow.py` and `survey/fieldwork_flow.py`."
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "257ad890",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigration.java:92-94 LaunchMigration returns goToMany(ReadExportPage, WriteExportPage); reader publishes to ChannelMap exported-pages (:134), writer consumes via forOne (:156); reading never waits for writing"},
+    "2": {"pass": true, "reason": "CatalogMigration.java:120-140 one page per ReadExportPage execution, goTo itself with PageCursor(pageNumber+1) in input; heartbeatTimeout 75s and executeMethodTimeout 75s (:110-111) bound each attempt; Java blocking export has no client timeout (recommended, not scored)"},
+    "3": {"pass": true, "reason": "Single WriteExportPage branch with forOne on the queue chosen by its page cursor (:156,175), checks pageNumber and firstOffset match (:176), writes records of one page in list order (:187-201); reader publishes pages in export order (:134); split into 500-page Channels follows the per-Channel limit guidance and keeps order"},
+    "4": {"pass": true, "reason": "CatalogMigration.java:192 destination.write(branch, record.recordNumber(), record) inside the writer's Execute; heartbeat index resume (:185,198) only reduces repeats, which the catalog dedups by record number"},
+    "5": {"pass": true, "reason": "Last page message carries last=true (end flag on same Channel, an accepted alternative, :135); reader deadEnds (:138), writer gracefulCompletes only after consuming the last-page reference (:205-214); empty export yields a page-1 last message"},
+    "6": {"pass": true, "reason": "CatalogMigration.java:212-214 gracefulComplete(new Report(read, written)) and report Attribute; controller awaitReport reads getSingleOutput(Report.class) (MigrationController.java:59)"},
+    "7": {"pass": true, "reason": "records-read set only by ReadExportPage (:133) and records-written only by WriteExportPage (:204) after the start Step zero-initializes them; MigrationController.status reads both via client.getAttributes (MigrationController.java:43-48)"},
+    "8": {"pass": true, "reason": "MigrationController.java:32-38 startFlow with Flow ID catalog-migration-<number>; status reads both counts (:42-51); awaitReport uses waitForFlow and the completion output (:53-60)"},
+    "9": {"pass": true, "reason": "Only WaitFor is Wait.until(pages.forOne(...)) (:155-157), no external calls; getPersistenceSchema declares all Attributes and the ChannelMap (:75); Registry holds one Flow CatalogMigration (Main.java:35)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

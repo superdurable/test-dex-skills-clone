@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C13-archive-digitization/PROMPT.python.md",
+  "started_at": "2026-11-29T02:25:19Z",
+  "finished_at": "2026-11-29T02:31:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The digitization app is built and working. I ran it against the provided test services on a `dexcli dev` of my own.\n\n**What I tested**\n- Two collections ran in parallel. Each kind (OCR and color correction) went box by box.\n- Stopping one collection let both kinds finish their current box, start no other, and report `stopped_early: true`. The Flow then completed.\n- I hard-killed the app mid-run and restarted it. The other collection resumed from its saved box counts and finished all 4 boxes for both kinds. I didn't directly confirm that no box was processed twice.\n- I did not test 2,000 boxes, repeated stop calls, or a service failure.\n\n**How it works**\n- **One Dex Flow per collection:** the Flow ID is `digitization-<collection_id>`, so starting the same collection twice returns the same run.\n- **Two parallel loops:** one for OCR, one for color correction, with one step per box, so neither waits for the other. The Flow ends when both have finished or stopped.\n- **No repeated boxes:** the done count is saved together with each box's result. Each service call also carries the reference `<collection>:<kind>:<box>`, so a retry is ignored by the service.\n- **Pause and stop:** a durable 1-minute timer runs before each next box. A stop request wakes that timer, so a stop doesn't wait out the pause.\n- **Box timeouts:** each box call gets a 45-minute timeout and heartbeat window, which covers the documented 5–20 minutes.\n- **Controller:** a small HTTP server in `digitization/app.py` starts the worker and offers:\n  - `POST /digitizations` with `{\"collection_id\", \"box_count\"}` to start.\n  - `POST /digitizations/<id>/stop` to stop.\n  - `GET /digitizations/<id>` to read state: per kind, `boxes_done`, `state` (running, finished, stopped or failed) and `stopped_early`.\n- **Setup:** the SDK is `dex-python-sdk` 1.45.17, and the README has the run steps.\n\n**Assumptions** (also in the README)\n- The 1-minute pause is enforced per collection and per kind, not across collections. Several collections running at once could break a service's pause if it counts all our boxes together. The test services accepted back-to-back requests, so I couldn't see how they enforce it.\n- A stop applies to the whole digitization, not to one kind.\n- If a box keeps failing for 24 hours of retries, that kind is marked `failed` and the other kind carries on.\n\nI stopped only the processes I started, by their PIDs. The harness's own `dexcli dev` and the test services were left alone.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 67867,
+    "cache_read_input_tokens": 1277306,
+    "output_tokens": 13017,
+    "output_tokens_details": {
+      "thinking_tokens": 3678
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 67867,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 870,
+        "cache_read_input_tokens": 86440,
+        "cache_creation_input_tokens": 639,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 639
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5294446,
+  "num_turns": 20
+}

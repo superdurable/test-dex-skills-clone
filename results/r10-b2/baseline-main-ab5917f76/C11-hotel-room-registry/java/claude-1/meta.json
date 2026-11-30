@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C11-hotel-room-registry/PROMPT.java.md",
+  "started_at": "2026-11-27T03:27:00Z",
+  "finished_at": "2026-11-27T03:31:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the room service in Java on Dex SDK 1.45.2 with Maven. I ran the demo end to end against a `dexcli dev` stack and a Postgres instance that I started myself. Registering, same-details re-registering, refusing different details, the concurrent change, and the Postgres projection all behaved as intended. The key-card step ran instantly because the fakes return at once, so the minutes-long wait was never exercised. I also didn't try the optional lost-result run.\n\nI stopped only my own processes (dexcli 7800, its server 7802, Postgres 7494) and deleted my scratch state. The harness's processes were untouched.\n\n**How it works**\n- **One Flow per room.** `RoomFlow` handles one room, with Flow ID `room-{hotel}-{room}`.\n- **Register.** `RoomController.registerRoom` starts the room's Flow and returns once the record and registration number are saved. The property management system is asked with the Flow ID as the reference, so repeats get the same number. Key-card setup runs afterwards, and its result is added to the room when ready. If setup fails, `FAILED: …` is recorded instead.\n- **Duplicate and conflicting registers.** The start request is keyed on a hash of all the details. In the demo, the same details returned the existing room and the property management system and key-card fakes were each called once. Different details threw `RoomConflict`.\n- **Concurrent changes.** Every change carries the revision the person saw. All writers lock and bump one `revision` attribute. In the demo, two simultaneous changes from the same revision gave one `APPLIED` and one `TryAgain`. A stale revision, a lock conflict, or an unconfirmed call also gives `TryAgain`.\n- **Front-desk screen.** `awaitChange` and `watchRoom` wait for the revision to go past the last one shown, then read the whole room in one call. Quick changes can be skipped, but the screen never settles on an old state.\n- **Analyst table.** Each room field is a synced attribute named like its column in `room_states`, with row key `room-{hotel_code}-{room_number}`. Dex is the only writer. The demo's `HQ3`/`101` row showed the expected values, including `last_cleaned_at` as `timestamptz`.\n- **Source check.** `dexcli visualize` reports `valid: true`. Its only warnings are false alarms about local calls under a lock, plus an unresolved start-input type that only affects a start form.\n\n**Assumptions**\n- A newly registered room starts as clean and vacant.\n- \"Details\" means hotel code, room number, rate class and initial housekeeping notes.\n- Hotel codes are letters, digits or underscore, so the row key can be split back into columns.\n- `setStatus`, `markCleaned` and the other convenience actions are thin wrappers over `changeRoom`.\n- The `dexcli` binary here doesn't report its version, so I couldn't check it against the SDK in the compatibility matrix.\n- The demo's fake key-card function returns immediately, so it doesn't reproduce the several-minute setup. The step is configured for it, with a 20-minute method and heartbeat timeout.\n- Registering again with the original details after a later rate-class change returns the existing room rather than refusing, because the request still matches the original. I didn't change this.\n- Access control isn't built. The table only needs a read-only grant for analysts, which is yours to set up.\n- Attributes read as 0 when unset, so existence is judged from the registration number, not the revision.\n\nTo run it, apply `ops/schema.sql`, start `dexcli dev` with `--attribute-store-config ops/attribute-store.yaml`, then run `mvn -q exec:java -Dexec.args=\"localhost:8801 HQ1\"`. The full steps are in `README.md`.\n\nEverything is in `/private/tmp/dexskills-claude.UPHtjN/run`; the main code is `RoomFlow.java` and `RoomController.java` under `src/main/java/hotel/rooms/`, and `Demo.java` is the controller driver.",
+  "usage": {
+    "input_tokens": 74,
+    "cache_creation_input_tokens": 126979,
+    "cache_read_input_tokens": 3881457,
+    "output_tokens": 31678,
+    "output_tokens_details": {
+      "thinking_tokens": 9331
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 126979,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1337,
+        "cache_read_input_tokens": 145948,
+        "cache_creation_input_tokens": 243,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 243
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2129897,
+  "num_turns": 38
+}

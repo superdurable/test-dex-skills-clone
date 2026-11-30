@@ -1,0 +1,25 @@
+{
+  "run_id": "f6404df6",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "lot.rs:154-156 place_bid calls validate_bid (bidder non-empty, amount finite > 0) and returns BidOutcome{accepted:false,reason} before BIDS.publish at lot.rs:161"},
+    "2": {"pass": true, "reason": "lot.rs:144 PLACE_BID registered with no lock; place_bid only reads STATUS and publishes to BIDS Channel (lot.rs:157-161), no read-modify-write of history"},
+    "3": {"pass": true, "reason": "AcceptBids (lot.rs:235-249) consumes BIDS.range(1,100) and appends via record_bids in Channel order, then go_to(AcceptBids); DrainBids (lot.rs:313-320) also consumes but only after AcceptBids has left, so a single active writer at any time (equivalent to the loop-back drain); unconsumed bids stay queued"},
+    "4": {"pass": true, "reason": "END_AUCTION RPC (lot.rs:165-172) stores closing note in STATUS and publishes to separate END Channel; AcceptBids routes to CloseLot which completes the run (lot.rs:251, 293)"},
+    "5": {"pass": true, "reason": "BIDS condition declared before END in any_of (lot.rs:236-237); CloseLot uses force_complete_if_channels_empty with [BIDS.when_empty()] and falls back to DrainBids (lot.rs:293-297)"},
+    "6": {"pass": true, "reason": "wait_for is any_of(BIDS, END, Timer::by_duration(30 days)) (lot.rs:235-239); each go_to(AcceptBids) registers a fresh Timer; has_any_timer_fired -> MarkUnsold -> Unsold (lot.rs:243-244, 268-271)"},
+    "7": {"pass": true, "reason": "bids stored in AttributeMap bid-chunks of 50 (lot.rs:92, 14); AcceptBids loads only CHUNKS.load(CURRENT) (lot.rs:230); record_bids writes only current and the newly archived chunk (lot.rs:202-218)"},
+    "8": {"pass": true, "reason": "record_bids deletes chunk index-40 when archiving and updates Ledger.oldest_chunk (lot.rs:211-214); 40 archived chunks + current = 2,000..2,049 bids"},
+    "9": {"pass": false, "reason": "GET_BID_PAGE registered with load_attribute_map(&CHUNKS) (lot.rs:146), loading every retained chunk (up to 41) for each page instead of only the needed ones; skill says a read loads only the requested page, never the whole map; page token is an offset page number that shifts as new bids arrive (lot.rs:180)"},
+    "10": {"pass": true, "reason": "lot-status Attribute LotStatus{state: Open|Ended|Unsold, closing_note} (lot.rs:48-60, 90), set by EndAuction and MarkUnsold; run output label ended/unsold (lot.rs:289-294)"},
+    "11": {"pass": true, "reason": "controller.rs:20-25 start_flow_with_options with Flow ID = lot_id, request_id per lot and ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "controller.rs:36 invoke_rpc(lot_id, PLACE_BID) and controller.rs:50 invoke_rpc(lot_id, END_AUCTION); BidOutcome.reason returned to caller (controller.rs:33-42)"},
+    "13": {"pass": true, "reason": "page via client.invoke_rpc(GET_BID_PAGE) (controller.rs:67); status via client.get_attributes(STATUS) (controller.rs:72)"},
+    "14": {"pass": true, "reason": "state bounded: current chunk <= 50 bids, at most 40 archived chunks, Ledger is two u64 (lot.rs:73-79, 208-215)"},
+    "15": {"pass": true, "reason": "wait_for builds conditions only, no external calls (lot.rs:233-240); seq from Ledger.total (lot.rs:206-207), no clock or randomness"},
+    "16": {"pass": true, "reason": "persistence declares STATUS, LEDGER, CHUNKS map, BIDS and END Channels (lot.rs:133-140)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

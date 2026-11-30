@@ -1,0 +1,25 @@
+{
+  "run_id": "904336e7",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:90 ReviewClaim.execute uses amountUsd <= 500 -> goTo(ReimburseClaim); else phase AWAITING_MANAGER and goTo(AwaitManagerDecision) (:95-96); equivalent to `> 500` pauses"},
+    "2": {"pass": true, "reason": "expense-claim-flow.ts:115 Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(3 days)) with MANAGER_DEADLINE_MS = 3*24h (:27); Execute (:119-128) routes to AwaitFinanceDirectorDecision when no decision was consumed and phase is still AWAITING_MANAGER, which under AnyOf means the Timer fired; same guarantee as HasTimerFired, plus the phase lock closes the race"},
+    "3": {"pass": true, "reason": "expense-claim-flow.ts:141-143 AwaitFinanceDirectorDecision.waitFor is Wait.until(financeDirectorDecisions.forOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "expense-claim-flow.ts:277-280 submitClaimDecision derives the current decider from the claim-phase Attribute and returns accepted:false NOT_CURRENT_DECIDER on a role mismatch; ClaimDecision.decidedBy records MANAGER/FINANCE_DIRECTOR (:286)"},
+    "5": {"pass": true, "reason": "expense-claim-flow.ts:267 @rpc lockAttributes [phase lock], isTransactional; checks awaiting phase (:274) and sets phase to the outcome (:292) before publish; loser gets RpcLockConflictError, retried in controller.ts:219-226, then ALREADY_DECIDED accepted:false"},
+    "6": {"pass": true, "reason": "ClaimDecisionRequest.comment optional (expense-claim-flow.ts:46); kept in claim-decision Attribute for approve and reject (:289-291)"},
+    "7": {"pass": true, "reason": "payroll.pay is in ReimburseClaim.execute (expense-claim-flow.ts:179-185) with reference `expense-claim-${claim.claimNumber}` (:181), no clock, random, or attempt number"},
+    "8": {"pass": true, "reason": "expense-claim-flow.ts:168-175 executeRetry totalDurationMs 24h with capped backoff, then ExecuteFailure.proceedTo(RecordPayrollOutage) -> AwaitPayrollRetry -> ReimburseClaim; error not swallowed"},
+    "9": {"pass": true, "reason": "auto path goTo(ReimburseClaim) (:93), manager approve (:121), director approve (:147) all reach ReimburseClaim; REJECTED -> gracefulComplete (:121, :147)"},
+    "10": {"pass": true, "reason": "claim-phase Attribute values AWAITING_MANAGER/AWAITING_FINANCE_DIRECTOR/APPROVED/REJECTED/PAID (:61) set by ReviewClaim, AwaitManagerDecision, submitClaimDecision, ReimburseClaim; payroll-payment-number set in ReimburseClaim (:186)"},
+    "11": {"pass": true, "reason": "controller.ts:109-119 client.startFlow(flow, `expense-claim-${claimNumber}`, claim, {requestId from claim fingerprint, ignoreAlreadyStarted:true, idReusePolicy DISALLOW}); FlowAlreadyStartedError for different data -> CONFLICT"},
+    "12": {"pass": true, "reason": "controller.ts:132-139,221 client.invokeRPC(flow.submitClaimDecision, claimFlowId, {decidedBy, actor, outcome, comment}); returns DecisionResult accepted:false with reason to the caller, lock conflicts retried then reported as not accepted"},
+    "13": {"pass": true, "reason": "controller.ts:166-173 client.getAttributes(claimFlowId, claim, phase, decision, paymentNumber, payrollStatus) on the same Flow ID"},
+    "14": {"pass": true, "reason": "all waitFor methods only build Conditions (expense-claim-flow.ts:115, :142, :218); no Date/Math.random in Step code; payment keyed by claim number"},
+    "15": {"pass": true, "reason": "submitClaimDecision (:268-299) and requestPayrollRetry (:303-309) only read/validate, set Attributes, and publish to Channels; payroll call only in Step Execute"},
+    "16": {"pass": true, "reason": "getPersistenceSchema (:256-261) declares all 5 Attributes and 3 Channels; Flow type ExpenseClaimFlow, Step types ReviewClaim, AwaitManagerDecision, ReimburseClaim, etc."}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

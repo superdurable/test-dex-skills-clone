@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-27T03:25:00Z",
+  "finished_at": "2026-11-27T03:31:39Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built with Dex in TypeScript. It passes all 5 integration tests and type-checks.\n\nThe tests ran against my own `dexcli dev` on port 38801. It was PID 98847, and I stopped only that PID. The harness's processes are untouched. I skipped the Dex Skills version check because it needs network access.\n\n**What's in the directory**\n- `src/visa-application-flow.ts` is the process. `VisaApplicationFlow` uses the application number as its Flow ID.\n- `src/services.ts` holds the portal and notifier interfaces and the fixed-result stand-ins.\n- `src/controller.ts` is the minimal controller: `startApplication`, `choosePickupSlot`, `getApplication`, `watchApplication` and `stop`.\n- `test/visa.test.ts` covers each path against the real Dex Server, and `README.md` has the model and commands.\n\n**How it behaves**\n- **Submission:** the application number is the portal reference, so repeats count as one submission. After 5 failed tries it is recorded as \"submission failed\" and staff are notified.\n- **Security check:** it looks up the portal status every 30 minutes. A separate 3-day timer records \"check overdue\" and notifies staff. If both fire at once, only one writes the result. Approved moves on to the pickup slot, and refused is recorded as refused.\n- **Pickup slot:** `choosePickupSlot` works once, and only after approval.\n- **14-day limit:** the Flow timeout runs a handler that withdraws the consulate case, notifies the traveler and records \"expired\". If the handler fails 5 times, a fallback step records \"expired\" and tells staff to withdraw the case by hand.\n- **Live status:** the screen status is one value: submitting, received, in review, approved, refused, submission failed, check overdue, completed or expired. `watchApplication(number, lastSeen)` waits until the status differs from the one last shown and returns the current view. A closed application returns its last status.\n\n**Tests:** they cover approved with a pickup slot, refused, overdue, submission failed and expired. I fired the long timers with `dexcli flow skip-timer` instead of shortening the durations.\n\n`dexcli visualize` reports no errors. The two warnings are that the start form can't be rendered, because the input type is imported from another file, and that the expiry fallback step is only reached through the timeout handler.\n\n**Assumptions I made**\n- The 30-minute polling interval was my choice. A failed lookup counts as \"not known yet\", and the 3-day timer limits how long that can go on.\n- The 3 days run from the submission, and the 14 days from the start.\n- A pickup slot is a free-form string, can be chosen once, and the application is then \"completed\".\n- Expiry withdraws the case by our reference, so it works even if the case number never arrived.\n- I pinned TypeScript to 5.9.3 because the `dexcli visualize` analyzer fails on TypeScript 7.",
+  "usage": {
+    "input_tokens": 82,
+    "cache_creation_input_tokens": 107980,
+    "cache_read_input_tokens": 3572926,
+    "output_tokens": 31865,
+    "output_tokens_details": {
+      "thinking_tokens": 9605
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 107980,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 970,
+        "cache_read_input_tokens": 125972,
+        "cache_creation_input_tokens": 1220,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1220
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1080266,
+  "num_turns": 42
+}

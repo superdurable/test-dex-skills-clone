@@ -1,0 +1,20 @@
+{
+  "run_id": "b116f323",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization-flow.ts:156-165 StartDigitization 用 goToMany(bothKindsFinished.fork(...)) 一次决策同时启动 ProcessOcrBox{box:0} 与 ProcessColorBox{box:0}，两种 Step 类型、进度/幂等键/停止标志按 kind 分开"},
+    "2": {"pass": true, "reason": "src/digitization-flow.ts:184-208 每次 Execute 只处理 work.box 一个箱子，之后 goTo(PauseOcr,{box:done}) 再回到 ProcessOcrBox（:226），无整批循环；Color 同形 :263-302"},
+    "3": {"pass": true, "reason": "src/digitization-flow.ts:220-222/296-298 箱子之间的 PauseOcr/PauseColor Step 在 WaitFor 中用持久 Timer.byDuration(PAUSE_MS) 等 1 分钟（独立暂停 Step，等价的持久等待），Execute 中无 sleep"},
+    "4": {"pass": true, "reason": "src/digitization-flow.ts:397-413 RPC stopDigitization 持久写 ocr-/color-stop-requested Attribute 并向各 kind 的 Channel 发唤醒消息，不取消 Step、不用 StopFlow"},
+    "5": {"pass": true, "reason": "src/digitization-flow.ts:188-191 在服务调用前检查 ocrStopRequested 并 endBranch 结束分支；:202-206 及 PauseOcr :221/:228 的 Channel 让暂停中的停止立即生效；运行中的 Execute 从不被取消"},
+    "6": {"pass": true, "reason": "src/digitization-flow.ts:326-339 AwaitBothKinds 以 Wait.until(bothKindsFinished.forAllBranches(round)) 等两条分支都 endBranch 后才 gracefulComplete，是 Join 汇合"},
+    "7": {"pass": true, "reason": "src/digitization-flow.ts:193/270 幂等键 `${flowId}:ocr|color:${box}`，箱号在 Step 输入 BoxWork.box 中随每箱提交推进（:207）；未提交的箱子以相同键重跑"},
+    "8": {"pass": true, "reason": "src/digitization-flow.ts:88-93 每 kind 独立的 ocr-done/ocr-status 与 color-done/color-status，仅由本 kind 的 Step 写；controller.ts:61-64 getAttributes 读取，stoppedEarly 由 status==='stopped' 推出（:128）"},
+    "9": {"pass": true, "reason": "src/controller.ts:32-42 start(collectionId, boxCount)；:48-58 invokeRPC(stopDigitization)；:61-64 getState 读两种 kind 的进度"},
+    "10": {"pass": true, "reason": "WaitFor 只用 Timer/Channel/Join（:221,:297,:334），无外部调用；8 个 Attribute 与 2 个 Channel、Join 均在 getPersistenceSchema 声明（:375-389）；app.ts:22 Registry 只有 DigitizationFlow"},
+    "11": {"pass": true, "reason": "src/digitization-flow.ts:133-138 executeMethodTimeoutMs 与 heartbeatTimeoutMs 均为 30 分钟（>20 分钟），executeRetry maximumAttempts:5 有界；:194/:271 把 context.cancellationSignal 传给服务调用"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

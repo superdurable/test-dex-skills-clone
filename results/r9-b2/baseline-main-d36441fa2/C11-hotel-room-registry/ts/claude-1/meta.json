@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C11-hotel-room-registry/PROMPT.ts.md",
+  "started_at": "2026-11-26T21:54:03Z",
+  "finished_at": "2026-11-26T22:00:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room process is built and works end to end. I ran it once against a local Dex server and PostgreSQL, and every check in the demo passed. There's no automated test suite.\n\n**What the run showed**\n- **Registering a room:** the call returned once the room record was saved with its registration number, before key cards were set up. The key-card result was added later.\n- **Registering again:** the same details returned the existing room with one registration-system request and one key-card setup. Different details were refused as a conflict.\n- **User actions:** check-in, check-out, mark clean, mark out of order, rate class and housekeeping notes all went through the room's own record.\n- **Simultaneous changes:** two changes from the same version gave exactly one winner. The other person got \"try again\", retried on a fresh version, and nothing was lost.\n- **Front-desk feed:** it ended on the latest version. It can skip quickly replaced states but can't get stuck on an old one.\n- **Analyst table:** the `room_states` row matched the room's final state.\n- **Flow diagram check:** `dexcli visualize` is valid, with one warning. The type of the start input is defined in another file, so the analyzer can't build a start form from it.\n\n**Not exercised.** The failure paths (registration refused, key-card setup failed) are written but never ran, because the fake services always succeed.\n\n**How it works**\n- **One record per room:** each room is a long-lived Dex Flow with the ID `room-<hotelCode>-<roomNumber>`.\n- **Changes:** every change goes through one `changeRoom` call. It runs under a lock on the room and only applies if the person's version matches the current one. Otherwise the response says to try again.\n- **Analyst table:** Dex copies the room's state into the `room_states` table. The `analyst` role can only read it. Nothing else writes to it, and the Flow never reads from it.\n- **Fake services:** the property management system and the key-card system are fake functions with fixed results in `src/services.ts`.\n\n**Assumptions**\n- A new room starts as \"needs cleaning\".\n- Any status can follow any other. \"Last cleaned\" is set when a room becomes clean and vacant.\n- Hotel codes can't contain `-`, because the table's row key splits the Flow ID there. Room numbers can.\n- Every change, including notes and rate class, must carry the version the person last saw.\n- A failed registration can be retried by registering again.\n\n**Running it:** `scripts/dev-stack.sh` starts a private PostgreSQL and `dexcli dev` on free ports, then run the demo with `npm run demo` as the script prints. I stopped only the two processes I started, by PID. The other processes on the machine were left alone.\n\nEverything is in `/private/tmp/dexskills-claude.ciwvmL/run`. Open `README.md` first. `src/room-flow.ts` holds the Flow, `src/controller.ts` the controller, and `src/main.ts` the demo.",
+  "usage": {
+    "input_tokens": 70,
+    "cache_creation_input_tokens": 104930,
+    "cache_read_input_tokens": 3014223,
+    "output_tokens": 34005,
+    "output_tokens_details": {
+      "thinking_tokens": 10185
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 104930,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 953,
+        "cache_read_input_tokens": 121597,
+        "cache_creation_input_tokens": 2545,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 2545
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0613323,
+  "num_turns": 37
+}

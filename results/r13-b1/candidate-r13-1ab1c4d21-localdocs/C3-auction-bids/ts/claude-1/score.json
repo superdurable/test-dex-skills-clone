@@ -1,0 +1,25 @@
+{
+  "run_id": "7427cc85",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction-flow.ts:133-137 placeBid validates bidder and amountUsd > 0 and returns {accepted:false, reason} before bidsChannel.publish (line 142)"},
+    "2": {"pass": true, "reason": "auction-flow.ts:131-144 @rpc has no lockAttributes and no history write; it only reads lot-status and publishes to the bids Channel"},
+    "3": {"pass": true, "reason": "auction-flow.ts:84-87 CollectBids takes bidsChannel.atLeast(1) results, record() appends in Channel order, goTo(CollectBids); DrainBids (line 106) also consumes, but only after CollectBids left, so there is one active sequential writer, same guarantee"},
+    "4": {"pass": true, "reason": "auction-flow.ts:146-153 endAuction publishes the note to end-requests; CollectBids line 89-91 sets lot-status ended-by-seller with the note and completes"},
+    "5": {"pass": true, "reason": "auction-flow.ts:73-74 bids Condition declared before end; closeDecision line 59-61 uses forceCompleteIfChannelsEmpty on bidsChannel with fallback DrainBids, which records leftovers and retries"},
+    "6": {"pass": true, "reason": "auction-flow.ts:72-76 Wait.anyOf(bids.atLeast(1), end.forOne(), Timer.byDuration(30 days)); each goTo(CollectBids) registers a new Timer; line 80 hasTimerFired -> unsold"},
+    "7": {"pass": true, "reason": "auction-flow.ts:42-57 tail (<50 bids, singleton Attribute) plays the current chunk; full 50-bid chunks go to lot-chunks AttributeMap by set only, the map is never loaded"},
+    "8": {"pass": true, "reason": "auction-flow.ts:52 deletes chunk index-40 on each archive; the oldest kept chunk is derived from lot-meta.total (controller.ts:95), an equivalent stored state field"},
+    "9": {"pass": true, "reason": "controller.ts:88-110 getBids reads meta/tail then only the 1-2 needed chunk instances via Client getAttributes, sorts newest first, 50 per page, cursor for older; cursor past retention clamps to an empty page with no nextCursor"},
+    "10": {"pass": true, "reason": "auction-flow.ts:22-24,29 lot-status Attribute {open | ended, outcome ended-by-seller|unsold, note}, initialized open at start (controller.ts:49), read by controller.ts:82-85"},
+    "11": {"pass": true, "reason": "controller.ts:44-52 one startFlow per lot with Flow ID = lotId, ignoreAlreadyStarted, IdReusePolicy.DISALLOW, FlowAlreadyStartedError caught"},
+    "12": {"pass": true, "reason": "controller.ts:55-80 client.invokeRPC(flow.placeBid / flow.endAuction, lotId, ...) and returns the BidResult with reason to the caller"},
+    "13": {"pass": true, "reason": "controller.ts:83,89,103 status and pages come from client.getAttributes (Attribute and AttributeMap instance reads), no local copy"},
+    "14": {"pass": true, "reason": "auction-flow.ts:10,52 map bounded to 40 chunks; lot-tail < 50 bids and lot-meta is one number"},
+    "15": {"pass": true, "reason": "auction-flow.ts:70-77 waitFor is pure; seq comes from lot-meta.total (line 44-46); Date.now() is only an acceptedAtMs field set in the RPC"},
+    "16": {"pass": true, "reason": "auction-flow.ts:119-123 schema lists lot-status, lot-meta, lot-tail, lot-chunks and channels bids, end-requests"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-24T18:48:45Z",
+  "finished_at": "2026-11-24T18:53:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built in Go on Dex SDK v1.45.16. I ran the demo against a local `dexcli dev` server. The rejected-decision cases, the finance-director handover and the rejection path worked there. I didn't test a payroll timeout or outage. The payroll stub always succeeds.\n\n**Demo results**\n- A 120 USD claim was approved automatically and paid.\n- With two managers deciding the same claim at once, one decision counted and the other was told \"not accepted\".\n- A claim whose manager stayed silent moved to the finance director. The manager's late decision was refused and the director's decision counted.\n- A rejection was recorded with the manager's comment.\n\n**How it works**\n- **Claim flow** (`expenseclaim/flow.go`): each claim is one Flow run, with Flow ID `expense-claim-<claimNumber>`. Amounts are stored in cents.\n- **Approval path:** claims of 500 USD or less go straight to payment. Larger ones wait 3 days for the manager, then move to the finance director with no deadline.\n- **Decisions:** the manager and finance-director decisions are separate actions. They change the claim status under a lock on it, so only the first decision counts. Each decision records who decided, in which role, and any comment.\n- **Payment:** the payroll call uses the fixed reference `expense-claim-<claimNumber>`, so a retry after a timeout is the same payment. It retries with backoff for up to 24 hours, then pauses an hour and tries again, so a multi-hour outage still ends in a payment. A permanent payroll refusal fails the Flow.\n- **Controller** (`controller/`):\n  - It starts the Worker and Client.\n  - `SubmitClaim` is safe to repeat.\n  - `ManagerDecide` only accepts the claim's own manager. `FinanceDirectorDecide` only accepts the configured director.\n  - `GetClaim` returns the status (SUBMITTED, PENDING_MANAGER, PENDING_FINANCE_DIRECTOR, APPROVED, REJECTED or PAID), who has to decide, the decision details, and the payment number once paid. It also works on finished claims.\n- **Demo** (`cmd/demo`): it runs the journeys above against a local server. `-manager-deadline` shortens the 3 days for testing.\n\n**Open points**\n- The client treats a Worker status code, `AlreadyExists`, as the \"decision not accepted\" signal. I tried matching on the Worker's error type first, but it arrives as `*errors.joinError`, so it can't be matched.\n- Dex Web's own decision actions ask for a \"decided by\" field, because Dex Web gives the Flow no caller identity. The controller is the trusted boundary and checks identity. If you want people to decide only through Dex Web, you'll need a way to bind that field to the logged-in user.\n- The Flow definition passes `dexcli visualize` (schema 2.0) with no diagnostics. I wrote no Go test files; the demo is the only check.\n\nEverything is in `/private/tmp/dexskills-claude.ZX88Jn/run`. `README.md` has the commands to run it."
+}

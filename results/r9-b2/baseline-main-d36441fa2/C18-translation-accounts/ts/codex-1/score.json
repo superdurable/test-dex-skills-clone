@@ -1,0 +1,18 @@
+{
+  "run_id": "3f2c393f",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow 是独立 top-level Flow，与 VendorAccountFlow 同一 Registry（src/controller.ts:32），由 LaunchTranslation 以稳定 Flow ID translationNumber 启动（src/account.ts:105），TrackTranslation 用 durable Timer reconcile 等待（src/account.ts:156-171），vendor 调用在 StartVendorTranslation.execute（src/translation.ts:40）"},
+    "2": {"pass": true, "reason": "每个 account 一个 Flow（Flow ID=accountId，src/submission.ts:48,59）；ScheduleTranslations 在 accountLock 下按 MAX_RUNNING - active 从 waiting 取件（src/account.ts:63-75），ReleaseTranslationSlot 释放后 wake 调度器补满（src/account.ts:181-188）；不同于固定 25 个 worker，但同样是 durable、锁内、Channel 唤醒的 25 上限，非 Timer 计数重试"},
+    "3": {"pass": true, "reason": "offerDocument 在 waiting.length >= MAX_WAITING 时返回 full（src/account.ts:221）；waiting 队列本身就是该 Attribute，与上限同一份数据、同锁更新，不会漂移，等价于检查 Channel size"},
+    "4": {"pass": true, "reason": "closeIntake 与 offerDocument 同锁 accountLock（src/account.ts:236-241），置 draining 后 offer 被拒（:216）；调度只在 open 时派发（:63），已预留的视为已开始；运行中的翻译继续由 TrackTranslation 跟踪；active 归零后调度器 gracefulComplete（:59-61），无闲置 worker 挂起；清空的 waiting 文档仍由各自 SubmissionFlow 持有，WaitForDispatch 发现 run 结束后重新 offer（src/submission.ts:113-125）"},
+    "5": {"pass": true, "reason": "accountFor 用 sha256(customerId) 前 4 字节 mod 4，固定 accountIds 顺序，单一位置（src/model.ts:8-10,45-48），controller 调用（src/controller.ts:90）"},
+    "6": {"pass": true, "reason": "controller 每个文档启动 SubmissionFlow，Flow ID 即 submission number 并立即返回（src/controller.ts:63-92）；被拒时 ReofferDocument 用 durable Timer 无限重试（src/submission.ts:53-75,86-95），跨重启不丢；不是 Step retry policy，但同样 durable"},
+    "7": {"pass": true, "reason": "account 不在运行时 OfferDocument 以 ALLOW_IF_NOT_RUNNING 启动新 run 后 goTo 自身走 RPC 送达文档，FlowAlreadyStarted 时走重试（src/submission.ts:57-68），未用 start input 但文档由 submission Flow 持有不丢；翻译为 top-level Flow，ID 来自文档（src/controller.ts:91），vendor key 为 translationNumber:runId（src/translation.ts:40），新文档无法复用"},
+    "8": {"pass": true, "reason": "getAccount 经 Client 读 accountState，waiting=state.waiting.length、running=state.active.length，二者在同一锁下由调度/释放 Step 更新（src/controller.ts:107-115，src/account.ts:67-71,183-186）"},
+    "9": {"pass": true, "reason": "无 SubFlow；RPC 只做校验、读、写 Attribute 和 publish（src/account.ts:214-233，src/submission.ts:150-174，src/translation.ts:114-121）；所有 Attribute/Channel 均在 schema 中声明（account.ts:211、submission.ts:145-146、translation.ts:111）；三个 Flow 类型唯一"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

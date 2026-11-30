@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C20-travel-assistant/PROMPT.go.md",
+  "started_at": "2026-11-29T03:44:48Z",
+  "finished_at": "2026-11-29T03:53:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built in Go on the released Dex SDK and runs end to end. I tested it against my own `dexcli dev` and the provided services at `DEX_TEST_SERVICES_URL`. I stopped only the processes I started, the Dex server (and its two child processes) and the Worker, by PID. I did not write automated tests.\n\nThe code is in `app/` (the Flow, steps and RPCs) and `cmd/controller/main.go`. `README.md` has the run commands and design notes.\n\nEach employee has one durable Flow, `travel-<employee>`. The controller has these commands: `worker`, `start`, `send`, `stop`, `approve`, `reject`, `model`, `state`, `history` and `stream`.\n\nWhat I exercised:\n- **Booking with approval:** the booking waited for approval, then ran once. A booking timeout injected with the service's `timeout_after_apply` fault was retried and still produced a single booking.\n- **Queued messages:** these were answered in the order sent.\n- **Stop:** stopping while an approval was waiting cancelled the request. Stopping right after approving let the booking finish and kept its result.\n- **Worker restart:** a pending approval survived a Worker restart.\n- **History paging:** a 120-message conversation paged correctly in both directions and was summarized.\n\nNot exercised: Stop in the middle of a streamed answer (the test model answered in about 150 ms), and the model switch (I switched to `careful` but did not check which model answered).\n\n## How it works\n- **History:** each message is its own stored entry, read page by page without a Worker. The model gets the summary plus the messages after it. A summary is made between answers once 30 older messages are uncovered, set by `--summary-threshold`.\n- **Approvals:** a booking or cancellation runs only after the employee approves that exact request. The approval is accepted once, and the booking reference is derived from the request, so retries cannot book twice. If retries run out, the tool result says the outcome could not be confirmed instead of guessing.\n- **Reload:** `state` returns the saved history, any approval that is waiting, and the messages still queued.\n\n## Assumptions\n- **Stopped answers:** the partial text of a stopped answer is not saved, because only the stream had it. History gets a \"Stopped by the employee.\" notice instead.\n- **Waiting approvals:** a pending approval blocks later messages until it is decided or stopped. It has no expiry.\n- **History size:** the whole history lives in Dex state, which is capped at 64 MiB per run. That fits very many short messages, but years of heavy use would eventually need archiving elsewhere. At most 1000 messages can wait in the queue.\n- **Identity:** the employee is whatever `--employee` says. There is no authentication.\n- **Rejected stop or approve:** the controller retries these with the same request ID, because Dex rejects them immediately when they hit a lock a step holds briefly.\n- **Controller flags:** `--dex-address` (alias `--address`) defaults to `127.0.0.1:8801`; I ran against `127.0.0.1:18801`.\n- **Flow view:** I did not run `dexcli visualize` or add the Dex Web annotations, since you asked for no UI.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 158228,
+    "cache_read_input_tokens": 3195838,
+    "output_tokens": 62415,
+    "output_tokens_details": {
+      "thinking_tokens": 28298
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 158228,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1057,
+        "cache_read_input_tokens": 177220,
+        "cache_creation_input_tokens": 220,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 220
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.5767497999999998,
+  "num_turns": 27
+}

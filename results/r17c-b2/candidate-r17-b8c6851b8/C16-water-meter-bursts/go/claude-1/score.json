@@ -1,0 +1,17 @@
+{
+  "run_id": "d14ca8ea",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter/flow.go:42 FlowID = meter-<meterId>; one Channel ReadingsChannel (flow.go:32) consumed only by handleReading via ForOne (flow.go:85); start input handled first, then Channel order"},
+    "2": {"pass": true, "reason": "meter/flow.go:129-130 returns ForceCompleteIfChannelsEmpty on ReadingsChannel with fallback MovementOf(handleReading{}, Reading{}) back to itself"},
+    "3": {"pass": true, "reason": "meter/flow.go:102-105 AddConsumption then CheckLeak inside handleReading.Execute; reference fmt.Sprintf(\"%s:%d\", MeterID, Sequence) at flow.go:176; RPC only publishes"},
+    "4": {"pass": true, "reason": "cmd/controller/main.go:92-123 start-first alternative with same guarantees: StartFlow with IDReuseAllowIfNotRunning, RequestID start:<meter>:<seq> + IgnoreError (SDK options.go:419: returns existing run only on matching RequestID); on FlowAlreadyStartedError invokes AcceptReading RPC; on not-found/not-active/closing retries the start; errors not swallowed"},
+    "5": {"pass": true, "reason": "meter/flow.go:176 consumption reference meter ID + sequence makes a resend harmless; services-summary.json shows applied_more_than_once empty"},
+    "6": {"pass": true, "reason": "meter/flow.go:109-115 readings-done Attribute written by handleReading; cmd/controller/main.go:136-139 reads it through Client.GetAttributes"},
+    "7": {"pass": true, "reason": "meter/flow.go:68-73 AcceptReading only publishes to ReadingsChannel and writes no Attribute; handleReading is the only consumer (no validation in the RPC, not required for this item)"},
+    "8": {"pass": true, "reason": "meter/flow.go:60-64 schema declares readings-done, last-sequence, leaks-suspected and the readings Channel; single Flow type MeterReadingsFlow in the Registry (main.go:46)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

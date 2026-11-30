@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C20-travel-assistant/PROMPT.python.md",
+  "started_at": "2026-11-29T00:54:01Z",
+  "finished_at": "2026-11-29T00:59:37Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built and passes my end-to-end scenario against the provided services. The scenario script is `scenario_test.py` and ran on my own `dexcli dev` (port 28801). `dexcli visualize` reports 0 errors. It still warns that `ResolveStoppedTurn` is unreachable and that writes to the turn state declare no lock requirement. The first is an analyzer limitation, since an RPC starts that Step. The lock warning is unaddressed. I stopped only the two processes I started, the Worker and my `dexcli dev`, by their recorded PIDs.\n\nIt uses the Dex Python SDK (dex-python-sdk 1.45.17) directly, not the dex-agents package.\n\n**Files**\n- `travel/flow.py` is the process: one durable Flow per employee, with Flow ID `travel-<employee>` and no timeout.\n- `travel/models.py` holds the payload types and `travel/worker.py` runs the Worker.\n- `controller.py` has the actions `start`, `send`, `stop`, `approve`, `decline` and `model`. It also reads state with `state`, `history` and `watch`.\n- `README.md` has the run steps, the design and the assumptions.\n\n**Behavior I tested**\n- **Search and booking:** a flight search runs without approval. A booking waits for the employee to approve that exact call ID. A call that was never offered for approval is refused.\n- **Safe repeats:** the booking reference is the call ID. In my run the first booking call hit the injected 504 timeout, was retried with the same reference, and produced exactly one booking. Approving twice is harmless.\n- **Message order:** messages sent during a pending approval are answered in the order sent, after the current answer. After a reload they show up as waiting messages, together with the pending approval.\n- **Stop:** it ends a turn that is waiting on the model or an approval. A booking that has already started finishes and its result is kept. The turn then ends.\n- **Model switch:** it applies from the next answer, not the current one.\n- **Summary and history:** after 60 unsummarized messages the model gets a summary plus the last 30 or more messages. The full history stays readable in pages, newest first.\n- **Screen:** the answer streams to the screen as it is written, and the saved history replaces the live text after a reload.\n\n**Assumptions**\n- Each model answer is handled as at most one tool call.\n- The controller has no authentication, so whoever calls `approve` counts as the employee.\n- The full history is kept in Dex state. Dex's 64 MiB-per-run limit allows hundreds of thousands of short messages. Beyond that, the history would need to move to an external store.\n- A booking is retried for up to 30 minutes. After that its outcome is recorded as unknown, with the reference kept, and it is not retried.\n- `send` has no duplicate protection on the employee's side.\n- `stop` and `approve` retry in the controller if another step is holding the same lock.\n\nThe host disk was at 100% during the run. Dex logged \"No space left on device\" errors for its local blob cache. They did not affect results, and the cache is non-fatal.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 109278,
+    "cache_read_input_tokens": 2219351,
+    "output_tokens": 41072,
+    "output_tokens_details": {
+      "thinking_tokens": 17537
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 109278,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1019,
+        "cache_read_input_tokens": 128272,
+        "cache_creation_input_tokens": 218,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 218
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0698671000000002,
+  "num_turns": 27
+}

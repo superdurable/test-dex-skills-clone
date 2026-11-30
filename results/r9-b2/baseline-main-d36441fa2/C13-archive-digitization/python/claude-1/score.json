@@ -1,0 +1,20 @@
+{
+  "run_id": "cfda4d7f",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization/flow.py:69-72 StartDigitization returns go_to_many(OcrBox, ColorCorrectBox), two Step types each with its own BoxCursor; progress/state Attributes and idempotency keys are per kind (flow.py:51-54, 94, 119)"},
+    "2": {"pass": true, "reason": "flow.py:94-96 and 118-122: one box per Execute, then go_to(self type, BoxCursor(next_box + 1)); no loop over boxes"},
+    "3": {"pass": true, "reason": "flow.py:85/109 wait_for returns Wait.any_of(Timer.by_duration(1 minute), stop Channel) before every box except the first; durable Timer, no sleep in Execute"},
+    "4": {"pass": true, "reason": "flow.py:142-148 stop_digitization RPC sets STOP_REQUESTED Attribute and publishes to stop-ocr/stop-color Channels; no StopFlow, no Step cancel"},
+    "5": {"pass": true, "reason": "flow.py:91-93/115-117 Execute checks STOP_REQUESTED before the service call, sets *-state=stopped and returns graceful_complete; running box is never canceled; stop also wakes the pause (acceptable)"},
+    "6": {"pass": true, "reason": "Both branches end with graceful_complete (flow.py:90,93,114,117), which waits for the other branch's running Step; no ForceComplete"},
+    "7": {"pass": true, "reason": "Box number advances via Step input BoxCursor and *-boxes-done is committed with each box (flow.py:95,121); service reference f\"{flow_id}:ocr|color:{box}\" (flow.py:94,119)"},
+    "8": {"pass": true, "reason": "Per-kind Attributes ocr-boxes-done/ocr-state and color-boxes-done/color-state (flow.py:51-54), each written only by its own Step; read via client.get_attributes (controller.py:45-57)"},
+    "9": {"pass": true, "reason": "controller.py:27-34 start_flow with collection_id and box_count; 37-42 invoke_rpc(stop_digitization); 45-57 reads both kinds' done count and state"},
+    "10": {"pass": true, "reason": "wait_for only builds Timer/Channel Conditions (flow.py:81-85,105-109), no external calls; all 6 Attributes and 2 Channels in PersistenceSchema (flow.py:137-140); one Flow type DigitizationFlow in Registry (app.py:34,40)"},
+    "11": {"pass": true, "reason": "flow.py:22-26 BOX_STEP_OPTIONS: execute_method_timeout 30m, heartbeat_timeout 30m (> 20 min silent call), RetryPolicy(maximum_attempts=3, total_duration=2h) bounded; applied via get_step_options on both box Steps"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

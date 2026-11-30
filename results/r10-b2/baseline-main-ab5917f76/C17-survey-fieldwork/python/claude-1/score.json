@@ -1,0 +1,18 @@
+{
+  "run_id": "0b9a1b0c",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow with Flow ID = fieldwork number (fieldwork.py:114); StartFieldwork.execute (study.py:41-63) starts it via the Client with request_id start:<number>:<study>:<panel> covering the whole FieldworkRequest and ignore_already_started; on FlowAlreadyStartedError it claims only when FW_STUDY/FW_PANEL match (fieldwork.py:141-149), else records REJECTED (study.py:62); results go to a Channel via RPC plus reconcile reads; retry_fieldwork uses ALLOW_IF_PREVIOUS_FAILED (controller.py:75-82), which rejects an active run"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (app.py:35); input FieldworkRequest matches what the study passes (study.py:52); panel call in RunFieldwork.execute (fieldwork.py:36); completes with graceful_complete(outcome) or force_fail (fieldwork.py:70-72)"},
+    "3": {"pass": true, "reason": "start_fieldwork always sets timeout=FIELDWORK_TIMEOUT (30 days) with FlowTimeoutPolicy.HANDLER (fieldwork.py:105-106); handle_timeout sets a FAILED outcome and ReportOutcome ends with force_fail, not a graceful completion that waits for RunFieldwork (fieldwork.py:89-91,70-71)"},
+    "4": {"pass": true, "reason": "AwaitFieldwork loops until no panel is RUNNING (study.py:108-109); a 6-hour reconcile Timer reads each claimed run's terminal state via describe_flow (study.py:87,91-98; fieldwork.py:117-138), so failed, timed-out and team-stopped fieldwork is recorded as ended; failures are listed as FAILED in the report (study.py:158-159), the study is not failed"},
+    "5": {"pass": false, "reason": "Quorum counts ENDED/FAILED once per panel from RUNNING only (study.py:68-74,107,110), and the last admitted report closes via the no-running branch, but with no admitted fieldwork StartFieldwork still goes to AwaitFieldwork (study.py:65), which waits for a report or the 6-hour Timer (study.py:87) before closing, so it does not close at once as required"},
+    "6": {"pass": true, "reason": "StopRemainingFieldwork calls client.stop_flow for every RUNNING (claimed, not REJECTED) panel and records STOPPED, treating not-active as stopped or ended (study.py:125-144) before BuildReport lists stopped_fieldwork_numbers (study.py:160); Client comes via the Wiring object passed to the constructor (study.py:119-120), a late-bound provider equivalent to the reference's client_provider"},
+    "7": {"pass": true, "reason": "BuildReport writes the STUDY_REPORT Attribute and completes with the report (study.py:163-165); controller reads it via get_attributes (controller.py:50-54)"},
+    "8": {"pass": true, "reason": "Controller.start_study uses Flow ID study-<number> with a request-digest Request ID (controller.py:33-39; models.py:84-85); wait_for_report waits for completion and reads the Attribute (controller.py:57-59)"},
+    "9": {"pass": true, "reason": "AwaitFieldwork.wait_for only returns Conditions (study.py:86-87); no locks are declared, so no Client call runs under an RPC-shared lock; schemas declare STUDY_STATUS, STUDY_REPORT, PANELS, REPORTS and FW_OUTCOME, FW_STUDY, FW_PANEL (study.py:180, fieldwork.py:87); Flow types FieldworkFlow and StudyFlow are unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

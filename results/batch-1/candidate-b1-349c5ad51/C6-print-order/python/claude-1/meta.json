@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-24T19:41:48Z",
+  "finished_at": "2026-11-24T19:48:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the order process with the Dex Python SDK (1.45.17) and ran it against a local `dexcli dev`. A 5-photo order rendered in parallel, went from rendering to ready, and returned a packing summary with all 5 photos once each. I didn't run a test with failing renders. A stale `dexcli dev` I started earlier had stopped, so I started a new one for the run.\n\n- **Flow:** `print_shop/print_order_flow.py` holds `PrintOrderFlow`, with the Flow ID `print-order-<order_id>`.\n- **Start:** it rejects an order outside 1–200 photos, sets the status to `rendering`, and starts one render Step per photo at the same time.\n- **Retries:** a render attempt gets 15 minutes. Failed renders retry with backoff for up to an hour. Each photo retries on its own, so one failure doesn't re-render or hold up the others.\n- **Ready:** the order is ready only when every photo has reported. The final Step builds the packing summary (photo count plus each photo's render result, sorted by position) and finishes the order with it. Each photo reports through one result, so it appears once.\n- **Reading state:** the status (`rendering`, `ready` or `failed`) and the summary are Flow attributes.\n- **Stand-in service:** `print_shop/render_service.py` has `render_photo`, which returns a fixed file path.\n- **Controller:** `print_shop/controller.py` starts an order with `start_order` and reads status and summary with `read_order`. There are no other user actions, so there are no other calls. Running `python -m print_shop.controller <server address>` starts an order with 5 photos and prints its state.\n- **FDG:** `dexcli visualize` reports the graph as valid. Its only message is an info-level warning that the start input can't be resolved.\n\nIf a photo still fails after the hour of retries, the order is marked `failed` and closed, and no summary is produced. You didn't say what should happen then. I chose this because the order must never become ready with a photo missing, and it can be changed (for example to a staff-recovery step).\n\nRun it with `.venv/bin/pip install -r requirements.txt`, then `PYTHONPATH=. .venv/bin/python -m print_shop.controller <server address>`."
+}

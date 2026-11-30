@@ -1,0 +1,25 @@
+{
+  "run_id": "816173f0",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "The <=500 comparison is in prepareClaim (src/claim.ts:95), which the controller runs before startFlow (src/controller.ts:28); RouteClaim (src/expense-claim.ts:40) only branches on the precomputed manager_deadline_ms. The decision is outside the process, against the skill rule 'The Flow owns decisions and status'."},
+    "2": {"pass": true, "reason": "Alternative: ManagerReviewDeadline.waitFor waits on Timer.byDuration until a stored deadline of submit+3 days (src/claim.ts:3,101; src/expense-claim.ts:60-65); the decision RPC cancels that Step (src/expense-claim.ts:170); Execute escalates under the claimReview lock (:57,68-70). Durable, no polling; the Timer is computed from the clock but is result-equivalent."},
+    "3": {"pass": true, "reason": "Alternative: after escalation the Flow has no active Step and no Timer (deadEnd at src/expense-claim.ts:71); the open Flow waits for the submitDecision RPC, which accepts only finance_director (:156-162)."},
+    "4": {"pass": true, "reason": "submitDecision compares input.role with pendingReviewer(effectiveReview(claimReview, stored deadline)) under the claimReview lock and returns wrong_reviewer (src/expense-claim.ts:155-162; src/claim.ts:109-120); the controller returns 409."},
+    "5": {"pass": true, "reason": "claimReview is writesRequireLock and locked by the RPC (src/expense-claim.ts:14,183); the RPC checks pending and writes approved/rejected atomically, so the second caller gets already_decided (:157-158), returned as HTTP 409 (src/http.ts:75)."},
+    "6": {"pass": true, "reason": "comment is optional in parseDecision (src/claim.ts:88-91); the rejection keeps it in claimReview.decision (src/expense-claim.ts:165) and getClaim returns it (src/controller.ts:59)."},
+    "7": {"pass": true, "reason": "payroll.pay runs in ReimburseClaim.execute (src/expense-claim.ts:99-101) with reference claimFlowId(claim_number) = expense-claim-<sha256> (src/claim.ts:126-127). It is stable, with no UUID, clock, or attempt number."},
+    "8": {"pass": true, "reason": "executeRetry totalDurationMs is 4 hours, then ExecuteFailure.proceedTo(WaitToRetryPayroll), which waits 1 minute on a Timer and goes back to ReimburseClaim (src/expense-claim.ts:87-96,116-121). Retries never end, and errors are rethrown, not swallowed (src/payroll.ts:26-34)."},
+    "9": {"pass": true, "reason": "Auto approval goes RouteClaim->ReimburseClaim (src/expense-claim.ts:41); a manager or director approval goes through the RPC nextSteps ReimburseClaim (:169); a rejection only cancels Steps (:173-176)."},
+    "10": {"pass": false, "reason": "The initial status approved/pending_manager and the deadline are written by the controller as initial Attributes (src/controller.ts:28; src/claim.ts:94-106), not by a Step. paid is not an Attribute value: the controller derives it (src/controller.ts:57) and reapplies the deadline with its own clock (:46). This breaks 'each value is set by the Step or RPC that causes the change'."},
+    "11": {"pass": true, "reason": "startFlow uses claimFlowId(claim_number), IdReusePolicy.DISALLOW, ignoreAlreadyStarted, and a requestId derived from the claim (src/controller.ts:27-32). A different claim with the same number gets FlowAlreadyStartedError and HTTP 409 (src/http.ts:83)."},
+    "12": {"pass": true, "reason": "invokeRPCWithOptions(flow.submitDecision, flowId, {role, decision, comment, actor}) (src/controller.ts:76); accepted:false is passed back to the caller as 409/403 (src/http.ts:75); a lock conflict gets bounded retries and then 503."},
+    "13": {"pass": true, "reason": "getClaim reads claimDetails, claimReview, and payrollPaymentNumber with client.getAttributes on the same Flow ID (src/controller.ts:38-40)."},
+    "14": {"pass": true, "reason": "WaitFor makes no external call (src/expense-claim.ts:60-65,116-118). The Timer duration deadline-Date.now() is anchored to a fixed stored deadline, so it is result-equivalent. The RPC compares the clock with the stored deadline (:155), which the skill's hard-cutoff pattern allows. Steps take no clock or random decisions."},
+    "15": {"pass": true, "reason": "submitDecision does only validation, a locked Attribute write, and Step movement (nextSteps/cancelingSteps), with no payroll call (src/expense-claim.ts:149-177)."},
+    "16": {"pass": true, "reason": "getPersistenceSchema declares claimDetails, claimReview, and payrollPaymentNumber (src/expense-claim.ts:146); there are no Channels; Registry([flow]) holds the single Flow type ExpenseClaim (src/main.ts:19)."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

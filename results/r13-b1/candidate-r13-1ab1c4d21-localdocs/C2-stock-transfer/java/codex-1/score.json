@@ -1,0 +1,23 @@
+{
+  "run_id": "b1a6a34c",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TransferFlow.java:120-128 CheckStock is the start Step and calls only get_stock; too few units sets REFUSED and forceComplete before any stage (graceful completion with status is an accepted alternative)"},
+    "2": {"pass": true, "reason": "TransferFlow.java:134-215 WriteDispatchNote -> RemoveStock -> WriteArrivalNote -> AddStock, one effect per Step, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "TransferFlow.java:87-89,114,140,161,182,203 retryFor(forwardBudget) = RetryPolicy totalDuration 1h (FORWARD_BUDGET line 20; Main.java:92-101 only allows shorter test budgets via env)"},
+    "4": {"pass": true, "reason": "TransferFlow.java:142,163,184,205 onExecuteFailureProceedTo(BeginReversal.class) on every stage; BeginReversal goTo ReverseTransfer (line 242)"},
+    "5": {"pass": true, "reason": "TransferFlow.java:266-281 undoes from the failed stage down to DISPATCH_NOTE in reverse order, each by original reference; never-applied undo is a no-op per the service, so no phantom stock change"},
+    "6": {"pass": true, "reason": "TransferFlow.java:285-287 sets State FAILED (Reversal CONFIRMED) and forceFail; ReversalFailed line 298-302 also FAILED/UNCONFIRMED and forceFail"},
+    "7": {"pass": true, "reason": "TransferFlow.java:254 ReverseTransfer executeRetry(retryFor(reversalBudget)) with REVERSAL_BUDGET = 1 day (line 21)"},
+    "8": {"pass": true, "reason": "TransferFlow.java:42-44 reference transfer:<flowId>:<operation>, WarehouseClient.java:50,68-73 reversal reference <original>:reverse with original_reference; stable, distinct per operation, no UUID/clock/attempt"},
+    "9": {"pass": true, "reason": "TransferFlow.java:23,53 Attribute transfer-state with Status IN_PROGRESS/COMPLETED/REFUSED/FAILED set by Steps (lines 124,127,148,212,226,286,300) plus initial value at start (TransferController.java:84)"},
+    "10": {"pass": true, "reason": "TransferController.java:80-85 client.startFlow(flow, id, request, ...) with the caller's transfer ID as Flow ID; read uses the same id (line 97)"},
+    "11": {"pass": true, "reason": "TransferController.java:97 client.getAttributes(id, flow.request, flow.state) returns status/stage/reason"},
+    "12": {"pass": true, "reason": "All warehouse HTTP calls are in execute (TransferFlow.java:121,147,168,189,210,274); no WaitFor is defined"},
+    "13": {"pass": false, "reason": "TransferFlow.java:91-100 attemptTimeout caps each HTTP request timeout to (getFirstAttemptAt + budget - Instant.now()), cutting a running attempt short near the deadline and recording a success Dex's retry budget still allows as a failure; the remaining<=0 throw alone would be result-equivalent"},
+    "14": {"pass": true, "reason": "TransferFlow.java:84 PersistenceSchema.of(state, request) declares both Attributes; Main.java:50 Registry holds only TransferFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

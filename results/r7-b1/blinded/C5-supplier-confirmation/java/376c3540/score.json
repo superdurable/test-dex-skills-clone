@@ -1,0 +1,22 @@
+{
+  "run_id": "376c3540",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "PurchaseOrderFlow.java:66-75 decide(): RPC writes the outcome Attribute (status+note) that AwaitSupplierAnswer.execute reads at :100 and publishes only the status, so the RPC makes the decision by lock order instead of only publishing"},
+    "2": {"pass": false, "reason": "PurchaseOrderFlow.java:89 AnyOf(answerSignals.forOne(), Timer 48h) is one waiting Step, but execute :100-106 never calls hasTimerFired or reads Channel results; it infers expiry from 'outcome == null' (explicit fail case)"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:67-70 and :100-106 set the outcome Attribute only when unset under the shared outcome lock; no later Step consumes or changes it"},
+    "4": {"pass": false, "reason": "One answer Channel and first-commit-wins in decide() (:66-75); README.md:15-17 states confirm-over-decline priority is dropped, so a decline that commits first beats a simultaneous confirmation"},
+    "5": {"pass": true, "reason": "HandOffToFulfilment.execute PurchaseOrderFlow.java:136 calls fulfilment.handOff only on the CONFIRMED branch (:107-108) with stable reference flowId + \"-fulfilment\"; not in an RPC"},
+    "6": {"pass": true, "reason": "gracefulComplete(status) at PurchaseOrderFlow.java:138/153/167 plus purchase-order-outcome Attribute read by PurchaseOrderController.getPurchaseOrder :50 via client.getAttributes"},
+    "7": {"pass": true, "reason": "Timer path sets CANCELLED at PurchaseOrderFlow.java:103-105 and ClosePurchaseOrder :167 ends with gracefulComplete(\"CANCELLED\"), not a failure"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:29 client.startFlow with flowIdFor(purchaseOrderId) = \"purchase-order-<id>\", request ID, DISALLOW reuse"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:37-45,63-79 invokeRPC on newRpcStub(flowId) with the note; FlowNotActiveOrNotFoundException/FlowClosingException caught and the standing outcome returned"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.answer :81 returns getPurchaseOrder, which reads the outcome Attribute with client.getAttributes (:50), not the RPC success"},
+    "11": {"pass": true, "reason": "cancelPurchaseOrder :55-58 publishes to answerSignals, a member of the same AnyOf (:89), leading to the CANCELLED close; late cancel returns the standing outcome (:68-69). Shared Channel instead of a fourth one gives the same wake-up guarantee"},
+    "12": {"pass": true, "reason": "waitFor :88-90 only declares AnyOf; execute reads only the outcome Attribute under its execute lock (:95,:100), a consistent locked snapshot, and makes no external call"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:40 PersistenceSchema.of(outcome, fulfilmentStatus, answerSignals); Flow, Step, Attribute and Channel names are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 13
+}

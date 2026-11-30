@@ -1,0 +1,23 @@
+{
+  "run_id": "c9b714de",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TransferFlow.java:81-87 CheckSourceStock is the start Step, reads stockOf before any write, sets REFUSED and forceComplete with no stage or reversal"},
+    "2": {"pass": true, "reason": "TransferFlow.java:95-158 WriteDispatchNote -> RemoveFromSource -> WriteArrivalNote -> AddToDestination, one effect per Step, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "TransferFlow.java:61-71 stageOptions() executeRetry totalDuration(STAGE_RETRY_WINDOW = 1h, line 17), used by all four stage Steps"},
+    "4": {"pass": true, "reason": "TransferFlow.java:98,114,134,150 onExecuteFailureProceedTo(RollbackAfter*) which each goTo ReverseStages (lines 164-200); no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "TransferFlow.java:225-234 undoes newest first from failedStage down to dispatch; reverse() is a no-op when the original was never applied (WarehouseSystem.java:23-27), so no stock is added back that was never removed"},
+    "6": {"pass": true, "reason": "TransferFlow.java:235-237 sets transfer-status FAILED and returns forceFail after reversal"},
+    "7": {"pass": true, "reason": "TransferFlow.java:211-216 ReverseStages executeRetry totalDuration(REVERSAL_RETRY_WINDOW = 1 day, line 18)"},
+    "8": {"pass": true, "reason": "TransferFlow.java:56-59 references flowId + operation name; reversals use originalRef + \"-reversal\" (lines 226-234); stable across attempts, distinct per operation, no UUID/clock/attempt"},
+    "9": {"pass": true, "reason": "Attribute transfer-status: IN_PROGRESS initial value at start (TransferController.java:77), REFUSED (TransferFlow.java:84), COMPLETED (:154), FAILED (:235,247,259); refused and failed distinct"},
+    "10": {"pass": true, "reason": "TransferController.java:81 client.startFlow(dex.flow, flowId(transferId), r, options) with flowId \"transfer-\"+transferId (line 38); read uses the same flowId (line 93)"},
+    "11": {"pass": true, "reason": "TransferController.java:93 client.getAttributes(flowId(transferId), status, detail); no RPC needed"},
+    "12": {"pass": true, "reason": "All warehouse calls are in execute methods (TransferFlow.java:82,101,118,137,153,226-234); no waitFor anywhere"},
+    "13": {"pass": true, "reason": "No clock or randomness in any Step; retry budgets are RetryPolicy totalDuration plus failure routes; SHA-256 requestId is controller-side only (TransferController.java:106-113)"},
+    "14": {"pass": true, "reason": "TransferFlow.java:52 PersistenceSchema.of(status, detail) covers both Attributes used; Registry holds one Flow, TransferFlow (DexRuntime.java:26)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

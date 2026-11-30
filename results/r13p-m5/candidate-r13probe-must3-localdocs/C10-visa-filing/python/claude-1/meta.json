@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must3-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-28T22:42:06Z",
+  "finished_at": "2026-11-28T22:47:56Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in Python with the Dex SDK (`dex-python-sdk` 1.45.17, sync API). I ran it against the provided services and a `dexcli dev` I started on its own ports. The submission-failed, refused-check, approved-then-slot and expiry paths worked. The \"check overdue\" path was not run live, because the 3-day deadline can't be waited out. `dexcli visualize` reports the Flow graph as valid.\n\n**What's in the directory**\n- `visa/visa_flow.py` is the Flow, `visa/portal.py` holds the HTTP calls to the provided services, and `worker.py` runs the Worker.\n- `controller.py` has `start`, `slot`, `state` and `watch` commands, backed by a `VisaController` class.\n- `tests/expiry_smoke.py` runs the expiry path with a 25-second timeout. `README.md` has the run steps.\n\n**How the process behaves**\n- **Submit:** the portal reference is `visa-application-<number>`, so repeats count as one submission. After 5 refused tries the status becomes \"submission failed\" and staff are notified.\n- **Check:** each lookup is one Dex Step, polled with backoff from 5 seconds up to 10 minutes. If the check isn't finished 3 days after submission, the status becomes \"check overdue\" and staff are notified. A refused check is recorded as refused.\n- **Lookup errors:** if the portal keeps erroring on lookups, the Flow keeps polling until the 3-day deadline rather than failing.\n- **Pickup slot:** `select_pickup_slot` is only accepted while the application is approved. Any other time it returns a rejection result.\n- **Expiry:** the Flow has a 14-day timeout. When it fires, the handler withdraws the case if there is one, records \"expired\", cancels the other Steps and notifies the traveler.\n- **Traveler screen:** `get_state` returns the current status for anyone opening the screen later. `watch` prints the current check status, then each change as it happens, without reloading. A status that changes and changes again between two reads can be skipped.\n\n**Assumptions I made**\n- \"Check overdue\" closes the application and does not withdraw the case, since you only asked for recording and notifying.\n- Refused, overdue, submission-failed and completed are all final. The 14-day expiry applies to anything still running, including an approved application awaiting a pickup slot.\n- The notification service has no repeat key, so a retried notification can be sent twice.\n- If the 14 days run out while the portal submit call is in flight, a case created at that moment won't be withdrawn.\n\n**Processes**\nI started only my own `dexcli dev` and Worker, and stopped them by PID. My expiry test cleared all faults on the provided services at the end, not only the ones it set.",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 96498,
+    "cache_read_input_tokens": 1801814,
+    "output_tokens": 20505,
+    "output_tokens_details": {
+      "thinking_tokens": 7122
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 96498,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 917,
+        "cache_read_input_tokens": 115811,
+        "cache_creation_input_tokens": 965,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 965
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7713113999999999,
+  "num_turns": 25
+}

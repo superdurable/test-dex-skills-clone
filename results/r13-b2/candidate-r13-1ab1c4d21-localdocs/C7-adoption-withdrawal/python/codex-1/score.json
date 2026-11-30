@@ -1,0 +1,23 @@
+{
+  "run_id": "0cfe11e1",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow (home_visit.py:224); StartApplicationVisit starts it via Client with stable ID visit_flow_id(application_visit_number) and request ID (adoption.py:85-101), RecordVisitClaim pins its run ID, WatchVisit durably reconciles it: the accepted Client-start alternative (skill direct-record variant)"},
+    "2": {"pass": true, "reason": "Same Registry (controller.py:47); BookVisit books with reference home-visit:{run_id}, stable for retries of the run (home_visit.py:79-90,131); PollVisit loops on a durable Timer until a non-scheduled status (home_visit.py:156-163); RecordVisitResult force_completes with pass/fail, application reads it via read_visit (adoption.py:137)"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes WITHDRAWALS under the APP_STATE lock (adoption.py:256-263); WatchVisit waits AnyOf(WITHDRAWALS, poll Timer) (adoption.py:131) and WaitForCounselor AnyOf(WITHDRAWALS, COUNSELOR_DECISIONS) (adoption.py:173); polling replaces the SubFlow Condition, consistent with item 1's alternative"},
+    "4": {"pass": true, "reason": "StopApplicationVisit invokes HomeVisitFlow.stop_visit in Execute (adoption.py:201-210; client via constructor-passed VisitJobs holder, like the reference), which cancels all visit Steps and runs CancelVisit -> POST .../cancellation then closes the visit Flow (home_visit.py:247-261,208-221); not-active/closing tolerated (adoption.py:78); ConfirmVisitStopped waits for the visit to close before the application completes (adoption.py:222-232); an equivalent to StopFlow+cancel with the same guarantee"},
+    "5": {"pass": true, "reason": "Locked-round arbitration (the skill's 'events admitted before the decision closes' definition, stated in README Business assumptions): withdraw/decide RPCs and ResolveVisit/ResolveCounselor share the APP_STATE lock, decide only records one pending candidate (adoption.py:265-276), and arbitration checks withdrawing first (adoption.py:155,192); WITHDRAWALS also declared first in AnyOf"},
+    "6": {"pass": true, "reason": "Withdrawal ends with graceful_complete and status withdrawn (adoption.py:114,157,193,232); after ResolveCounselor commits the decision the run completes and later withdraw RPCs are refused by status (adoption.py:259-263) or hit a closed run (controller.py:108)"},
+    "7": {"pass": true, "reason": "decide RPC publishes COUNSELOR_DECISIONS (adoption.py:275); a fail/cancelled/expired visit goes straight to declined without the counselor (adoption.py:162-163)"},
+    "8": {"pass": true, "reason": "VisitDeadline starts in parallel at BeginVisit and fires at flow_started_at+21 days (home_visit.py:119,184-187), cancels running Steps, cancels at the service and force_completes the visit Flow; applies to partner starts too. Equivalent to a Flow timeout, though it relies on a Worker and the cancel call succeeding"},
+    "9": {"pass": true, "reason": "APP_STATE initial status starting_visit via start options (controller.py:116-120), then awaiting_visit/awaiting_counselor/approved/declined/withdrawn (adoption.py:120,160,163,196,232); stopped_visit_number recorded on a withdrawal-caused cancel (adoption.py:228-231); read via get_attributes (controller.py:128)"},
+    "10": {"pass": true, "reason": "client.start_flow with application_flow_id(application_number) (controller.py:117-124)"},
+    "11": {"pass": true, "reason": "invoke_rpc(adoption.withdraw) and invoke_rpc(adoption.decide) on that Flow ID (controller.py:101-107)"},
+    "12": {"pass": true, "reason": "get_attributes(flow_id, APP_STATE) returns status and stopped_visit_number (controller.py:126-128); withdraw only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "All wait_for methods only build Timers/Channels (adoption.py:131,147-150,185-188,219-220; home_visit.py:156-157,184-187); book, cancel, status, visit start and stop RPC all run in Execute"},
+    "14": {"pass": true, "reason": "Schemas declare APP_STATE, WITHDRAWALS, COUNSELOR_DECISIONS (adoption.py:254) and VISIT_STATE (home_visit.py:241); Flow types AdoptionApplicationFlow and HomeVisitFlow are unique; no SubFlow Step"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

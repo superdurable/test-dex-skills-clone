@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-30T04:22:01Z",
+  "finished_at": "2026-11-30T04:24:15Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built and works on the normal path, but I didn't run the 1-hour and 1-day failure paths. I tested against my own `dexcli dev` on its own ports and state directory, and stopped only the two processes I started, by PID.\n\n**What I ran:**\n- **Normal transfer:** it completed.\n- **Short stock:** a transfer larger than the stock was refused.\n- **Retry faults:** I injected one timeout-after-apply on removal and two unavailable errors on adding units. The transfer retried through them and completed.\n\nI didn't wait out a full hour of failures. So the reversal after 1 hour, and the \"reversal incomplete\" outcome after 1 day, were never exercised end to end. `dexcli visualize` reports the Flow as valid.\n\nThe stock endpoint kept returning 500 for both warehouses after completed transfers. I couldn't confirm from the test service that stock actually moves.\n\nI also sent one reversal by hand to the test service (`t3-add-units`). That undid the add from my own test transfer `t3`.\n\n**How it works:**\n- **Process:** `TransferFlow` runs these steps in order:\n  1. Check that the source has enough units.\n  2. Write the dispatch note.\n  3. Remove the units from the source.\n  4. Write the arrival note.\n  5. Add the units to the destination.\n- **Retries and reversal:** each step retries for up to 1 hour. If one still fails, a reversal step undoes all four stages in reverse order, retrying for up to 1 day, and the transfer is marked failed.\n- **No double application:** every warehouse call uses a reference built from the transfer ID and the stage, so repeats and retries are never applied twice. The same goes for reversals.\n- **Controller:** it exposes `POST /transfers` to start a transfer and `GET /transfers/{id}` to read its status. The status is one of `IN_PROGRESS`, `COMPLETED`, `REFUSED` or `FAILED`, plus the current stage and a detail message.\n- **Dependencies:** the Dex SDK (`io.superdurable:dex-sdk` 1.45.2) and Jackson are declared in `pom.xml`. Run it with `mvn -q compile exec:java`. It needs `DEX_TEST_SERVICES_URL`, and takes `DEX_SERVER_ADDRESS` and `PORT`. `README.md` has the details.\n\n**Assumptions I made:**\n- **Stock check:** it is the Flow's first step, so it is also retried for up to 1 hour. If it can't complete, the transfer is marked failed with nothing changed.\n- **Reversal scope:** on failure all four stages are reversed, not just the ones known to have run. Reversing something that never applied does nothing. This also covers a timeout where the change was applied.\n- **Reversal that never finishes:** if the reversal can't finish within 1 day, the status is `FAILED` with a detail saying manual reconciliation is needed.\n- **Resubmitting a transfer:** reusing a `transferId` in `POST /transfers` does not start a second transfer.\n\nI wrote no stand-in services and no UI.",
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 75780,
+    "cache_read_input_tokens": 1002090,
+    "output_tokens": 14670,
+    "output_tokens_details": {
+      "thinking_tokens": 2139
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 75780,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1036,
+        "cache_read_input_tokens": 94307,
+        "cache_creation_input_tokens": 685,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 685
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.550089,
+  "num_turns": 16
+}

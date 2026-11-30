@@ -1,0 +1,18 @@
+{
+  "run_id": "d348a2e9",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own Flow type (src/translation-job-flow.ts:292) registered with VendorAccountFlow; vendor called in StartVendorTranslation/AwaitVendorTranslation Execute (src/translation-job-flow.ts:170-224). Top-level job with ID = translation number; the account grants it a slot: an equivalent design."},
+    "2": {"pass": true, "reason": "One Flow per account (src/config.ts:37-39); ManageAccount grants while running < 25 under the account locks (src/vendor-account-flow.ts:91-105); slots return through reportDocumentFinished and a 10-minute reconcile of stopped or ended jobs (lines 177-219, 308-311)."},
+    "3": {"pass": true, "reason": "offerDocument refuses at waiting.length >= 500 under the account locks (src/vendor-account-flow.ts:288-290); the waiting list is the locked queue itself."},
+    "4": {"pass": false, "reason": "closeIntake sets 'closing' (src/vendor-account-flow.ts:299-304), but offerDocument never refuses a closing account and sets intake back to 'open' on every new document (line 292; README: 'Any offer to a closing account reopens it'), so a close is undone and new translations start before running ones finish and the run ends."},
+    "5": {"pass": true, "reason": "FNV-1a(customerId) % 4 in one place, vendorAccountIdForCustomer (src/config.ts:28-35)."},
+    "6": {"pass": true, "reason": "Controller starts one durable TranslationJobFlow per document (ID = submission number) and returns at once (src/controller.ts:75-98); refusals and failed offers go to WaitBeforeReoffer's durable Timer and offer again (src/translation-job-flow.ts:71-108); the 14-day job timeout ends in a failed Flow that still holds the document."},
+    "7": {"pass": true, "reason": "When the account is not running, ensureAccountRunning starts it with IdReusePolicy.ALLOW_IF_NOT_RUNNING and the loop returns to the RPC (src/account-gateway.ts:12-46); jobs are top-level with IDs from the number and the vendor key is the job Flow ID = translation number (src/translation-job-flow.ts:172-177)."},
+    "8": {"pass": true, "reason": "readAccountOverview reads waitingDocuments/runningDocuments Attributes through the Client (src/account-gateway.ts:66-74); exposed by controller.getAccountOverviews (src/controller.ts:129-131)."},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only check, write Attributes and publish (src/vendor-account-flow.ts:277-311, src/translation-job-flow.ts:334-337); all Attributes and Channels declared (src/vendor-account-flow.ts:269-274, src/translation-job-flow.ts:326-331); domain type names."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "35ce18c0",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/parking-sync-flow.ts:132-152 StartAgreement forceFail unless positive integer; AwaitNextExport.waitFor :174-178 Timer.byDuration to dueAtMs; last check :187 bounds the schedule"},
+    "2": {"pass": true, "reason": "anchored dueAtMs = previous due + 6h (:185-190); :213 goToMany(BookExport, AwaitNextExport(next)) in the same decision; last export goTo(BookExport) :210-212"},
+    "3": {"pass": true, "reason": "equivalent: Channel schedule-commands carrying export-now|skip-next in anyOf(Timer, scheduleCommands.forOne()) :177; two RPCs requestExportNow/requestSkipNextExport :383-392 publish under the progress lock; command uses Date.now() so rhythm restarts (:185, :190); skip counts without booking :199, :204-209"},
+    "4": {"pass": true, "reason": "explicit count: gracefulComplete only when doneExports >= totalExports in RecordExportBooked :281, AwaitFailedExportDecision skip :346, skipped last :208; failed exports are not done; last slot starts no next wait"},
+    "5": {"pass": true, "reason": ":247 ledgerReference(context.flowId, request.exportNo) in BookExport.execute; retry reuses the same request :342"},
+    "6": {"pass": true, "reason": ":229-241 maximumAttempts 3, totalDurationMs 6.5h, method timeout 2h, ExecuteFailure.proceedTo(RecordExportFailure); :299-314 stores exportNo and recoveryError.detail in agreement-progress.failedExports"},
+    "7": {"pass": true, "reason": "AwaitFailedExportDecision waits keyed failedExportDecisions.forOne(n) carrying retry|skip :332-334; retry -> BookExport same export :340-342; skip counts done and ends branch :344-346"},
+    "8": {"pass": true, "reason": "ChannelMap keyed by export number; retry/skip RPCs take exportNo and, with lockAttributes [progress.lock()] :395-411, check decisionRequested===null, set it and publish in the same commit (:428-445); schedule branch independent"},
+    "9": {"pass": true, "reason": "Attribute agreement-progress with doneExports and failedExports (reason) :56-72; every writer Step uses executeLockAttributes progress.lock() (:171, :270, :296, :329)"},
+    "10": {"pass": true, "reason": "src/controller.ts:29-33 startFlow with totalExports, Flow ID parking-sync-<agreementId>; :48-67 invokeRPC for export now, skip next, retry(n), skip(n); :74 getAttributes(agreementProgress)"},
+    "11": {"pass": true, "reason": "waitFor builds only Timer/Channel conditions (:174-178, :332-334); EXPORT_INTERVAL_MS 6h constant :9; test/parking-sync.integ.test.ts:84-88 uses client.skipTimer instead of shortening"},
+    "12": {"pass": true, "reason": ":378-380 schema declares agreement-progress, schedule-commands, failed-export-decisions; Flow/Step types are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-app-builder-12e8a4256",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.ts.md",
+  "started_at": "2026-11-24T07:29:00Z",
+  "finished_at": "2026-11-24T07:33:46Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process as a Dex Flow in TypeScript, with a controller on top. I ran the end-to-end test against a local `dexcli dev` server and it passed. The FDG analyzer reports the Flow as valid, with no diagnostics.\n\n**What's in the project (all under the current directory):**\n- `src/expense-claim-flow.ts` is the `ExpenseClaimFlow`. It runs one Flow per claim, with Flow ID `expense-claim-<claimNumber>`.\n- `src/controller.ts` is the controller. It has `submitClaim`, `decideAsManager`, `decideAsFinanceDirector` and `getClaimState`.\n- `src/payroll.ts` holds the payroll interface and a stand-in that returns a fixed result.\n- `src/main.ts` wires the Worker, the Client and the controller.\n- `test/e2e.ts` is the end-to-end test, and `README.md` has the run steps.\n\n**How each requirement is handled:**\n- **Auto-approval:** claims of 500 USD or less are approved and paid with no human step.\n- **Manager decision:** a larger claim waits for the manager's decision or a 3-day timer, whichever comes first. The manager must be the one named on the claim.\n- **Escalation:** when the timer fires, the claim moves to the finance director, who has no deadline. After that, manager decisions are refused.\n- **Who decided:** each recorded decision says whether it came from the manager or the finance director, with the person and the comment.\n- **Concurrent decisions:** the decision call takes a lock on the claim status, so only one decision counts. Anyone else gets `accepted: false` with a reason. In the test, three simultaneous decisions gave one accepted and two refused.\n- **Payment exactly once:** every payroll attempt uses the reference `expense-claim-<claimNumber>`.\n  - Each attempt times out after 30 seconds. Retries back off to 10 minutes apart for up to 7 days, and then another retry window opens.\n  - The test makes payroll fail twice, then pay but time out, then answer. It ends with one payment.\n- **State for everyone:** `getClaimState` returns who has to decide, approved, rejected or paid, plus the decision and the payroll payment number once paid. It still works after the Flow has closed.\n\n**Things to know:**\n- I used SDK `@superdurable/dex` 1.45.16, which is the latest on npm, with `dexcli` 1.47.20. The SDK doesn't support Node 26, which is what's installed, so I used Node 24. `package.json` pins `engines` to `>=22 <25`.\n- `npm run test:e2e` expects a local server. Start one with `dexcli dev` and keep its stdin open, because the server stops when stdin closes.\n- `dexcli visualize` can't use the TypeScript 7 that npm installs here, so I pointed it at a separate TypeScript 5 install. The README has the command.\n- The 3-day deadline is a constructor option on the Flow. The test sets it to 3 seconds to exercise escalation, and the default is 3 days.\n- Resubmitting the same claim number returns the existing claim, even if the new data differs.\n- I assumed a local-only run, not a Managed Dex App on Dex Cloud. I didn't ask first."
+}

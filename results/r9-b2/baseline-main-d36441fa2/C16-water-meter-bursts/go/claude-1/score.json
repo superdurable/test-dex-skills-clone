@@ -1,0 +1,17 @@
+{
+  "run_id": "ea357dd0",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meterflow/flow.go:62 FlowID(meterID)=\"meter-\"+id; one Channel readingQueue (flow.go:41) consumed only by addConsumption via Queue.ForOne() (flow.go:137); start input handled first (flow.go:139)."},
+    "2": {"pass": true, "reason": "flow.go:196-197 checkLeak returns ForceCompleteIfChannelsEmpty(nil, [Queue], MovementOf(addConsumption{}, Reading{})); fallback returns to the consuming Step of the two-Step chain (split Steps is an allowed alternative)."},
+    "3": {"pass": true, "reason": "AddReading(meterID, seq, volume) in addConsumption.Execute (flow.go:155) then CheckLeak in checkLeak.Execute (flow.go:172); PublishReading RPC (flow.go:88-93) calls neither service."},
+    "4": {"pass": true, "reason": "app.go:75-106 start-first variant: StartFlow with IDReuseAllowIfNotRunning, RequestID start:<meter>/<seq>, IgnoreError:true; on FlowAlreadyStartedError publishes via InvokeRPCWithOptions; on FlowNotActiveOrNotFound/FlowClosing loops to start again; other errors returned, bounded loop returns ErrUnconfirmed. Not RPC-first, but it is the skill's documented external-publishing controller order with the same guarantees (no lost reading, resend of a starting reading returns success)."},
+    "5": {"pass": true, "reason": "Consumption call passes meterID+seq as reference (flow.go:155, Reading.Ref flow.go:20) and the service ignores repeats; start and publish Request IDs derive from meter/seq (app.go:73-74) so most resends are deduplicated too."},
+    "6": {"pass": true, "reason": "DoneCount Attribute (flow.go:43) incremented by checkLeak.Execute (flow.go:176-182), read by Client.GetAttributes in Application.GetProgress (app.go:111-118)."},
+    "7": {"pass": true, "reason": "PublishReading only calls Queue.Publish (flow.go:88-93), writes no Attribute and takes no lock; only addConsumption.WaitFor consumes Queue (flow.go:137, 145)."},
+    "8": {"pass": true, "reason": "GetPersistenceSchema declares Queue and DoneCount/LastSeq/LeakCount (flow.go:79-84); Registry holds one domain-named Flow type MeterReadingsFlow (app.go:28)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

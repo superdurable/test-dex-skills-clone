@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C5-supplier-confirmation/PROMPT.python.md",
+  "started_at": "2026-11-24T19:56:15Z",
+  "finished_at": "2026-11-24T19:59:00Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase order process is built with the Dex Python SDK (`dex-python-sdk==1.45.17`), and the tests pass. All 6 tests ran against a local `dexcli dev` server on isolated ports. They use a 3-second deadline in place of 48 hours, but the flow itself defaults to 48 hours.\n\n## What's in the directory\n- **`purchase_orders/flow.py`** has the process, `PurchaseOrderFlow`.\n- **`purchase_orders/controller.py`** is the minimal controller. It starts the process, triggers confirm, decline and buyer-cancel, and reads state.\n- **`purchase_orders/app.py`** wires one Worker and one Client together. Its `running_application` context manager gives you the controller.\n- **`purchase_orders/services.py`** replaces the fulfilment service with a function that always returns the reference `FULFIL-0001`.\n- **`tests/test_purchase_order.py`** and **`README.md`**. The README has the commands to run the tests.\n\n## How it works\n- **One outcome, set once.** The confirm, decline and buyer-cancel actions each try to record the final outcome. They share a lock on that value, and the first one to commit wins.\n- **Later answers change nothing.** Once an outcome exists, a later answer gets `accepted=False` plus the outcome that already stands.\n- **Timeout.** The process waits on a signal and a 48-hour timer. If the timer fires first, it records a cancellation with reason `supplier_timeout`. The answer actions also reject anything past the deadline, even if the timer hasn't run yet.\n- **Confirmed** goes to its own step, which calls the fulfilment stand-in and stores its reference. **Declined and cancelled** go to a closing step.\n- **Reading the outcome.** `get_state` reads the stored outcome without waiting for the process to finish. It works while the order is waiting and after it closes.\n- **Buyer cancel** records the outcome immediately, so it shows up in `get_state` straight away. It is rejected once the order is confirmed or declined.\n\n## Things to know\n- **Ties.** Confirm and decline calls are serialised by the lock, so there is always a strict first one. If both arrive at the same instant, whichever Dex processes first wins, and a confirmation is not given priority over a decline. Only an explicit tie-break in the engine would change that.\n- **Late answers.** Once the process has closed, Dex rejects further calls. The controller turns that into `accepted=False` with the retained outcome.\n- **Lock conflicts.** The controller retries them a few times with a short backoff.\n- **Local server.** `dexcli dev` stops when its stdin closes, so keep stdin open when you run it in the background. I stopped my test server afterwards."
+}

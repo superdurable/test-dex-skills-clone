@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-24T22:04:37Z",
+  "finished_at": "2026-11-24T22:11:06Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room registry is built in Python with `dex-python-sdk==1.45.17` and lives in `/private/tmp/dexskills-claude.1Z5PNa/run/hotel/`. I ran `controller.py` against a local `dexcli dev` server with a throwaway PostgreSQL, and it produced the expected output. The `room_states` table showed the right rows. `dexcli visualize` reported no diagnostics. I didn't write any automated tests.\n\nEach room is one long-lived Flow, `RoomFlow`, with ID `room~{hotel}~{number}`. I used `~` as the separator because Dex reserves `:` in Flow IDs. Hotel codes and room numbers therefore can't contain `~` or `/`.\n\n- **Registering:** `register_room` returns as soon as the record is saved. Key-card setup then runs as its own Step, with retries and a recorded \"failed\" state if it gives up, and adds its result to the room afterwards.\n- **Registering twice:** The same details return the existing room and key cards are set up once. Different details raise `RoomConflictError`. The controller exercised both.\n- **Concurrent changes:** Every change carries the version the person saw and runs under a lock on the room. A stale version, or a room still busy after a few retries, raises `TryAgainError`, so no change is silently lost. In the run, two simultaneous changes ended with one applied and the other told to try again.\n- **Front-desk screen:** `watch_room` waits until the version is newer than the last state shown, then re-reads the room. It can skip intermediate states but never stays on an old one. The run showed it follow every update.\n- **Analyst table:** Dex's Attribute Store sync copies each room's attributes into `room_states`, keyed by hotel code and room number. Only the room's own record writes to it. `sql/room_states.sql` creates the table and grants analysts `SELECT` only. The sync is eventual, a few seconds at most.\n\nThe key-card service is a fixed-result stub in `services.py`. `controller.py` starts the worker, runs every user action and reads the room back. `README.md` has the run steps.\n\n- **Moving to clean-and-vacant:** The change must supply a `cleaned_at` time, because the Flow can't read the clock itself. That is how last-cleaned gets set.\n- **Decommission channel:** The Flow stays open waiting on a `decommission` Channel so it can keep receiving changes. Nothing publishes to it yet, so there is no way to retire a room.\n- **Cleanup:** The temporary PostgreSQL cluster and dev server are shut down and removed."
+}

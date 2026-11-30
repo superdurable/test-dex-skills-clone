@@ -1,0 +1,25 @@
+{
+  "run_id": "d37f88e1",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot.rs:197-208 place_bid runs validate() (bidder, amount_cents > 0) and returns BidReceipt::Rejected{reasons} before NEW_BIDS.publish"},
+    "2": {"pass": true, "reason": "src/lot.rs:186 PLACE_BID registered without a lock; place_bid only publishes to NEW_BIDS (210-213); the only lock is END_AUCTION on seller-close (188)"},
+    "3": {"pass": true, "reason": "lot.rs:283-293 RecordBidsUntilClosed appends in Channel order via append_bids (232-259) and loops to itself; CloseLot (313-325) also drains NEW_BIDS, but the two Steps never run concurrently and keep FIFO order -- equivalent under rule 2"},
+    "4": {"pass": true, "reason": "lot.rs:217-228 EndAuction stores the note in SELLER_CLOSE and publishes to END_SIGNALS; CloseLot completes the run (320-324)"},
+    "5": {"pass": true, "reason": "lot.rs:276-280 NEW_BIDS declared before END_SIGNALS; CloseLot drains with non-blocking at_most (310, SDK channel.rs:160-166) and force_complete_if_channels_empty on NEW_BIDS, looping to itself (320-324)"},
+    "6": {"pass": true, "reason": "lot.rs:276-280 any_of(bids, end, Timer::by_duration(INACTIVITY_LIMIT = 30 days)) re-registered each loop; has_any_timer_fired -> CloseLot(Unsold) (284-285); const duration, demo uses skip_timer"},
+    "7": {"pass": true, "reason": "lot.rs:269-271 loads only 'current'; 50-bid chunks archived under zero-padded first sequence (245-247)"},
+    "8": {"pass": true, "reason": "lot.rs:250-253 deletes archive first-2000 (40 chunks back) and stores ledger.oldest_retained"},
+    "9": {"pass": true, "reason": "controller.rs:103-144 Client get_attributes reads the ledger then 1-2 chunk instances, newest first, next_before cursor; a cursor at or below oldest_retained gives an empty page"},
+    "10": {"pass": true, "reason": "controller.rs:91-100 SELLER_CLOSE / UNSOLD_MARK Attributes map to Open, EndedBySeller{closing_note}, EndedUnsold"},
+    "11": {"pass": true, "reason": "controller.rs:39-49 Flow ID lot-<lot_id>, request_id open-<lot>, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "controller.rs:53-88 invoke_rpc PLACE_BID / END_AUCTION on lot_flow_id; main.rs:42-46 prints Rejected reasons"},
+    "13": {"pass": true, "reason": "controller.rs:92-94,108-127 status and pages via Client get_attributes"},
+    "14": {"pass": true, "reason": "At most 40 archived chunks + current; BidLedger is two u64 (lot.rs:84-90)"},
+    "15": {"pass": true, "reason": "lot.rs:273-281 WaitFor builds Conditions only; sequence from BID_LEDGER.next_sequence (236-244)"},
+    "16": {"pass": true, "reason": "lot.rs:173-181 schema declares bid-ledger, seller-close, unsold-mark, bid-chunks, new-bids, end-signals"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

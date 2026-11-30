@@ -1,0 +1,25 @@
+{
+  "run_id": "b8a51550",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:99-108 validate_bid；flow.py:184-186 无效时 publish 前返回 BidResult(False, reason)"},
+    "2": {"pass": true, "reason": "flow.py:182-190 place_bid 无锁，只读 END_REQUESTED（不改写）后 BIDS.publish"},
+    "3": {"pass": true, "reason": "flow.py:126-156 AwaitBids 是 BIDS 唯一消费者与 bid 历史唯一写者，按顺序追加后 go_to(AwaitBids, Wake())；FinishLot 回流到 AwaitBids 排空，不另行消费"},
+    "4": {"pass": true, "reason": "flow.py:192-197 end_auction publish 到独立的 END_REQUESTS；flow.py:161-166 FinishLot 写 LOT_STATUS(ended, note) 后完成"},
+    "5": {"pass": true, "reason": "flow.py:120-124 bids 在 AnyOf 中先于 END_REQUESTS 声明；flow.py:164-166 force_complete_if_channels_empty(BIDS) 回流 AwaitBids 记录剩余 bid 再结束（flow.py:130-131）"},
+    "6": {"pass": true, "reason": "flow.py:120-124 AnyOf(bids, end, Timer 30d)，每轮 go_to(AwaitBids) 新建 Timer；flow.py:136-137 has_timer_fired 走 UNSOLD"},
+    "7": {"pass": true, "reason": "当前块存于小的 TAIL Attribute（≤49 条，flow.py:89），满 50 条才写入一个归档 map instance（flow.py:148-153）；Step 不加载 map，等价于参考的 current instance"},
+    "8": {"pass": true, "reason": "flow.py:149-154 归档时删除第 archived-40 块，Ledger.oldest_retained_index 记录最老保留位置"},
+    "9": {"pass": true, "reason": "service.py:115-144 get_attributes 只读 LEDGER、TAIL 与该页所需 chunk，逆序返回并给出游标；已丢弃游标返回空页（service.py:118-120）"},
+    "10": {"pass": true, "reason": "flow.py:72-75,163 LOT_STATUS（open/ended/unsold 与 closing_note）；service.py:96-102 用 get_attributes 读取"},
+    "11": {"pass": true, "reason": "service.py:64-73 start_flow 以 lot_id 作 Flow ID，request_id 派生，ignore_already_started=True、DISALLOW，并处理 FlowAlreadyStartedError"},
+    "12": {"pass": true, "reason": "service.py:75-94 invoke_rpc 调 place_bid/end_auction，返回 BidResult 拒绝原因；controller.py:27-29 演示无效 bid"},
+    "13": {"pass": true, "reason": "service.py:96-144 状态与分页都通过 client.get_attributes"},
+    "14": {"pass": true, "reason": "flow.py:31,149-151 最多 40 个归档块加 ≤49 条的 tail；Ledger（flow.py:64-69）只有计数"},
+    "15": {"pass": true, "reason": "flow.py:114-124 WaitFor 不调外部系统；序号来自 Ledger.accepted_count（flow.py:144-147）"},
+    "16": {"pass": true, "reason": "flow.py:177-180 PersistenceSchema.of(BIDS, END_REQUESTS, LEDGER, TAIL, BID_CHUNKS, LOT_STATUS, END_REQUESTED)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

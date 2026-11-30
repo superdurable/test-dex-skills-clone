@@ -1,0 +1,20 @@
+{
+  "run_id": "0f6037cc",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.ts:126-129 BeginDigitization returns goToMany(AdmitOcrBox, AdmitColorBox), each with its own NextBox input; per-kind Step types, progress Attributes, Channels, and jobIds stay separate"},
+    "2": {"pass": true, "reason": "src/digitization.ts:177-185/232-240 one box per Recognize/Correct execution, then goTo(Admit*, boxNumber+1); a two-Step loop per box (admit + process), no all-box loop"},
+    "3": {"pass": true, "reason": "src/digitization.ts:150/205 WaitFor of the next box's Admit Step is Wait.anyOf(Timer.byDuration(60_000), stop Channel); box 1 skips; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization.ts:277-289 RPC requestStop sets the stopRequested Attribute and publishes ocrStop/colorStop; no StopFlow, no Step cancellation"},
+    "5": {"pass": true, "reason": "src/digitization.ts:153-161/208-216 Admit Execute checks stopRequested under a lock shared with the stop RPC (executeLockAttributes ocrProgress/colorProgress, sync), records phase stopped and gracefulComplete before any service call; the running box is never canceled (stronger boundary)"},
+    "6": {"pass": true, "reason": "src/digitization.ts:157/181/212/236 every branch end is gracefulComplete; no ForceComplete, so the run ends only after both branches end"},
+    "7": {"pass": true, "reason": "src/digitization.ts:100 jobId = [flowId, workType, boxNumber]; box number advances in committed Step input (:184/:239); finishesAtMs is fixed in the committed input so retries reuse the same reference"},
+    "8": {"pass": true, "reason": "src/digitization.ts:69-70 per-kind ocrProgress/colorProgress Attributes {boxesDone, phase}; phase stopped = stopped early; each kind writes only its own; controller.ts:72-88 reads them and derives stoppedEarly"},
+    "9": {"pass": true, "reason": "src/controller.ts:40-50 start(digitizationId, boxCount), :52-68 stop via invokeRPC(requestStop) with bounded lock-conflict retry, :70-90 status reads both kinds via getAttributes"},
+    "10": {"pass": true, "reason": "WaitFor only uses Timer/Channel (src/digitization.ts:146-151/201-206); all 4 Attributes and 2 Channels declared in getPersistenceSchema (:270-275); one DigitizationFlow in Registry (registry.ts:6)"},
+    "11": {"pass": true, "reason": "src/digitization.ts:107-112 executeMethodTimeoutMs and heartbeatTimeoutMs = 21 min (> 20 min), executeRetry maximumAttempts 5 and totalDurationMs 2h; context.cancellationSignal passed to the service call (:101, services.ts:12)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

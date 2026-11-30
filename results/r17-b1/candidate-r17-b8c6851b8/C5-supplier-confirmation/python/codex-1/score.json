@@ -1,0 +1,22 @@
+{
+  "run_id": "fb22b004",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:205-234 confirm/decline 在 ORDER 锁下（与 AwaitSupplier/DecideSupplierReply Execute 共享，FIRST_REPLY writes_require_lock=ORDER，flow.py:59,90,115）只在窗口开着时记录 reply 并在同一 commit publish ORDER_CHANGED；无外部调用；已定 outcome（confirmed/declined）后 status 检查拒绝写入，属 item 1 等价变体"},
+    "2": {"pass": true, "reason": "flow.py:92-108 AwaitSupplier.wait_for 为 AnyOf(ORDER_CHANGED.for_one(), 48h Timer)，单一 Channel 同时承载回复与 cancel；Execute 按锁下 RPC 记录的 status/FIRST_REPLY 路由，Timer 用显式 context.has_timer_fired() 判定，否则 raise，不从未设 outcome 推断"},
+    "3": {"pass": true, "reason": "flow.py:127-137 DecideSupplierReply.execute 一次性落定 outcome；之后 record_reply/cancel 因 status 不在 waiting/deciding 被拒（flow.py:220,240）；同一秒内 confirm 替换 decline 发生在决定之前，属设计声明的 tie 窗口（skill 的 debounce 窗口），落定后不可变"},
+    "4": {"pass": true, "reason": "flow.py:223-233 同一 admission second 内 confirm 可替换先到的 decline，decline 永远不能替换 confirm；先提交的 confirm 胜过之后所有 decline，满足 (a) 的保证并更强；README 明确声明 same moment=同一秒；未丢弃优先级"},
+    "5": {"pass": true, "reason": "flow.py:142-178 HandOffToFulfilment.execute 只在 DecideSupplierReply confirmed 分支（flow.py:133-135）调用提供的服务，传 purchase_order_number（input，跨 attempt 稳定）；不在 RPC 中"},
+    "6": {"pass": true, "reason": "ORDER Attribute status 由分支 Step（flow.py:106,132-136）及锁下 cancel RPC（flow.py:245）写入，graceful_complete(order) 也作为输出；controller.py:63-65 用 client.get_attributes 读取，closed run 仍可读"},
+    "7": {"pass": true, "reason": "flow.py:105-107 Timer 分支 cancel_order(...,'supplier_timeout') 后 graceful_complete，正常完成为 cancelled；已 admitted 的 reply 先走 DecideSupplierReply（flow.py:103-104），符合 (a)"},
+    "8": {"pass": true, "reason": "controller.py:37-61 start_flow 的 Flow ID 由 purchase_order_number base64 派生（purchase-order-<encoded>），带 request_id 与 ignore_already_started"},
+    "9": {"pass": true, "reason": "controller.py:67-95 用 client.invoke_rpc(self.flow.confirm/decline, flow_id, note)；FlowNotActiveOrNotFoundError/FlowClosingError 被捕获并返回 recorded=False 加当前状态，锁冲突有界退避重试"},
+    "10": {"pass": true, "reason": "controller.py:63-65 get 读取 ORDER status Attribute；README 说明 recorded 只表示候选被记录，outcome 以 get 为准，不把 RPC 成功当 outcome"},
+    "11": {"pass": true, "reason": "flow.py:236-247 cancel RPC 在同一 ORDER 锁下、仅 status==waiting 且未过 deadline 时写 cancelled 并 publish ORDER_CHANGED（AnyOf 成员，flow.py:94），AwaitSupplier.execute 见 cancelled 即 graceful_complete（flow.py:100-101）；controller.py:73-86 用 invoke_rpc 触发；无 StopFlow"},
+    "12": {"pass": true, "reason": "两个 WaitFor 只读 Dex 状态、无外部调用；Timer 时长由 datetime.now 计算但锚定 context.flow_started_at（flow.py:70-77,95,121-125），结果等价；Execute 只按锁下记录的状态与 has_timer_fired 决定"},
+    "13": {"pass": true, "reason": "flow.py:202-203 PersistenceSchema.of(ORDER, FIRST_REPLY, ORDER_CHANGED) 声明全部 Attribute 与 Channel；Registry 只有 PurchaseOrderFlow（controller.py:103）"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "8b78d735",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow is its own top-level Flow (GradingFlow.java:11), Flow ID = grading number; SessionFlow.GradeSheet.execute starts it via Client with stable ID/requestId + ignoreAlreadyStarted and waits with heartbeated waitForFlow polling, retried idempotently (SessionFlow.java:178-203); same Registry (Main.java:40-41); scoring call in ScoreSheet.execute (GradingFlow.java:58-73). Rubric-allowed top-level alternative."},
+    "2": {"pass": false, "reason": "Flow ID session-<n> is correct, but MarkingController.startSession only rejects a null batch (MarkingController.java:43), so an empty batch starts and OpenSession returns gracefulComplete at once (SessionFlow.java:119-120); OpenSession takes no lock and has no intake gate, so a sheet sent before it is lost."},
+    "3": {"pass": true, "reason": "OpenSession goToMany of 10 WorkerLoop Steps (SessionFlow.java:122-126); each takes one sheet with AnyOf(waitingA.forOne, waitingB.forOne) and loops back via FinishSheet (SessionFlow.java:144-155, 240-246)."},
+    "4": {"pass": false, "reason": "submitSheet locks session-counts and refuses at 2,000 (SessionFlow.java:77-86), but the first Step OpenSession neither locks nor reads that counter: it overwrites counts with (n,0,0,0) and fills waiting-a by its own index (SessionFlow.java:114,118), so sheets accepted before it are dropped from the count; the 2,000 bound and the 1,000-per-Channel split can be overrun."},
+    "5": {"pass": true, "reason": "WorkerLoop (+1 grading) and FinishSheet (-1) both lock session-counts (SessionFlow.java:139-154, 230-239); at zero FinishSheet returns forceCompleteIfChannelsEmpty(next, WorkerLoop fallback, waitingA, waitingB) (SessionFlow.java:241-244). The start-window counter overwrite is scored under items 2 and 4."},
+    "6": {"pass": true, "reason": "submitSheet maps FlowClosingException / FlowNotActiveOrNotFoundException / FlowNotFoundException to ENDED (or UNKNOWN_SESSION) and never starts a session (MarkingController.java:94-103)."},
+    "7": {"pass": true, "reason": "Counts Attribute holds waiting, grading, graded, failed (Dtos.java:14, SessionFlow.java:21), read via client.getAttributes in sessionStatus (MarkingController.java:109-118); waiting is a locked counter instead of Channel size, an equivalent read except for the item-4 start window."},
+    "8": {"pass": true, "reason": "MarkingController.startSession, submitSheets/submitSheet via the submitSheet RPC, sessionStatus counts (MarkingController.java:42-119), exposed over HTTP in Main.handle."},
+    "9": {"pass": true, "reason": "No SubFlows, Step type names have no '-'; submitSheet validates, reads sizes, publishes and updates the locked counter and dedup map only; every Attribute/Map/Channel in PersistenceSchema (SessionFlow.java:53, GradingFlow.java:29); unique SessionFlow/GradingFlow; only WorkerLoop consumes waiting-a/b."},
+    "10": {"pass": true, "reason": "ScoreSheet: heartbeatTimeout 2m with a heartbeat every 15s while the HTTP call runs (ScoringClient.java:40-49, GradingFlow.java:63-64), executeMethodTimeout 80m > 1h, retry maximumAttempts 4 / totalDuration 5h (GradingFlow.java:50-55); client request timeout 70m (ScoringClient.java:37)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

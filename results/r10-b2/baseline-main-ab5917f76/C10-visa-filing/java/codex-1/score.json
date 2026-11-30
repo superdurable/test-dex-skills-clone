@@ -1,0 +1,20 @@
+{
+  "run_id": "7cf134c0",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:161-172 SubmitApplication Execute calls submit with context.getFlowId() (visa-<applicationNumber>) as reference, maximumAttempts(5), onExecuteFailureProceedTo(RecordSubmissionFailure); :217-222 records SUBMISSION_FAILED and goes to NotifyStaff, both repeat-safe"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor :235-238 only a 1h Timer, execute :245 one lookup, RecordCheckStatus :297-302 returns to it; not-ready is a normal branch, loop bounded by the 14-day Flow timeout; Execute default timeout bounds the call (no client timeout, stub)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup per Execute :245, change detected against committed snapshot.checkStatus in RecordCheckStatus :279"},
+    "4": {"pass": true, "reason": "Deadline watchdog: RecordSubmission :198-199 goToMany(PollSecurityCheck, WatchCheckDeadline); watchdog durable Timer to the committed 3-day due :315-318, under the snapshot lock shared with RecordCheckStatus :322-334, records CHECK_OVERDUE only while phase == SECURITY_CHECK; result Step cancels it via withCancelingSteps :286-300"},
+    "5": {"pass": true, "reason": "RecordCheckStatus :276,280,288 REFUSED commits phase REFUSED and gracefulComplete(REFUSED), cancels the watchdog, no retry"},
+    "6": {"pass": true, "reason": "Every changed status (RECEIVED/IN_REVIEW included) committed to the application-state Attribute and state-revision :279-280,138-144; VisaController.awaitChange :65-75 waitForAttributeMatch(revision > after) then read(); read :61-63 for a fresh screen"},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot :114-131 publishes to the pickup-selections Channel; AwaitPickupSelection :365-383 waits forOne, records COMPLETED and gracefulComplete"},
+    "8": {"pass": true, "reason": "VisaController.start :32-36 timeout 14 days, FlowTimeoutPolicy.HANDLER; handleTimeout :101-111 withdraws (by case number or by stable submission reference, idempotent stub), notifies traveler, records EXPIRED, forceComplete"},
+    "9": {"pass": true, "reason": "VisaController :31-43 start with Flow ID visa-<applicationNumber> and 14-day timeout; :45-58 invokes pickup RPC; :61-63 reads Attribute; :65-75 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "No WaitFor calls an external system (:235-238, :315-318, :365-366); PollSecurityCheck holds no lock; RPC locks only selected-slot, Execute locks only application-state in short commit Steps"},
+    "11": {"pass": true, "reason": "getPersistenceSchema :92-94 declares application, application-state, state-revision, selected-slot, pickup-selections; one Flow type VisaApplicationFlow in Main.java:35 Registry"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

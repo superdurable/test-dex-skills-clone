@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C16-water-meter-bursts/PROMPT.ts.md",
+  "started_at": "2026-11-27T10:35:07Z",
+  "finished_at": "2026-11-27T10:37:44Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The meter-readings process is built and ran against a local Dex server. One caveat: I made a small refactor after that run and didn't re-run the demo.\n\nThe demo used the fixed-result stand-ins for both services. Each of two meters got 50 readings sent concurrently, with 5 resends each. Both finished with 50 done, 5 repeats ignored and 0 failed. After the run I inlined a helper that the `dexcli visualize` analyzer flagged as a hidden decision. The code compiles and `dexcli visualize` now reports the Flow as valid, but I did not re-run the demo after that change.\n\n**How it works**\n- **One Flow per meter.** `MeterReadingsFlow` in `src/flow.ts` uses the meter ID as its ID. A reading goes through `ReceiveReading`, then `AddConsumption`, then `CheckLeak`. These are two separate steps, so each service call has its own retries.\n- **Quiet meters cost nothing.** After the leak check, the Flow closes if its queue is empty at that moment. Otherwise it takes the next reading. A meter with nothing to do has no running Flow.\n- **Arrival order.** Readings are handled in the order they reached the Flow. Different meters run independently.\n- **Controller.** `submitReading` in `src/controller.ts` tries to start the meter's Flow. If a run is already active, it publishes the reading to that run. If the run closed in between, it starts a new one. A resend from the gateway is safe. The controller also has `getProgress` and `waitUntilIdle`, and `src/main.ts` runs the demo.\n- **Progress.** Operators get `taken`, `done`, `failed`, `duplicates`, `queued`, `inFlight` and `accepted`, through a read-only RPC while the Flow runs. After it closes, the same counts are read from the retained run.\n- **Services.** The consumption and leak services are fixed-result functions in `src/services.ts`, called with a `meterId:sequence` reference.\n\n**Assumptions**\n- **Repeat detection** is by sequence number within a run, remembering the last 500. A repeat that arrives after the run closed is handled again. The consumption service ignores it, but the leak check runs a second time.\n- **Progress is per run.** A long gap starts a new run with fresh counts.\n- **Failed readings.** A reading whose 8 retries run out is counted as `failed`, and the queue keeps draining behind it.\n- **Out-of-order arrival.** An earlier version dropped readings that arrived out of sequence order, and I fixed it. The current version accepts any order.\n\nI started one `dexcli dev` (PID 40225) on ports 58811 and 58812 with its own state directory under `.state`. I stopped it and did not touch the other `dexcli dev` processes.\n\nTo run it: `npm i && npm run build`, then start a `dexcli dev` and run `DEX_SERVER_ADDRESS=<its address> npm start`. A short `README.md` is included.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 63774,
+    "cache_read_input_tokens": 1442384,
+    "output_tokens": 16586,
+    "output_tokens_details": {
+      "thinking_tokens": 4213
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 63774,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1077,
+        "cache_read_input_tokens": 82550,
+        "cache_creation_input_tokens": 436,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 436
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5652904000000002,
+  "num_turns": 25
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "b7138607",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingJobFlow (src/grading.ts:56) is its own top-level Flow in the same Registry (src/main.ts:16); StartGrading starts it via Client with stable Flow ID gradingId + requestId (src/session.ts:90) and AwaitGrading waits durably with a Timer reconcile loop (src/session.ts:110); scoring is called in ScoreSheet.execute (src/grading.ts:49); the 10 limit and ending rule hold."},
+    "2": {"pass": true, "reason": "Flow ID sessionId(number) (src/model.ts:30); the first batch is stored atomically at start as InitialAttribute queue/active (src/session.ts:41-47), so an early send sees it, and OpenSession starts the first slots (src/session.ts:56); empty batch and >2,010 (10 grading + 2,000 waiting) refused before start (src/controller.ts:193-198). Attribute queue instead of a Channel gives the same durability."},
+    "3": {"pass": true, "reason": "active list caps reservations at MAX_GRADING=10 under sessionLock (src/session.ts:217); FinishGrading hands a freed slot to the next queued sheet (src/session.ts:156-175), so all 10 slots are used while sheets wait; no per-sheet fork."},
+    "4": {"pass": true, "reason": "admitSheet refuses at waiting.length === 2000 (src/session.ts:223) under lockAttributes [sessionLock] (src/session.ts:233), which FinishGrading also locks (src/session.ts:151), so concurrent sends are serialized; controller returns 429 + Retry-After (src/controller.ts:172-174) and retries lock conflicts then reports try-again (src/controller.ts:94, 267-270). No Channel, so the 1,000-message Channel limit does not apply."},
+    "5": {"pass": true, "reason": "active (in-grading) and queue are changed only under sessionLock by admitSheet (+1) and FinishGrading (-1); FinishGrading force-completes only when queue and active are both empty in the same locked commit (src/session.ts:156-177), so a concurrent send is either seen or refused by the closed Flow; equivalent to ForceCompleteIfChannelsEmpty."},
+    "6": {"pass": true, "reason": "submitSheet maps FlowClosing/FlowNotActiveOrNotFound/FlowNotFound to HTTP 410 session_ended (src/controller.ts:23-26, 110-118); session start uses IdReusePolicy.DISALLOW (src/controller.ts:203), so no new run under the same session number."},
+    "7": {"pass": true, "reason": "sessionProgress Attribute holds graded, being_graded and waiting, kept in the same locked commits (src/session.ts:163-172, 219, 227), read via client.getAttributes (src/controller.ts:225); waiting comes from the Attribute queue length, equivalent to a Channel size read."},
+    "8": {"pass": true, "reason": "MarkingController: POST /sessions/:n starts with the first batch, POST /sessions/:n/sheets invokes admitSheet RPC, GET /sessions/:n reads counts (src/controller.ts:190-227)."},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; admitSheet only validates and updates Flow state with no I/O (src/session.ts:206-230); all Attributes declared (src/session.ts:203, src/grading.ts:71); Flow types MarkingSessionFlow/GradingJobFlow unique; only FinishGrading consumes the queue."},
+    "10": {"pass": true, "reason": "ScoreSheet sets executeMethodTimeoutMs and heartbeatTimeoutMs to 3,615,000 ms (>1h) and executeRetry maximumAttempts 1 (src/grading.ts:40-46); context.cancellationSignal is passed to the HTTP call with its own AbortSignal.timeout (src/grading.ts:50, src/scoring.ts:19)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

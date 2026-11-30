@@ -1,0 +1,22 @@
+{
+  "run_id": "f7eb1206",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "confirm/decline RPCs (src/purchase-order-flow.ts:207-215) only publish the note to confirmations/declines via submit() (:67-72); they read outcome under the shared outcome lock as a reply-window check, write no Attribute, make no external call"},
+    "2": {"pass": true, "reason": "AwaitSupplierResponse.waitFor returns Wait.anyOf(confirmations, declines, cancellations, durable Timer) (:120-125); execute checks hasTimerFired first (:130), then results in order (:135-136); timer branch only takes pre-deadline queued replies under the shared lock (:132-133)"},
+    "3": {"pass": true, "reason": "outcome set once in AwaitSupplierResponse.execute (:142); later Steps FulfilPurchaseOrder/ClosePurchaseOrder (:159-179) consume no Channel; RPCs refuse once outcome is set or deadline passed (:69)"},
+    "4": {"pass": true, "reason": "definition (b): confirmations.forOne() declared before declines (:121-122) and execute prefers confirmations.results (:135); timer-race branch ranks by recorded receivedAt with confirmations winning equal timestamps (:83-84)"},
+    "5": {"pass": true, "reason": "services.fulfil only in FulfilPurchaseOrder.execute (:160) reached only when decided.status === confirmed (:143), with stable key `${flowId}:fulfil`; not in an RPC"},
+    "6": {"pass": true, "reason": "outcome Attribute (:60) set by the deciding Step before branching (:142), declared in schema, read via client.getAttributes in controller.read (src/controller.ts:48-54); durable equivalent of a branch-set status"},
+    "7": {"pass": true, "reason": "Timer with no eligible queued reply yields {status:cancelled, reason:deadline} (:133) and ClosePurchaseOrder returns gracefulComplete() (:178), not a failure"},
+    "8": {"pass": true, "reason": "controller.start calls client.startFlow with flowId purchaseOrderFlowId(order.orderId) = purchase-order-<orderId> (src/controller.ts:14-30)"},
+    "9": {"pass": true, "reason": "client.invokeRPC(flow.confirm/decline, flowId, note) (src/controller.ts:36,41); FlowNotActiveOrNotFoundError/FlowClosingError caught and final state returned to caller (:63-67)"},
+    "10": {"pass": true, "reason": "after RPC, act() calls client.waitForFlow and then reads the outcome Attribute (src/controller.ts:73-77); RPC success is not treated as the outcome"},
+    "11": {"pass": true, "reason": "cancel RPC publishes to cancellations (src/purchase-order-flow.ts:217-220), its forOne is in the same anyOf (:123), execute maps it to cancelled/buyer (:92); controller.cancel uses invokeRPC (src/controller.ts:45); refused once outcome set (:69); no StopFlow"},
+    "12": {"pass": true, "reason": "WaitFor only reads the clock to size a durable Timer anchored at context.flowStartedAt+48h (:63-65,116), result-equivalent to the business deadline; execute uses only hasTimerFired, Channel results and loaded pending messages compared with the start-derived deadline, no Date.now()"},
+    "13": {"pass": true, "reason": "getPersistenceSchema declares attributes purchaseOrder/outcome/receipt and channels confirmations/declines/cancellations (:200-205); single Flow type PurchaseOrderFlow in Registry (src/application.ts:17)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

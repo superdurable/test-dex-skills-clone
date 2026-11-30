@@ -1,0 +1,19 @@
+{
+  "run_id": "0a6e7b8b",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow is its own top-level Flow (SheetGradingFlow.java:21), registered with the session Flow in one Registry (Main.java:40), calls scoring in ScoreSheet.execute (SheetGradingFlow.java:65-69); started via Client with stable Flow ID gradingNumber and requestId (MarkingSessionFlow.java:190-195) and waited for durably by TrackGrading reading the claimed run status by run ID (MarkingSessionFlow.java:241-259); accepted alternative design"},
+    "2": {"pass": true, "reason": "Flow ID session-<sessionNumber> (MarkingController.java:57,140); batch recorded atomically at start and start Step DispatchSheets launches workers (MarkingSessionFlow.java:78-90,147-167); empty batch and >2000 refused before start (MarkingController.java:39-45)"},
+    "3": {"pass": true, "reason": "active reservations list capped at MAX_GRADING=10 under the session-state lock (MarkingSessionFlow.java:154); admit and FinishGrading reschedule DispatchSheets whenever a slot is free and sheets wait (MarkingSessionFlow.java:111-121,310-315); equivalent durable bound to 10 worker Steps"},
+    "4": {"pass": true, "reason": "admitSheet RPC locks session-state, refuses FULL at queue.length==2000 and appends under the same lock as dispatch (MarkingSessionFlow.java:92-123), so bursts cannot overrun; queue lives in an Attribute, so no Channel 1000 limit; controller maps FULL to 429 Retry-After and lock conflict to bounded retry then 503 Retry-After (MarkingHttpApi.java:121,64-67)"},
+    "5": {"pass": true, "reason": "FinishGrading under the session-state lock removes the reservation and forceCompletes only when queue and reservations are empty (MarkingSessionFlow.java:296-308); admission takes the same lock, so no sheet can be accepted between check and close; equivalent to locked counter + ForceCompleteIfChannelsEmpty with the same guarantee"},
+    "6": {"pass": true, "reason": "add() maps FlowNotActiveOrNotFound/FlowClosing to CLOSED -> HTTP 410 (MarkingController.java:69-72, MarkingHttpApi.java:122); session start uses IdReusePolicy.DISALLOW (MarkingSessionFlow.java:81), never restarted; the post-close regrades Flow refuses station sheets (MarkingSessionFlow.java:95)"},
+    "7": {"pass": true, "reason": "SessionView graded, grading (active.size()), waiting (queue length), failed kept in Attribute session-state (Marking.java:17, MarkingSessionFlow.java:125-131), read through Client getAttributes (MarkingController.java:75-79); waiting from the locked queue Attribute instead of Channel size, equivalent"},
+    "8": {"pass": true, "reason": "MarkingController.start/add/session plus HTTP routes POST /sessions, POST /sessions/{n}/sheets, GET /sessions/{n} (MarkingController.java:38-79, MarkingHttpApi.java:78-90)"},
+    "9": {"pass": true, "reason": "No SubFlows; Step classes have no '-'; admitSheet only validates, reads size, appends to the queue and schedules the dispatcher, no external call (MarkingSessionFlow.java:92-123); schemas declare state, waiting, admissions and grading (MarkingSessionFlow.java:75, SheetGradingFlow.java:37); unique Flow types; only DispatchSheets removes queued sheets (MarkingSessionFlow.java:153-161)"},
+    "10": {"pass": true, "reason": "ScoreSheet sets executeMethodTimeout and heartbeatTimeout to 65 min, retry maximumAttempts(1) with failure route (SheetGradingFlow.java:55-61); HTTP request timeout 1h5s (ScoringService.java:33)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

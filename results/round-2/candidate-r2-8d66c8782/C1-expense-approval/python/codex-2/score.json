@@ -1,0 +1,25 @@
+{
+  "run_id": "e9999cdf",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RegisterClaim.execute 用 amount_cents <= 50000 走 ReimburseClaim，否则 AwaitManager (expense_claim.py:62-66)"},
+    "2": {"pass": true, "reason": "Wait.any_of(Timer.by_duration(timedelta(days=3)), MANAGER_DECISIONS.for_one()) 写死 3 天 (expense_claim.py:73)，has_timer_fired 后升级 (expense_claim.py:76-80)"},
+    "3": {"pass": true, "reason": "AwaitDirector.wait_for 只等 DIRECTOR_DECISIONS.for_one() (expense_claim.py:92)"},
+    "4": {"pass": true, "reason": "submit_decision 要求 role、actor 与 STATE.status 匹配才 publish，否则返回 False (expense_claim.py:152-158)；Decision.role 随决定记录"},
+    "5": {"pass": true, "reason": "替代机制：RPC 检查状态后只 publish，由等待 Step 用 for_one 消费唯一一条 (expense_claim.py:81-82)；controller 等已提交的 STATE.decision.request_id 判定胜者，落败者得到 \"not accepted\" (controller.py:56-63)。这符合 skill Deferred choice 的“等待已提交结果”指引，最多只有一个决定生效，落败者会被告知"},
+    "6": {"pass": true, "reason": "Decision.comment 默认 \"\" (expense_claim.py:27)，整个 Decision 存入 ClaimState.decision (expense_claim.py:51)，驳回时保留"},
+    "7": {"pass": true, "reason": "付款在 ReimburseClaim.execute (expense_claim.py:119-122)，reference 为 context.flow_id，Flow ID 不复用 (DISALLOW)"},
+    "8": {"pass": true, "reason": "Execute 内对超时/连接错误带心跳循环，RetryPolicy total_duration=3650 天 (expense_claim.py:111-131)，覆盖数小时且不标记已付"},
+    "9": {"pass": true, "reason": "自动批准 (expense_claim.py:64)、经理批准 (expense_claim.py:84)、董事批准 (expense_claim.py:98) 都去 ReimburseClaim；驳回 graceful_complete"},
+    "10": {"pass": true, "reason": "STATE 有 awaiting_manager / awaiting_finance_director / approved / rejected / paid 和 payment_number，由 Step 经 save() 写入 (expense_claim.py:51,63-65,79,127)"},
+    "11": {"pass": true, "reason": "start_flow 用由 claim_number 哈希的 Flow ID (controller.py:17,32-33)，ignore_already_started + DISALLOW，FlowAlreadyStartedError 转为 ValueError"},
+    "12": {"pass": true, "reason": "invoke_rpc(submit_decision) 带 role、actor、comment 和 request_id (controller.py:52-53)，返回 accepted / not accepted / pending，不吞掉未接受"},
+    "13": {"pass": true, "reason": "get_claim 用 client.get_attributes(STATE) (controller.py:39)"},
+    "14": {"pass": true, "reason": "WaitFor 只声明条件 (expense_claim.py:73,92)，无墙钟或随机数"},
+    "15": {"pass": true, "reason": "submit_decision 只校验和 publish (expense_claim.py:147-158)"},
+    "16": {"pass": true, "reason": "PersistenceSchema.of(STATE, REVISION, MANAGER_DECISIONS, DIRECTOR_DECISIONS) (expense_claim.py:145)；ExpenseClaimFlow 是领域名"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

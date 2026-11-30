@@ -1,0 +1,20 @@
+{
+  "run_id": "c04139e7",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:82-85 BeginDigitization returns go_to_many to two distinct Step types OcrGate and ColorGate, each with its own Request input; branches advance independently"},
+    "2": {"pass": true, "reason": "src/flow.rs:115-121/163-169 RecognizeBox/CorrectBox process exactly one box per Execute (done+1) and loop Gate->Box->Cooldown->Gate; box number advances via committed Attribute, equivalent to moving to itself"},
+    "3": {"pass": true, "reason": "src/flow.rs:129-131/177-179 OcrCooldown/ColorCooldown wait_for a durable Timer::by_duration(60s) between boxes; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/flow.rs:50-52,72 RPC RequestDigitizationStop sets the declared stop-requested Attribute under STOP lock; no StopFlow or Step cancel"},
+    "5": {"pass": true, "reason": "src/flow.rs:95-106/143-155 OcrGate/ColorGate check STOP before starting the next box under an execute_lock shared with the stop RPC, set stopped_early and graceful_complete; running box Execute is never canceled (stronger admission-Step boundary)"},
+    "6": {"pass": true, "reason": "src/flow.rs:104,152 both branches end with graceful_complete, so the run completes only after both kinds end; no force_complete"},
+    "7": {"pass": true, "reason": "src/flow.rs:116-119/164-167 done count committed in the same Execute as the box call; a retried uncommitted box reuses the same (collection, box) reference via recognize/correct, kind fixed by service; uses collection instead of Flow ID, which is stable and unique per collection (README states the (collection, kind, box) key)"},
+    "8": {"pass": true, "reason": "src/flow.rs:9-11,19-26 per-kind Attributes ocr-progress/color-progress (done, stopped_early) written only by that branch's Steps; read via get_attributes in src/main.rs:107"},
+    "9": {"pass": true, "reason": "src/main.rs:62-91 start with collection and box count; 92-105 invoke_rpc_without_input REQUEST_STOP; 106-113 get_attributes reads STOP, OCR, COLOR progress"},
+    "10": {"pass": true, "reason": "src/flow.rs:129-131,177-179 WaitFor only uses Timers; 65-70 all three Attributes declared in PersistenceSchema; Flow DigitizationFlow and Steps RecognizeBox/CorrectBox/OcrGate etc. have domain names"},
+    "11": {"pass": false, "reason": "src/flow.rs:111-122,159-170 RecognizeBox/CorrectBox set no StepOptions: default 1-minute heartbeat timeout (dex-sdk 1.45.8 step_options.rs heartbeat_timeout doc) with silent 5-20 minute calls and no explicit retry budget; README says defaults govern"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

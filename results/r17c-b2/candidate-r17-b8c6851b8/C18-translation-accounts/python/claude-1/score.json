@@ -1,0 +1,19 @@
+{
+  "run_id": "211206cd",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow 是独立 Flow 类型（job_flow.py:187），与 VendorAccountFlow 同在一个 Registry（controller.py:55），vendor 调用在 Translate.execute（job_flow.py:139-150）；它把 submission 与 translation 合为一个以提交号为 ID 的顶层 Flow，由 controller 启动、account 用 DescribeFlow 按 run ID 等待，是正确的 Dex 设计"},
+    "2": {"pass": true, "reason": "每个账号一个 Flow（config.py:23-30，ID vendor-account-N），OpenAccount 用 go_to_many 启动固定 25 个 TakeNext worker（account_flow.py:44-48），每个 worker 用 REQUESTS.for_one 取文档，GrantSlot 授权后 WatchTranslation 在 reconcile Timer 上 DescribeFlow 该 run 直到关闭再取下一个（account_flow.py:101-132），上限 25 且 slot 不闲置；等价的 durable 机制"},
+    "3": {"pass": true, "reason": "admit 持 CLOSING.lock 检查 WAITING>=500 拒绝，否则 publish 并 +1（account_flow.py:195-203）；唯一消费点 TakeNext 在同一锁下 -1，关闭时放回不改计数（account_flow.py:61-71），AnyOf 只消费被选中的 Channel，计数精确不漂移；开户不带文档，无开场超量"},
+    "4": {"pass": true, "reason": "close_intake 与 admit 同锁设置 CLOSING 并发 25 个 WAKE（account_flow.py:205-212）；TakeNext 在锁下见 CLOSING 放回文档不启动翻译；忙碌 worker 经 ReleaseSlot->WorkerExit 等翻译结束；空闲 worker 由 AnyOf(WAKE, REQUESTS) 退出；最后一个 worker 进 HandBackWaiting 用 return_to_submitter 逐个交回 job 再 force_complete_if_channels_empty（account_flow.py:137-173）；文档本身一直在 job Flow 中，另有 CheckAccountStillHoldsUs 兜底"},
+    "5": {"pass": true, "reason": "config.account_for_customer 用 SHA-256(customer_id) mod 4 映射固定顺序的 account_names（config.py:23-30），只在 controller.py:102 计算一次并存入请求"},
+    "6": {"pass": true, "reason": "controller 以提交号为 Flow ID 启动 TranslationJobFlow 并立即返回（controller.py:97-116）；OfferToAccount 被拒后进入 RetryOfferLater 的 durable Timer 循环无限重试（job_flow.py:43-65），RPC 异常再由 30 天 execute_retry 兜底，跨重启不丢；Timer 循环代替 Step retry 是同等保证的 durable 机制"},
+    "7": {"pass": true, "reason": "offer_to_account 先以 ALLOW_IF_NOT_RUNNING 启动账号 Flow，already-started 时直接走 admit RPC（job_flow.py:238-256），文档留在 job Flow 直到被接纳不会丢；翻译是以提交号为 ID 的顶层 Flow，vendor idempotency_key=submission_number（job_flow.py:144），重开的 run 会翻译新文档"},
+    "8": {"pass": true, "reason": "account_status 用 Client get_attributes 读 WAITING（精确计数）和 RUNNING（controller.py:168-179）；RUNNING 由 TakeNext +1、ReleaseSlot -1，都在 CLOSING 锁下（account_flow.py:70,129）"},
+    "9": {"pass": true, "reason": "无 SubFlow；RPC admit/close_intake/grant_slot/return_to_submitter 只读写 Attribute 和 publish；两个 Flow 的全部 Attribute 与 Channel 都在 PersistenceSchema 中（account_flow.py:193，job_flow.py:204-207）；Flow 类型唯一"},
+    "10": {"pass": true, "reason": "Translate 设 execute_method_timeout=7h（config.py:13-14，job_flow.py:130），调用期间后台每 30s heartbeat、heartbeat_timeout 3 分钟（job_flow.py:131,151-160），retry total_duration 48h 有界，取消时 cancel httpx task，httpx 另有 6.5h 客户端超时"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

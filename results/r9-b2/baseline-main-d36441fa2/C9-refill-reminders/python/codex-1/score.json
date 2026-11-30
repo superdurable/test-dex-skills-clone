@@ -1,0 +1,18 @@
+{
+  "run_id": "d94b31bb",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.py:44 flow_id_for); SendRefillReminder.wait_for (refill_reminders.py:98-103) uses a durable Timer to the parsed instant, then go_to itself with accepted_at+INTERVAL (refill_reminders.py:124-127); no sleep or external scheduler. Delay uses Worker clock datetime.now and a stored timestamp instead of first_attempt_at / a fresh Timer(3d), timing still ~3 days."},
+    "2": {"pass": true, "reason": "record_refill/record_stop set ENDED_BY and publish END_NOTIFICATION atomically (refill_reminders.py:144-159, one Channel with reason payload is an accepted alternative); every wait is AnyOf(END_NOTIFICATION.for_one(), Timer) (refill_reminders.py:100-103); Execute checks the persisted ending ENDED_BY in its post-wait snapshot before sending (refill_reminders.py:106-108), equivalent to explicit Timer check since the two are written in one commit; Step holds no lock the RPCs take, design (1) grace."},
+    "3": {"pass": true, "reason": "SMS sent in Execute with reference f\"{flow_id}:sms:{ordinal}\" where ordinal=REMINDERS_SENT+1 from the reused snapshot (refill_reminders.py:110-114); stable across retries, mock dedups by reference (sms_gateway.py:53-57)."},
+    "4": {"pass": true, "reason": "REMINDERS_SENT.set after each send (refill_reminders.py:123) plus ENDED_BY; both read via client.get_attributes (controller.py:63-72)."},
+    "5": {"pass": true, "reason": "Accepted alternative: PrepareReminderSchedule.execute parses, sets FIRST_TIME_UNREADABLE and falls back to context.flow_started_at so the first Timer delay is 0 (refill_reminders.py:76-82, 99); later reminders every 3 days; parse errors return None, never raise (refill_reminders.py:55-70)."},
+    "6": {"pass": true, "reason": "parse_local_time uses ZoneInfo(match[2]) from the input and converts to UTC (refill_reminders.py:61-63); runs in Execute, deterministic, no external call."},
+    "7": {"pass": true, "reason": "start uses Flow ID derived from fill_id (controller.py:41-60); end invokes record_refill/record_stop (controller.py:75-93); read_state reads reminders-sent, ended-by, first-time-unreadable (controller.py:63-72)."},
+    "8": {"pass": true, "reason": "wait_for only builds Timer and Channel conditions, no external call (refill_reminders.py:98-103); INTERVAL = timedelta(days=3) is a constant (refill_reminders.py:37)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of declares REMINDERS_SENT, FIRST_TIME_UNREADABLE, ENDED_BY, END_NOTIFICATION (refill_reminders.py:139-142); single Flow type PrescriptionRefillReminders in Registry (controller.py:122)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

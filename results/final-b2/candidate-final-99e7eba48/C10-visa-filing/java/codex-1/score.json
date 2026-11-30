@@ -1,0 +1,20 @@
+{
+  "run_id": "a1ffcd1f",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaFlow.java:42-50 Submit uses Flow ID as portal reference, maximumAttempts(5), onExecuteFailureProceedTo(SubmissionFailed); :93-96 records 'submission failed' and notifies staff keyed by Flow ID"},
+    "2": {"pass": false, "reason": "VisaFlow.java:59-66 PollCheck loops lookup/sleep(30 s) inside one Execute, but Services.lookup(number) at :60 (and the self invokeRPC at :61) has no per-call timeout; rubric requires each status call to have its own short timeout"},
+    "3": {"pass": true, "reason": "VisaFlow.java:63 recordHeartbeat(s) each round, checkpoint read via getLastHeartbeatValue :58; heartbeatTimeout 2 min (:56) vs 30 s interval; the missing call timeout is scored under item 2"},
+    "4": {"pass": false, "reason": "VisaFlow.java:72-81 AwaitCheck (started at submission, AnyOf(check-finished, Timer 3 days), status lock) records 'check overdue' on hasTimerFired() at :77 without reading check-status, so a Timer that ties with an already published approved/refused result records overdue over a finished check; the rule requires declaring overdue only while the check is still open"},
+    "5": {"pass": true, "reason": "VisaFlow.java:79 refused sets status 'refused' and gracefulComplete with PollCheck canceled"},
+    "6": {"pass": true, "reason": "VisaFlow.java:62 Stream write only when status differs from last reported; :61 commits check-status immediately through own RPC recordCheckObservation (:25-32, set only on change); VisaController.java:21-22 getAttributes and readStream with token. Self-RPC from Execute is unusual but gives the same durability"},
+    "7": {"pass": true, "reason": "VisaFlow.java:33-38 RPC choosePickupSlot publishes to pickup-slots; AwaitPickup :85-90 waits forOne and completes"},
+    "8": {"pass": false, "reason": "VisaController.java:18 starts with 14 days + HANDLER, but handleTimeout (VisaFlow.java:39) returns goTo(Expire) and Expire (:101) ends with gracefulComplete without canceling other Steps; when the deadline hits during AwaitPickup (approved, no slot chosen) that Step keeps waiting and the RPC now rejects slots, so the application is never closed as expired"},
+    "9": {"pass": true, "reason": "VisaController.java:16-18 Flow ID visa-<applicationNumber> with 14-day timeout; :20 invokeRPC; :21 getAttributes; :22 readStream with token"},
+    "10": {"pass": true, "reason": "WaitFor only returns Channel/Timer conditions (:75, :88); PollCheck holds no Execute lock"},
+    "11": {"pass": true, "reason": "VisaFlow.java:24 declares all 5 Attributes, both Channels and the Stream; domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 11
+}

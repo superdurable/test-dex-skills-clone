@@ -1,0 +1,22 @@
+{
+  "run_id": "beadaefe",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "purchase_order.py:169-203 confirm/decline publish the note to CONFIRMATIONS/DECLINES; the only extra write is PENDING_REPLIES (reply-window/locked-round Attribute), checked and written under OUTCOME.lock() shared with AwaitSupplierReply execute_lock_attributes (line 87); no external call, never writes OUTCOME"},
+    "2": {"pass": true, "reason": "purchase_order.py:95-105 one AnyOf of confirmations/declines/buyer-cancellations ForOne plus durable Timer; execute (107-133) routes by the cancel-recorded OUTCOME (item 11 variant), then context.has_timer_fired(), then Channel results; Timer branch handles admitted replies under the lock, else cancelled"},
+    "3": {"pass": true, "reason": "purchase_order.py:125-131 OUTCOME set once in the waiting Step; later Steps (138-151) consume no Channel; RPCs refuse once OUTCOME is set (178-180, 207-209)"},
+    "4": {"pass": true, "reason": "Definition (b): purchase_order.py:98-99 CONFIRMATIONS declared before DECLINES in AnyOf; Timer branch (116-124) also ranks the admitted confirmation first; a reply after the wait took a Channel is refused (190-192)"},
+    "5": {"pass": true, "reason": "purchase_order.py:138-142 FulfilPurchaseOrder.execute calls fulfil_purchase_order with stable f\"{flow_id}/fulfil\", reached only from the confirmed branch (line 126); not in an RPC"},
+    "6": {"pass": true, "reason": "purchase_order.py:62,125-131,215 OUTCOME Attribute (confirmed/declined/cancelled) set by the waiting Step or locked cancel RPC; controller.py:80-94 reads it via get_attributes; retention set in dex-local.yaml"},
+    "7": {"pass": true, "reason": "purchase_order.py:130-132 Timer with no admitted reply sets CANCELLED and goes to ClosePurchaseOrder, which graceful_complete()s (line 151)"},
+    "8": {"pass": true, "reason": "controller.py:76 client.start_flow(FLOW, order.order_id, ...) uses the purchase order number as Flow ID"},
+    "9": {"pass": true, "reason": "controller.py:105-123 invoke_rpc FLOW.confirm/FLOW.decline on order_id with note; FlowClosingError/FlowNotActiveOrNotFoundError reported as already_decided with the stored outcome"},
+    "10": {"pass": true, "reason": "controller.py:80-94 read() returns OUTCOME from get_attributes; RPC returns only a receipt (\"received\"), not the outcome"},
+    "11": {"pass": true, "reason": "purchase_order.py:205-217 cancel RPC under shared OUTCOME.lock(), only if OUTCOME unset and window open, sets CANCELLED and publishes BUYER_CANCELLATIONS in the same transactional commit; that Condition is in the AnyOf (line 100); controller.py:102-112 invokes FLOW.cancel"},
+    "12": {"pass": true, "reason": "wait_for (95-105) has no external call; execute decides from OUTCOME, has_timer_fired, PENDING_REPLIES, Channel results; Timer duration computed as flow_started_at+48h minus Worker now and RPC deadline guard (181, 210) anchored to Dex-stamped flow start: result-equivalent, noted"},
+    "13": {"pass": true, "reason": "purchase_order.py:163-167 PersistenceSchema.of declares all three Channels, OUTCOME and PENDING_REPLIES; controller.py:43 Registry has the single PurchaseOrderFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

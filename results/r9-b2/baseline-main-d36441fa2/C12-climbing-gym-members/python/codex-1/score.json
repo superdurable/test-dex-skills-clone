@@ -1,0 +1,18 @@
+{
+  "run_id": "3d5036fe",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<gymId> (controller.py:82), started by join_gym (controller.py:90) with no Flow timeout; members and check-ins are its Attribute/AttributeMap data; request_close RPC (gym_flow.py:237) ends the whole run via force_complete_if_channels_empty (gym_flow.py:163)."},
+    "2": {"pass": true, "reason": "Equivalent alternative: one MEMBERS instance per member named member_key(canonical card) (gym_flow.py:38,112); controller locks and loads exactly that instance (controller.py:138-143) and lookup reads only MEMBERS.instance(key) (controller.py:145-148); no scan."},
+    "3": {"pass": true, "reason": "normalize_card (gym_flow.py:31) strips all whitespace and upper-cases; used by controller (controller.py:110,125,157) and by RPCs through member_key (gym_flow.py:182,201) and as the stored card_number."},
+    "4": {"pass": true, "reason": "register/update lock only MEMBERS.lock(key) via RPCInvokeOptions (controller.py:140), so different members never conflict; same member gets RpcLockConflictError -> BUSY (controller.py:134) or STALE via expected_revision (gym_flow.py:205), and the demo retries after a fresh read (controller.py:249-256), so neither change is lost."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2 has no partition count."},
+    "6": {"pass": true, "reason": "Sequential chunks: LOG_COUNT state + 'active' tail + immutable archived chunks LOG_CHUNKS[chunk_number] (gym_flow.py:114-121); archive happens in the same commit (gym_flow.py:155-161). Appends go through a Channel consumed by one Step (gym_flow.py:134-166), the Channel-fed single writer the skill recommends for frequent appenders; publish is transactional with request_id dedupe (gym_flow.py:230, controller.py:158)."},
+    "7": {"pass": true, "reason": "read_log (controller.py:163-196) uses an absolute-sequence LogCursor anchored to a LOG_COUNT snapshot, loads only <=2 chunk instances plus 'active' in one get_attributes snapshot, returns newest first with an older cursor; client read instead of an RPC, but no map enumeration and older pages are immutable (stability asserted at controller.py:304-306)."},
+    "8": {"pass": true, "reason": "Controller starts the gym (join_gym), register/update with lock+load options, lookup by exact instance, check_in, read_log by chunk instances, close_gym (controller.py:84-219), all exercised in demonstrate (controller.py:222-325)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of declares GYM_NAME, GYM_CLOSING, MEMBERS, ACTIVITY, LOG_COUNT, LAST_CHECK_IN_TIME, LOG_CHUNKS (gym_flow.py:173-176); Registry([GymFlow()]) has one Flow type (controller.py:330)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

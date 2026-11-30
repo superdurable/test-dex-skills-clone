@@ -1,0 +1,26 @@
+{
+  "run_id": "b29235e4",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Language is TypeScript (package.json, src/claim.ts)."},
+    "1": {"pass": true, "reason": "src/claim.ts:19-24 RegisterClaim sends amountCents <= 50000 to PayClaim and larger claims to AwaitManager."},
+    "2": {"pass": true, "reason": "src/claim.ts:32 anyOf(managerDecision.forOne(), Timer.byDuration(3 days)) fixed; :37 hasTimerFired sets awaiting_finance_director under the claim-state lock (:31)."},
+    "3": {"pass": true, "reason": "src/claim.ts:49 AwaitDirector waits on directorDecision.forOne() only."},
+    "4": {"pass": true, "reason": "src/claim.ts:93-94 decideClaim compares source with the current status (and actor) under the lock and refuses otherwise; source stored in the decision."},
+    "5": {"pass": true, "reason": "src/claim.ts:101 RPC locks claim-state, checks and sets the outcome atomically (:93-95); the loser gets RpcLockConflict or a returned accepted:false refusal that controller.ts:26-36 passes back, so the caller is told (not a silent drop)."},
+    "6": {"pass": true, "reason": "Decision.comment optional (claim.ts:5); stored with the decision in claim-state (:95) for reject too."},
+    "7": {"pass": true, "reason": "Payroll only in PayClaim.execute (claim.ts:70) with reference `expense:${claimNumber}`, stable across attempts."},
+    "8": {"pass": true, "reason": "src/claim.ts:62-78 loop with heartbeat inside a 24h attempt and executeRetry totalDuration about 10 years; no swallowed failure."},
+    "9": {"pass": true, "reason": "Auto (claim.ts:21), manager (:35) and director (:52) approvals goTo(PayClaim); rejections gracefulComplete."},
+    "10": {"pass": true, "reason": "claim-state holds status awaiting_manager/awaiting_finance_director/approved/rejected/paid, decision and paymentNumber (claim.ts:6), set by the causing Step or RPC."},
+    "11": {"pass": true, "reason": "controller.ts:23 startFlow with Flow ID from sha256(claimNumber) (:16), payload-hash requestId, ignoreAlreadyStarted, DISALLOW."},
+    "12": {"pass": true, "reason": "controller.ts:29 invokeRPCWithOptions(flow.decideClaim) with source, actor and optional comment; returns accepted:false and reason to the caller."},
+    "13": {"pass": true, "reason": "controller.ts:37 client.getAttributes(id(claimNumber), claimState)."},
+    "14": {"pass": true, "reason": "WaitFor methods only return Conditions (claim.ts:32, :49); no wall-clock or random decision in Step code."},
+    "15": {"pass": true, "reason": "decideClaim (claim.ts:90-99) only validates, sets the Attribute and publishes."},
+    "16": {"pass": true, "reason": "claim-state and both Channels in getPersistenceSchema (claim.ts:89); domain Flow and Step names."}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

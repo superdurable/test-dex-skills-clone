@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C17-survey-fieldwork/PROMPT.python.md",
+  "started_at": "2026-11-28T19:55:44Z",
+  "finished_at": "2026-11-28T20:00:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The fieldwork job and the study process are built with Dex in Python, and they run against the provided panel service. I ran two studies and one direct fieldwork stop and retry. A full study closed with all three panels at 120 responses. A quick study with one injected `fieldwork_fails` closed with that panel reported as failed. The 30-day limit, and stopping fieldwork that is still running when a quick study closes, are untested. The panel service finished every fieldwork within seconds in this environment, so nothing was still running at close.\n\nI stopped the `dexcli dev` and worker I started, by PID. Nothing else was touched.\n\n**What it does**\n- **Fieldwork:** a fieldwork's Flow ID is its fieldwork number, so the fieldwork team can look it up, retry it and stop it by that number.\n  - It starts fieldwork on the panel with a reference that is the same on every retry of that run and new for a later run. It then checks status every few seconds.\n  - Its result is stored as completed, failed, stopped or timed out.\n  - A retry after it has ended starts a new run. A retry while it is running is rejected.\n  - A 30-day Flow timeout stops it on the panel and ends it as timed out.\n- **Stop:** an RPC publishes to a channel, and the polling step then stops fieldwork at the panel service. Stopping the Flow alone would not stop the payments.\n- **Study:** the Flow ID is `study-<number>`. It starts all fieldwork, which is numbered `FW-<study>-<panel>`, then polls.\n  - A full study closes when every fieldwork has ended. Its report lists each panel's response count, or that its fieldwork failed.\n  - A quick study closes when half of its panels (rounded up) have ended. It then stops the rest at the panel service and through the fieldwork Flow. Its report lists the panels that ended and the stopped fieldwork numbers.\n- **Reading:** `study-state` shows the study's status, per-panel state and report. `report` shows only the report. `fieldwork-state` shows one fieldwork.\n- **Controller:** `controller.py` has `worker`, `start-study`, `study-state`, `report`, `start-fieldwork`, `stop-fieldwork` and `fieldwork-state`. The README has setup and run steps.\n\n**Assumptions**\n- A study's panel IDs must be unique, and `start-study` checks 2 to 500 panels and kind full or quick.\n- If a fieldwork number is already running because someone else started it, the study joins it only when the panel and questionnaire match. Otherwise the panel is marked \"rejected\" and counted as ended, so a study can't hang.\n- A fieldwork stopped by someone else counts as ended for a quick study.\n- The study learns of fieldwork ends by polling, not by callbacks. The poll interval defaults to 5 seconds. Set `STUDY_POLL_SECONDS` and `FIELDWORK_POLL_SECONDS` to about 60 for real use.\n- I did not run the `dexcli visualize` check.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 79911,
+    "cache_read_input_tokens": 1094969,
+    "output_tokens": 18924,
+    "output_tokens_details": {
+      "thinking_tokens": 5874
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79911,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1001,
+        "cache_read_input_tokens": 99817,
+        "cache_creation_input_tokens": 588,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 588
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6184448999999999,
+  "num_turns": 17
+}

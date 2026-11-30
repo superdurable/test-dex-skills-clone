@@ -1,0 +1,23 @@
+{
+  "run_id": "239572c7",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:62-70 CheckStock is the start Step and reads stock before any write; too few units sets transfer-progress refused and gracefulComplete(), no stage or reversal runs"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:82-142 WriteDispatch -> RemoveStock -> WriteArrival -> AddStock, one warehouse effect per Step, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:73-77 stageOptions executeRetry totalDurationMs = stageBudgetMs (1 hour, line 21) on every stage Step"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:87,103,119,135 executeFailure: ExecuteFailure.proceedTo(BeginReversal) -> ReverseTransfer (line 175); no inline try/catch reversal in the stages"},
+    "5": {"pass": true, "reason": "src/transfer-flow.ts:193-194 reverses stages.slice(0, failed stage + 1).reverse() (the attempted ones, newest first, failed stage included); undoing a never-applied op is a no-op on the warehouse, so stock is never changed wrongly"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:212-213 sets transfer-progress {status: failed, reversal: completed} and forceFail; RecordIncompleteReversal (line 222-225) also ends failed"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:188 ReverseTransfer executeRetry totalDurationMs = reversalBudgetMs (24h, line 22)"},
+    "8": {"pass": true, "reason": "src/warehouse.ts:36,46-48,54-56 reference warehouse-transfer:<flowId>:<stage> and <original>:reverse, stable across attempts and distinct per operation; services-summary.json shows no key applied twice"},
+    "9": {"pass": true, "reason": "src/transfer-flow.ts:26-34 transfer-progress Attribute with status in_progress/completed/refused/failed, set at start (controller.ts:74) and by every Step; refused and failed are distinct"},
+    "10": {"pass": true, "reason": "src/controller.ts:68-77 client.startFlow(flow, transferId, transfer, ...) with the caller's transferId as Flow ID; the read at line 85 targets the same transferId"},
+    "11": {"pass": true, "reason": "src/controller.ts:85 client.getAttributes(transferId, transferRequest, transferProgress) and returns the status"},
+    "12": {"pass": true, "reason": "src/transfer-flow.ts all warehouse calls are in execute(); no Step defines waitFor"},
+    "13": {"pass": false, "reason": "src/transfer-flow.ts:37-51,174 and controller.ts:75 store a Date.now()-based operation-deadline (Worker/controller-local clock, set before the Step's first attempt) and requestSignal throws once it passes and caps each request timeout to the remaining budget; this moves the deadline off Dex's retry clock and cuts running attempts short (a stage delayed by a Worker outage fails with no call and triggers reversal)"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:265 schema declares transfer-request, transfer-progress, operation-deadline (all Attributes used); single Flow type WarehouseTransfer in controller.ts:105 Registry"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C19-exam-sheet-marking/PROMPT.ts.md",
+  "started_at": "2026-11-28T06:35:54Z",
+  "finished_at": "2026-11-28T06:48:39Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session process and its controller are built and run against a real Dex server and the provided scoring service. I did not exercise the 20-second admission retry (the 503 case), a worker crash, a fresh-session race, or one scoring call running a full hour.\n\nI ran a session with 30 first-batch sheets plus 20 sent in a burst. All 50 were graded, never more than 10 at a time, and the session then ended on its own. The other checks:\n- **Full session:** a 2,000-sheet session refused 14 further sheets with 429 (\"send again later\").\n- **Ended session:** a sheet sent after the session ended was refused with 410.\n- **Repeat send:** a repeated sheet was reported as \"duplicate\" and not queued twice.\n- **Race fix:** a sheet sent just after a session started was wrongly refused as \"ended\". I fixed that by writing the session state at the moment the session is created.\n\n## How it works\n- **Session:** `MarkingSessionFlow` has the session number as its ID. It runs 10 grading lanes, which is the license limit.\n- **Waiting list:** Dex allows 1,000 messages per channel, so the 2,000-sheet waiting list uses two.\n- **Grading job:** `SheetGradingFlow` has the grading number as its ID. It calls `POST /scoring/scores` with that number, and one call may take up to an hour.\n- **Grading number:** it looks like `GR-<length of session number>-<session>-<sheet>`, for example `GR-2-S3-a`. Dex flow IDs cannot contain `:`.\n- **No lost sheets:** admitting a sheet and ending the session use the same lock. A sheet accepted at the last moment counts as waiting, so the session can't end before it is graded. Any sheet sent after that is refused.\n- **Waiting:** lanes check each grading job every 15 seconds, so one-hour jobs don't tie up Worker slots.\n\n## Controller\nIt is an HTTP server on `PORT` (default 8080) that also runs the Worker. It needs `DEX_FLOW_SERVICE_ADDRESS` and `DEX_TEST_SERVICES_URL` set.\n- `POST /sessions` starts a session with its first batch.\n- `POST /sessions/:s/sheets` sends one sheet or a `{sheets:[...]}` batch.\n- `GET /sessions/:s` shows graded, being graded and waiting counts, plus failed grading jobs.\n- `GET /gradings/:gradingNumber` and `GET /sessions/:s/sheets/:sheetId` show one grading job's status and score.\n\n## Assumptions\n- Sheet IDs are unique within a session, and a repeated send of an accepted sheet is a no-op.\n- A sheet whose grading job fails for good (scoring returns a 4xx, or retries run out) is counted as \"failed\", not graded, and doesn't hold the session open.\n- The first batch must have between 1 and 2,000 distinct sheets.\n- Session and sheet IDs use only letters, digits, `_`, `.` and `-`.\n- Admissions from one controller process go through one at a time per session. If a step holds the lock, the controller retries for up to 20 seconds, then answers 503.\n- The \"regrade by grading number\" action is not in the controller, because you said markers already handle it.\n\nI started a `dexcli dev` and the app on free ports with their own state directory, then stopped only those two PIDs and deleted that state directory. Your own `dexcli dev` and the test services were not touched.\n\nEverything is in `/private/tmp/dexskills-claude.cZdqcm/run`: the code is in `src/` (start with `session-flow.ts`), and `README.md` has the run and design notes.",
+  "usage": {
+    "input_tokens": 76,
+    "cache_creation_input_tokens": 113118,
+    "cache_read_input_tokens": 3701104,
+    "output_tokens": 35394,
+    "output_tokens_details": {
+      "thinking_tokens": 12060
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 113118,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1227,
+        "cache_read_input_tokens": 131232,
+        "cache_creation_input_tokens": 1098,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1098
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1766744,
+  "num_turns": 39
+}

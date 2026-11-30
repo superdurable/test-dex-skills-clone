@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-24T22:00:41Z",
+  "finished_at": "2026-11-24T22:03:39Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in TypeScript on `@superdurable/dex` 1.45.16. I ran it against a local `dexcli dev` server using the fixed-result fakes. It started, passed the check, took a pickup slot and closed as completed. `dexcli visualize` reports it valid with no diagnostics.\n\nI did not run the failure paths: submission failed, check overdue, refused, and the 14-day expiry. The code for them is written but untested. The fakes can't produce those outcomes, and the expiry would need a 14-day wait or a skipped timer.\n\nPin TypeScript to 5.x. TypeScript 7 broke the `dexcli visualize` analyzer.\n\n**Process (`src/visa-application-flow.ts`):**\n- **Submit:** `SubmitApplication` sends the application to the portal with a stable reference built from the Flow ID, so retries count as one submission. It gets 5 tries. If they run out, `RecordSubmissionFailed` records \"submission failed\" and notifies staff.\n- **Check:** `CheckSecurity` looks up the status every 30 seconds, inside one long step bounded to 3 days. A new status is saved with a sequence number and also written to a live stream. If the 3 days pass, `RecordCheckOverdue` records \"check overdue\" and notifies staff. A refusal goes to `RecordRefused`.\n- **Pickup:** after approval, `AwaitPickupSlot` waits for the traveler's slot and then completes the application. The `choosePickupSlot` action only accepts a slot once, and only after approval.\n- **Expiry:** the 14-day limit is the Flow timeout, with `handleTimeout` as the handler. It withdraws the consulate case, notifies the traveler, and closes the application as \"expired\". If submission never produced a case number, the withdraw call receives none.\n\n**Live status:**\n- **Opening the screen:** a later viewer reads the saved status first, so it is always current.\n- **Watching:** `watchCheckStatus` then follows the stream and skips older messages by sequence number. It ends on approved or refused, or when the application closes.\n\n**Other files:**\n- `src/controller.ts` starts the application, takes the pickup choice, reads state, waits for closure and watches the check status.\n- `src/services.ts` holds the fixed-result portal and notifier. `src/application.ts` wires the registry, worker and client. `src/demo.ts` runs the whole journey with `npm run demo`.\n\n**Decisions to confirm:**\n- **Failed lookups:** a failed portal lookup is ignored and retried, since only the 3-day limit ends the check. Say if you'd rather fail faster.\n- **Retry budget:** if a worker crashes mid-check, the retry budget is still capped at 3 days in total.\n\nI did not add Dex Web summary or display views, since you asked for no UI."
+}

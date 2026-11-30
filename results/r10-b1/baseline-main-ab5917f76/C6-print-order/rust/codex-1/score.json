@@ -1,0 +1,20 @@
+{
+  "run_id": "cbb64aac",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:144-172 DispatchPhotos builds one RenderPhoto branch per photo from the input and returns PHOTO_RESULTS.fork + StepDecision::go_to_many; each RenderPhoto retries on its own"},
+    "2": {"pass": true, "reason": "src/flow.rs:271-273 PackOrder.wait_for waits Wait::until(PHOTO_RESULTS.for_all_branches(&input.round)); no branch completes the run"},
+    "3": {"pass": true, "reason": "src/flow.rs:275-317 PackOrder.execute reads branch_results, builds PackingSummary{photo_count, render_results}, sets ORDER_STATE Ready and graceful_complete(packing_summary)"},
+    "4": {"pass": true, "reason": "src/flow.rs:216 and :252 each branch reports once via PHOTO_RESULTS.end_branch in the ending Execute; SDK join.rs:378-382 says a retry does not report twice; no read-modify-write counters"},
+    "5": {"pass": true, "reason": "src/flow.rs:184-195,215 render runs in RenderPhoto.execute with execute_retry total_duration(3600s) and execute_method_timeout 10 min (>= a few minutes)"},
+    "6": {"pass": true, "reason": "src/flow.rs:9,141,311-316 ORDER_STATE Attribute holds Rendering/Ready{packing_summary}/Failed, and the summary is also the run output"},
+    "7": {"pass": true, "reason": "src/controller.rs:37-42 start_flow_with_options(PrintOrderFlow, \"print-order-{order_id}\", order, options) with the photo list as input"},
+    "8": {"pass": true, "reason": "src/controller.rs:46-53 get_attributes(ORDER_STATE) for rendering/ready; :55-59 wait_for_flow_with_timeout + single_output::<PackingSummary>(); no RPC"},
+    "9": {"pass": true, "reason": "src/flow.rs:85-90,151-157 RenderInput carries only order_id, line_number, its own photo and the JoinRound, not the whole order"},
+    "10": {"pass": false, "reason": "src/flow.rs:200-214 RenderPhoto decides a branch result (Failed) from worker clock first_attempt_at().elapsed() >= RETRY_WINDOW, a hand-written duplicate of the retry total_duration that refuses an attempt the retry policy already scheduled and can fire early under worker/server clock skew, so it advances the deadline vs the retry policy"},
+    "11": {"pass": true, "reason": "src/flow.rs:116-120 PersistenceSchema declares .join(&PHOTO_RESULTS) and ORDER_STATE; src/main.rs:41 registers the single PrintOrderFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

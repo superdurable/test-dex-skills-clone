@@ -1,0 +1,18 @@
+{
+  "run_id": "da11854a",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigration.java:99-101 OpenMigration GoToMany(ReadPage, AwaitPage); ReadPage publishes PageReady to ChannelMap readyPages (:139) and the writer consumes it (:159); messages reference pages in a durable spool, an accepted alternative"},
+    "2": {"pass": false, "reason": "One page per ReadPage execution with cursor in ReadPosition (:144-145) and heartbeatTimeout 90s (:117) are correct, but the export is a blocking Java call and OldCatalog.fetchPage(branch, cursor) (:43, FixedCatalogs.java:16) carries no client timeout, which the rubric requires for Java blocking I/O"},
+    "3": {"pass": true, "reason": "Single writer chain AwaitPage->WriteRecords consumes forOne (:159); page n goes to shard n%8 and the writer waits on page n's shard in sequence (:218, :231-233), so export order holds; records within a page are written in order (:200-205)"},
+    "4": {"pass": true, "reason": "WriteRecords.execute calls newCatalog.writeRecord(record.recordNumber(), record) (:205); retries rewrite at most the current 25-record batch"},
+    "5": {"pass": true, "reason": "The last page notice carries lastPage=true on the same Channel (:139-140, accepted end-flag alternative); reader deadEnds (:142); writer completes only after writing that page (:217-227)"},
+    "6": {"pass": true, "reason": "gracefulComplete(new Report(totalRead, totalWritten)) (:225-227) and report Attribute (:226)"},
+    "7": {"pass": true, "reason": "recordsRead set by ReadPage (:138), recordsWritten by WriteRecords every 25 writes (:213), only zero-initialised in the start Step; MigrationController.status reads both via client.getAttributes (MigrationController.java:41-45)"},
+    "8": {"pass": true, "reason": "MigrationController.java:29-36 startFlow with flowId catalog-migration-<number>; status reads both counts (:40-45); waitForFlow (:48-49) and Main.java:85 getSingleOutput(Report)"},
+    "9": {"pass": true, "reason": "Only WaitFor is readyPages.forOne (:159); PersistenceSchema.of declares all Attributes and readyPages (:83); Registry holds one Flow type CatalogMigration (Main.java:40)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

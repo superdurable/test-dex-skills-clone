@@ -1,0 +1,20 @@
+{
+  "run_id": "1df808da",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/print-order.ts:37-46 DispatchPhotos returns goToMany(rendersFinished.fork(...)) with one RenderPhoto branch per order.photos entry, so each photo retries alone"},
+    "2": {"pass": true, "reason": "src/print-order.ts:114-116 PackOrder.waitFor waits on rendersFinished.forAllBranches(round); no branch completes the run"},
+    "3": {"pass": true, "reason": "src/print-order.ts:118-135 PackOrder.execute builds {photo_count, results} from branchResults, writes orderState and forceComplete(summary)"},
+    "4": {"pass": true, "reason": "src/print-order.ts:87 and :99 each branch reports exactly once via endBranch in the Execute that ends it (success or RecordRenderFailure); a retry adds no second result"},
+    "5": {"pass": true, "reason": "src/print-order.ts:59-71,86 render call in RenderPhoto.execute; executeRetry totalDurationMs 1h; executeMethodTimeoutMs and heartbeatTimeoutMs 310s (>5 min); context.cancellationSignal passed to fetch (render-service.ts:15)"},
+    "6": {"pass": true, "reason": "controller.ts:43 initial orderState {status: rendering}; print-order.ts:130,134 sets ready/failed and packing_summary; summary also the run output (forceComplete)"},
+    "7": {"pass": true, "reason": "controller.ts:11-12,40 client.startFlow(flow, print-order-<sha256(order_number)>, order, ...) with the order as input; Flow ID derived from the order number"},
+    "8": {"pass": true, "reason": "controller.ts:55 client.getAttributes(flowIdFor(orderNumber), orderState) reads status and packing_summary from the Attribute; no RPCs"},
+    "9": {"pass": true, "reason": "src/print-order.ts:14-19,42 RenderInput carries only orderNumber, its own photo, index and the Join round, not the whole order"},
+    "10": {"pass": false, "reason": "src/print-order.ts:76,82-85 AbortSignal.timeout(Math.min(remainingMs, 305s)) with remainingMs = firstAttemptAt + 1h - Date.now() aborts a running render at the budget deadline, so a render that would succeed after the deadline is cut short and recorded as failed; the rubric fails guards that cut a running attempt short"},
+    "11": {"pass": true, "reason": "src/print-order.ts:157-159 getPersistenceSchema declares channels: [rendersFinished] (the Join) and orderState; single Flow type PrintOrder in the Registry (main.ts:14)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

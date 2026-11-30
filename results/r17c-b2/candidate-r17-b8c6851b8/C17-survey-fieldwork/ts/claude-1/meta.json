@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C17-survey-fieldwork/PROMPT.ts.md",
+  "started_at": "2026-11-30T03:15:43Z",
+  "finished_at": "2026-11-30T03:22:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork processes are built in TypeScript on the released Dex SDK (`@superdurable/dex` 1.45.17). I ran them against a local `dexcli dev` and the provided panel service. Everything I could exercise worked, but the quick study's stop-the-rest path was never triggered.\n\n**What I checked**\n- A full study with one panel blocked (a fieldwork number already running with different details) listed that panel as not admitted. It still closed with the other two panels' response counts.\n- Quick studies closed with a correct report, including a panel whose fieldwork failed.\n- Stopping fieldwork by its number ended it at the panel service with status stopped.\n- I did not test the 30-day timeout handler or the panel `fieldwork_fails` fault.\n- Retry fieldwork and a repeated study start with the same request were also not exercised.\n- The panel service finished all fieldwork within seconds in this environment, so a quick study never had unfinished fieldwork to stop. That code reuses the stop path I did test, but not in that combination.\n\nI stopped my own `dexcli dev` and the controller by PID and removed my scratch directory. I didn't touch the other `dexcli dev` instances or the test services.\n\n**How it works**\n- **Fieldwork job:** The Flow ID is the fieldwork number, so the fieldwork team can look it up, retry it and stop it by that number. Other teams can start it directly through the controller.\n- **Panel reference:** It is the fieldwork number plus the run ID, so repeats of one start collapse and a new run starts fresh.\n- **Study:** The Flow ID is the study number. It claims each fieldwork run by its run ID and then polls those runs. A fieldwork flow closed without an outcome is reported as failed.\n- **Report:** `GET /studies/:n/report` returns 409 until the study closes.\n\n**Assumptions**\n- **Fieldwork numbers:** A study uses `FW-<study>-<panel>`.\n- **Admission:** Fieldwork already running with the same details is joined and counts as admitted.\n- **Retry:** Starting fieldwork again after it ended is a retry with a new request.\n- **Study start:** A repeated start of the same study number with identical input returns the same run. The same number with different input gets a 409.\n- **Quick study half:** It is half of all panels, rounded up. If too few panels were admitted, it closes when all admitted fieldwork has ended.\n- **Stopped by someone else:** Fieldwork stopped by another team counts as ended. It is reported as stopped but is not listed among the fieldwork numbers the study stopped.\n- **Polling:** Polling starts at 2 seconds and backs off to 5 minutes for fieldwork and 1 minute for studies. Status can therefore lag the panel by up to that interval.\n- **30-day limit:** It is a Flow timeout with a timeout handler, which stops the panel and records the outcome. The handler needs a Worker running.\n- **Stopping through Dex directly:** Stopping a fieldwork flow with Dex's own stop (not the controller's stop) does not stop the panel. Use the controller's stop.\n\nTo run it: `npm install`, then `DEX_FLOW_SERVICE_ADDRESS=host:port DEX_TEST_SERVICES_URL=... PORT=3000 npm start`. The controller routes are listed in `README.md`.\n\nThe code is in `/private/tmp/dexskills-claude.5tBC2K/run`:\n- `src/fieldwork.ts`\n- `src/study.ts`\n- `src/fieldwork-client.ts`\n- `src/controller.ts`\n- `src/main.ts`\n- `src/app.ts`\n- `src/panel.ts`",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 110921,
+    "cache_read_input_tokens": 2727570,
+    "output_tokens": 31680,
+    "output_tokens_details": {
+      "thinking_tokens": 12048
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 110921,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1230,
+        "cache_read_input_tokens": 130024,
+        "cache_creation_input_tokens": 109,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 109
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0333529999999997,
+  "num_turns": 30
+}

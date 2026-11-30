@@ -1,0 +1,21 @@
+{
+  "run_id": "57a868f8",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "One Flow per agreement with a 6h Timer in ScheduleExport.wait_for (flow.py:101-104) bounded by total_exports (flow.py:123), but the export count is never validated as positive: no check in the Flow or controller.py:32-33; total_exports=0 or negative still books export 1 and then completes."},
+    "2": {"pass": true, "reason": "ScheduleExport.execute returns go_to_many(ScheduleExport(next), ExportBooking(n)) in one decision (flow.py:122-128); the anchored Timer target anchor+interval (flow.py:102-103,114) does not drift with export time."},
+    "3": {"pass": true, "reason": "Equivalent mechanism: one Channel COMMANDS with values now/skip (flow.py:80) in AnyOf(Timer, COMMANDS.for_one()) (flow.py:104); RPCs request_export_now/request_skip_next publish to it (flow.py:234-250); skip counts without exporting, both re-anchor at time.time() (flow.py:116-126)."},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (flow.py:123); _finish returns graceful_complete only when done (booked+skipped) reaches total_exports (flow.py:93-95), used by RecordBooked, scheduled skip and operator skip, so pending operator waits keep the run open."},
+    "5": {"pass": true, "reason": "Booking POST is in ExportBooking.execute with reference f\"{agreement}-export-{n}\" (flow.py:154-157), agreement ID (the Flow ID's only variable, controller.py:18) plus export number, stable across retries; services-summary shows no key applied twice."},
+    "6": {"pass": true, "reason": "ExportBooking: maximum_attempts=3, total_duration=12h, execute_method_timeout and heartbeat_timeout 2h30m, on_execute_failure_proceed_to(RecordFailure) (flow.py:135-144); RecordFailure stores export number and recovery_error.detail in agreement-state (flow.py:187-194); httpx client timeout set (flow.py:149)."},
+    "7": {"pass": true, "reason": "AwaitDecision waits AnyOf(RETRY.for_one(n), SKIP.for_one(n)) (flow.py:200-202); retry goes back to ExportBooking with the same ExportJob (same reference), skip records skipped and dead_end/graceful_complete only that branch (flow.py:207-216)."},
+    "8": {"pass": true, "reason": "ChannelMaps keyed by export number (flow.py:81-82); decide_failed_export takes the export number, holds lock_attributes=[STATE.lock()], checks the entry waits with no decision and marks it in the same commit before publishing (flow.py:252-267): equivalent to the exact-instance claim; schedule branch is independent."},
+    "9": {"pass": true, "reason": "agreement-state holds done/booked/skipped and failed [export_number, reason] (flow.py:54-70); every writer (ScheduleExport, RecordBooked, RecordFailure, AwaitDecision) takes the Execute lock via _locked() (flow.py:107,172,185,205)."},
+    "10": {"pass": true, "reason": "controller.py:33 start_flow with count and Flow ID parking-sync-<agreement>; invoke_rpc for request_export_now, request_skip_next, decide_failed_export retry/skip (controller.py:35-38); get_attributes reads state (controller.py:22)."},
+    "11": {"pass": true, "reason": "WaitFors only build Timer/Channel conditions, no external calls (flow.py:101-104,200-202); production interval default EXPORT_INTERVAL_SECONDS=6*3600 (flow.py:23) and controller default 21600 (controller.py:32)."},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(STATE, COMMANDS, RETRY, SKIP) declares every primitive (flow.py:232); one Flow type ParkingSyncAgreement in the Registry (app.py:10)."}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

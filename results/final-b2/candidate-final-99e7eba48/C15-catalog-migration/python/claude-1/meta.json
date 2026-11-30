@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C15-catalog-migration/PROMPT.python.md",
+  "started_at": "2026-11-25T02:01:13Z",
+  "finished_at": "2026-11-25T02:03:14Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration is built as a single Dex Flow per migration, and a run against a local `dexcli dev` stack completed correctly. The stub export of 1,250 records (3 pages) finished with 1,250 read and 1,250 written. `dexcli visualize` reports the graph as valid. I did not run it with the real services, a 2-million-record volume or a failure mid-run.\n\n**How it works**\n- **Flow:** the Flow ID is `catalog-migration-<migration number>`. Each migration has its own Flow and covers one branch. Starting uses a stable Flow ID and request ID, so a repeated start does nothing.\n- **Reading:** `ReadExportPage` fetches one page of 500 records at a time and keeps going without waiting for the writer. It adds the page to the read count and passes the page to the writer.\n- **Writing:** `WriteRecordsPage` takes pages in the order they were read and writes records one by one. Each write uses the reference `migration-record-<record number>`. If a write is retried, the new catalog ignores the repeated records.\n- **Finishing:** the writer ends the migration after the last page. It checks that read equals written, then returns a report with the migration number, records read and records written.\n- **Progress:** librarians see the read and written counts in Dex Web. The read count updates after each page. The written count updates after each page too, not after each record.\n- **Controller:** `controller.py` has `start_migration`, `get_progress` and `wait_for_report`. Its `main` runs a worker, starts a migration and prints the progress and the report.\n\n**Assumptions**\n- Each exported page travels from reader to writer inside a Dex queue, so a fast reader can leave a lot of pages queued while the writer catches up. I did this because Dex Steps can't choose which stored page to load at run time. If your records are large, say so and I'll look at a different buffer.\n- If the old export fails after 5 attempts, or the new catalog fails after 5 attempts on a page, the migration fails and shows up in Dex Web for an operator. There is no automatic skip, and I did not add a retry action.\n- The stubs in `services.py` return a fixed 1,250-record export and accept every write.\n\nTo run it: `pip install -r requirements.txt`, start `dexcli dev`, then `python -m catalog_migration.controller --server <printed address> --migration 1 --branch central`. I installed the SDK version 1.45.17 in a local `.venv`. I skipped the Dex Skills version check.\n\nFiles are in `/private/tmp/dexskills-claude.rfhFMt/run`:\n- `catalog_migration/migration_flow.py`\n- `catalog_migration/services.py`\n- `catalog_migration/controller.py`\n- `requirements.txt`\n- `README.md`\n- `fdg/catalog-migration.json`"
+}

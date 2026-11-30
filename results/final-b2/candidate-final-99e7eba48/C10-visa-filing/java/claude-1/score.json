@@ -1,0 +1,20 @@
+{
+  "run_id": "c49ae6fc",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:101-135 SubmitToPortal submits with reference = Flow ID, retry maximumAttempts(5), onExecuteFailureProceedTo(RecordSubmissionFailed); :140-159 records 'submission failed' and notifies staff with stable key <flowId>-submission-failed"},
+    "2": {"pass": false, "reason": "VisaApplicationFlow.java:187-205 loops lookup/heartbeat/sleep inside one Execute and returns on change (reference shape), but portal.lookupStatus(caseId) at :190 has no per-call timeout; rubric requires each status call to have its own short timeout"},
+    "3": {"pass": true, "reason": "VisaApplicationFlow.java:197 recordHeartbeat(knownStatus) each round; 10 s interval fits the Java default 1-minute heartbeat timeout; resume state is the committed status in the input, no Stream write in the loop to protect; the missing call timeout is scored under item 2"},
+    "4": {"pass": true, "reason": "VisaApplicationFlow.java:132-134 goToMany starts CheckDeadlineWatchdog (Timer 3 days, :256-258) at submission; RecordCheckOverdue :269-293 locks application-status/check-status (same locks as RecordCheckStatus :219-222) and records 'check overdue' + notifies staff only while status is still CHECK_IN_PROGRESS; equivalent to AnyOf watchdog (approved cancels it, refused closes the Flow)"},
+    "5": {"pass": true, "reason": "VisaApplicationFlow.java:237-240 refused sets application-status REFUSED and forceComplete with refused outcome"},
+    "6": {"pass": true, "reason": "Stream write only per change in RecordCheckStatus :230-231 together with committed check-status (plus initial 'received' :130-131); VisaController.java:44-56 reads Attributes for a fresh screen and :62-70 readStream with resume token"},
+    "7": {"pass": true, "reason": "VisaApplicationFlow.java:335-345 RPC choosePickupSlot publishes to pickup-slots Channel; AwaitPickupSlot :298-317 waits forOne and completes"},
+    "8": {"pass": true, "reason": "startOptions :77-94 timeout 14 days + FlowTimeoutPolicy.HANDLER used by VisaController.java:31-34; handleTimeout :322-330 withdraws by stable reference (portal treats unknown references as harmless), sets 'expired', notifies traveler with stable key, forceComplete"},
+    "9": {"pass": true, "reason": "VisaController.java:24-35 Flow ID visa-<applicationNumber> with 14-day options; :38-41 invokeRPC choosePickupSlot; :44-56 getAttributes; :62-70 readStream with resumeToken"},
+    "10": {"pass": true, "reason": "WaitFor methods only return Timer/Channel waits (:256, :305); polling Step AwaitCheckChange has no Execute lock; locks only on short RecordCheckStatus/RecordCheckOverdue"},
+    "11": {"pass": true, "reason": "getPersistenceSchema :71-74 declares all 5 Attributes, the Stream and the Channel; domain names throughout"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

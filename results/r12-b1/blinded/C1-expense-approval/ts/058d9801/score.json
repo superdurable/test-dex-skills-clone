@@ -1,0 +1,25 @@
+{
+  "run_id": "058d9801",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:52,71-73 RouteExpenseClaim: amountUsd <= 500 goes to ReimburseClaim, otherwise (> 500) to AwaitManagerDecision"},
+    "2": {"pass": true, "reason": "src/expense-claim-flow.ts:91-110 Wait.anyOf(decisionReady.forOne(), Timer.byDuration) and hasTimerFired escalates; duration is flowStartedAt+3 days minus now (:46,:55-57), result-equivalent to a 3-day Timer anchored to Dex-stamped start, no polling"},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:125-127 AwaitFinanceDirectorDecision waits on Wait.until(decisionReady.forOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:232-235 decide compares source with claim-state status pending_manager/pending_finance_director and returns accepted:false not_your_turn; decision records source (:23,:244)"},
+    "5": {"pass": true, "reason": "src/expense-claim-flow.ts:216-247 decide locks claimState, checks 'decision' in state (already_decided), sets approved/rejected and publishes atomically; loser gets lock conflict or accepted:false, controller maps to HTTP 409 (src/main.ts:48-52)"},
+    "6": {"pass": true, "reason": "src/expense-claim-flow.ts:25 optional comment; :240-245 rejected state keeps the whole decision including comment in claim-state"},
+    "7": {"pass": true, "reason": "src/expense-claim-flow.ts:157-166 payroll call in ReimburseClaim.execute with reference `${context.flowId}:reimbursement`, flowId derived from claim number (src/controller.ts:68-70)"},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:144-154 executeRetry totalDurationMs 6h plus ExecuteFailure.proceedTo(WaitToRetryPayroll) which loops back after 5 min (:175-186); never marks paid on failure"},
+    "9": {"pass": true, "reason": "src/expense-claim-flow.ts:72,113,131 auto, manager, director approvals all goTo(ReimburseClaim); rejected paths gracefulComplete (:114,:132)"},
+    "10": {"pass": true, "reason": "src/expense-claim-flow.ts:34-39 claim-state holds pending_manager/pending_finance_director/approved/rejected/paid and payrollPaymentNumber; set by initial state, decide RPC, escalation Execute (:103-108), ReimburseClaim (:168)"},
+    "11": {"pass": true, "reason": "src/controller.ts:78-90 startFlow(flow, expense-claim-<claimNumber>, claim) with requestId hash + ignoreAlreadyStarted + IdReusePolicy.DISALLOW; FlowAlreadyStartedError mapped to 409"},
+    "12": {"pass": true, "reason": "src/controller.ts:103-133 invokeRPCWithOptions(flow.decide, flowId, decision) with source and optional comment; accepted:false surfaced as 403/404/409 in src/main.ts:47-52"},
+    "13": {"pass": true, "reason": "src/controller.ts:136-143 client.getAttributes(flowId, claimState) on the same Flow ID"},
+    "14": {"pass": true, "reason": "src/expense-claim-flow.ts:91-98 WaitFor is local and cheap; Date.now() only sizes a Timer anchored to flowStartedAt (result-equivalent, noted); payroll reference has no clock or random value"},
+    "15": {"pass": true, "reason": "src/expense-claim-flow.ts:223-248 decide only validates, sets claimState, publishes decisionReady; no payroll call"},
+    "16": {"pass": true, "reason": "src/expense-claim-flow.ts:212-214 schema declares claimState and decisionReady; src/app.ts:12 Registry with one ExpenseClaimFlow"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

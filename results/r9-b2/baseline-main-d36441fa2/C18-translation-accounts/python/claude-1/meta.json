@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C18-translation-accounts/PROMPT.python.md",
+  "started_at": "2026-11-26T20:21:16Z",
+  "finished_at": "2026-11-26T20:35:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the translation service in Python on Dex (`dex-python-sdk==1.45.17`). I ran it against my own `dexcli dev` instance and the six tests I wrote all passed. I did not test server restarts. A document's durability across a restart relies on its hand-off being a Dex flow.\n\nDex's FDG analyzer renders all three flows as valid. It warns that the slot-taking step holds a lock while \"calling\" something. That step only builds payload objects and makes no outside call, so I left it.\n\n**How it works**\n- **Submission:** `submit_document` starts a `submission-<n>` flow and returns the number at once. That flow offers the document to its account. If the account refuses it (waiting list full, intake closed) or is busy, the flow waits on a durable timer (30 s) and offers again indefinitely. If the account isn't running, the offer starts it, which is how a closed account reopens.\n- **Accounts:** there are four long-lived `account-0..3` flows. Each has 25 slot steps and a waiting list capped at 500 by the admission check. Customers map to an account with a stable hash (`sha256(customer) % 4`). A slot holds a document until its job ends. It also re-reads the job every 30 s, so a job an operator stopped or that failed still frees its slot.\n- **Jobs:** each translation is its own `translation-<n>` flow, so operators look it up and stop it by that number. The job calls the vendor function (a fixed-result stub) and reports back to its account.\n- **Closing intake:** closing refuses new documents, lets running jobs finish, then shuts the account down.\n- **Operator view:** `status` shows waiting and running counts per account.\n\n**Controller commands** (`controller.py --server HOST:PORT <command>`): `run`, `submit CUSTOMER DOC`, `status`, `translation NUMBER`, `stop NUMBER`, `close ACCOUNT`. I ran the tests with `DEX_SERVER=HOST:PORT pytest tests`, using shorter retry timers set in `tests/conftest.py`. They cover the 25-running/500-waiting limits, closing and reopening, and stopping a job.\n\n**Assumptions** (also in `README.md`)\n- **Waiting documents when intake closes:** they are handed back and offered again after 60 s. They arrive after the account has shut down, so they reopen it. If you want closed accounts to stay closed until an operator reopens them, that needs a change.\n- **Numbers:** the submission number and the translation number are the same `<n>`.\n- **Retries:** an operator retry of a failed job in Dex Web or `dexcli` runs outside the account's 25-slot limit.\n- **Vendor timeouts:** a vendor call allows 6 h with 3 attempts, and a job times out after 72 h.\n\nI started one `dexcli dev` on ports 18801/18802 (PID 50980, with its child server) and stopped only that PID. I removed its state directory. The harness's own processes are untouched. The code is in `translation/` (the flows), `controller.py`, `tests/` and `README.md` under the current directory.",
+  "usage": {
+    "input_tokens": 78,
+    "cache_creation_input_tokens": 103626,
+    "cache_read_input_tokens": 3370896,
+    "output_tokens": 37263,
+    "output_tokens_details": {
+      "thinking_tokens": 15642
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 103626,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1024,
+        "cache_read_input_tokens": 121567,
+        "cache_creation_input_tokens": 1271,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1271
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1243795999999997,
+  "num_turns": 38
+}

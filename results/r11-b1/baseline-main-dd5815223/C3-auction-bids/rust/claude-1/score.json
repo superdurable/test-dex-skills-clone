@@ -1,0 +1,25 @@
+{
+  "run_id": "cafc74e4",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction/flow.rs:199-204 place_bid checks empty bidder and amount_cents<=0 and returns BidReply::Refused{reason} before BIDS.publish"},
+    "2": {"pass": true, "reason": "src/auction/flow.rs:197-221 place_bid takes no lock and only reads LOT_STATE/ENDING, then BIDS.publish; no history write"},
+    "3": {"pass": true, "reason": "flow.rs:288-301 ReceiveBids consumes BIDS.range(1,50), append_bids assigns seq from BID_LOG and go_to(ReceiveBids); CloseLot (flow.rs:321-328) also drains oldest-first, but Steps run sequentially so order and no-loss hold (equivalent design)"},
+    "4": {"pass": true, "reason": "flow.rs:223-231 EndAuction publishes to lot-end Channel; CloseLot flow.rs:335-345 stores LotState{Ended, closing_note} and completes"},
+    "5": {"pass": true, "reason": "end is declared first (flow.rs:280-282), but CloseLot drains all pending bids before completing and uses force_complete_if_channels_empty([BIDS.when_empty()]) (flow.rs:321-345); skills patterns.md allows 'drain the pending replies before you resolve', same guarantee"},
+    "6": {"pass": true, "reason": "flow.rs:280-285 AnyOf(end, bids, Timer::by_duration(30d)) re-registered on each go_to(ReceiveBids); flow.rs:289 has_any_timer_fired -> CloseLot Unsold"},
+    "7": {"pass": true, "reason": "flow.rs:235-261 AttributeMap bid-chunks of 50 bids; Step loads only CURRENT_CHUNK (flow.rs:274) and writes current plus the archived chunk"},
+    "8": {"pass": true, "reason": "flow.rs:252-255 deletes archive_key(index-40) once 40 archived chunks exist and updates BidLog.oldest_retained_seq"},
+    "9": {"pass": true, "reason": "controller.rs:124-162 bids_page reads BID_LOG and only current + 1-2 chunk instances via Client get_attributes, newest first, next_before cursor; cursor <= oldest returns empty page"},
+    "10": {"pass": true, "reason": "flow.rs:89-110 LotState Attribute with Open/Ended/Unsold and closing_note; set in CloseLot flow.rs:335-339; read by controller.rs:105-121"},
+    "11": {"pass": true, "reason": "controller.rs:67-80 start_flow_with_options with Flow ID = lot_id, IdReusePolicy::Disallow, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "controller.rs:82-103 invoke_rpc(PLACE_BID / END_AUCTION) on lot_id; Refused{reason} returned to caller as Outcome2::Refused"},
+    "13": {"pass": true, "reason": "controller.rs:106 and 125-152 Client get_attributes for LOT_STATE, BID_LOG and BID_CHUNKS instances; no local copy"},
+    "14": {"pass": true, "reason": "at most 40 archived chunks + current (flow.rs:24-27, 252-255); BidLog and LotState are small fixed-size values"},
+    "15": {"pass": true, "reason": "wait_for (flow.rs:277-286) is pure; seq from BidLog.total (flow.rs:242-244); now_ms only records a timestamp in the RPC, which skills allow"},
+    "16": {"pass": true, "reason": "flow.rs:179-187 declares lot-state, lot-ending, bid-log, bid-chunks map, lot-bids and lot-end Channels"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

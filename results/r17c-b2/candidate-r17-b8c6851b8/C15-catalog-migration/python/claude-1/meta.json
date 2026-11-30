@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C15-catalog-migration/PROMPT.python.md",
+  "started_at": "2026-11-30T03:41:50Z",
+  "finished_at": "2026-11-30T03:44:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration works end to end against the provided services. On the test branch of 1,200 records, it finished with 1,200 read and 1,200 written. Status polls during the run showed written going 250, 550, then 900. I ran it once and didn't check the write order separately. Order depends on one writer chain handling pages in sequence.\n\n**How it works**\n- **One Flow per migration:** the Flow ID is `catalog-migration-<n>`, with the branch as input.\n- **Reading:** a reader step fetches page after page and passes each page to the writer through a channel, so reading never waits for earlier records to be written.\n- **Writing:** a single writer chain writes one record per call, in export order. The new catalog ignores repeated writes of a record number, so retries are safe.\n- **Read-ahead limit:** reading runs at most 50 pages ahead of writing. This keeps the Flow's stored state small, which matters at 2 million records.\n- **Finishing:** the Flow completes only after the last page is fully written. It then reports records read and records written.\n\n**Controller commands** (`python -m catalog_migration.app …`)\n\n| Command | What it does |\n|---|---|\n| `worker` | Runs the worker process. |\n| `start <n> <branch>` | Starts migration `<n>` for the branch. |\n| `status <n>` | Shows records read, records written and the run status. |\n| `wait <n>` | Waits until the migration finishes and prints the final counts. |\n\nFiles are in `catalog_migration/`, with `pyproject.toml` and `README.md` alongside. The SDK (`dex-python-sdk==1.45.18`) and `httpx` are declared in `pyproject.toml`.\n\n**Assumptions**\n- **Progress granularity:** records read updates once per page (500). Records written updates every 50 records.\n- **Reused migration numbers:** starting a migration number that was already used is rejected.\n- **Failures:** failed fetches and writes are retried by Dex under its default retry policy. I didn't add a user action to stop or skip a migration.\n- **Server address:** the controller reads it from `DEX_SERVER_ADDRESS`, which defaults to `127.0.0.1:8801`.\n\nI started my own `dexcli dev` (port 58801) and one worker for testing, and stopped both by their PIDs. The harness's own processes were not touched. The leftover state is in `.dexdev/`, and `.venv/` is the virtual environment I installed into.",
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 68339,
+    "cache_read_input_tokens": 761272,
+    "output_tokens": 11464,
+    "output_tokens_details": {
+      "thinking_tokens": 3154
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 68339,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 801,
+        "cache_read_input_tokens": 86889,
+        "cache_creation_input_tokens": 662,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 662
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.46417520000000007,
+  "num_turns": 14
+}

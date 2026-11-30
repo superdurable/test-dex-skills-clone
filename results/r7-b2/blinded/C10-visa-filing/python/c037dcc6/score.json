@@ -1,0 +1,20 @@
+{
+  "run_id": "c037dcc6",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa.py:44-51 SubmitApplication 在 Execute 中以 application_number(即 Flow ID)为 reference 提交，RetryPolicy(maximum_attempts=5)，on_execute_failure_proceed_to(SubmissionFailed)；visa.py:55-63 记录 submission failed 并带幂等 key 通知 staff，可安全重复"},
+    "2": {"pass": false, "reason": "visa.py:71-87 采用 WaitFor Timer 形状，not ready 走 go_to 自身而非错误，3 天 watchdog 可代替轮数上限；但 lookup_portal(visa.py:28,75) 没有自己的短超时，PollSecurityCheck 也未设 execute_method_timeout，违反 each status call has its own short timeout"},
+    "3": {"pass": true, "reason": "WaitFor Timer 形状无需 heartbeat；visa.py:78 用已提交的 CHECK Attribute 判定变化；缺调用超时只在第 2 项扣分"},
+    "4": {"pass": true, "reason": "visa.py:51 go_to_many 同时启动 CheckDeadline；visa.py:91-102 durable Timer(3 天)，与 PollSecurityCheck 共用 STATUS 锁；终态决策 visa.py:83,86 在同一提交中 with_canceling_steps(CheckDeadline)，结果已提交后不会再记 check overdue"},
+    "5": {"pass": true, "reason": "visa.py:84-86 refused 设 STATUS=refused 并 graceful_complete('refused')，不重试"},
+    "6": {"pass": true, "reason": "visa.py:78-80 仅在状态变化时写 CHANGES Stream 并同时提交 CHECK Attribute(含 received/in review)；controller.py:41-43 read_stream 带 resume token，controller.py:35-39 get_attributes 读当前状态"},
+    "7": {"pass": true, "reason": "visa.py:132-140 RPC choose_pickup 发布到 PICKUP Channel；visa.py:106-116 AwaitPickup WaitFor PICKUP.for_one() 后记录 slot 并 graceful_complete"},
+    "8": {"pass": true, "reason": "controller.py:23-25 timeout=14 天、FlowTimeoutPolicy.HANDLER；visa.py:142-149 handle_timeout 按稳定 reference 撤回(case 为 None 时也按 reference 撤回，幂等)、通知 traveler、记录 expired"},
+    "9": {"pass": true, "reason": "controller.py:28 以 application_number 为 Flow ID 且带 14 天 timeout 启动；controller.py:33 invoke_rpc(choose_pickup)；controller.py:36 get_attributes；controller.py:42 read_stream 带 token"},
+    "10": {"pass": true, "reason": "所有 WaitFor 只声明 Timer 或 Channel(visa.py:72,96,111)；lookup 在 Execute 中；STATUS 锁只在单次 Execute 内持有，不跨 Timer 等待"},
+    "11": {"pass": true, "reason": "visa.py:130 PersistenceSchema 声明 APPLICATION/CASE/STATUS/CHECK/SLOT/PICKUP/CHANGES 全部；类型名 VisaApplication、SubmitApplication 等均为领域名"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

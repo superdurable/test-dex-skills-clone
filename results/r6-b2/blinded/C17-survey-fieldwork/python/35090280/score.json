@@ -1,0 +1,18 @@
+{
+  "run_id": "35090280",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "app.py:123-130 StartFieldwork starts top-level Fieldwork Flows via Client with stable field_id IDs and Request IDs, but this alternative passes only if items 3-6 hold; item 4 fails precisely because top-level children need explicit failure routing or a reconcile Timer (ReportFieldwork app.py:91-99 is the only report path), which a SubFlow Condition would give for free"},
+    "2": {"pass": true, "reason": "app.py:200 Registry([Fieldwork, Study]); start input FieldworkInput matches app.py:127; panel_count called in AwaitPanel.execute app.py:83; completes with Outcome count or status failed (app.py:85,99)"},
+    "3": {"pass": true, "reason": "app.py:61-64 options(job, True) sets timeout=timedelta(days=30) with FlowTimeoutPolicy.HANDLER; Fieldwork.handle_timeout app.py:115-119 reports failed and completes; used at app.py:129 and app.py:228"},
+    "4": {"pass": false, "reason": "AwaitFieldwork app.py:134-148 waits only OUTCOMES.for_one() with no reconcile Timer and Study has no timeout; a fieldwork stopped through Dex StopFlow by its number, or failed after the 4h default retry budget, never runs ReportFieldwork, so the full study never closes and never lists that panel (skill flow.md 'Child jobs with their own identity': route child failure or reconcile)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: children start once in StartFieldwork with field_id IDs not tied to a Step execution, AwaitFieldwork app.py:145-148 counts distinct outcomes (dedup app.py:142) to ceil(n/2) then goes to CloseStudy; no restart of fieldwork, no Timer re-check"},
+    "6": {"pass": false, "reason": "CloseStudy app.py:152-168 stops every unfinished number, treats not-found/closing as stopped, records IDs, then graceful_complete; but the Client comes from module-global deps (app.py:66-71) filled after construction (app.py:199-201), not through the Flow constructor as required (patterns.md: inject a Client provider through the Flow constructor)"},
+    "7": {"pass": true, "reason": "REPORT Attribute study-report app.py:47, written in CloseStudy app.py:166-167 and also the completion output; read via client.get_attributes app.py:235-238"},
+    "8": {"pass": true, "reason": "start-study uses the study number as Flow ID app.py:217; report command reads the REPORT Attribute app.py:235-238"},
+    "9": {"pass": true, "reason": "No SubFlows; wait_for only returns Channel waits (app.py:77,136); schemas declare FIELD_INPUT, FIELD_OUTCOME, READY (app.py:108) and REPORT, OUTCOMES (app.py:178); domain type names"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

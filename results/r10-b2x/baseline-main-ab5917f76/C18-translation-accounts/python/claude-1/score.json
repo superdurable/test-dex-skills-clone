@@ -1,0 +1,18 @@
+{
+  "run_id": "1e3bb24c",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own top-level Flow (ID = translation number) in the same Registry (app.py:40); SubmitToVendor calls vendor.submit_document in execute (translation_job_flow.py:46-52); account starts it via Client with stable ID and waits durably (vendor_account_flow.py:105-159)"},
+    "2": {"pass": true, "reason": "Flow ID vendor-account-N from the account (models.py:24); OpenIntake go_to_many 25 HandleRequest workers (vendor_account_flow.py:70), each takes REQUESTS.for_one, starts and awaits one translation, then loops back via ReleaseSlot (line 180); equivalent durable bound"},
+    "3": {"pass": true, "reason": "send_request returns False when REQUESTS.size(context) >= 500, else publishes (vendor_account_flow.py:236-241); limit read from the Channel size, not a drifting counter"},
+    "4": {"pass": true, "reason": "close_intake_now sets closed under the same ADMISSION lock as send_request (vendor_account_flow.py:243-250); HandleRequest checks closed under that lock and hands taken docs to ReturnRequest -> new SubmissionFlow run (lines 89-90, 194-202); AwaitTranslation not interrupted; idle workers end via AnyOf(REQUESTS, graceful_completion_requested) + dead_end after CloseIntake graceful_complete (lines 78, 86, 212)"},
+    "5": {"pass": true, "reason": "account_id_for_customer: sha256(customer_id) % 4 in one place (models.py:19-21), used by controller and OfferToAccount"},
+    "6": {"pass": false, "reason": "SubmissionFlow per document (ID = submission number) with a durable Timer loop (submission_flow.py:53-56, 91), but every re-offer reuses RPCInvokeOptions(request_id=f'{submission_id}-offer-{offers}') (line 72) on the locking send_request RPC; Dex records the False refusal and replays it for the same request ID on that run (rpc_invoke_options.py doc; server rpc_invocation.rs replay before the closed check), so a refused document is never actually offered again"},
+    "7": {"pass": true, "reason": "On FlowNotActiveOrNotFound the Step starts VendorAccountFlow with AccountStart([request]) and ALLOW_IF_NOT_RUNNING (submission_flow.py:73-82); OpenIntake publishes initial_requests (vendor_account_flow.py:68-69); lost race -> FlowAlreadyStartedError -> offer again (line 84-85); top-level translation IDs come from the submission number, vendor key translation_id+run_id differs per document"},
+    "8": {"pass": true, "reason": "get_load RPC returns REQUESTS.size and Admission.running, the counter changed under the ADMISSION lock by HandleRequest (+1, line 91) and ReleaseSlot (-1, line 177); read through controller.get_account_load (controller.py:132-141)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, read sizes, write ADMISSION and publish (vendor_account_flow.py:236-261); all Attributes/Channels declared in each get_persistence_schema (lines 233-234, submission_flow.py:109-110, translation_job_flow.py:146-147); Flow types unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

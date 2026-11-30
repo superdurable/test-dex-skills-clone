@@ -1,0 +1,25 @@
+{
+  "run_id": "901852f4",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:236-239 place_bid calls validate_bid (auction.py:123-136: empty bidder, non-positive/non-finite amount) and returns a rejected ActionResult with the reason before COMMANDS.publish"},
+    "2": {"pass": true, "reason": "auction.py:235-267 place_bid declares no Attribute lock and writes no Attribute; it only reads STATE to refuse after the end and publishes to COMMANDS (auction.py:265)"},
+    "3": {"pass": true, "reason": "AwaitCommands (auction.py:145-175) is the only consumer of COMMANDS and hands the batch as Step input to ApplyCommands, the only writer of BIDS, which appends in Channel order and goTo(AwaitCommands) (auction.py:184-221); a strictly serialized two-Step loop with the same guarantees; for_range at_most=50 leaves later commands queued"},
+    "4": {"pass": true, "reason": "close_auction RPC publishes a Command with closing_note to the same FIFO Channel (auction.py:249-258); ApplyCommands records Ending('seller', note) in STATE and graceful_complete(ending) (auction.py:197-203)"},
+    "5": {"pass": true, "reason": "Different mechanism with the same guarantee: bids and the close request share one FIFO Channel COMMANDS (auction.py:116), so every bid published before the close is applied in ApplyCommands before the close command ends the run (auction.py:184-203); bids published after the close are post-end"},
+    "6": {"pass": false, "reason": "auction.py:188-192 ends the lot unsold by a clock comparison (command.submitted_at >= deadline) instead of only HasTimerFired, and auction.py:147-156 sets the Timer from a stored timestamp minus the Worker clock datetime.now(), so the deadline depends on RPC and Worker clocks"},
+    "7": {"pass": true, "reason": "Equivalent partitioned layout: AttributeMap bid-slots holds one bid per key (auction.py:114,119-120); ApplyCommands loads and writes only the slots of new bids via execute_load_attribute_map_instances (auction.py:168-174, 207-211)"},
+    "8": {"pass": true, "reason": "Equivalent retention: bid_slot = (sequence-1) % 2000 is a ring buffer (auction.py:119-120); a new bid overwrites the oldest slot and deletes its receipt (auction.py:208-212), and bid_count in STATE determines the oldest kept sequence, so the map never exceeds 2,000 bids"},
+    "9": {"pass": true, "reason": "controller.py:98-116 list_bids reads STATE and only the <=50 needed slot instances via client.get_attributes, newest first, returns next_before cursor; a cursor older than the retained window gives newest < oldest and an empty page (controller.py:103-106)"},
+    "10": {"pass": true, "reason": "AuctionState.status open/ended plus Ending.reason seller/inactivity and outcome sold/unsold (auction.py:59-81); controller status reads it (controller.py:246-250)"},
+    "11": {"pass": true, "reason": "controller.py:67-76 start_flow with Flow ID = lot_id, IdReusePolicy.DISALLOW, request_id start:<lot>, ignore_already_started=True"},
+    "12": {"pass": true, "reason": "controller.py:118-137 invoke_rpc AUCTION.place_bid / close_auction on lot_id; a non-queued result (the rejection with reason) is returned to the caller (controller.py:135-136) and the local pre-check also returns the reason (controller.py:84-86)"},
+    "13": {"pass": true, "reason": "controller.py:95-96 get_state and controller.py:110 page read both use client.get_attributes on the Flow, no local copy"},
+    "14": {"pass": true, "reason": "BIDS and RECEIPTS are bounded at 2,000 keys by the ring buffer (auction.py:208-212); STATE holds a count, one leading Bid, and a bounded Ending (note <=4,096 bytes, auction.py:252)"},
+    "15": {"pass": true, "reason": "WaitFor (auction.py:146-158) calls no external system; sequence numbers come from STATE.bid_count (auction.py:206), not the clock or randomness"},
+    "16": {"pass": true, "reason": "auction.py:232-233 PersistenceSchema.of(STATE, BIDS, RECEIPTS, COMMANDS) declares every Attribute, both AttributeMaps, and the single Channel the design uses"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

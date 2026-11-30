@@ -1,0 +1,23 @@
+{
+  "run_id": "beb258fe",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfers/transfer_flow.py:82-92 CheckSourceStock is the start Step, reads get_stock only, and on too few units calls _refuse (l.95-98: status refused + graceful_complete) before any write or reversal"},
+    "2": {"pass": true, "reason": "transfer_flow.py:103-166 WriteDispatchNote -> RemoveSourceUnits -> WriteArrivalNote -> AddDestinationUnits, one effect per Step via go_to, each with its own options and failure route"},
+    "3": {"pass": true, "reason": "transfer_flow.py:42-52,80-158 every stage uses _options(STAGE_RETRY_WINDOW=1h): RetryPolicy(maximum_attempts=0 = unlimited within total_duration per SDK step.py:157-158, total_duration=1h)"},
+    "4": {"pass": true, "reason": "transfer_flow.py:108,125,141,158 each stage .on_execute_failure_proceed_to(Reverse<Stage>) routes retry exhaustion to a reversal Step; no try/catch in Execute"},
+    "5": {"pass": true, "reason": "transfer_flow.py:63-70 _reverse_from walks reversed(STAGES[:failed+1]), newest first; the failed stage's undo is a no-op if never applied by the warehouse contract (warehouse_api.py:29-32), same design as the reference"},
+    "6": {"pass": true, "reason": "transfer_flow.py:241-245 MarkTransferFailed sets STATUS=failed and returns force_fail; ReversalIncomplete (l.250-254) also sets failed"},
+    "7": {"pass": true, "reason": "transfer_flow.py:24,235-236 _reversal_options uses _options(REVERSAL_RETRY_WINDOW=timedelta(days=1)) on all four reversal Steps"},
+    "8": {"pass": true, "reason": "transfer_flow.py:38-39,69,112,129,145,162 references are f\"{transfer_id}/{stage}\" and f\"{transfer_id}/{stage}/reversal\": stable across attempts, distinct per operation; no clock/random/attempt in references"},
+    "9": {"pass": true, "reason": "transfer_flow.py:14-20 STATUS Attribute with in_progress/completed/refused/failed; set at start (controller.py:66), refused in _refuse, completed in AddDestinationUnits, failed in MarkTransferFailed/ReversalIncomplete"},
+    "10": {"pass": true, "reason": "controller.py:50-70 start_flow(self.flow, transfer_id, request, options) returns transfer_id; get_transfer_state reads the same id (l.73-75)"},
+    "11": {"pass": true, "reason": "controller.py:73-78 Client.get_attributes(transfer_id, STATUS, DETAIL) on the same Flow ID; FlowNotFoundError handled"},
+    "12": {"pass": true, "reason": "all warehouse calls are inside execute (transfer_flow.py:87,111,128,144,161,183-231); no wait_for is defined"},
+    "13": {"pass": true, "reason": "transfer_flow.py has no clock or random use; uuid in controller.py:55 is only the caller-side default Flow ID, an accepted alternative"},
+    "14": {"pass": true, "reason": "transfer_flow.py:279-280 PersistenceSchema.of(STATUS, DETAIL) declares both Attributes; TransferFlow and Step names (CheckSourceStock, ReverseRemoveUnits, ...) are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "c2a56866",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "One GymFlow per gym (types.go:146 flowID, controller.go:110 StartFlow, close via RequestClosure flow.go:84 -> closeGym ForceComplete flow.go:81), but members and check-ins are not Flow data: README says the Worker-local Pebble DB is the sole owner of the records (store.go:19-64, memberKey store.go:190); the rubric fails an external database as the source of truth, and closed records stay on disk outside the run."},
+    "2": {"pass": false, "reason": "No AttributeMap: each member is a Pebble key run/member/<card> (store.go:190, getMember store.go:212). The single lookup avoids loading the whole directory, but it is not a Dex design: backend-implementation.md says partitioning and exact loads come before an external database, and this store is bound to one Worker process."},
+    "3": {"pass": true, "reason": "One normalizeCard (types.go:74, removes Unicode whitespace and uppercases) is used by every member and check-in RPC (flow.go:100,128,136,153) before building the key memberKey (store.go:190); the controller computes no partition, so it does not need it."},
+    "4": {"pass": false, "reason": "Concurrency uses in-process sync.Mutex per card and per log (store.go:24-56, 194, 228) instead of a Dex Attribute lock; the guarantee holds only inside one Worker process and breaks with a second Worker that has its own store. The ExpectedRevision stale check (types.go:108) does return a try-again error."},
+    "5": {"pass": false, "reason": "There is no partition count; the not-applicable pass covers only the per-member AttributeMap alternative of item 2, which the solution does not use."},
+    "6": {"pass": true, "reason": "Under the rubric's allowance for keeping the log in an external store owned and closed by the gym Flow: each check-in is its own sequence key run/log/<seq> plus a head record, written in one batch (store.go:222-251), not one ever-growing value."},
+    "7": {"pass": true, "reason": "ListCheckIns RPC (flow.go:164) -> readPage (store.go:272-310) seeks 100 entries newest first below a cursor anchored to a sequence, with NextCursor = last-1; the log is append-only, so older pages are stable; there is no whole scan and no mutable offset."},
+    "8": {"pass": true, "reason": "Controller covers OpenGym (StartFlow + wait for gymReady), RegisterMember, GetMember, UpdateMember, RecordCheckIn, ListCheckIns, Status and CloseGym (controller.go:102-181), used by demo.go; load options are moot because the design has no AttributeMap (already failed in items 2 and 5)."},
+    "9": {"pass": true, "reason": "gymReady Attribute and closeRequests Channel are both declared in GetPersistenceSchema (flow.go:9-31); the Registry has one Flow type, GymFlow (controller.go:31)."}
+  },
+  "rubric_passed": 5,
+  "rubric_total": 9
+}

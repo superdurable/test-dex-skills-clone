@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C1-expense-approval/PROMPT.ts.md",
+  "started_at": "2026-11-27T04:16:19Z",
+  "finished_at": "2026-11-27T04:19:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process as a Dex Flow in TypeScript, with a minimal controller and a demo that runs every journey. I ran the demo against a local `dexcli dev` server and every scenario behaved as expected, including a payroll outage followed by a timeout after payment. Neither the real 3-day wait nor a real multi-hour outage was exercised, because the demo skips those Timers. `dexcli visualize` reports the Flow graph as valid.\n\n**How a claim moves**\n- A claim of 500 USD or less is approved automatically and goes straight to payroll.\n- A larger claim waits for the manager, raced against a 3-day Timer.\n- When the 3 days pass, the claim moves to the finance director, who has no deadline.\n- From then on only the finance director's decision counts, and a late manager decision is refused with a message.\n\n**Two people deciding at once**\n- Every decision goes through one transactional call that holds the same lock as the 3-day escalation step.\n- The first decision accepted wins. The other caller gets `accepted:false` with a reason and message such as \"already approved by manager\".\n- A decision that races the 3-day deadline is either accepted and decides, or refused because the claim already moved on.\n\n**Payment**\n- Payroll is called with a fixed reference, `expense-claim-<claimNumber>`.\n- If payroll fails, the claim retries three times quickly. After that it waits on a durable Timer (5 minutes, doubling up to 1 hour) and tries again with the same reference, with no overall limit, so an outage of hours is survived.\n- A call that timed out after paying cannot pay twice, because the reference is the same.\n- If payroll permanently rejects a payment, the claim ends as `payment-failed`.\n\n**Reading state**\n- `getClaim` returns the claim details, its status (`pending-manager`, `pending-finance-director`, `approved`, `rejected`, `paid` or `payment-failed`), who has to decide, the decision that counted and who made it, and the payment number once paid.\n- It works at any time, including after the claim has closed.\n\n**Assumptions**\n- Exactly 500 USD counts as automatic approval.\n- The finance director is one configured person, default `\"finance-director\"`. A decision is accepted only from the person the claim is currently waiting on. The controller trusts the identity it is given; real authentication belongs in your API layer.\n- The finance director cannot decide before the 3 days pass. The manager cannot decide after.\n- Resubmitting the same claim is harmless. A different claim under an existing number returns `conflict`.\n- Status `approved` means approved but not yet paid.\n\n**Files and running it**\n- Everything is in `/private/tmp/dexskills-claude.9zxVQT/run`.\n  - The process is `src/expense-claim-flow.ts`.\n  - The controller is `src/controller.ts`.\n  - The demo is `src/demo.ts`.\n- `README.md` has the run steps. `npm run visualize` needs TypeScript 5, which I pinned because the TypeScript 7 that npm installs by default breaks the analyzer.\n- I started one `dexcli dev` (PID 90555, ports 18801 and 18802, own state directory) and stopped only that PID. I touched no other processes.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 85681,
+    "cache_read_input_tokens": 2099494,
+    "output_tokens": 25953,
+    "output_tokens_details": {
+      "thinking_tokens": 7492
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 85681,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1069,
+        "cache_read_input_tokens": 103609,
+        "cache_creation_input_tokens": 1284,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1284
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8123154000000001,
+  "num_turns": 29
+}

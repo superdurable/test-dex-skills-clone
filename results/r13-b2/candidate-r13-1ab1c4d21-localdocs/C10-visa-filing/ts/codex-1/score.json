@@ -1,0 +1,20 @@
+{
+  "run_id": "6642a396",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-application.ts:103-123 SubmitApplication Execute calls services.submit with reference context.flowId (visa-<sha256(application number)>), executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailure); :129-140 records 'submission failed' (repeatable set) then NotifyStaff :231-250 calls the provided notification service; the log shows refused tries and no duplicate applies"},
+    "2": {"pass": true, "reason": "src/visa-application.ts:160-193 uses the WaitFor Timer shape: WaitFor holds only a Timer, Execute makes one services.check with context.cancellationSignal plus a 5s fetch timeout (services.ts:81), 10s executeMethodTimeoutMs, 'not ready' and lookup errors are normal goTo(PollSecurityCheck) branches, bounded by the 14-day Flow timeout"},
+    "3": {"pass": true, "reason": "src/visa-application.ts:152-170,191 WaitFor Timer shape: one lookup (<1s, 5s client cap) fits the 10s Execute method timeout, and a change is detected against the committed check_status (status !== current.check_status)"},
+    "4": {"pass": true, "reason": "src/visa-application.ts:123,210-226 CheckDeadline starts with PollSecurityCheck via goToMany at submission, waits one durable Timer to check_due_at (3 days, stored in application-state), and under stateLock records 'check overdue' and notifies staff only while status is 'checking'; PollSecurityCheck commits approved/refused under the same lock and cancels CheckDeadline (:185,189)"},
+    "5": {"pass": true, "reason": "src/visa-application.ts:187-189 refused sets status 'refused' in application-state and returns withCancelingSteps(gracefulComplete(), CheckDeadline), not a retry"},
+    "6": {"pass": true, "reason": "src/visa-application.ts:120,184,188,191 commits every observed check status (received, in review, approved, refused) to application-state and bumps application-revision; src/controller.ts:94-130 waits with waitForAttributeMatch(applicationRevision, notEqualTo) and snapshot() reads the current Attributes for a fresh screen"},
+    "7": {"pass": true, "reason": "src/visa-application.ts:360-372 RPC choosePickupSlot publishes the slot to pickup-chosen; :269-279 AwaitPickupSlot waits pickupChosen.forOne() and gracefulComplete()"},
+    "8": {"pass": true, "reason": "src/visa-application.ts:89-91 start options timeoutMs 14 days with FlowTimeoutPolicy.HANDLER; :350-358 handleTimeout sets 'expired', cancels running Steps including PollSecurityCheck, and goes to WithdrawExpiredCase (:283-296, skips without a case number, withdraw by case number is repeat-safe) and NotifyExpiredTraveler (:300-312)"},
+    "9": {"pass": true, "reason": "src/controller.ts:22-24,137 starts with Flow ID visa-<sha256(application number)> and visaStartOptions (14-day timeout); :83-85 invokes choosePickupSlot; :77-80 reads application-state; :109 waitForAttributeMatch for a change"},
+    "10": {"pass": false, "reason": "src/visa-application.ts:156,170 PollSecurityCheck Execute declares executeLockAttributes [stateLock], which RPC choosePickupSlot also takes (:378), and holds it across services.check; SubmitApplication (:108,115) likewise holds it across services.submit; dexcli visualize reports locked_method_external_call for both"},
+    "11": {"pass": true, "reason": "src/visa-application.ts:346-348 schema declares application, application-state, application-revision and Channel pickup-chosen (no Stream used); one Flow type VisaApplication in the Registry (main.ts:24)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

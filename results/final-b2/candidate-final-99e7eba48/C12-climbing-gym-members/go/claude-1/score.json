@@ -1,0 +1,18 @@
+{
+  "run_id": "86ba86b9",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "gym/service.go:73-104 one GymFlow per gym, Flow ID gym-<id>, StartFlow on OpenGym with no timeout; CloseGym StopFlow TerminateFlow (service.go:107-114) closes the run as one unit; members and check-ins are run data"},
+    "2": {"pass": true, "reason": "Equivalent per-member design: AttributeMap members has one instance per MemberKey(card) (flow.go:89,110-116); controller locks and loads exactly that instance (service.go:243-256) and GetMember reads only that instance via GetAttributes (service.go:150); no scan"},
+    "3": {"pass": true, "reason": "NormalizeCard/MemberKey (flow.go:100-116: remove whitespace, upper-case) used by the controller (service.go:145,248) and inside RegisterMember/UpdateMember (flow.go:152,159,180) as the instance key"},
+    "4": {"pass": true, "reason": "Register/Update lock only the member's instance via RPCInvokeOptions (service.go:252-255); RPCLockConflictError maps to ErrTryAgain (service.go:258-263) and the controller retries (main.go:76-86); UpdateMember applies only changed fields (flow.go:192-203) so both edits land"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2 has no partition count"},
+    "6": {"pass": true, "reason": "RecordCheckIn publishes to a Channel (flow.go:215-225); single Step appendCheckIns loads only current, appends, and in the same commit archives a full chunk under zero-padded first sequence and deletes current (flow.go:265-292); NextCheckInSequence state Attribute"},
+    "7": {"pass": true, "reason": "ListCheckIns (service.go:180-233) reads at most two chunk instances plus current by key, returns newest first and a sequence cursor Before; entries below a cursor never change, so cursor pages are stable; newest page is live (allowed)"},
+    "8": {"pass": true, "reason": "cmd/controller/main.go:45-130 opens the gym, registers concurrently, updates with retry, looks up, checks in 250 times, pages with re-read stability check, and closes; service.go passes lock/load options per member"},
+    "9": {"pass": true, "reason": "flow.go:134-139 declares members, check-in-chunks, next-check-in-sequence and Channel check-ins; domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

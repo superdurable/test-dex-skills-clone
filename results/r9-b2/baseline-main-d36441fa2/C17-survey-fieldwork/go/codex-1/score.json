@@ -1,0 +1,18 @@
+{
+  "run_id": "f13fbc58",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow 是顶层 Flow，Flow ID 即 fieldwork number（study.go:115 panelNumber），launchPanel Execute 用绑定完整请求的 RequestID 幂等启动（fieldwork.go:240-250），结果经 RPC->Channel 与 reconcile 持久记录；但没有 rejected admission：该编号已有别的请求启动的 run 时 StartFlow 返回 FlowAlreadyStartedError，launchPanel 直接 return err（study.go:170-173），Step 无限重试、Join 永不结束、study 永不关闭；也从不读取持久的 Owner 身份做比对（违反 flow.md:96-97,115）"},
+    "2": {"pass": true, "reason": "两个 Flow 同在一个 Registry（controller.go:28），启动输入 Fieldwork 与 openFieldwork 的输入一致（fieldwork.go:133,246），panel 调用在 checkPanel.Execute（fieldwork.go:163），计数写入 fieldwork-result Attribute 后 GracefulComplete，失败则 ForceFail（fieldwork.go:222-225）"},
+    "3": {"pass": true, "reason": "startFieldwork 对每次启动（study、直接启动、retry 共用）设置 Timeout=30 天、TimeoutFail（fieldwork.go:12,241,249），无 Timer Step 替代"},
+    "4": {"pass": true, "reason": "full study 仅在 state.Ended == len(Panels) 时进入 writeReport（study.go:247）；collectOutcomes 每分钟 Timer 触发 reconcile，readOutcome 通过 GetAttributes+DescribeFlow 读子 Flow 终态，无结果的失败/超时/StopFlow 都记为 failed（fieldwork.go:255-291）；失败不使 study 失败，报告列出 failed（study.go:395-406）"},
+    "5": {"pass": true, "reason": "quick study 在 Ended >= ceil(n/2) 时进入 dispatchStops（study.go:250）；所有终态（报告或 reconcile）都计数，panelRuns 中 Outcome!=nil、seen 去重和 RunID 比对保证每个 fieldwork 只计一次（study.go:237-245）；StopFlow 由 reconcile Timer 覆盖"},
+    "6": {"pass": true, "reason": "dispatchStops 对每个无 Outcome 的已认领 run fork stopPanel（study.go:318-337），stopPanel 经子 Flow 的 StopFieldwork RPC（按 run ID 栅栏，经自身 Step closeFieldwork 结束）请求停止（controller.go:240-253, fieldwork.go:105-128），observeStops 等全部 stop 分支后才继续；writeReport 以 StoppedBy==study FlowID 列出被停编号（study.go:399-401）；Client provider 经 Flow 构造注入（controller.go:24-27）"},
+    "7": {"pass": true, "reason": "报告写入 study-report Attribute（study.go:47,408），controller.GetStudy 通过 Client GetAttributes 读取（controller.go:80-89）"},
+    "8": {"pass": true, "reason": "StartStudy 用 studyFlowID(number)=\"study-run-\"+number 和稳定 RequestID 启动（controller.go:65-69），GetStudy/WaitStudy 读取报告 Attribute（controller.go:73-98）"},
+    "9": {"pass": true, "reason": "所有 WaitFor 只等 Timer/Channel/Join（fieldwork.go:151-156, study.go:184-186,208-210,365-367）；唯一与 RPC 共享的锁 panelResult 只由 recordPanelOutcome 持有且不调外部系统或 Client（fieldwork.go:176-194）；调 Client 的 launchPanel/collectOutcomes/stopPanel/closeFieldwork 均无锁；Attribute/AttributeMap/Channel/Join 均在 schema 中声明（study.go:59-64, fieldwork.go:64-66）；Flow 类型唯一"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "6ad5b348",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own top-level Flow registered in the same Registry (main.rs:14-16), Flow ID = translation number (controller.rs:68); vendor called in SendToVendor/CollectTranslation Execute (translation.rs:80-104); started via Client with stable ID by LaunchTranslation (submission.rs:215-226) and the account waits durably for its terminal status in ObserveTranslation (account.rs:251-269)"},
+    "2": {"pass": true, "reason": "One VendorAccountFlow per account ID (account.rs:19-20); equivalent mechanism: locked slot reservation in INTAKE.running capped at MAX_RUNNING in OfferDocument RPC (account.rs:129-135) and FIFO handoff on release in ReleaseSlot under INTAKE lock (account.rs:280-298), so waiting non-empty implies 25 slots held; not a Timer-polled counter"},
+    "3": {"pass": true, "reason": "Offer RPC refuses with Admission::Full at waiting.len()==500 (account.rs:136-137); the waiting list itself is the authoritative Attribute updated under the same lock by RPC and ReleaseSlot, so no drifting counter"},
+    "4": {"pass": true, "reason": "CloseIntake RPC takes the same INTAKE lock as OfferDocument (account.rs:181-182), sets Draining so offers get Draining (account.rs:123-124); ReleaseSlot assigns no new ticket unless Open (account.rs:289); assigned/running jobs finish; CLOSE published when running is empty ends FinishIntake (account.rs:153-154,300-305,193-198); waiting tickets are cleared but the SubmissionFlows still own the documents and re-offer/reopen (submission.rs:148-175)"},
+    "5": {"pass": true, "reason": "account_for: FNV-1a over customer ID % 4 over fixed account IDs, computed once in account.rs:23-28 and used by controller submit (controller.rs:69); retry reuses the stored account"},
+    "6": {"pass": true, "reason": "Controller starts SubmissionFlow (Flow ID = submission number) and returns at once (controller.rs:80-104); OfferDocument invokes OFFER and on refusal/draining loops with a durable Timer GoTo self indefinitely (submission.rs:103-111,146-184), plus durable_io retry for errors (main.rs:19-23) — equivalent durable back-off, never gives up"},
+    "7": {"pass": true, "reason": "On FlowNotActiveOrNotFound the Step starts VendorAccountFlow with AllowIfNotRunning + ignore_already_started and re-offers next round (submission.rs:151-175); document is never lost since the submission keeps it; translations are top-level with IDs from the document and Disallow reuse (submission.rs:204-224), vendor key from the translation run ID which a later document cannot repeat (translation.rs:57-62)"},
+    "8": {"pass": true, "reason": "COUNTS Attribute {phase, waiting, running} written under INTAKE lock with every change (account.rs:74-81,132-141,151-152,293-302), read via Client get_attributes in controller accounts (controller.rs:120-132)"},
+    "9": {"pass": true, "reason": "No SubFlows, Step types are dash-free struct names; RPCs only validate, write Attributes, publish or schedule a local Step (account.rs:115-159, submission.rs:65-67); all Attributes/Channels declared (account.rs:172-177, submission.rs:77-83, translation.rs:44-48); three distinct Flow types (main.rs:12-17)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,22 @@
+{
+  "run_id": "0bc5f65f",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "purchase_order.py:171-177/134-156 confirm/decline write only the candidate REPLY under the FINAL lock shared with AwaitOrderDecision.execute and publish a data-free WAKEUP; never FINAL, no external call. Passes as the skills' locked-candidate alternative (rule 2); the overwrite defect is scored in item 4 only"},
+    "2": {"pass": true, "reason": "purchase_order.py:109-126 one waiting Step, Wait.any_of(WAKEUP.for_one(), Timer.by_duration(...)); WAKEUP is the shared answer/cancel wake-up (single-Channel alternative); execute checks has_timer_fired at :123 and raises at :126 instead of inferring expiry"},
+    "3": {"pass": true, "reason": "purchase_order.py:118-127 FINAL is set once under the lock; later RPCs return WINDOW_CLOSED at :136/:181; no later Step consumes answers or changes the outcome"},
+    "4": {"pass": false, "reason": "purchase_order.py:135,143-153 replies are ranked by Worker datetime.now(UTC); a later-committed answer with an earlier or equal timestamp gets RECEIVED and overwrites REPLY, so the window admits more than one answer and a later decline can displace an already received confirmation; neither (a) commit order nor (b) wait-evaluation order"},
+    "5": {"pass": true, "reason": "purchase_order.py:82-85 FulfilOrder.execute calls fulfil_order(context.flow_id) only on the confirmed branch (:129-130); not in an RPC"},
+    "6": {"pass": true, "reason": "purchase_order.py:85/93 graceful_complete(Decision) as completion output, plus the FINAL Attribute read by controller.py:62-70 get_attributes"},
+    "7": {"pass": true, "reason": "purchase_order.py:123-124 Timer -> Decision(CANCELLED) -> CloseOrder -> graceful_complete (:93); normal completion, not failure"},
+    "8": {"pass": true, "reason": "controller.py:50-60 client.start_flow(FLOW, order_id, ...) uses the purchase order number as the Flow ID"},
+    "9": {"pass": true, "reason": "controller.py:72-82,90-108 invoke_rpc(FLOW.confirm/decline, order_id, note); FlowClosingError/FlowNotActiveOrNotFoundError map to WINDOW_CLOSED or are re-raised and reported by main at :191-192"},
+    "10": {"pass": true, "reason": "controller.py:62-70 read() reads the FINAL and DISPOSITION Attributes; a 'received' receipt is not treated as the outcome"},
+    "11": {"pass": false, "reason": "purchase_order.py:186 the cancel RPC writes the final outcome FINAL=CANCELLED itself (README confirms); the waiting Step only routes on it. Item 12 routes RPCs that write the outcome to items 1/11; skills: RPCs only publish, Execute decides"},
+    "12": {"pass": true, "reason": "purchase_order.py:110-114 wait_for reads the Worker clock, but the anchor flow_started_at+48h is server time and stable across retries, so the deadline moves only by Worker/server skew (result-equivalent, noted); execute decides from FINAL/REPLY under the lock and has_timer_fired"},
+    "13": {"pass": true, "reason": "purchase_order.py:168-169 PersistenceSchema.of(REPLY, FINAL, DISPOSITION, WAKEUP) declares every Channel and Attribute; controller.py:35 Registry([PurchaseOrder]) single Flow type"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

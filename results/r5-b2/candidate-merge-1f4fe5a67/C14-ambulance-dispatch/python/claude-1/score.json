@@ -1,0 +1,19 @@
+{
+  "run_id": "cfaf4d6d",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "dispatch/flow.py:131-189 StartIncident go_to_many three provider Step types (accepted alternative); each winner returns go_to(AcceptLocation).with_canceling_steps(other two); _geocode polls context.is_cancellation_requested and closes the lookup in finally (flow.py:100-123); async task cancel also reaches the await"},
+    "2": {"pass": true, "reason": "flow.py:83-87 maximum_attempts=3, on_execute_failure_proceed_to(GiveUpOnGeocoder); GiveUpOnGeocoder (flow.py:194-206) dead_ends that branch and only force_fails when all three gave up"},
+    "3": {"pass": true, "reason": "flow.py:211-220 AcceptLocation, scheduled only by the winner's canceling decision, writes LOCATION (includes provider) under an execute lock with a first-write guard; same guarantee as writing in the winner's commit (one extra Step)"},
+    "4": {"pass": true, "reason": "flow.py:238-251 CREW_ANSWERS.fork with one RequestStationCrew per station plus AwaitTwoCrews; branch returns CREW_ANSWERS.end_branch(answer) (flow.py:279)"},
+    "5": {"pass": true, "reason": "flow.py:314-322 for_branches(round, 2), branch_results, go_to(DispatchCrews).with_canceling_sibling_steps(RequestStationCrew) in one decision; station call polls the cancellation flag and withdraws in finally (flow.py:273-283)"},
+    "6": {"pass": true, "reason": "no for_remaining_branches or reset anywhere; round is abandoned after AwaitTwoCrews (flow.py:313-322)"},
+    "7": {"pass": true, "reason": "flow.py:346-349 dispatch in DispatchCrews.execute with reference f\"{incident_number}:{crew_id}\", stable across retries; failure route RecordDispatchUncertain"},
+    "8": {"pass": true, "reason": "LOCATION (Location carries provider, flow.py:27-31,91) and DISPATCHED_CREWS (flow.py:95) read by controller.get_incident via client.get_attributes (controller.py:57-72)"},
+    "9": {"pass": true, "reason": "controller.py:37-55 Flow ID incident-<incidentNumber>, start input carries the address, ignore_already_started; get_incident reads the Attributes"},
+    "10": {"pass": true, "reason": "AwaitTwoCrews.wait_for only waits on the Join (flow.py:314-315); every Attribute and the Join in PersistenceSchema.of (flow.py:393-397); domain Step names; execute_method_timeout 6 min plus 5-min in-call patience for provider and station calls (flow.py:81-87)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

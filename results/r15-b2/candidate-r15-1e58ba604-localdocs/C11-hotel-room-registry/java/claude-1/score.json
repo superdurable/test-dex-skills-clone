@@ -1,0 +1,52 @@
+{
+  "run_id": "6f68ed3e",
+  "case": "C11-hotel-room-registry",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "RoomFlow.java:25 flowId room~<hotel>~<room>; RoomController.java:49 rejects '~' in either part, so the encoding is unambiguous; changes go through RPC changeRoom (RoomFlow.java:89) writing Attributes"
+    },
+    "2": {
+      "pass": false,
+      "reason": "RoomController.java:146-152 names the store only when ATTRIBUTE_STORE_NAME is set; run.sh sets no value (comment only), so the default start selects no store and rooms are never projected to room_states; skills core/flow.md:190 requires naming stores at start and SKILL.md:311 says sync does not backfill, so a later fix leaves earlier rooms missing"
+    },
+    "3": {
+      "pass": true,
+      "reason": "No SQL access anywhere; RoomController.get (RoomController.java:101-120) reads via client.getAttributes"
+    },
+    "4": {
+      "pass": true,
+      "reason": "RequestRegistrationNumber (RoomFlow.java:130-157) calls PMS unlocked in Execute with reference pms:<flowId>; SaveRoomRecord (RoomFlow.java:162-183) writes number+record+revision=1 under revision lock in one commit, then goes to SetUpKeyCards; controller waits revision>=1 (RoomController.java:67), same commit as the number"
+    },
+    "5": {
+      "pass": true,
+      "reason": "SetUpKeyCards (RoomFlow.java:195-222) calls POST /key-cards/room-setups in Execute with keys:<flowId>, method timeout 9m, heartbeat 10m > 8m, 3 attempts/40m; SaveKeyCardResult writes result and deadEnd keeps Flow open; HTTP client timeout 8m30s (ExternalServices.java:34)"
+    },
+    "6": {
+      "pass": true,
+      "reason": "RoomController.java:57-65 requestId=sha256 of all five details, ignoreAlreadyStarted, default reuse policy; FlowAlreadyStartedException -> RoomExistsWithDifferentDetails (409); services-summary shows one key-card setup"
+    },
+    "7": {
+      "pass": true,
+      "reason": "@RPC(lockAttributes={\"revision\"}) changeRoom (RoomFlow.java:89); RpcLockConflictException -> TryAgain (RoomController.java:82-83), plus optional expectedRevision STALE check"
+    },
+    "8": {
+      "pass": true,
+      "reason": "bump() under revision lock in changeRoom, SaveRoomRecord, SaveKeyCardResult, SaveKeyCardFailure (RoomFlow.java:79-84,123,181,245,266); watch uses waitForAttributeMatch greaterThan(seen) then reads (RoomController.java:131-138)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "changeRoom (RoomFlow.java:90-124) only validates, writes Attributes, returns; no external call"
+    },
+    "10": {
+      "pass": true,
+      "reason": "PersistenceSchema.of declares all 10 Attributes (RoomFlow.java:74-76); one Flow type RoomFlow in the Registry (Main.java:43)"
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

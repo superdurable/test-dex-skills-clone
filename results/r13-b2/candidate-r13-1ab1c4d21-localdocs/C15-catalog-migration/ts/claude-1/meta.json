@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C15-catalog-migration/PROMPT.ts.md",
+  "started_at": "2026-11-28T07:16:40Z",
+  "finished_at": "2026-11-28T07:18:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration runs end to end. On the test instance (1,200 records), a migration finished with `recordsRead` 1200 and `recordsWritten` 1200. I ran it against a `dexcli dev` I started myself, and I stopped only that process and the controller I started. I haven't tested crash recovery or the full 2 million records.\n\n**How it works**\n- Each migration is one `CatalogMigrationFlow`, with Flow ID `migration-<number>`.\n- A reader Step and a writer Step run in parallel. Reading goes ahead of writing, and in the test run it finished while writing was still in progress.\n- The reader fetches pages of 500 as fast as it is allowed to. It queues each page, and updates the read count in the same commit.\n- The writer takes pages in the order they were read. It writes records one call at a time, in batches of 100, and updates the written count after each batch.\n- A retried batch rewrites its records under the same `record_number`, which the new catalog ignores. Order is kept.\n- The reader can run at most 100 pages (50,000 records) ahead of the writer. This keeps the Flow's stored state within Dex limits for a 2-million-record branch.\n- The Flow completes only after the last page is fully written. Its final report is `{recordsRead, recordsWritten}`.\n\n**Controller** (`src/main.ts`, which also runs the Worker)\n- `POST /migrations` with `{\"migrationNumber\",\"branchId\"}` starts a migration. Repeating the same start is safe.\n- `GET /migrations/:number` returns the status, `recordsRead`, `recordsWritten`, and the final report once completed.\n\nTo run it, use `DEX_FLOW_SERVICE_ADDRESS=<host:port> npm start`. `DEX_TEST_SERVICES_URL` is already set in the environment. `README.md` has the details.\n\n**Assumptions**\n- The migration number is treated as a string.\n- A permanent error from either service (such as an HTTP 4xx) is still retried for up to 24 hours, then the Flow fails.\n- There is no cancel action, since none was requested.\n- I did not run `dexcli visualize` or add any Dex Web or FDG annotations beyond the group and explanation comments.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 71512,
+    "cache_read_input_tokens": 1004283,
+    "output_tokens": 13665,
+    "output_tokens_details": {
+      "thinking_tokens": 4354
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 71512,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 730,
+        "cache_read_input_tokens": 89899,
+        "cache_creation_input_tokens": 825,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 825
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5231903000000001,
+  "num_turns": 18
+}

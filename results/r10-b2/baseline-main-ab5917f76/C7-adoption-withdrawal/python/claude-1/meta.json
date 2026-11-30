@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-27T02:50:29Z",
+  "finished_at": "2026-11-27T02:57:15Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption process is built in Python with Dex. I ran it against my own `dexcli dev`. Only the 21-day paths are untested at full length.\n\n**What's there**\n- **Application:** `adoption/application_flow.py` holds the application, with the application number as its ID. It has RPCs `withdraw_application`, `decide_application` and `record_visit_result`.\n- **Home visit:** `adoption/home_visit_flow.py` is its own job, identified by the visit number. It's also started directly by partner shelters. It polls the fake visit service once a day. `start_home_visit` always sets the 21-day limit.\n- **Fake service:** `adoption/services.py` returns fixed results. A visit number containing \"slow\" never finishes, one containing \"fail\" fails, and any other passes.\n- **Controller:** `controller.py` has commands `worker`, `start`, `withdraw`, `decide`, `status`, `start-visit`, `visit-status` and `stop-visit`. It also has a `skip-timer` test aid. `README.md` has the model, the assumptions and the run instructions.\n\n**What I ran**\n- Pass, then approve: the application ended approved.\n- Failed visit: the application was declined.\n- Withdrawal while a visit was running: the application closed as withdrawn, the visit was stopped, and `stopped_visit_number` was recorded.\n- Withdrawal while awaiting the counselor: withdrawn, with no visit to stop.\n- Withdrawal after the counselor's decision: the decision stayed, and the withdraw call answered `no_change`.\n- Partner shelter already using the visit number: the application used `HV-<n>-2`. The partner's visit was untouched.\n- The 21-day handler, using a 4-second limit. This found a bug, now fixed: the pending poll step kept the visit open, so the timeout handler now cancels it.\n- `dexcli visualize` reported valid.\n\nThe application's check that runs just after the 21-day limit (`ReconcileVisit`) never ran. Nor did the real 21-day timeout.\n\n**Assumptions** (also in `README.md`)\n- A visit that times out counts as failed, so the application is declined.\n- If a partner already uses `HV-<n>`, the application tries `HV-<n>-2` and so on, up to 5. It never stops a visit it didn't start.\n- If a withdrawal and a decision or visit result arrive at the same moment, the withdrawal wins as long as it was committed first. After the final commit, it changes nothing.\n- A counselor decision before the visit passes is refused with `not_ready`.\n- Withdrawing from a closed application is reported as `no_change`.\n\n**Processes**\n- I started my own `dexcli dev` on port 38841 (web 38842) with state under `.local/state`. I also started a worker.\n- I stopped both by their recorded PIDs, and nothing is listening on 38841 now.\n- Port 18801 was already held by another process (not mine), so I moved to 38841. Before I noticed, a worker of mine connected to 18801 briefly and registered flow types there. I did not touch that server.",
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 91750,
+    "cache_read_input_tokens": 2551804,
+    "output_tokens": 40602,
+    "output_tokens_details": {
+      "thinking_tokens": 18243
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 91750,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1018,
+        "cache_read_input_tokens": 109751,
+        "cache_creation_input_tokens": 1211,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1211
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0283284000000001,
+  "num_turns": 32
+}

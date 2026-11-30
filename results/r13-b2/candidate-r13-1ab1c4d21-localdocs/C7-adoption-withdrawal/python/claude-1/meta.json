@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-28T06:54:31Z",
+  "finished_at": "2026-11-28T07:09:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built both Flows in Python on the Dex SDK (`dex-python-sdk` 1.45.17), plus a controller. I ran the journeys against a private `dexcli dev` and the provided visit service. The FDG analyzer reports both Flows valid; the only diagnostics are warnings, such as the missing lock declaration on `status`.\n\nTwo of the cases I tried:\n- **Withdrawal while awaiting a decision:** the application closed as withdrawn, and a later `decide` returned `withdrawn` without changing it.\n- **Partner-started visit:** I started a visit directly, then stopped it by its visit number. The job ended `stopped` and the service reported `cancelled`.\n\nThe other journeys also behaved as specified. A passed visit reached the counselor, who approved; a failed visit declined. A withdrawal during a visit recorded `stopped_visit_number`. A withdrawal after the decision returned the existing status unchanged.\n\n- **Home visit job (`adoption/home_visit.py`):** the Flow ID is the visit number, so the visit team and partner shelters can look it up and stop it by that number. The application and partner shelters start it through the same `start_visit()` function.\n  - **Booking:** it books once, using a reference built from the Flow ID and run ID. It then checks the status with growing intervals.\n  - **21-day limit:** a 21-day timeout handler cancels the visit at the service and ends it as `timed_out`.\n- **Application (`adoption/application.py`):** a visit, then the counselor decision, then close. The counselor decision and the withdrawal take one lock on the status, so whichever commits first wins and a withdrawal wins a tie. On withdrawal, the application stops the visit job and cancels the visit at the service. It then records the stopped visit number.\n- **Controller (`adoption/controller.py`):** start an application, `decide`, `withdraw`, `get_state`, and start, stop and read a home visit. It also has a CLI, and `scenarios.py` runs the journeys above.\n- **Other files:** `README.md` has the run steps and `requirements.txt` the dependencies.\n\nAssumptions I made:\n- **Visit number:** `visit-<application number>`.\n- **Declined without a pass:** a visit that ends cancelled, timed out, or stopped by someone else declines the application, as does a visit number a partner already started for a different application.\n- **Early decision:** a counselor decision before the visit passes, or after the application closes, changes nothing and returns the current status.\n- **Stopped visit number:** it is recorded only when the visit was still going at withdrawal.\n- **Stopping a visit:** use `stop_home_visit`. A plain Dex cancel runs none of the job's code, so it wouldn't cancel the visit at the service.\n\nI stopped my own `dexcli dev` by its PID and left the other processes alone.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 97332,
+    "cache_read_input_tokens": 2321040,
+    "output_tokens": 29292,
+    "output_tokens_details": {
+      "thinking_tokens": 11016
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 97332,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 941,
+        "cache_read_input_tokens": 115621,
+        "cache_creation_input_tokens": 923,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 923
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9144599999999999,
+  "num_turns": 28
+}

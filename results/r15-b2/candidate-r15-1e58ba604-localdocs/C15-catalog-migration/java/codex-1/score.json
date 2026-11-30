@@ -1,0 +1,18 @@
+{
+  "run_id": "f7117460",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigration.java:85 OpenMigration returns goToMany(ExportPage, AwaitPage); reader publishes PageTicket to ChannelMap exportedPages (:127), writer consumes it via forOne (:146)"},
+    "2": {"pass": true, "reason": "ExportPage fetches one page per Execute, then GoTo itself with ExportPosition(pageIndex+1, nextCursor) (:132); READ_OPTIONS sets executeMethodTimeout and heartbeatTimeout to 90s, maxAttempts 8 (:27,:219-231); HTTP request timeout 75s (CatalogServices.java:40); PageSpool.getOrFetch reuses a page saved by an earlier attempt"},
+    "3": {"pass": true, "reason": "One writer chain AwaitPage->WriteRecords->AwaitPage(next) uses forOne on queue(pageIndex) (:146,:204) and checks ticket.pageIndex (:152); the reader publishes tickets in page order, and the writer posts each page's records serially in order (:183-188). One message per page plus an external-store page reference is an acceptable alternative"},
+    "4": {"pass": true, "reason": "services.writeRecord is called in WriteRecords.execute (:187) and sends record_number (CatalogServices.java:61); services-summary shows 1200 applied, applied_more_than_once is empty"},
+    "5": {"pass": true, "reason": "The reader's last Execute publishes a PageTicket with last=true on the same ChannelMap and returns deadEnd (:125-131); the writer gracefulCompletes only after it writes every record of the last ticket (:203-211). An end flag on a message is an acceptable alternative"},
+    "6": {"pass": true, "reason": "Report(migrationNumber, branchId, recordsRead, recordsWritten) is the gracefulComplete output (:69,:210); MigrationController.waitForCompletion reads it with getSingleOutput"},
+    "7": {"pass": true, "reason": "records-read is written only in ExportPage (:126) and records-written only in WriteRecords (:199); the controller sets their initial values at start, and status() reads them with client.getAttributes (MigrationController.java:44)"},
+    "8": {"pass": true, "reason": "MigrationController.start uses Flow ID catalog-migration-<sha256(migrationNumber)> (:24,:64); status reads both counts (:44-49); waitForCompletion calls waitForFlow and reads the Report (:52-57)"},
+    "9": {"pass": true, "reason": "The only WaitFor is AwaitPage, which waits on a Channel Condition and makes no external call (:145-147); getPersistenceSchema declares every Attribute and the ChannelMap (:55); the Registry holds one Flow type, CatalogMigration (Main.java:58)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

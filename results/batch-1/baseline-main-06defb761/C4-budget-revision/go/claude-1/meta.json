@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.go.md",
+  "started_at": "2026-11-24T19:51:19Z",
+  "finished_at": "2026-11-24T19:55:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the budget revision round as a Go Dex process, and a full run against a local `dexcli dev` stack produced the right outcomes. The run used a seven-department demo round with one adjustment per case. There are no tests. I checked it only through that run.\n\n**What I ran:**\n- **FDG:** `dexcli visualize` returns `valid: true` with no diagnostics.\n- **Build:** `go vet` is clean.\n- **Round:** the run produced the report below.\n- **Packages:** Dex Go SDK v1.45.16, dexcli v1.48.0, local Server 0.1.37.\n\n| Department | Outcome | What the case showed |\n|---|---|---|\n| engineering, marketing, finance | saved | normal path |\n| operations | withdrawn | compute reported it obsolete, and nothing was saved |\n| sales | failed | the save failed twice, and the save was retried without computing again |\n| legal | failed | opening the draft failed twice |\n| support | failed | the approval check failed twice, so it never started applying and has no start or finish time |\n\n**How it works:** one Flow per round, with ID `budget-round-<roundID>`.\n- **Checks:** each department's approval check runs as its own parallel Step, with a 12-hour timeout. A passing adjustment goes into a queue.\n- **Applying:** a single serial lane takes one queued adjustment at a time and runs open draft, compute, save, then records the outcome. That keeps two adjustments from being between open and save together.\n- **Failures:** every stage is its own Step with 2 attempts. A failed or withdrawn adjustment hands the lane to the next one, so it never holds anything up.\n- **Report:** the last resolved adjustment triggers the report. It lists each department's outcome plus applying start and finish times, and is stored as a plain-text table. It shows in Dex Web as the `round-report` field and the Flow also returns it.\n\n**Files:**\n- `budgetround/flow.go`: the Flow.\n- `budgetround/services.go`: the fixed-result fake services and the four test flags.\n- `budgetround/app.go`: wiring for the Worker and the controller's client.\n- `cmd/worker` and `cmd/controller`: the Worker, and the controller that starts a round, polls progress and prints the report.\n- `README.md`: the run commands.\n\n**Judgment calls:**\n- The process has no human actions, so the controller has nothing to trigger beyond starting the round.\n- I added a fourth test flag, `failCheck`, to exercise a failing approval check. A check that returns \"rejected\" is also recorded as failed, since the outcomes are only saved, failed or withdrawn.\n- \"Started applying\" is when the lane picks up the adjustment. \"Finished\" is when its outcome is recorded.\n- If compute fails or the adjustment turns out obsolete, the fake service doesn't discard the open draft, because there is no discard call in the spec. A real spreadsheet service would need one.\n\nI stopped the `dexcli dev` stack and the Worker when I finished."
+}

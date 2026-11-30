@@ -1,0 +1,23 @@
+{
+  "run_id": "afb4065f",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget/flow.go:220-232 StartRound uses Done.Fork with one CheckApproval branch per adjustment and returns dex.GoToMany; each branch runs CheckApproval (flow.go:255)."},
+    "2": {"pass": true, "reason": "Exactly one token: Turn.Publish once in StartRound before the fork (flow.go:217); AwaitTurn waits Turn.ForOne (flow.go:274); token is republished only by finish(...,true) at section exits (flow.go:448-450), spanning OpenDraft/ComputeRevision/SaveSheet."},
+    "3": {"pass": true, "reason": "OpenDraft, ComputeRevision, SaveSheet are separate Steps (flow.go:285-362), each with ExecuteRetry MaximumAttempts 2 (stageRetry flow.go:281, flow.go:318); SaveSheet input carries Revised, so a save retry does not recompute."},
+    "4": {"pass": true, "reason": "Every section Step has ExecuteFailure ProceedTo a release Step: AwaitTurn->ReleaseAfterTurnFailure (flow.go:270), OpenDraft (294), ComputeRevision (319), SaveSheet (350); each release records failed and calls finish(...,true) to publish the token (flow.go:385-430)."},
+    "5": {"pass": true, "reason": "ComputeRevision on ErrObsolete records withdrawn and publishes the token in the same Execute via finish(...,true), then Done.EndBranch, which returns DeadEnd, skipping SaveSheet (flow.go:325-331)."},
+    "6": {"pass": true, "reason": "CheckApproval moves straight to AwaitTurn after the check (flow.go:259); every branch competes for Turn.ForOne with no fixed order or chaining between departments."},
+    "7": {"pass": true, "reason": "AwaitAllOutcomes waits Done.ForAllBranches(round) (flow.go:466), every branch path ends with EndBranch, then loads all Outcomes and completes with the report (flow.go:469-481); StartedAt taken when the turn is taken (flow.go:278), FinishedAt at section exit in finish (flow.go:443)."},
+    "8": {"pass": true, "reason": "Report is the GracefulComplete output (flow.go:481) and also the report-text Attribute (flow.go:475), readable through the Client."},
+    "9": {"pass": true, "reason": "AwaitTurn WaitFor only Turn.ForOne and Execute only GoTo OpenDraft (flow.go:273-279); no external call in the handoff and the token is released only at section exits."},
+    "10": {"pass": true, "reason": "cmd/controller/main.go:125 client.StartFlow with RoundInput adjustments and flowID \"budget-revision-\"+round per quarter (main.go:93)."},
+    "11": {"pass": true, "reason": "main.go:146 client.WaitForFlow NeedsResults then result.DecodeSingleOutput(&report) (main.go:164); the extra GetRoundStatus RPC is read-only."},
+    "12": {"pass": true, "reason": "Only WaitFor methods are AwaitTurn (Turn.ForOne) and AwaitAllOutcomes (Done.ForAllBranches), no external calls; branch decisions depend only on input and service results (flow.go:273, 465, 325)."},
+    "13": {"pass": true, "reason": "GetPersistenceSchema declares RoundStatusAttr, ReportText, Outcomes, Turn, Done (flow.go:119-124); Turn carries only the constant tokenValue \"turn\" (flow.go:73)."},
+    "14": {"pass": true, "reason": "No WithCancelingSiblingSteps or stop path in budget/ or cmd/; every branch ends by EndBranch, no section Step is canceled."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

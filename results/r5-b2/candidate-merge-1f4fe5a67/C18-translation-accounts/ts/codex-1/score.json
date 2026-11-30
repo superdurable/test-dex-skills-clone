@@ -1,0 +1,18 @@
+{
+  "run_id": "6b56bd06",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type (src/app.ts:128) in the same Registry as AccountFlow (src/app.ts:140); vendorTranslate called in Translate.execute (src/app.ts:116-120)."},
+    "2": {"pass": false, "reason": "Dispatch reserves a slot while active < 25 under the state lock (src/app.ts:39-45), but a slot returns only through Release's finishTranslation RPC (src/app.ts:124-127): a translation that fails or is stopped never releases it, and there is no reconcile, so slots leak and documents wait with fewer than 25 running; a Grant to a stopped translation fails its retries and, with no failure handler, fails the account Flow (src/app.ts:49-56)."},
+    "3": {"pass": true, "reason": "offerDocument returns false at s.waiting.length >= 500 under the state lock (src/app.ts:65, 76)."},
+    "4": {"pass": false, "reason": "closeIntake only sets closed=true (src/app.ts:74); offerDocument never refuses a closed account and sets closed=false (src/app.ts:66), so a new document undoes the close; the AccountFlow never shuts down (KeepAccountOpen waits forever, src/app.ts:28-32) and waiting documents are not handed back (README says so)."},
+    "5": {"pass": true, "reason": "FNV-1a(customerId) % 4 in one place, accountFor (src/app.ts:137)."},
+    "6": {"pass": true, "reason": "submit starts one durable TranslationFlow per document (ID = translation number) and returns at once (src/app.ts:147); a refusal goes to WaitToOffer's 30 s durable Timer and offers again (src/app.ts:88-103); other errors use Step retry and end in a failed Flow that holds the document."},
+    "7": {"pass": false, "reason": "AccountFlows are started once at startup with IdReusePolicy.DISALLOW (src/app.ts:145) and never end; 'reopen' is offerDocument resetting closed=false (src/app.ts:66); no new run with a reuse policy that allows it."},
+    "8": {"pass": true, "reason": "accountStatus reads the account-state Attribute through the Client and returns waiting and translating counts (src/app.ts:149)."},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs write Attributes, publish, or start Dispatch via nextSteps (src/app.ts:62-74, 133); Attributes and Channels declared (src/app.ts:61, 132); domain type names."}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

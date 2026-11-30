@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-28T08:48:13Z",
+  "finished_at": "2026-11-28T08:52:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built in Rust on `dex-sdk` 1.45.8, with a controller and a demo driver. I ran the demo against a `dexcli dev` I started myself, and it behaved as expected. That run used 2,300 simultaneous bids, a second page of older bids, the seller ending the auction, and a bid after the end.\n\nResults from that run:\n- **Invalid bids:** a blank bidder and a zero amount were both refused at once, with a reason.\n- **Concurrent bids:** all 2,300 were accepted. The first page held 50 bids, and the next-older page held another 50.\n- **Ending:** after the seller's end, the lot read as ended with the closing note. A later bid was refused with \"auction has ended\".\n\nI haven't run the 30-day unsold path against a server, and `dexcli visualize` was not run either. I stopped my `dexcli dev` by its PID (29002) and removed its state directory. I didn't touch the other processes on the machine.\n\n**How it works**\n- **One Flow per lot:** the lot ID is the Flow ID.\n- **Bids and the seller's end:** both go into one first-in-first-out queue without locks, so simultaneous bidders never block each other.\n- **Recording:** one long-running Step reads the queue in batches, numbers each bid in the order accepted, and stores the bids.\n- **Retention:** bids are stored in chunks of 50. Whole old chunks are deleted so at least the newest 2,000 bids stay.\n- **Unsold timeout:** the Step waits on the queue and a 30-day timer together, and the timer restarts after each batch. If the timer fires with nothing queued, the lot ends unsold.\n- **Closing:** the Flow only closes when the queue is empty. A bid that was accepted before the close is always recorded.\n- **Reading:** a read-only call returns the status, the closing note, the total accepted, and one page of 50 bids newest first. Pass the returned `next_before_seq` to get the next older page.\n\n**Controller actions** (`src/controller.rs`)\n- `open_lot` starts a lot.\n- `place_bid` validates the bid, then retries temporary failures with one stable request ID.\n- `end_auction` takes the seller's closing note.\n- `read_lot` reads one page of bids and the lot's state.\n\n`src/lot.rs` holds the Flow, and `src/main.rs` is the demo (set `AUCTION_DEX_ADDR` to run it).\n\n**Assumptions I made**\n- Amounts are whole US cents, and a bidder is any non-blank string.\n- A bid accepted just before the close, while it was still queued behind the seller's end, still counts.\n- The 30 days is the default. `idle_timeout_secs` in `LotSpec` overrides it, which is useful for testing.\n- The queue holds at most 1,000 pending messages. Past that, the controller retries and then reports \"temporarily unavailable\". It never drops a bid silently.\n- Closed lots stay readable for the server's default 7 days, then reads fail with not-found.\n\nThe README records the same assumptions. There is no authentication.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 85198,
+    "cache_read_input_tokens": 1371924,
+    "output_tokens": 23482,
+    "output_tokens_details": {
+      "thinking_tokens": 8623
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 85198,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1019,
+        "cache_read_input_tokens": 103484,
+        "cache_creation_input_tokens": 926,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 926
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7128804,
+  "num_turns": 20
+}

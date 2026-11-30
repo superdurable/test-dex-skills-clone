@@ -1,0 +1,18 @@
+{
+  "run_id": "edbf9954",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.ts:58 flowIdFor); AwaitReminder.waitFor (reminder-flow.ts:93-97) uses Timer.byDuration to the parsed instant stored in nextReminderAt, later turns set nextReminderAt = send time + REMINDER_INTERVAL_MS (3 days, reminder-flow.ts:144, schedule.ts:3); SendReminder goTo(AwaitReminder) loop, no sleep or external scheduler."},
+    "2": {"pass": false, "reason": "SendReminder declares executeLockAttributes [reminderState.lock()] (reminder-flow.ts:121) and calls sms.send under it (reminder-flow.ts:139), while the endReminders RPC takes the same lock (reminder-flow.ts:189); the RPC fails with RpcLockConflictError during the send (controller.ts:72 retries it); the rubric explicitly fails this even when argued as ordering."},
+    "3": {"pass": true, "reason": "Reference = sha256([\"pharmacy-refill-reminder\", context.flowId, remindersSent+1]) in Execute (reminder-flow.ts:134-139); remindersSent advances only after a confirmed send, so retries reuse it; log shows no duplicate applies."},
+    "4": {"pass": true, "reason": "reminder-state Attribute holds remindersSent written by SendReminder after each send (reminder-flow.ts:140-145) and endedBy refilled/stop (reminder-flow.ts:194-199); read via client.getAttributes (controller.ts:107)."},
+    "5": {"pass": true, "reason": "Acceptable alternative: ScheduleFirstReminder.execute parses (reminder-flow.ts:69-76); unreadable sets schedule=\"unreadable\" and firstReminderAt=now, so AwaitReminder's Timer is 0 and the first reminder goes at once, then 3-day turns; no throw on parse failure (schedule.ts:7,13)."},
+    "6": {"pass": true, "reason": "schedule.ts:10-11 builds Temporal.PlainDateTime and toZonedDateTime(zone, reject) with the given IANA zone; pure, no external call, not the Worker zone."},
+    "7": {"pass": true, "reason": "controller.ts:88-96 startFlow with flow ID refill-reminders-<prescriptionId>; controller.ts:68 invokes endReminders with refilled or stop (one RPC with a reason payload); controller.ts:107 reads reminder-state (remindersSent, endedBy, schedule unreadable)."},
+    "8": {"pass": true, "reason": "WaitFor methods (reminder-flow.ts:93-98, 157-159) only build Timer/Channel waits; REMINDER_INTERVAL_MS is a 3-day constant (schedule.ts:3) with no shorter production override."},
+    "9": {"pass": true, "reason": "getPersistenceSchema declares fill-details, reminder-state and Channel reminders-ended (reminder-flow.ts:185-187); single Flow type PrescriptionReminders in the Registry (main.ts:16)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

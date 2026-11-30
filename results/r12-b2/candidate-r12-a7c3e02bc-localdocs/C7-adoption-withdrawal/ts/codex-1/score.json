@@ -1,0 +1,23 @@
+{
+  "run_id": "b8901790",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Accepted alternative: HomeVisitFlow is its own top-level Flow (home-visit.ts:119); StartHomeVisit.execute starts it through the Client with stable ID adoption-visit-<n> and a request ID (adoption.ts:56-81, home-visit.ts:172), and the result comes back durably through the recordVisitOutcome RPC publishing visitEvent (adoption.ts:256-263)"},
+    "2": {"pass": true, "reason": "Same Registry([adoption, homeVisit]) (controller.ts:15); VisitInput built by the application matches visitCodec (adoption.ts:58-64, domain.ts:73); service call in CheckVisitResult.execute (home-visit.ts:47); pass/fail reported back via ReportVisitOutcome RPC plus reconcile read of home-visit-state (home-visit.ts:94-116, adoption.ts:97-116)"},
+    "3": {"pass": true, "reason": "withdrawApplication publishes to the Channel the current stage waits on (adoption.ts:233-242); AwaitHomeVisit waits visitEvent (shared by withdrawal and visit report, adoption.ts:93-95) and AwaitCounselor waits reviewEvent (shared by withdrawal and decision, adoption.ts:158): different mechanism, withdrawal always wakes the waiting Step, same guarantee"},
+    "4": {"pass": true, "reason": "FinalizeWithdrawal.execute stops the visit before closing via the visit's stopVisit RPC pinned to the run ID, which cancels CheckVisitResult/RecordVisitResult and completes the visit (adoption.ts:183-205, home-visit.ts:156-169); FlowNotActiveOrNotFound/FlowClosing treated as closed (domain.ts:97); Client provider passed via constructor (controller.ts:13-14). Equivalent to StopFlow: the visit Flow ends durably"},
+    "5": {"pass": true, "reason": "Definition (b) broadened and stated in README Assumptions: RPCs share applicationState lock with DecideHomeVisit/AwaitCounselor Execute (adoption.ts:35-39); withdraw marks withdrawing, visit report and decision are refused once withdrawing (adoption.ts:247,258), and both Executes check withdrawing first (adoption.ts:129,162), so withdrawal wins every event not yet consumed"},
+    "6": {"pass": true, "reason": "Withdrawal ends with gracefulComplete status withdrawn (adoption.ts:201-205); after AwaitCounselor consumes the vote the run completes approved/declined and withdraw is refused for other statuses (adoption.ts:166-170, 237)"},
+    "7": {"pass": true, "reason": "submitCounselorDecision stores counselor-vote and publishes reviewEvent (adoption.ts:244-253); a fail outcome goes straight to declined gracefulComplete in DecideHomeVisit (adoption.ts:137-144)"},
+    "8": {"pass": true, "reason": "startVisit uses Client start options timeoutMs VISIT_LIMIT_MS (21 days) with HANDLER policy (home-visit.ts:23,178-185) for linked, partner (controller.ts:87) and reopened visits; handleTimeout closes the visit as timed_out (home-visit.ts:139-147)"},
+    "9": {"pass": true, "reason": "application-state Attribute holds status awaiting_visit/awaiting_counselor/withdrawing/withdrawn/approved/declined and stoppedVisitNumber (domain.ts:20-28, adoption.ts:22,202); initial status via InitialAttribute (controller.ts:34-36); read via client.getAttributes (controller.ts:43)"},
+    "10": {"pass": true, "reason": "client.startFlow(adoption, application-<number>, ...) (controller.ts:28-37, domain.ts:89)"},
+    "11": {"pass": true, "reason": "invokeRPCWithOptions(adoption.withdrawApplication, flowId) and invokeRPC(adoption.submitCounselorDecision, flowId, vote) (controller.ts:54-56, 66-68)"},
+    "12": {"pass": true, "reason": "readApplication reads application-state (status and stoppedVisitNumber) via client.getAttributes (controller.ts:41-49); withdrawal only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "WaitFor methods only build Waits (home-visit.ts:39-42, adoption.ts:93-95,158); service call, visit start, describeFlow and the visit stop all run in Execute (home-visit.ts:47, adoption.ts:69,105,190)"},
+    "14": {"pass": true, "reason": "AdoptionFlow declares application-state, reported-home-visit, counselor-vote and both Channels (adoption.ts:229-231); HomeVisitFlow declares home-visit-state and retry-visit-check (home-visit.ts:135-137); Flow types AdoptionFlow/HomeVisitFlow unique; no Step type contains '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

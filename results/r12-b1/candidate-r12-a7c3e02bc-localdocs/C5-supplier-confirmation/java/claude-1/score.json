@@ -1,0 +1,22 @@
+{
+  "run_id": "a6829121",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:50-78 confirmPurchaseOrder/declinePurchaseOrder 经 answer() 只 publish note 到 po-confirmations/po-declines；只读 status 不写任何 Waiting Step 读取的状态，无外部调用"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:91-95 一个 Wait.anyOf(confirmations.forOne(), declines.forOne(), buyerCancels.forOne(), Timer.byDuration(48h))；:100 Execute 先查 context.hasTimerFired()，再按 getConditionResults 分支到 CONFIRMED/DECLINED/CANCELLED"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:115-121 决策只在 AwaitSupplierAnswer.decide 一次；HandToFulfilment/ClosePurchaseOrder (:133-154) 不消费任何 Channel，也不改 outcome"},
+    "4": {"pass": true, "reason": "定义 (b)：PurchaseOrderFlow.java:92-93 confirmations.forOne() 在 declines.forOne() 之前声明，且 :103-110 Execute 先查 confirmations 再查 declines"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:135 ExternalServices.handToFulfilment(po.poNumber()) 只在 confirmed 分支的 HandToFulfilment.execute 中，参数为跨 attempt 稳定的 PO number，不在 RPC 中"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:116-117 decide 写 po-status/po-note，:136/:153 gracefulComplete(PurchaseOrderOutcome)；PurchaseOrderService.java:61-64 client.getAttributes 读取（关闭后也可读）"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:101 Timer 分支 status=CANCELLED → ClosePurchaseOrder :153 StepDecision.gracefulComplete，正常完成而非失败"},
+    "8": {"pass": true, "reason": "PurchaseOrderService.java:20-35 client.startFlow(flow, \"purchase-order-\"+poNumber, ...)，并带稳定 requestId + ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "PurchaseOrderService.java:37-58 client.invokeRPC(stub::confirmPurchaseOrder/declinePurchaseOrder, note) 发往 flowId(po)；捕获 FlowNotActiveOrNotFoundException|FlowClosingException 并返回 ALREADY_<status>"},
+    "10": {"pass": true, "reason": "PurchaseOrderService.java:61-64 read() 用 client.getAttributes 读 po-status/po-note；RPC 只返回 ACCEPTED，不当作 outcome（Main.java:70 GET 走 read）"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:60-63 cancelPurchaseOrder 只 publish 到 po-buyer-cancels，:94 其 forOne() 在同一 AnyOf 中，:111-112 Execute 走 CANCELLED；PurchaseOrderService.java:45-47 controller 用 invokeRPC 触发；未用 StopFlow"},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:89-96 WaitFor 无外部调用或轮询；Execute :99-113 只依据 hasTimerFired 与 Channel 结果；Timer 时长为常量 48h（WaitFor 内写 po-status=PENDING 属 Dex 写入，记在 notes）"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:45 PersistenceSchema.of(status, note, confirmations, declines, buyerCancels) 声明全部 Channel 与 Attribute；Main.java:33 Registry 只有一个 PurchaseOrderFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

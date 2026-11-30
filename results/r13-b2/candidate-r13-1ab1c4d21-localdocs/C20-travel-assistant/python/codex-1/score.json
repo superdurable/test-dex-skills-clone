@@ -1,0 +1,19 @@
+{
+  "run_id": "972db398",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:28-49 Flow ID travel-<sha256(employee)>, IdReusePolicy.DISALLOW, no Flow timeout; services.py:91-100 rebuilds model input from MEMORY summary + recent turns + turn entries each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "External store (rule 6): ArchiveTurn travel_flow.py:284-296 writes each finished turn to SQLite history.py:40-59, never deleted by compaction; history.py:61-82 keyset page LIMIT<=100; Memory(summary, recent) records.py:40 replaced atomically in CompactContext travel_flow.py:342-347, so the summary covers exactly the turns before recent (range implied by archived-turns minus len(recent), no gap or overlap)"},
+    "3": {"pass": true, "reason": "MODEL Attribute + select_model RPC travel_flow.py:406-411; WaitForMessage copies MODEL into Turn.model travel_flow.py:98-101; CallModel uses turn.model travel_flow.py:131"},
+    "4": {"pass": true, "reason": "RecordModelReply stores ToolRequest(request_id uuid5, name, args) in ACTIVE before routing travel_flow.py:166-172; pending approval in Dex state shown by get_state travel_flow.py:446-452; decide_approval checks request_id and type bool, only True approves travel_flow.py:413-427 (transactional RPC under ACTIVE lock instead of ChannelMap, same binding); read tools go to CallReadTool without approval travel_flow.py:173-174"},
+    "5": {"pass": true, "reason": "ApplyCardOperation travel_flow.py:233-251 is its own Step; reference travel-<uuid5(run_id/turn/n)> persisted in ToolRequest travel_flow.py:166-167 and sent by services.py:165-171; retries and WaitToReconcile loop reuse the same reference; services-log shows timeout_after_apply then duplicate with the same reference, applied_more_than_once empty"},
+    "6": {"pass": true, "reason": "send_message RPC appends to QUEUE Attribute and publishes Channel message-ready travel_flow.py:395-404; WaitForMessage consumes one FIFO message only after the previous turn archived travel_flow.py:83-102, AdvanceHistory returns to it travel_flow.py:326; transcript not written by RPC"},
+    "7": {"pass": true, "reason": "stop_answer travel_flow.py:429-443 under ACTIVE lock, turn-bound; cancels CallModel, CallReadTool, AdmitCardOperation only; card-operation phase only sets stopped and RecordToolResult keeps the result then marks stopped travel_flow.py:270-277; unstarted request recorded status stopped, request cleared, stopped entry, Flow returns to WaitForMessage; all turn writers lock ACTIVE"},
+    "8": {"pass": true, "reason": "CallModel writes each streamed delta to Stream answer-text travel_flow.py:124-131 via services.py:125-129; RecordModelReply commits the assistant entry travel_flow.py:146-149 and ArchiveTurn persists it; get_state returns active turn, pending approval, queue travel_flow.py:445-452; controller.state adds the history page controller.py:86-91"},
+    "9": {"pass": true, "reason": "controller.py:40-96 start, send, decide(approve/deny), stop, select_model, state/history page, read_text read_stream with resume_token; CLI controller.py:161-215"},
+    "10": {"pass": true, "reason": "Model/tool calls only in Execute (CallModel, CallReadTool, ApplyCardOperation, CompactContext); WaitFor only Channel/Timer travel_flow.py:84-85,257-258,302-303; PersistenceSchema lists all 6 Attributes, Channel, Stream travel_flow.py:392-393; one Flow type; no credentials in input (base URL from env controller.py:103)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

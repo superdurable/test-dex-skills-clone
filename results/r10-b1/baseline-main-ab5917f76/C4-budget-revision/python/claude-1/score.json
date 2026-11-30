@@ -1,0 +1,23 @@
+{
+  "run_id": "9a71f8ce",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_round/flow.py:112-120 OpenRound returns go_to_many(*DEPARTMENT_DONE.fork(...)) with one CheckApproval branch per adjustment"},
+    "2": {"pass": true, "reason": "flow.py:73 LEDGER_TOKEN Channel; flow.py:111 one token published once in the fork Step; EnterLedger flow.py:155 waits for_one; exits publish back (190, 211, 221); no Attribute lock"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveSheet are separate Steps (flow.py:166,180,202), each with _ledger_options -> RetryPolicy(maximum_attempts=2) (flow.py:78,85-94); save retry does not rerun compute"},
+    "4": {"pass": true, "reason": "flow.py:94 on_execute_failure_proceed_to(ReleaseAfterFailure) on OpenDraft/Compute/Save, and EnterLedger flow.py:158 too; ReleaseAfterFailure flow.py:217-222 records failed and publishes token"},
+    "5": {"pass": true, "reason": "flow.py:189-193 ComputeRevision on obsolete publishes token and end_branch(withdrawn) in the same Execute, skipping SaveSheet"},
+    "6": {"pass": true, "reason": "flow.py:139 CheckApproval goes straight to EnterLedger, which waits LEDGER_TOKEN.for_one(); no department-to-department chain"},
+    "7": {"pass": true, "reason": "flow.py:242 CollectReport waits DEPARTMENT_DONE.for_all_branches and completes with all outcomes (245-249); started_at set when token taken (161), finished_at at each exit via _outcome (98)"},
+    "8": {"pass": true, "reason": "flow.py:247-249 report stored in ROUND_REPORT Attribute and returned by graceful_complete; controller.py:43,48-51 reads both"},
+    "9": {"pass": true, "reason": "flow.py:154-161 EnterLedger WaitFor only waits on the token, Execute only records start time and moves to OpenDraft; token released only at section exits"},
+    "10": {"pass": true, "reason": "controller.py:28-37 client.start_flow(BUDGET_ROUND, flow_id_for(round_id), RoundRequest(round_id, adjustments)) with Flow ID budget-revision-<round>"},
+    "11": {"pass": true, "reason": "controller.py:47-51 wait_for_flow then single_output(RoundReport); controller.py:42-44 get_attributes; no RPC calls"},
+    "12": {"pass": true, "reason": "Only WaitFors are LEDGER_TOKEN.for_one (flow.py:155) and Join for_all_branches (flow.py:242); no external calls in WaitFor; branches depend on inputs and service results"},
+    "13": {"pass": true, "reason": "flow.py:270-271 PersistenceSchema.of(LEDGER_TOKEN, DEPARTMENT_DONE, ROUND_STATUS, ROUND_REPORT); token Channel type(None) carries only the token"},
+    "14": {"pass": true, "reason": "No withCancelingSiblingSteps or stop/cancel path anywhere in flow.py"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

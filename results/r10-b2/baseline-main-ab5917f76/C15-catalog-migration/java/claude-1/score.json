@@ -1,0 +1,18 @@
+{
+  "run_id": "f372e410",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigrationFlow.java:61-63 StartMigration returns goToMany(ReadPages, WritePages); reader publishes to Channel pages (:101), writer consumes it (:134,:138)"},
+    "2": {"pass": true, "reason": "ReadPages fetches one page per Execute (:94) and goTo(ReadPages, pageNumber+1) (:107-108) with the cursor in ReadPagesInput; executeMethodTimeout and heartbeatTimeout 3 min (:80-81) bound the attempt; no client timeout on the blocking Java call (recommended, not scored)"},
+    "3": {"pass": true, "reason": "Only WritePages consumes pages via Wait.until(pages.forOne()) (:134) and loops to itself (:161); one message per page in export order, records written in list order (:141-147)"},
+    "4": {"pass": true, "reason": "newCatalog.write(record.recordNumber(), record) inside WritePages.execute (:147); FixedCatalogs.RecordingNewCatalog dedups on reference (FixedCatalogs.java:35-39)"},
+    "5": {"pass": true, "reason": "Reader's last execution publishes PageBatch with lastPage=true on the same Channel then deadEnd (:100-105); writer goes to ReportMigration only after consuming it (:158-159), which gracefulComplete (:174). Flag on the last page is an accepted sentinel form"},
+    "6": {"pass": true, "reason": "ReportMigration completes with MigrationReport(migrationNumber, recordsRead, recordsWritten) (:174-175)"},
+    "7": {"pass": true, "reason": "records-read set only by ReadPages (:102) and records-written only by WritePages (:157), besides zero init in StartMigration (:57-58) before branches start; read via client.getAttributes (MigrationController.java:44-50)"},
+    "8": {"pass": true, "reason": "MigrationController.java:29-41 startFlow with Flow ID catalog-migration-<number>; progress() reads both counts (:43-51); result() uses waitForFlow and getSingleOutput (:54-65)"},
+    "9": {"pass": true, "reason": "Only WaitFor is pages.forOne() (:133-135), no external call; schema declares all Attributes and the Channel (:45-47); one Flow type in Registry (MigrationController.java:130-133)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

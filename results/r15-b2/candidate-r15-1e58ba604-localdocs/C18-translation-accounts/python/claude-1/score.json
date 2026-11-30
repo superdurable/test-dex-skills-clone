@@ -1,0 +1,19 @@
+{
+  "run_id": "e098dee7",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "fail", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJob is its own Flow (translation_app.py:168) in the same Registry (controller.py:36), vendor POST in Translate.execute (translation_app.py:133-165); account starts it via Client with stable ID T-<n> (RunJob, :226-229) and waits durably in Monitor's heartbeating long-running Execute with bounded retry (:235-260), the allowed top-level design"},
+    "2": {"pass": true, "reason": "One VendorAccountIntake per account (account_flow_id, :52); Init go_to_many 25 Take (:190), Take waits WAITING.for_one() (:200) -> RunJob -> Monitor -> Release -> Take (:276): fixed pool of 25, all slots used while documents wait"},
+    "3": {"pass": false, "reason": "offer_document checks state.waiting >= MAX_WAITING (:306), a waiting counter in Attribute account-state that Take decrements (:210), not WAITING's Channel size; rubric fail case 'limit kept in an Attribute that the workers update', and the skill says 'Do not keep a separate waiting counter'"},
+    "4": {"pass": true, "reason": "close_intake sets closing under the account-state lock shared with offer_document (:301,:312-320), offers then refused (:304); Take refuses new starts when closing (:208); Release lets running finish and force_complete via Shutdown at running==0 ends idle workers (:274-281); taken-but-dropped documents stay owned by their DocumentSubmission (Confirm -> Parked -> re-offer, :397-431)"},
+    "5": {"pass": true, "reason": "account_for_customer: sha256(customer_id) mod 4 over fixed ACCOUNT_NAMES, computed once (:41-44) and used by controller.py:62"},
+    "6": {"pass": true, "reason": "controller starts DocumentSubmission with Flow ID = submission number and returns at once (controller.py:59-66); Offer re-offers on refusal via a durable WaitFor Timer self-loop (:337-340,:373) with Step retry for errors (365 days, :343-344) and per-attempt RPC request IDs (:327-328); different mechanism with the same durability, no in-memory retry"},
+    "7": {"pass": true, "reason": "Offer starts the account with IdReusePolicy.ALLOW_IF_NOT_RUNNING (:351-357) then offers the document by RPC in the same Execute, so the document stays in the submission until accepted (equivalent to start input); translations are top-level Flows T-<submission> with vendor key translation-T-<submission> (:139,:227), unique per document across account runs"},
+    "8": {"pass": false, "reason": "in-progress counter is correct under one lock (Take :210, Release :273), but waiting is the same separate counter instead of WAITING's Channel size (:309,:210), and it drifts: Take's closing dead_end (:208-209) consumes a document without decrementing it"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types are dash-free class names; RPCs only read/write account-state, publish, and start Shutdown (:301-320); every Attribute/Channel declared (:176,:299,:454); three unique domain Flow types"},
+    "10": {"pass": true, "reason": "Translate sets execute_method_timeout 7h10m (>6h) and heartbeat_timeout 2m with a 20s background heartbeat while the httpx call runs (:124-131,:146-158), bounded retry total_duration 30 days, async task cancelled on cancellation (:156-158)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

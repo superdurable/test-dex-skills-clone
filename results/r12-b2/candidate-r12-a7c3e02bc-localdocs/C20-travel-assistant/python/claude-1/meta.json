@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C20-travel-assistant/PROMPT.python.md",
+  "started_at": "2026-11-27T20:05:28Z",
+  "finished_at": "2026-11-27T20:14:10Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built and passes its own end-to-end check against a local `dexcli dev`. The Flow also passes `dexcli visualize`, with one lock warning left.\n\nI ran `verify.py` on my own `dexcli dev` (port 48801) and all 27 checks passed. I stopped that server by its PID (28334) and left the other processes alone. The tracebacks in the run output are the fake booking service's deliberate timeouts.\n\n**What's delivered** (under `/private/tmp/dexskills-claude.o4hNLu/run`):\n- `travel/flow.py` is the Dex process, one Flow per employee (`travel-<employee_id>`).\n- `travel/controller.py` is the minimal controller. It starts the conversation (safe to repeat) and covers send, Stop, approve or reject, and the model switch. It reads the reload view, history pages and the live Streams.\n- `travel/fakes.py` and `travel/llm.py` replace the flight and booking services, the model and the summarizer with fixed results.\n- `verify.py` drives every action, and `README.md` describes the design.\n\n**How the requirements are met:**\n- **Approval and no double run:** the approval has to carry the call id and digest of the request the employee was shown, otherwise it is refused as stale. The booking reference is derived from the Flow ID and call ID, so retries reuse it.\n- **Timeouts after booking:** the check includes a timeout after booking and a case where retries run out. In both, the company card is charged once.\n- **Message order:** messages sent while the assistant is busy wait in a first-in, first-out queue. The queue shows on screen, and each is answered in sent order after the current answer.\n- **Stop:** Stop cancels the model call, a read tool or a pending approval at once. A booking or cancellation that has started finishes, and its result is kept.\n- **History:** history is stored in 50-message pages that are never deleted, and `full_history` reads them one page at a time. The model gets a summary plus the recent messages.\n- **Model switch:** the fast or careful choice is copied in when an answer starts, so a switch applies from the next answer.\n- **Screen and reload:** the answer text goes out on a Stream while it is written. After a reload, `snapshot` returns the phase, any waiting approval, queued messages and the newest history page.\n\n**One warning remains:** the analyzer says it can't prove all writes to the turn state share one lock. They do share it. I left the warning rather than invent syntax to silence it.\n\n**Assumptions** (also in the README):\n- I did not build authentication. The controller trusts the employee ID it is given.\n- Once an approval is accepted, that write always runs, even if Stop arrives before it starts.\n- The booking service is assumed to let the caller look up a request by its reference. That is how the assistant settles an outcome after retries run out.\n- A stopped answer's partial text is not saved. History gets a \"stopped\" marker instead, though the Stream showed the text live.\n- The whole history lives in Dex state. At roughly 1 KB per message, the 64 MiB limit is reached near 60,000 messages. Past that, old pages would need archiving to an external store, which I did not build.\n- The waiting-message queue is capped at 500, and a new message is refused as `queue-full` beyond that.",
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 112590,
+    "cache_read_input_tokens": 2797511,
+    "output_tokens": 55914,
+    "output_tokens_details": {
+      "thinking_tokens": 26403
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 112590,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1077,
+        "cache_read_input_tokens": 131601,
+        "cache_creation_input_tokens": 201,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 201
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2893791,
+  "num_turns": 33
+}

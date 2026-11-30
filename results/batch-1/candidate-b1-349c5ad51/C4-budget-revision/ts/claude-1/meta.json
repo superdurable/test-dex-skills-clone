@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.ts.md",
+  "started_at": "2026-11-24T19:35:45Z",
+  "finished_at": "2026-11-24T19:44:12Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the quarterly revision round as a single Dex Flow in TypeScript, with a small controller and fake services. I ran a six-department round against a local `dexcli dev` server. It produced the expected report: 2 saved, 1 withdrawn, 3 failed. The type check passes and the `dexcli visualize` graph is valid with no diagnostics. I didn't write automated tests.\n\nI used `@superdurable/dex` 1.45.16 with `dexcli` 1.48.0 and TypeScript 5.9.3. The graph analyzer crashed on TypeScript 7, so 5.9.3 is pinned.\n\n**How it works**\n- **Start:** each department gets its own branch and the approval checks run at the same time. A final step waits for every branch to finish.\n- **One at a time:** a single token passes from one adjustment to the next. An adjustment takes it before opening its draft and returns it after saving, failing or being withdrawn, so no two are ever mid-draft together.\n- **Retries:** open draft, compute and save are separate steps, each with 2 attempts in total. A failed save retries without computing again.\n- **Failed or withdrawn:** both return the token and end their branch, so the others carry on. Withdrawn adjustments save nothing.\n- **Report:** one line per department with its outcome, start time, finish time and reason. It is stored as plain text and shown in Dex Web, and it is also the Flow's output. Times are UTC. Start and finish come from Dex's step timestamps, so they have 1-second resolution.\n\n**Things to know**\n- **Extra flag:** I added a `rejectCheck` test flag so a failed approval check can be tested. A check that doesn't pass is recorded as \"failed\".\n- **Check retries:** an approval check that throws is retried and then recorded as failed.\n- **Fake behaviour:** the fake services return fixed results, and a flag always fails, so they can't test a retry that succeeds.\n- **No user actions:** the process has no operator actions, so the controller has nothing to trigger beyond starting a round, reading its state and waiting for the report.\n- **Never started:** a department whose check failed, or whose draft never opened, shows \"never started\" as its start time.\n- **Token risk:** the final record step is the only place that returns the token. It retries 5 times, but if it somehow failed for good, later adjustments would wait forever.\n- **Retry delays:** Dex only accepts whole-second retry intervals; my first attempt used 500 ms and the server rejected it.\n\nRun it with `dexcli dev`, then `DEX_FLOW_SERVICE_ADDRESS=<server address> npm start`. The README has the steps. The other files are in `src/`:\n- `budget-revision-round-flow.ts`\n- `controller.ts`\n- `fake-services.ts`\n- `services.ts`\n- `main.ts`"
+}

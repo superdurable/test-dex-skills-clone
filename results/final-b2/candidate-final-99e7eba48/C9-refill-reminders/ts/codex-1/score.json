@@ -1,0 +1,18 @@
+{
+  "run_id": "97ad53bf",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/reminder.ts:35 首次延迟 = 解析时刻 - ctx.flowStartedAt；AwaitReminder.waitFor:43 Timer.byDuration(毫秒)；execute:50 以 3 天 interval 回到 AwaitReminder，每条提醒一次 Step 执行；无 sleep"},
+    "2": {"pass": true, "reason": "reminder.ts:59-66,69 endReminders(reason) 单个 RPC 在 state 锁下写 status 并 publish 到 stop-events，controller.ts:20-21 refill/stop 分别调用；作为两个 RPC 的等价替代（同等保证，与 rubric 接受单 Channel 带原因同理）；execute:46-47 锁内先查 status 再显式 hasTimerFired"},
+    "3": {"pass": true, "reason": "reminder.ts:48 reference = `${flowId}:reminder:${sent+1}`，失败尝试不提交 state，重试稳定；发送在 Execute"},
+    "4": {"pass": true, "reason": "reminder.ts:49 每次发送后写 reminder-state.sent，status 记录 refilled/stopped；controller.ts:22 经 Client 调用无锁只读 RPC getReminderState（快照模式可服务已关闭 run，skills core/rpc.md:28）"},
+    "5": {"pass": true, "reason": "reminder.ts:29-35 ScheduleReminder 的 Execute 解析失败置 unreadable=true、delay 0，立即发送后 3 天循环；parseTime 返回 undefined 不抛错（rubric 接受的前置校验方案）"},
+    "6": {"pass": true, "reason": "reminder.ts:13-18 luxon DateTime.fromFormat 指定 zone 计算绝对时刻，往返校验；无外部调用"},
+    "7": {"pass": true, "reason": "controller.ts:19 以处方 ID 为 Flow ID 启动（DISALLOW、ignoreAlreadyStarted）；20-21 触发 refill 与 stop；22 经 Client 只读 RPC 读计数、原因、unreadable"},
+    "8": {"pass": true, "reason": "waitFor 只构造条件；reminder.ts:8 interval 为 3 天常量，未缩短"},
+    "9": {"pass": true, "reason": "reminder.ts:58 PersistenceSchema 声明 reminder-state 与 stop-events；类型名 PrescriptionReminderFlow、ScheduleReminder、AwaitReminder 为领域名"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

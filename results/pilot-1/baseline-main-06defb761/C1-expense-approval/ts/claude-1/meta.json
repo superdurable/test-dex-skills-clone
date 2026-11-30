@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.ts.md",
+  "started_at": "2026-11-24T07:28:59Z",
+  "finished_at": "2026-11-24T07:33:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process as one Dex Flow per claim, with a controller and a demo script. I ran it against a local `dexcli dev` server and `tsc` type-checks clean. I did not write a test suite. The payroll service is a stub that always returns payment number `PAY-100001`.\n\n**What I ran**\n- **Auto-approval:** a 120 USD claim was approved automatically and paid.\n- **Manager decision:** a 900 USD claim waited for the manager. A decision from someone other than the claim's manager was refused. Two simultaneous decisions on the same claim gave one accepted and one `already-decided`.\n- **Escalation:** I skipped the 3-day timer to test the move to the finance director. Afterwards the manager's decision was refused, the director's was accepted, and the claim ended `paid` with its payment number. The skip was a throwaway script, not part of the delivered code.\n\nI did not run the payroll-failure behaviour: a timeout after payment, or a payroll outage lasting hours. It depends on the reference and retry settings below, and no test exercised either.\n\n**How it works**\n- **Flow:** the Flow ID is `expense-claim-<claimNumber>`. Claims of 500 USD or less go straight to payment. Larger ones wait for the manager for 3 days, then for the finance director with no deadline.\n- **Competing decisions:** a decision is only accepted from whoever is currently expected to decide, and only the first one counts. Every other caller gets `accepted: false` and a reason. A manager's decision after the move is refused, and the deadline move can't collide with an accepted decision.\n- **Reimbursement:** every payroll attempt uses the reference `expense-claim-<claimNumber>`, so a retry after a timeout is the same payment. Retries back off to 10 minutes apart for up to 7 days. After that a new retry window starts, and the claim stays `approved` until it is paid.\n- **State:** `getClaimStatus` returns the stage (`awaiting-manager-decision`, `awaiting-finance-director-decision`, `approved`, `rejected` or `paid`), who has to decide, who decided (`automatic`, `manager` or `finance-director`) with the comment, and the payroll payment number once paid. It also works after the Flow has closed.\n\n**Choices I made**\n- The amount is a plain number in USD. 500 USD is the cutoff.\n- Submitting a claim number that already exists returns `claim-number-already-used`. Resubmitting the identical claim is treated as a retry.\n- `submitClaim` returns only once the claim's state can be read.\n\nI did not build the Dex Web display metadata, because the SDK says only Go Flows can publish it.\n\nEverything is under `/private/tmp/dexskills-claude.MsjlM8/run`:\n- `README.md`\n- `src/expense-claim-flow.ts`\n- `src/controller.ts`\n- `src/main.ts`\n- `src/model.ts`\n- `src/services.ts`\n\nTo try it, start `dexcli dev` in one terminal and run `npm run demo` in another. Set `DEX_FLOW_SERVICE_ADDRESS` if the server isn't on `127.0.0.1:8801`."
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "6ff57319",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type registered in the same Registry (main.rs:61-66); vendor POST in TranslateDocument::execute (translation.rs:134-177); account StartTranslation starts it via Client with stable Flow ID T-<uuid>-<attempt> and request ID (account.rs:217-222), ObserveTranslation waits durably by Timer polling the claimed run ID (account.rs:264-316)."},
+    "2": {"pass": true, "reason": "One VendorAccountFlow per account (Flow IDs account-1..4, main.rs:173-185); Account::reserve fills active up to RUNNING_LIMIT=25 under the ACCOUNT lock from offer_document and ReleaseSlot (account.rs:67-79, 159, 401-421), so all 25 slots are refilled while tickets wait; equivalent durable mechanism to the worker pool, no Timer-retried counter."},
+    "3": {"pass": true, "reason": "Waiting list is the exact VecDeque in the ACCOUNT Attribute; offer refuses when Open and waiting.len()==500 (account.rs:38-41) and every push/pop happens under ACCOUNT.lock() (offer RPC, ReleaseSlot); reopen path reserves before pushing so the bound holds."},
+    "4": {"pass": true, "reason": "close_intake under the same ACCOUNT lock sets Draining/Closed (account.rs:51-57,132-138,160); Draining refuses offers, reserve starts nothing unless Open, reserved tickets finish, no idle waiting Steps exist, waiting tickets stay in the record for the next intake; the run stays alive with no active Steps (DeadEnd keeps a Flow running), an alternative to ending the run that still meets 'then it shuts down'."},
+    "5": {"pass": true, "reason": "account_for uses fixed FNV-1a hash modulo 4 over fixed ACCOUNTS order in one place (model.rs:6,19-25), called once by the controller submit (main.rs:206)."},
+    "6": {"pass": true, "reason": "Controller starts SubmissionFlow with Flow ID = submission number and returns at once (main.rs:222-242); OfferDocument invokes OfferDocument RPC and on refusal or error GoTo self with a durable Timer backoff 3-60s, unbounded (submission.rs:131-163); AlreadyAdmitted makes a repeated offer idempotent (account.rs:35-37)."},
+    "7": {"pass": true, "reason": "A fresh offer to a Closed account flips intake back to Open and reserves (account.rs:43-48), so a document sent after the shutdown reopens it in the same long-lived run; translations are top-level Flows with IDs from the submission number, vendor idempotency_key = T-<submission uuid> from the document (translation.rs:141, model.rs:41-47), so no child-ID reuse across reopenings."},
+    "8": {"pass": true, "reason": "Controller 'accounts' reads the ACCOUNT Attribute via Client and reports waiting.len() and active.len() (main.rs:286-310); both are updated only under ACCOUNT.lock()."},
+    "9": {"pass": true, "reason": "No SubFlows; Step types are struct names without '-'; RPCs only read/write the locked Attribute and return StepMovements (account.rs:111-138, submission.rs:50-84, translation.rs:45-51); all Attributes declared in persistence() (account.rs:153-155, submission.rs:94-96, translation.rs:64-69); Flow types unique."},
+    "10": {"pass": true, "reason": "TranslateDocument sets execute_method_timeout and heartbeat_timeout = 6h+2min and a bounded retry (4 attempts, total duration) with a failure route (translation.rs:121-132); blocking reqwest client also has a 6h+60s timeout (main.rs:117-121)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C2-stock-transfer/PROMPT.python.md",
+  "started_at": "2026-11-24T19:48:54Z",
+  "finished_at": "2026-11-24T19:54:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I've built the transfer process in Python on `dex-python-sdk` 1.45.17. All six integration tests pass against a local `dexcli dev` server.\n\nI didn't confirm the `dex:group` and `dex:explanation` comments above each Step. `dexcli visualize` hung past two minutes, so I stopped it.\n\n**What's in the directory**\n- **`transfers/flow.py`:** the process, `WarehouseTransferFlow`.\n- **`transfers/warehouse.py`:** the warehouse boundary, with `FixedWarehouseService` returning fixed results.\n- **`transfers/controller.py`:** `start_transfer` and `get_transfer_state`.\n- **`transfers/app.py`:** wiring for the worker, client and controller.\n- **`tests/`, `README.md`, `pyproject.toml`:** the tests, run notes and the pinned SDK version.\n\n**How it behaves**\n- **Refusal:** the first step checks source stock. If the source has too few units, or the quantity or warehouses are invalid, the transfer is refused and nothing changes.\n- **Stages:** dispatch note, remove units, arrival note, add units, each in its own step. Each retries for up to 1 hour with capped backoff. The stage's reference is `<transfer_id>:<stage>`, so a retry after a timeout can't apply twice.\n- **Reversal:** if a stage is still failing after 1 hour, the completed stages are reversed newest first, each with its own idempotent reference, and the transfer is marked failed. Reversal retries for up to 1 day. If it still can't finish, the transfer is marked failed with a note that stock and ledgers need manual correction.\n- **Failed stage:** the stage that ran out of retries is also reversed, because a timeout may have hidden a change that was applied.\n- **Status:** staff see `in_progress`, `completed`, `refused` or `failed`, plus a detail message and the completed stages. Reads work at any time, including after the transfer closes.\n- **Controller:** starting a transfer is the only user action. Repeating a start with the same transfer ID is treated as one transfer, and a start under an already-used ID with different details raises `TransferConflictError`.\n\n**Assumption to confirm:** I assumed the warehouse system has a `reverse_operation(original_reference, reference)` call. It undoes the original if it was applied, and makes sure an unapplied original never applies later. If the real system has no such call, the reversal code needs a different approach.\n\n**Tests:** they cover completion despite timeouts after a change was applied, refusal, an outage at the last stage, a lost answer on a stage that did apply, reversal retrying through an outage, and an unavailable stock check. To run them, start `dexcli dev -dex-port 18801 -web-port 18802` and run `pytest`. The 1-hour and 1-day windows are configurable through `TransferPolicy`, and the tests shorten them to a few seconds.\n\nI deleted the throwaway server data and caches, but left `.venv` in the directory."
+}

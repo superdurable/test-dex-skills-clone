@@ -1,0 +1,20 @@
+{
+  "run_id": "fbec3b86",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.ts:105-110 StartDigitization returns goToMany(finished.fork(...)) with two AdmitBox movements, kind ocr and color-correction, each with its own TrackInput; progress Attributes (ocr-progress/color-progress), references (services.ts:18-20 include kind) and stop Channels (ocr-stop/color-stop) are kept apart by kind; one Step type with a kind input run twice is an allowed shape"},
+    "2": {"pass": true, "reason": "src/digitization.ts:162-176 ProcessBox.execute processes exactly one box (boxInProgress) and returns goTo(AdmitBox) for the next box; box order advances through the per-kind progress Attribute, no loop over boxes"},
+    "3": {"pass": true, "reason": "src/digitization.ts:124-130 AdmitBox.waitFor uses Timer.byDuration(PAUSE_MS=60s) before every box after the first (pause:true set at :175); no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization.ts:245-253 RPC requestStop sets the stop-requested Attribute under its lock and publishes ocr-stop/color-stop Channels; controller.ts:42-54 invokes it, no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "src/digitization.ts:120-141 AdmitBox (executeLockAttributes stop-requested, shared with the RPC lock) checks stopRequested before handing the box to ProcessBox, writes phase stopped and endBranch; the running ProcessBox is never canceled (stronger admission-lock boundary)"},
+    "6": {"pass": true, "reason": "src/digitization.ts:203-218 FinishDigitization waits Join forAllBranches(round) and then gracefulComplete; both branches end via finished.endBranch, no ForceComplete canceling the other kind"},
+    "7": {"pass": true, "reason": "progress Attribute committed with each box decision (digitization.ts:169-175); services.ts:18-25 reference = sha256(city-archive, kind, collectionId, boxNumber), stable across retries and unique per collection since the Flow ID is a fixed constant; same dedup guarantee as the Flow-ID-based reference"},
+    "8": {"pass": true, "reason": "src/digitization.ts:70-71 per-kind Attributes ocr-progress/color-progress with boxesDone and phase (stopped), written only by that kind via writeProgress; controller.ts:56-70 reads them with getFlowRunAttributes and derives stoppedEarly"},
+    "9": {"pass": true, "reason": "src/controller.ts:12-40 start(collectionId, boxCount), :42-54 stop via invokeRPCWithOptions(requestStop), :56-71 status reads both kinds' progress"},
+    "10": {"pass": true, "reason": "WaitFor methods (digitization.ts:124,186,208) use only Timers, Channels and the Join; persistence schema :238-243 declares all four Attributes, both Channels and the Join channelMap; one Flow type in the Registry (runtime.ts:12)"},
+    "11": {"pass": true, "reason": "src/digitization.ts:153-159 ProcessBox sets executeMethodTimeoutMs and heartbeatTimeoutMs to 22 min (>20 min), executeRetry maximumAttempts 5 / total 2h; context.cancellationSignal passed to undici (services.ts:28); failure route RecordBoxFailure ends the branch without re-entering ProcessBox"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

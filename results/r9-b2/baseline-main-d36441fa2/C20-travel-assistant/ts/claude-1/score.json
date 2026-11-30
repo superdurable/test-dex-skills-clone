@@ -1,0 +1,19 @@
+{
+  "run_id": "5fca9eae",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:20 flowIdFor = travel-<employeeId>; controller.ts:60 startFlow has no Flow timeout (ignoreAlreadyStarted); flow.ts:141-146 CallModel rebuilds model input from model-context summary + recent-messages every call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.ts:41,60-80 AttributeMap history-chunks: mutable 'current' + immutable chunk-<firstSeq> (50 each), nothing deleted; controller.ts:91-96 history page loads only chunks.load(token); flow.ts:36,370-374 summary with explicit summaryThrough range; model gets summary + recent only"},
+    "3": {"pass": true, "reason": "flow.ts:429-433 typed setModel RPC writes Attribute model-choice; flow.ts:117-120 AwaitUserMessage copies it into turn.model; CallModel uses turn.model (flow.ts:146)"},
+    "4": {"pass": true, "reason": "flow.ts:152,176-181 call with stable id turnId:call-N stored in history and turn before running; pending approval in Attribute turn (snapshot flow.ts:475); decideApproval flow.ts:453-463 and AwaitApproval flow.ts:220-223 require matching callId+digest (one Channel, but non-matching decisions ignored: same guarantee as a per-call Channel); read tools go straight to RunReadTool (flow.ts:183-184)"},
+    "5": {"pass": true, "reason": "flow.ts:234-269 ExecuteApprovedAction own Step, executeDurability sync, retries reuse reference bk|cx-<flowId>-<callId> (unique across conversations); flow.ts:273-299 RecoverApprovedAction looks the reference up after retries and records 'unknown' instead of rebooking"},
+    "6": {"pass": true, "reason": "flow.ts:422-426 sendMessage only publishes to Channel user-messages; flow.ts:110-121 AwaitUserMessage takes forOne only when the single Step loop returns to it, so FIFO and after the current answer; no transcript write from RPC"},
+    "7": {"pass": true, "reason": "flow.ts:436-450 transactional stopAnswer under turn lock cancels only CallModel/RunReadTool/AwaitApproval and schedules ResolveTurn; phase 'effect' only sets a flag so ExecuteApprovedAction finishes and CommitToolResult keeps the result then resolves (flow.ts:314-318); ResolveTurn flow.ts:326-344 records unrun call as canceled, deletes turn (clears approval), writes stopped note; every commit Step rechecks turn.stop under the shared lock; no StopFlow"},
+    "8": {"pass": true, "reason": "flow.ts:143-150 CallModel writes deltas to Stream live while generating; CommitModelOutput flow.ts:171/176 commits the assistant message; getSnapshot flow.ts:466-482 returns latest page, pendingApproval, queued messages (loadChannels flow.ts:503)"},
+    "9": {"pass": true, "reason": "controller.ts:59-108 openConversation, sendMessage, decideApproval, stop, setModel, snapshot, historyPage(token), nextLiveEvent(resumeToken via client.readStream)"},
+    "10": {"pass": true, "reason": "model/tools only in async execute (CallModel, RunReadTool, ExecuteApprovedAction, RecoverApprovedAction, MaintainSummary); waitFor only Wait.until (flow.ts:110,216); persistence schema flow.ts:411-417 lists all 6 attributes, 2 channels, 1 stream; one Flow type in Registry (controller.ts:34); no credentials in input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

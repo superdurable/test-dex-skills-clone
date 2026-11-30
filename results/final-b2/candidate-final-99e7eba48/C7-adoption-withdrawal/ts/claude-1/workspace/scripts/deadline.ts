@@ -1,0 +1,11 @@
+import { StepExecutionId, TimerId } from "@superdurable/dex";
+import { startAdoptionApplication } from "../src/bootstrap.js";
+import { visitStatus } from "../src/home-visit-flow.js";
+const app = await startAdoptionApplication({ serverAddress: "localhost:8801", blobCacheDirectory: ".blob-cache-test" });
+const v = `slow-partner-${process.argv[2] ?? "0"}`;
+await app.controller.startPartnerVisit({ visitNumber: v, applicant: { name: "B", email: "b@x" }, animal: { animalId: "a", name: "R" } });
+await new Promise((r) => setTimeout(r, 1500));
+await app.client.skipTimer(v, StepExecutionId.of("VisitDeadline"), TimerId.byConditionId("visit-deadline"));
+await app.client.waitForFlow(v, 20_000);
+console.log((await app.client.getAttributes(v, visitStatus))[0]);
+await app.stop(); process.exit(0);

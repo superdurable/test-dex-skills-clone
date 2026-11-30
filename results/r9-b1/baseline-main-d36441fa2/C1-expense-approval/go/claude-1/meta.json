@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-26T22:24:15Z",
+  "finished_at": "2026-11-26T22:28:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built in Go on Dex SDK `sdk-go` v1.45.16. I ran the main journeys against a private `dexcli dev` and they behaved as expected. I did not test the payroll outage path or run `go test`.\n\n**What's in the code**\n- **Flow:** `claims/expense_claim_flow.go` holds one `ExpenseClaimFlow` per claim, with Flow ID `expense-claim-<number>`.\n- **Approval:**\n  - Claims of 500 USD or less are approved automatically and go straight to payment.\n  - Larger claims wait for the manager. They race a 3-day Timer, and if it fires, the claim moves to the finance director, who has no deadline.\n  - Every decision records whether it came from the manager, the finance director or the automatic rule.\n- **Simultaneous decisions:** `SubmitDecision` takes a lock on the claim status, so only the first decision counts. Every later caller gets `accepted:false` with a reason. The escalation step takes the same lock, so a manager decision and the 3-day timeout can't both win.\n- **Payment:**\n  - Payroll is called with the claim's Flow ID as the reference, so retries and timeouts after a payment count once.\n  - Retries back off up to 10 minutes apart for 6 hours. After that, a 30-minute pause step tries again, with no limit on how long this continues.\n  - The payroll payment number is stored with the `paid` status in the same commit.\n- **Controller:** `controller/` and `cmd/claims` start a claim, submit decisions, read state, and (demo only) skip the 3-day timer. See `README.md` for the routes. Payroll is the fixed-result stand-in in `claims/payroll.go`.\n\n**What I ran**\n- **Journeys:** A 120.50 USD claim was auto-approved and paid. A 900 USD claim covered a duplicate submit, a changed resubmit (409), a wrong-role or wrong-person decision, and two simultaneous manager decisions (exactly one counted). A 2000 USD claim was escalated by skipping the timer; a manager decision was then refused and the finance director's decision counted.\n- **FDG:** `dexcli visualize` reports valid, with 3 warnings that Dex can't prove the writes to `claim-status`, `decision-record` and `pending-decider` are safe without a lock. The conflicting writers can't overlap in practice, so I left them.\n- **Not tested:** a payroll error or timeout, and the real 3-day wait (I skipped the timer instead).\n- **Cleanup:** I started one `dexcli dev` on ports 28801/28802 and one app process, and stopped only those two PIDs.\n\n**Assumptions**\n- Amounts are accepted as a JSON number or string, with at most two decimals, and stored in cents.\n- The finance director is one person. The controller sets their ID from `FINANCE_DIRECTOR_ID` (default `finance-director`). Only that ID can decide at the finance stage, and only the claim's `managerId` can decide at the manager stage.\n- The decision API trusts the `role` and `actorId` in the request. A real deployment needs to authenticate the caller in front of the controller.\n- A decision on a closed claim, or one that loses a lock race and exhausts its retries, is reported as not accepted.\n- Resubmitting an identical claim is treated as a retry. Reusing a claim number with different details returns 409.",
+  "usage": {
+    "input_tokens": 70,
+    "cache_creation_input_tokens": 101933,
+    "cache_read_input_tokens": 3045187,
+    "output_tokens": 31666,
+    "output_tokens_details": {
+      "thinking_tokens": 9167
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 101933,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1137,
+        "cache_read_input_tokens": 120293,
+        "cache_creation_input_tokens": 852,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 852
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0290507000000002,
+  "num_turns": 37
+}

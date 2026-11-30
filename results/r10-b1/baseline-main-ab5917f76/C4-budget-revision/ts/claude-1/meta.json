@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C4-budget-revision/PROMPT.ts.md",
+  "started_at": "2026-11-27T04:41:38Z",
+  "finished_at": "2026-11-27T04:45:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The budget revision round is built and runs against a local Dex server. A test with six departments and a second test with no departments both passed. I also started the controller and ran a two-department round through it, and the plain-text report came back correctly.\n\nThe six-department test covered:\n- **Outcomes:** two saved, one withdrawn, and three failed (open-draft failure, save failure, and a rejected check).\n- **No overlap:** no two departments' draft-to-save windows overlap.\n- **Retries:** a failed stage ran twice, and the failed save did not compute again.\n\nI stopped only the processes I started (my own `dexcli dev` and the controller) by PID. The harness's server on port 18801 and its other processes are untouched.\n\n**How it works**\n- **Flow:** one Dex Flow per round, `BudgetRevisionFlow`, with Flow ID `budget-revision-<roundId>`. It is in `src/budget-revision-flow.ts`.\n- **Concurrent checks:** every department's approval check runs at the same time, and a department moves on as soon as its own check passes.\n- **One at a time:** a single \"apply turn\" token (a Dex Channel message) is passed between departments. Only the holder is between opening a draft and saving. The turn is returned on save, on withdrawal, and on failure, so one department's failure never blocks the others.\n- **Stages:** open draft, compute and save are separate Steps. Each has 2 attempts, then the department is recorded as failed with the stage and error.\n- **Withdrawn:** if compute reports the adjustment obsolete, it is recorded as withdrawn and nothing is saved.\n- **Report:** when every department is saved, failed or withdrawn, the round ends with a report. It lists each outcome with start and finish times (UTC) in input order. `src/report.ts` also formats it as plain text for finance staff.\n- **Controller (HTTP):** `POST /rounds` starts a round. `GET /rounds/:id` returns its state (add `?wait=<seconds>` to wait for it to end), and `GET /rounds/:id/report` returns the text report.\n- **Fake services:** in `src/services.ts`, with the three test flags: `failOpenDraft`, `obsolete` and `failSave`.\n\nThe visualization (`dexcli visualize`) validates with no errors. It reports one warning: it can't resolve the start-form input type because that type lives in `types.ts`, not the Flow file. I left it.\n\n**Assumptions I made**\n- A check that doesn't pass, or whose call fails twice, is recorded as failed. That department is never applied, so its times read \"never started\". I added a fourth test flag, `rejectCheck`, to exercise this.\n- \"Started applying\" is the moment a department takes its turn.\n- The order among waiting departments is chosen by Dex, not by list order. The report still lists departments in input order.\n- Department names are unique within a round, and one round runs at a time.\n- Resending the identical start attaches to the existing run. A different request with the same round ID gets a 409.\n- Discarding a draft after a failed or withdrawn adjustment is not modelled.\n\n**Setup and running**\n- **Versions:** the code uses `@superdurable/dex` 1.45.16. `dexcli` is the build on PATH (it reports \"commit unknown\").\n- **Dev server:** to run the tests, start your own `dexcli dev` on free ports with its own data directory.\n- **Commands:** the commands and the full model are in `README.md`.",
+  "usage": {
+    "input_tokens": 66,
+    "cache_creation_input_tokens": 93827,
+    "cache_read_input_tokens": 2682888,
+    "output_tokens": 30854,
+    "output_tokens_details": {
+      "thinking_tokens": 8915
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93827,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1137,
+        "cache_read_input_tokens": 111798,
+        "cache_creation_input_tokens": 1241,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1241
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9522688000000002,
+  "num_turns": 34
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "7723bea2",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:187-191 placeBid calls validateBid (bidder_required / positive_amount_required) and returns a rejection Receipt before bids.publish; controller.ts:199-202 also refuses with the reason"},
+    "2": {"pass": true, "reason": "src/auction.ts:186 placeBid has no lockAttributes; it only reads sellerEnding from its snapshot and publishes to the bids Channel (line 195); no Attribute append"},
+    "3": {"pass": true, "reason": "src/auction.ts:99-117 RecordBids is the only consumer of bids (range(1,100)) and the only writer via appendBids (220-241) in Channel order, then goTo(RecordBids); later bids stay queued"},
+    "4": {"pass": true, "reason": "src/auction.ts:199-216 endAuction publishes the note to the separate sellerClose Channel; CloseBySeller (132-145) records lastCloseAttempt and completes with the note as output"},
+    "5": {"pass": true, "reason": "src/auction.ts:103-107 bids declared before sellerClose in anyOf, execute checks bids first; CloseBySeller:139-143 forceCompleteIfChannelsEmpty(bids) with fallback to RecordBids(closing) to drain"},
+    "6": {"pass": true, "reason": "src/auction.ts:103-107 anyOf(bids, sellerClose, Timer.byDuration(30 days)); each goTo(RecordBids) registers a new Timer; hasTimerFired -> CloseForInactivity (unsold, 149-164, itself drain-guarded)"},
+    "7": {"pass": true, "reason": "src/auction.ts:63,96,223-239 bidChunks AttributeMap with 50-bid chunks; Execute loads only the 'current' instance and archives full chunks under chunk-index keys"},
+    "8": {"pass": true, "reason": "src/auction.ts:234-238 deletes whole chunks older than the newest 2,000 bids; the oldest kept chunk is derived deterministically from the recordedCount state field (equivalent to an explicit oldestKeptChunk)"},
+    "9": {"pass": true, "reason": "src/controller.ts:123-164 readBids does one Client getAttributes over recordedCount, current and at most two chunk instances, returns newest first with a 'before' cursor; a dropped page returns 410 cursor_expired"},
+    "10": {"pass": true, "reason": "src/controller.ts:99-109 readState uses describeFlow status (open/ended) plus the lastCloseAttempt Attribute (seller note or inactivity/unsold) set by both end Steps"},
+    "11": {"pass": true, "reason": "src/controller.ts:177,186-191 startFlow with Flow ID auction-<lotId>, ignoreAlreadyStarted: true, IdReusePolicy.DISALLOW, deterministic requestId"},
+    "12": {"pass": true, "reason": "src/controller.ts:204-224 invokeRPCWithOptions(flow.placeBid / flow.endAuction) on the lot Flow ID; non-accepted receipts are returned to the caller as 400/403/409 with the reason"},
+    "13": {"pass": true, "reason": "src/controller.ts:100-101,126,138-144 page and status reads use client.describeFlow and client.getAttributes (Attribute and AttributeMap instances), no local copy"},
+    "14": {"pass": true, "reason": "src/auction.ts:228-240 current chunk < 50 bids, at most ~41 archived chunks after pruning, recordedCount scalar; Channels drained by RecordBids"},
+    "15": {"pass": true, "reason": "src/auction.ts:99-108 WaitFor only declares Conditions, no external calls; sequence comes from recordedCount (221-227), no clock or randomness in the Flow"},
+    "16": {"pass": true, "reason": "src/auction.ts:179-183 schema declares auctionSeller, recordedCount, bidChunks, sellerEnding, lastCloseAttempt and Channels bids, sellerClose"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

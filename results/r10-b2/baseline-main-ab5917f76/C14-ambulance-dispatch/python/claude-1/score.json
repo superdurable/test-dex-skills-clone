@@ -1,0 +1,19 @@
+{
+  "run_id": "42df9a53",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "BeginIncident go_to_many 3x LookupLocation (dispatch_flow.py:109); async execute awaits geocode so asyncio cancel ends the call (:151); first result goes to locked AcceptLocation, which cancels LookupLocation in the same commit (:166). Alternative with the same guarantees: lock picks exactly one winner, losers are canceled, not left running; one extra Step hop."},
+    "2": {"pass": true, "reason": "LookupLocation RetryPolicy(maximum_attempts=3, total_duration=20m).on_execute_failure_proceed_to(GiveUpProvider) (dispatch_flow.py:144-145); GiveUpProvider dead_ends unless all three gave up (:131)."},
+    "3": {"pass": true, "reason": "Only the first AcceptLocation under LOCATION.lock() writes LOCATION (incl. provider, services.py:16) in the same decision as with_canceling_steps(LookupLocation); later ones dead_end (dispatch_flow.py:162-166)."},
+    "4": {"pass": false, "reason": "No Join: go_to_many 5x RequestCrew (dispatch_flow.py:179-181), each goes to RecordCrewAnswer which counts answers in a locked ROSTER Attribute (:237-257); no fork, no join Step, no end_branch. The skill's partial-join pattern says Fork keeps the branch count and the application keeps no counter."},
+    "5": {"pass": true, "reason": "Under ROSTER.lock() the second recorded answer moves to DispatchCrew x2 and with_canceling_steps(RequestCrew) in one decision (dispatch_flow.py:250-257); RequestCrew awaits request_crew so asyncio cancel withdraws it and re-raises (:216-220). Alternative mechanism, race-free by the lock."},
+    "6": {"pass": true, "reason": "Nothing waits for remaining results; a late answer reaching RecordCrewAnswer goes to ReleaseLateCrew and dead_ends (dispatch_flow.py:244-245, :231-232); no reset."},
+    "7": {"pass": true, "reason": "DispatchCrew calls dispatch_crew in Execute with reference incident:station:crew from dispatch_reference (dispatch_flow.py:97-98, :301-302), stable across retries; one Step per crew."},
+    "8": {"pass": true, "reason": "LOCATION (with provider) and DISPATCHED Attributes (dispatch_flow.py:89, :93), read via client.get_attributes in controller.py:65-67."},
+    "9": {"pass": true, "reason": "start_incident starts with Flow ID incident-<number> and a request_id digest of number+address, DISALLOW reuse (controller.py:38-58); get_incident_view reads Attributes (controller.py:62-74). Same Flow ID scheme as the reference."},
+    "10": {"pass": true, "reason": "No WaitFor; all 7 Attributes in PersistenceSchema.of (dispatch_flow.py:347-351); one Flow type; async provider/station calls observe asyncio cancellation; method timeouts 5m/10m with heartbeat timeouts 6m/11m longer than the call (:142-143, :208-209)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

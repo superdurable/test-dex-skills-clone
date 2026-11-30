@@ -1,0 +1,20 @@
+{
+  "run_id": "2f271039",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/orders/flow.rs:131-148 SplitOrderIntoPhotos builds one RenderPhoto movement per photo via PHOTO_RENDERED.fork and returns StepDecision::go_to_many; each branch retries alone"},
+    "2": {"pass": true, "reason": "src/orders/flow.rs:227-229 AwaitAllPhotos.wait_for waits on PHOTO_RENDERED.for_all_branches(&input.round)"},
+    "3": {"pass": true, "reason": "src/orders/flow.rs:231-242 AwaitAllPhotos.execute builds PackingSummary{photo_count, results} from branch_results and graceful_complete(summary); also writes PACKING_SUMMARY"},
+    "4": {"pass": true, "reason": "src/orders/flow.rs:194 and :216 each branch reports once via PHOTO_RENDERED.end_branch (success in RenderPhoto, exhausted retries in RecordPhotoRenderFailure); no read-modify-write"},
+    "5": {"pass": true, "reason": "src/orders/flow.rs:164-187 render runs in RenderPhoto.execute; execute_retry total_duration 3600s (RENDER_RETRY_WINDOW), execute timeout 600s"},
+    "6": {"pass": true, "reason": "src/orders/flow.rs:129/241/245 ORDER_STATUS Attribute (rendering/ready/render-failed) and :239 PACKING_SUMMARY Attribute plus run output"},
+    "7": {"pass": true, "reason": "src/controller.rs:37-45 client.start_flow_with_options(&flow, &order.order_id, order, ...) with the order as input and Flow ID = order ID"},
+    "8": {"pass": true, "reason": "src/controller.rs:50-62 client.get_attributes(order_id, (&ORDER_STATUS, &PACKING_SUMMARY)) reads status and summary (Attribute read allowed by rubric); no RPC"},
+    "9": {"pass": true, "reason": "src/orders/flow.rs:101-107 PhotoJob carries order_id, line, its own PhotoSpec and JoinRound only"},
+    "10": {"pass": true, "reason": "src/orders/flow.rs:131-144 branch set derived only from order.photos; no clock or randomness in branching or results"},
+    "11": {"pass": true, "reason": "src/orders/flow.rs:93-98 persistence declares .join(&PHOTO_RENDERED) and both Attributes; names OrderFlow/RenderPhoto/AwaitAllPhotos/photo-rendered are domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

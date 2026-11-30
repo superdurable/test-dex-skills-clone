@@ -1,0 +1,23 @@
+{
+  "run_id": "8168254a",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfer_flow.py:120-132 CheckSourceStock is the start Step and checks available_units before any write; too few units sets status refused and graceful_complete, so no stage or reversal runs"},
+    "2": {"pass": true, "reason": "transfer_flow.py:137-196 WriteDispatchNote -> RemoveSourceStock -> WriteArrivalNote -> AddDestinationStock, one effect per Step, chained with go_to in the stated order"},
+    "3": {"pass": true, "reason": "transfer_flow.py:23,116,140,156,172,188 every stage Step uses RetryPolicy(total_duration=STAGE_BUDGET=1h), maximum_attempts defaults to 0 (unlimited within the duration, per SDK step.py RetryPolicy)"},
+    "4": {"pass": true, "reason": "transfer_flow.py:142,158,174,190 on_execute_failure_proceed_to(HandleWarehouseFailure), which go_to(ReverseTransfer) at :107-108 once a write stage was reached; reversal is a separate Step, not inline try/catch"},
+    "5": {"pass": true, "reason": "transfer_flow.py:86-91 ReverseTransfer reads the tracked stage from the transfer-state Attribute and undoes STAGES[:failed+1] in reverse order; the failed stage's undo uses its original reference and is documented as a fenced no-op if never applied (warehouse.py:41-45, README)"},
+    "6": {"pass": true, "reason": "transfer_flow.py:93-94 sets status failed, rollback completed and force_fail; :68-72 RecordIncompleteRollback also ends failed"},
+    "7": {"pass": true, "reason": "transfer_flow.py:24,80 ReverseTransfer execute_retry=RetryPolicy(total_duration=ROLLBACK_BUDGET=1 day), routes exhaustion to RecordIncompleteRollback"},
+    "8": {"pass": true, "reason": "transfer_flow.py:49-50 reference = '<flow_id>:<stage>' per operation; :90-91 undo reference '<flow_id>:<stage>:reverse' plus the original reference; no UUID, clock or attempt number"},
+    "9": {"pass": true, "reason": "transfer_flow.py:38-46 transfer-state Attribute status in_progress/completed/refused/failed, initialized at start (controller.py:52) and set at :126,195,93,104,68; refused and failed are distinct values"},
+    "10": {"pass": true, "reason": "controller.py:31-34,53 client.start_flow(FLOW, flow_id(transfer_id), transfer, options) with Flow ID warehouse-transfer-<transferId>; status read uses the same flow_id(transfer_id)"},
+    "11": {"pass": true, "reason": "controller.py:56-58 client.get_attributes(flow_id(transfer_id), STATE) reads committed state on that Flow ID; no RPC needed"},
+    "12": {"pass": true, "reason": "transfer_flow.py all warehouse.* calls are inside execute; no wait_for is defined"},
+    "13": {"pass": false, "reason": "transfer_flow.py:89 ReverseTransfer calls require_retry_time (datetime.now vs first_attempt_at+1d, :53-55) inside the undo loop, so an attempt started within the budget is cut short between undos and recorded as incomplete rollback, leaving stock partly reversed; the forward Steps' attempt-start guards (:121 etc.) are result-equivalent and only noted"},
+    "14": {"pass": true, "reason": "transfer_flow.py:216-217 PersistenceSchema.of(STATE) declares the only Attribute; controller.py:28 Registry([WarehouseTransfer()]) has one Flow type"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

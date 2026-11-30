@@ -1,0 +1,19 @@
+{
+  "run_id": "01cfbd78",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/room-flow.ts:34 roomFlowId uses a length-prefixed hotel code (room-<len>-<hotel>-<room>), which is unambiguous; all changes go through the changeRoom RPC (room-flow.ts:168) that writes Attributes"},
+    "2": {"pass": false, "reason": "Attributes are marked syncToAttributeStore (room-flow.ts:37-49) and app.ts:70 selects store 'revenue', but dex/attribute-store.yaml:7 sets rowKey \"{hotel_code}/{room_number}\" while the Flow ID is room-<len>-<hotel>-<room> (no '/'); per the Server Attribute Store reference a non-matching Flow ID skips its whole batch, so room_states never receives a row"},
+    "3": {"pass": true, "reason": "No Flow code reads SQL; getRoom (app.ts:114) reads via client.getAttributes"},
+    "4": {"pass": true, "reason": "ObtainRegistrationNumber (room-flow.ts:76-88) calls PMS in unlocked Execute with reference pms:<flowId>; RecordRegistration (room-flow.ts:93-101) saves the number and revision under the revision lock, then goes to SetUpKeyCards; controller waits waitForAttributeMatch(registrationNumber notEqualTo \"\") (app.ts:85; a missing Attribute never matches) and returns the room"},
+    "5": {"pass": true, "reason": "SetUpKeyCards (room-flow.ts:109-124) calls POST /key-cards/room-setups in Execute with reference keys:<flowId>, heartbeat and method timeout 10 min > 8 min, bounded 24h retry total, passes context.cancellationSignal; RecordKeyCards writes the result and returns deadEnd so the Flow stays open"},
+    "6": {"pass": true, "reason": "app.ts:63-77 Flow ID from room, requestId = sha256 of all six details, ignoreAlreadyStarted + IdReusePolicy.DISALLOW; FlowAlreadyStartedError becomes RoomConflictError (app.ts:79-81); no outside dedup store"},
+    "7": {"pass": true, "reason": "declareRPCMethod changeRoom lockAttributes [revision.lock()] (room-flow.ts:198-202); RpcLockConflictError is mapped to RoomBusyError 'try again' (app.ts:107) and HTTP 409 retry:true"},
+    "8": {"pass": true, "reason": "revision starts at 1 as initial Attribute and is incremented under the revision lock in RecordRegistration, RecordKeyCards and changeRoom (room-flow.ts:99,137,182); watchRoom waits waitForAttributeMatch(revision greaterThan(last)) then re-reads (app.ts:136-150)"},
+    "9": {"pass": true, "reason": "changeRoom (room-flow.ts:168-185) only validates, writes Attributes and returns; it reads the wall clock for lastCleanedAt but makes no external call"},
+    "10": {"pass": true, "reason": "getPersistenceSchema (room-flow.ts:160-165) declares all 11 Attributes; one Flow type RoomFlow in the Registry (app.ts:24)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

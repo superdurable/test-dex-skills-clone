@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.python.md",
+  "started_at": "2026-11-24T19:33:31Z",
+  "finished_at": "2026-11-24T19:37:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The revision round is built as one Dex Flow in Python. Both integration tests pass against a local `dexcli dev` server, and `dexcli visualize` reports the graph valid with no diagnostics. I ran the controller's start, state and report commands only through the tests, not by hand.\n\n**How it works**\n- **Checks:** `StartRound` starts one approval check per department, all at the same time. The checks hold no lock, so a check that takes hours blocks nothing.\n- **One adjustment at a time:** a department whose check passes waits for a single \"revision turn\" token. It then opens the draft, computes and saves. Every way out of that sequence gives the token back, including a failed save or an obsolete adjustment. A failed or withdrawn adjustment therefore never holds up the others.\n- **Retries:** each stage is its own step with 2 attempts, then it is recorded as failed. A retried save does not compute again.\n- **Obsolete:** this is a result from the compute call, not an error. The adjustment is recorded as withdrawn and nothing is saved.\n- **Report:** when every department is saved, failed or withdrawn, the round writes a readable table. It lists each department's outcome and when it started and finished being applied, and it is also the Flow result. The times come from `context.first_attempt_at`, which is stable across retries, so no code reads the wall clock.\n\nThe tests run a mixed round of seven departments. They check that:\n- failures stay isolated;\n- a failed save is retried without computing again;\n- no two adjustments overlap;\n- the report lists every department.\n\nA second test runs a round with no departments.\n\n**Assumptions to confirm**\n- **Rejected check:** your spec has only three outcomes, so a check that doesn't pass is recorded as failed, with the reason. An error in the check itself also fails after 2 attempts.\n- **Never applied:** a department that never reached the apply stage shows \"not applied\" as its start time.\n- **No Flow-wide deadline:** I set no overall timeout, because checks can take hours. Each step has its own timeout instead.\n- **Abandoned draft:** a draft that was opened and then withdrawn or failed is not discarded, because you didn't specify a discard call.\n\n**Versions:** `dex-python-sdk` 1.45.17 (pinned) with `dexcli` v1.48.0.\n\nEverything is under `/private/tmp/dexskills-claude.kRrv5o/run`. The setup and run commands are in `README.md`.\n- `budget_revision/budget_revision_flow.py`: the process\n- `budget_revision/fake_services.py`: the fake approval and spreadsheet services\n- `budget_revision/app.py`: the Worker entry point\n- `budget_revision/controller.py`: the controller, with `start`, `state` and `report` commands\n- `tests/test_round.py`: the integration tests\n- `adjustments.json`: a sample round"
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "e376278b",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/photo_print_order.rs:149-169 DispatchPhotos builds one branch per input photo and returns PHOTO_RESULTS.fork + StepDecision::go_to_many in one decision; each RenderPhoto retries on its own"},
+    "2": {"pass": true, "reason": "src/photo_print_order.rs:255-257 PackOrder.wait_for waits on PHOTO_RESULTS.for_all_branches(&round)"},
+    "3": {"pass": true, "reason": "src/photo_print_order.rs:260-299 PackOrder.execute reads branch_results, builds PackingSummary{photo_count, photos}, sets ORDER_STATE Ready and returns graceful_complete(summary)"},
+    "4": {"pass": true, "reason": "src/photo_print_order.rs:195,226,243 each branch publishes once via PHOTO_RESULTS.end_branch as it ends; temporary failure returns HandlerError (line 213) with no publish; PackOrder checks one outcome per line (262-271)"},
+    "5": {"pass": true, "reason": "src/photo_print_order.rs:181-187,206 render_stub runs in RenderPhoto.execute with RetryPolicy total_duration 1h, 10-min method and heartbeat timeouts, and failure route to ReportRenderFailure"},
+    "6": {"pass": true, "reason": "src/photo_print_order.rs:66-75,148,293-298 ORDER_STATE Attribute holds Rendering/Ready{packing_summary}/Failed; summary is also the run output"},
+    "7": {"pass": true, "reason": "src/controller.rs:19-30,65-69 start_flow_with_options(PhotoPrintOrder, \"photo-print-order-{order_id}\", order) with the photo list as input"},
+    "8": {"pass": true, "reason": "src/controller.rs:39-41 get_attributes(ORDER_STATE) for rendering/ready; src/controller.rs:48-58 wait_for_flow_with_timeout + single_output::<PackingSummary>; no RPC calls"},
+    "9": {"pass": true, "reason": "src/photo_print_order.rs:80-84,157-161 RenderJob carries only line_number, its own photo and the JoinRound"},
+    "10": {"pass": true, "reason": "branches derived only from input (149-165), render result deterministic (322); the clock guard at 191-196 is anchored to Dex-stamped first_attempt_at and only skips a late new attempt at the same 1h deadline, result-equivalent per clock judgment (noted)"},
+    "11": {"pass": true, "reason": "src/photo_print_order.rs:129-133 persistence declares .join(&PHOTO_RESULTS); src/main.rs:24 registers a single PhotoPrintOrder Flow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

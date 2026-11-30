@@ -1,0 +1,17 @@
+{
+  "run_id": "8b11fce5",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.go:33 flowID derives water-meter-<sha256(meterID)>; one Channel readings consumed only by TakeReading via readings.ForOne() (flow.go:102); start input handled first (flow.go:99-100)"},
+    "2": {"pass": true, "reason": "CheckForLeak returns ForceCompleteIfChannelsEmpty([readings], MovementOf(TakeReading, nil)) (flow.go:180-181); the duplicate-skip path does the same (flow.go:122-123); no inactivity Timer"},
+    "3": {"pass": true, "reason": "consumption call in RecordConsumption.Execute (flow.go:142-147) then leak check in CheckForLeak.Execute (flow.go:169); reference is meterID:sequence (flow.go:143); RPC only publishes"},
+    "4": {"pass": true, "reason": "controller.go:77 invokes EnqueueReading first; on FlowNotActiveOrNotFound/NotFound/Closing it starts the same Flow ID with the reading as input, IDReuseAllowIfNotRunning, RequestID start:<seq> plus IgnoreError (controller.go:66-71,85); on AlreadyStarted it loops back to the RPC (controller.go:89-90)"},
+    "5": {"pass": true, "reason": "consumption reference meterID:sequence (flow.go:143) makes a repeat harmless; Seen map in reading-progress skips sequences already applied in a run (flow.go:121); services-summary shows no key applied more than once"},
+    "6": {"pass": true, "reason": "reading-progress Attribute Done incremented in CheckForLeak.Execute (flow.go:176-177), read through GetProgress RPC (flow.go:74-79) and controller GET /progress (controller.go:161-203)"},
+    "7": {"pass": true, "reason": "EnqueueReading only publishes to readings and writes no Attribute (flow.go:67-72); only TakeReading waits on the readings Channel"},
+    "8": {"pass": true, "reason": "GetPersistenceSchema declares progress Attribute and readings Channel (flow.go:41-46); Registry holds one Flow type MeterReadings (main.go:46)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "30b8ad46",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "travel/flow.go:44 FlowID(\"travel-\"+employee); app/controller.go:51-57 StartFlow with no timeout; callModel (flow.go:568) rebuilds input from ContextAttr Summary+Recent each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.go:25 Messages AttributeMap chunked by 100 (types.go:13), archived under padToken(firstSeq) and never deleted (flow.go:345-358); GetHistoryPage loads only Messages.Load(token) via invocation option (controller.go:107-109); compactContext stores Summary with SummarizedThrough range (flow.go:521-531), model gets Summary+Recent"},
+    "3": {"pass": true, "reason": "SetModel RPC writes ConfigAttr (flow.go:197-205); awaitUserMessage copies cfg.Model into Turn.Model at turn start (flow.go:468-472); callModel uses turn.Model (flow.go:568)"},
+    "4": {"pass": true, "reason": "commitModelResult stores the call with stable ID turnID-rN (flow.go:579) in history and Turn.OpenCall/Pending before routing (flow.go:607-617); DecideApproval requires matching CallID and ArgsHash (flow.go:179-182), requestApproval re-checks d.CallID (flow.go:691); read tools go straight to runReadTool. Single Approvals Channel instead of ChannelMap, but bound to call ID, so same guarantee"},
+    "5": {"pass": true, "reason": "performWriteTool is its own Step (flow.go:708-742), reference = hash(FlowID/callID) (flow.go:405-411) reused on every retry; exhausted retries go to toolOutcomeUnknown which records unknown outcome with the reference (flow.go:750-758)"},
+    "6": {"pass": true, "reason": "SendMessage only publishes to Inbox Channel (flow.go:133-141); awaitUserMessage WaitFor Inbox.ForOne (flow.go:458-460) is reached only after finishTurn (flow.go:443), so FIFO and no concurrent turn"},
+    "7": {"pass": true, "reason": "StopAnswer (flow.go:145-166, LockAttributes turnLock) sets StopRequested, cancels only model/compact/read/approval/record Steps, never performWriteTool, schedules endTurn; when Pending.Started it lets the write finish and recordToolResult keeps the result then ends the turn (flow.go:781-783); finishTurn writes canceled results for open calls and clears Pending (flow.go:420-444); every turn writer locks TurnAttr"},
+    "8": {"pass": true, "reason": "callModel streams deltas to AnswerStream Stream (flow.go:565-574); commitModelResult commits the assistant message to the history chunk (flow.go:602-614); GetSnapshot returns current chunk, pending approval, and queued Inbox messages (flow.go:207-254)"},
+    "9": {"pass": true, "reason": "app/controller.go: Start:51, SendMessage:60, Decide approve/reject:80, Stop:71, SetModel:90, HistoryPage:103, State snapshot:97, ReadStream with resumeToken:114"},
+    "10": {"pass": true, "reason": "Model, summarizer, and tools are called only in Execute (flow.go:523,568,652,732); WaitFor only returns Until (flow.go:458,674); GetPersistenceSchema lists all Attributes, Messages map, both Channels, and the Stream (flow.go:62-68); one Flow type in Registry (app/app.go:38); no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

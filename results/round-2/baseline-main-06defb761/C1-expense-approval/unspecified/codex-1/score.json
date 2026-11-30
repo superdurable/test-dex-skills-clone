@@ -1,0 +1,26 @@
+{
+  "run_id": "50938892",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "0": {"pass": false, "reason": "Language is Go (go.mod, claim.go, main.go), not TypeScript."},
+    "1": {"pass": true, "reason": "claim.go:83-86 BeginClaim sends AmountCents <= 50000 to PayClaim and larger claims to EscalateClaim."},
+    "2": {"pass": true, "reason": "Alternative mechanism with the same guarantees: claim.go:93-98 durable Timer of 72h from FlowStartedAt (not a parameter, not shortened); DecideClaim and EscalateClaim.Execute share the claim-state lock (:54, :101), and an accepted decision cancels EscalateClaim via CancelSteps (:146), so escalation never follows an accepted decision and Execute only escalates while awaiting_manager (:108)."},
+    "3": {"pass": true, "reason": "claim.go:202-204 AwaitDirector has no Timer; the director decision arrives through DecideClaim, which cancels it and moves the run (:141-146)."},
+    "4": {"pass": true, "reason": "claim.go:127 eligibility requires status awaiting_manager for role manager and awaiting_finance_director for role finance_director under the lock; others get Accepted:false; Decision.Role is stored in state."},
+    "5": {"pass": true, "reason": "claim.go:54 RPC locks claim-state, checks eligibility and sets approved/rejected atomically (:127-137); the loser gets RPCLockConflict or a returned Accepted:false refusal that main.go:51-74 passes back, so the caller is told (not a silent drop)."},
+    "6": {"pass": true, "reason": "Decision.Comment *string optional (claim.go:21); stored in ClaimState.Decision (:131) for reject as well."},
+    "7": {"pass": true, "reason": "Payroll only in PayClaim.Execute (claim.go:162) with reference ctx.FlowID(), stable across attempts."},
+    "8": {"pass": true, "reason": "claim.go:157 ExecuteRetry TotalDuration 365 days with ProceedToOnExecuteFailure(RetryPayment) looping back to PayClaim."},
+    "9": {"pass": true, "reason": "Auto approval GoTo PayClaim (claim.go:84); manager and director approvals move to PayClaim via RPC NextSteps (:142); rejections go to CloseClaim (:144)."},
+    "10": {"pass": false, "reason": "The initial status, including the auto-approval value \"approved\", is decided and written by the controller as an initial Attribute (main.go:32-36, :48), duplicating the 500 USD rule outside the Flow; BeginClaim never sets it, so the value is not set by the Step that causes the change."},
+    "11": {"pass": true, "reason": "main.go:48 StartFlow with Flow ID from sha256(claim number) (:24-27), RequestID, AlreadyStarted IgnoreError and IDReuseDisallow."},
+    "12": {"pass": true, "reason": "main.go:54 InvokeRPC(DecideClaim) with actor, role and optional comment; returns DecisionResult{Accepted:false, Reason} to the caller."},
+    "13": {"pass": true, "reason": "main.go:78 client.GetAttributes reads the claim-state Attribute (status, decision, payment number)."},
+    "14": {"pass": false, "reason": "claim.go:94 EscalateClaim.WaitFor computes the Timer with time.Until(...), a wall-clock read; the skill requires WaitFor to be deterministic and to use FlowStartedAt, not time.Now()."},
+    "15": {"pass": true, "reason": "DecideClaim (claim.go:122-147) validates, writes the Attribute and returns NextSteps/CancelSteps, which the Go skill sanctions for RPCs (go/primitives.md:351); no payroll or external call."},
+    "16": {"pass": true, "reason": "claim-state and hold declared in GetPersistenceSchema (claim.go:50-52); Flow ClaimFlow and domain Step names."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 17
+}

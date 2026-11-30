@@ -1,0 +1,18 @@
+{
+  "run_id": "8551a91c",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradeSheetFlow (marking/grading.py:48) is its own top-level Flow; ScoreSheet.execute calls the scorer (grading.py:41); registered in the same Registry (marking/app.py:44); StartGrading starts it via the injected Client with Flow ID = grading number, request_id, DISALLOW, Flow timeout (session.py:170-180), AwaitGrading waits durably with WaitFor Timer polling (session.py:195-218); the 10-worker bound and locked ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<session> (models.py:88, controller.py:39); OpenSession publishes the first batch and go_to_many 10 TakeSheet (session.py:92-101); empty batch completes at once but submit_sheet refuses until opened=True (session.py:243), matching the skill's intake gate, so no sheet is lost; controller checks >2000 before start (controller.py:37)"},
+    "3": {"pass": true, "reason": "Fixed pool of MAX_CONCURRENT_GRADING=10 TakeSheet loops (session.py:99-101, models.py:5); each takes one sheet via for_one (session.py:108) and returns to TakeSheet after RecordGraded/RecordGradingFailure (session.py:133,148)"},
+    "4": {"pass": true, "reason": "submit_sheet locks COUNTERS (session.py:238), the same lock as OpenSession/TakeSheet/Record*; refuses FULL_RETRY_LATER at waiting>=2000 using a locked counter that is >= the Channel total (equivalent hard bound, session.py:243); two 1,000-cap Channels (session.py:36-39, 245); controller maps lock conflict to retry then FULL_RETRY_LATER (controller.py:57-63)"},
+    "5": {"pass": true, "reason": "COUNTERS.grading +1 in TakeSheet and -1 in Record* under the COUNTERS lock (session.py:116, 74-79); completion when accepted==graded+failed (session.py:129,144) under the lock the RPC also takes, and the RPC bumps accepted in the publish commit (session.py:246-247): equivalent atomic guarantee to ForceCompleteIfChannelsEmpty, no Channel-size check in code"},
+    "6": {"pass": true, "reason": "controller.submit_sheet maps FlowNotActiveOrNotFoundError/FlowClosingError to SESSION_ENDED (controller.py:61-62) and the RPC refuses on closed (session.py:241); no new session run is started"},
+    "7": {"pass": true, "reason": "COUNTERS Attribute holds graded and grading; waiting = accepted-grading-graded-failed (models.py:47-49), read through Client get_attributes in get_progress (controller.py:65-72); counter-derived waiting is an equivalent, consistent read instead of Channel size"},
+    "8": {"pass": true, "reason": "MarkingController.start_session (controller.py:35), submit_sheet via invoke_rpc (controller.py:50), get_progress (controller.py:65); demo in _demo (controller.py:110)"},
+    "9": {"pass": true, "reason": "No SubFlows, Step types have no '-'; submit_sheet only validates, reads sizes, publishes and records the admission counter under the shared lock (locked reservation the skill allows); schema declares COUNTERS, SHEETS_A/B, SESSION_NUMBER (session.py:236) and GRADING_RESULT/REQUEST (grading.py:56); Flow types unique; only TakeSheet consumes the Channels (session.py:108)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "c77b7b91",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-application-flow.ts:55-61 SubmitApplication submits in Execute with the application number as portal reference, executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailed); :78-81 notifies staff with stable key `${flowId}:submission-failed` and sets submission_failed, safe to repeat"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: src/visa-application-flow.ts:97-107 PollSecurityCheck waits Timer(30 min), one lookupCheckStatus in Execute, goTo itself; not-ready is a normal branch; retries 3 then RecoverSecurityCheckLookup (:113-118) re-enters polling, so retries never end polling; bounded by the 3-day join Timer; default Execute method timeout bounds the call (fake takes no AbortSignal, accepted)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; src/visa-application-flow.ts:101,106 one lookup per Execute, change detected against committed status (status.get !== current)"},
+    "4": {"pass": true, "reason": "src/visa-application-flow.ts:64-68 forks PollSecurityCheck as the only Join branch with AwaitSecurityCheck at submission; :127-134 AnyOf(forFirstBranch, Timer 3 days) records check_overdue, notifies staff, cancels poll Steps; join Step is the only decider of approved/refused, so a committed result cannot be overridden (skill deadline watchdog, no lock needed)"},
+    "5": {"pass": true, "reason": "src/visa-application-flow.ts:102-104 refused ends the branch via endBranch; :141-142 AwaitSecurityCheck sets status refused and gracefulComplete(\"refused\")"},
+    "6": {"pass": true, "reason": "received/in review committed at src/visa-application-flow.ts:106, approved/refused at :138,:141; src/controller.ts:101-109 watchStatus reads current Attributes then waitForAttributeMatch(status, notEqualTo(lastSeen))"},
+    "7": {"pass": true, "reason": "src/visa-application-flow.ts:214-220 RPC choosePickupSlot publishes the slot to slot-choices Channel; :148-155 ChoosePickupSlot waits slotChoices.forOne() and completes"},
+    "8": {"pass": true, "reason": "src/controller.ts:65-70 timeoutMs 14 days + FlowTimeoutPolicy.HANDLER; src/visa-application-flow.ts:202-210 handleTimeout withdraws (idempotent by reference, case number optional), notifies traveler with stable key, sets expired"},
+    "9": {"pass": true, "reason": "src/controller.ts:29,61-76 Flow ID visa-<applicationNumber> with 14-day timeout; :87 invokeRPC choosePickupSlot; :48 getAttributes(status,...); :105 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "WaitFors at src/visa-application-flow.ts:97-98,127-128,151 only wait on Timers/Channels; the status lock is taken only by the RPC (:214), no Execute declares it"},
+    "11": {"pass": true, "reason": "src/visa-application-flow.ts:197-198 declares all 5 Attributes and both Channels (slot-choices, the check-result Join); single Flow type VisaApplicationFlow in the Registry (src/controller.ts:33)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "ebb223b6",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa/flow.py:122-138 SubmitApplication Execute submits with portal_reference(application_number) (flow.py:111), RetryPolicy(maximum_attempts=5), on_execute_failure_proceed_to(RecordSubmissionFailed); flow.py:154-163 records 'submission failed' and notifies staff with idempotency key, safe to repeat"},
+    "2": {"pass": false, "reason": "WaitFor Timer shape is correct (flow.py:179-198, not-ready is go_to self), but lookup_check_status at flow.py:185 has no call timeout of its own (services.py:30 signature has none; only the 60 s Execute method timeout), and the loop has no round maximum (POLL_COUNT counts only); skill: 'Call an external system without its own timeout' is a Never"},
+    "3": {"pass": true, "reason": "Timer shape: one lookup per Execute inside execute_method_timeout=60s (flow.py:174), change detected against committed CHECK_STATUS Attribute (flow.py:187); no heartbeat needed"},
+    "4": {"pass": true, "reason": "Equivalent separate durable deadline: WatchCheckDeadline started with polling at submission (flow.py:142-145) waits a durable 3-day Timer (flow.py:208) and records 'check overdue' + notifies staff (flow.py:213-219); approve/refuse commits cancel it (flow.py:194,197), and Dex picks the cancel set at commit time, so overdue cannot be recorded after the result commits"},
+    "5": {"pass": true, "reason": "flow.py:195-197 refused sets APPLICATION_STATUS=REFUSED and returns graceful_complete(REFUSED), no retry"},
+    "6": {"pass": true, "reason": "flow.py:187-191 Stream write only on change with CHECK_STATUS/CHECK_REVISION committed in the same Execute for every status; controller.py:113-135 reads Attributes for a fresh screen then read_stream with resume_token, dedup by revision"},
+    "7": {"pass": true, "reason": "RPC choose_pickup_slot publishes to PICKUP_SLOT_CHOICES (flow.py:281-291); AwaitPickupSlot waits for_one() and completes (flow.py:225-230)"},
+    "8": {"pass": true, "reason": "start_options_for sets timeout=14 days and FlowTimeoutPolicy.HANDLER (flow.py:306-316); handle_timeout withdraws by our portal reference (idempotent, tolerates unknown reference per services.py:31), notifies traveler with key, records 'expired' (flow.py:264-279); withdrawing by reference also covers an in-flight submission, same guarantee"},
+    "9": {"pass": true, "reason": "controller.py:83-87 start_flow with flow_id_for(application_number) and 14-day start options; :89-95 invoke_rpc pickup; :99-111 get_attributes status; :127-132 read_stream with resume token"},
+    "10": {"pass": true, "reason": "All WaitFor only declare a Timer or Channel (flow.py:180,208,226); no Execute lock; only the short RPC locks PICKUP_SLOT (flow.py:281)"},
+    "11": {"pass": true, "reason": "flow.py:250-262 PersistenceSchema declares every Attribute, the Channel and the Stream; names are domain names (check-changes, pickup-slot-choices, application-status)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

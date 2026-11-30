@@ -1,0 +1,23 @@
+{
+  "run_id": "6c8d3f16",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TransferFlow.java:82-89 CheckStock is the start Step, reads get_stock before any write; too few units sets transfer-status=refused and forceComplete(REFUSED), no stage or reversal runs"},
+    "2": {"pass": true, "reason": "TransferFlow.java:97-155 WriteDispatchNote -> RemoveUnits -> WriteArrivalNote -> AddUnits, one effect per Step chained by goTo, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "TransferFlow.java:62-72,18-19 stageOptions executeRetry totalDuration STAGE_RETRY_WINDOW default 3600s for every stage Step"},
+    "4": {"pass": true, "reason": "TransferFlow.java:71 onExecuteFailureProceedTo(ReverseStages.class) on every stage Step; reversal is a separate Step, not try/catch"},
+    "5": {"pass": true, "reason": "TransferFlow.java:179-181 reverses from the failed stage (recovery Step gets the failed Step's input) down to 1 in reverse order; reversing an unapplied reference is a documented no-op"},
+    "6": {"pass": true, "reason": "TransferFlow.java:182-184 sets transfer-status=failed and forceFail; MarkReversalIncomplete:194-196 also ends failed"},
+    "7": {"pass": true, "reason": "TransferFlow.java:165-170,20-21 ReverseStages executeRetry totalDuration REVERSAL_RETRY_WINDOW default 86400s"},
+    "8": {"pass": true, "reason": "TransferFlow.java:42-48 refs <transferId>:<stage> and <transferId>:reverse:<stage>, transferId is the Flow ID fixed in the input; distinct per operation, no UUID/clock/attempt; services-summary shows nothing applied twice"},
+    "9": {"pass": true, "reason": "transfer-status Attribute: in_progress at start (TransferApp.java:76), completed (TransferFlow.java:151), refused (:86), failed (:182,:194); refused and failed distinct"},
+    "10": {"pass": true, "reason": "TransferApp.java:74-76 client.startFlow(flow, id, TransferStage(r,0), requestId start-<id>, ignoreAlreadyStarted); Flow ID = transferId returned; read uses same id (:85)"},
+    "11": {"pass": true, "reason": "TransferApp.java:85 client.getAttributes(id, status, detail, stageAttr) on the same Flow ID"},
+    "12": {"pass": true, "reason": "All warehouse calls (WarehouseClient HTTP) are inside execute methods; no WaitFor is defined"},
+    "13": {"pass": true, "reason": "No clock or random in Step code; retry budgets are retry-policy totalDuration plus failure routes (TransferFlow.java:62-72,162-173)"},
+    "14": {"pass": true, "reason": "TransferFlow.java:57-59 PersistenceSchema.of(status, detail, stageAttr) covers every Attribute used; one Flow type TransferFlow in Registry (TransferApp.java:28)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

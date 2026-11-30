@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C19-exam-sheet-marking/PROMPT.ts.md",
+  "started_at": "2026-11-24T22:47:33Z",
+  "finished_at": "2026-11-24T23:03:51Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session process is built in TypeScript on Dex SDK 1.45.16. It passes three tests against a real local Dex server, and the demo ran end to end. Both `dexcli visualize` graphs come back valid with no diagnostics. Dex Web wasn't opened.\n\n**How it works**\n- **Session:** each session is one Flow, `MarkingSessionFlow`, with the ID `marking-session-<number>` (in `src/marking-session-flow.ts`). The first batch goes into a queue of waiting sheets, and stations add more through the `submitSheet` call.\n- **10 at once:** ten identical \"slot\" steps each take one waiting sheet, start its grading job, wait for it, count it and take the next. Ten slots means at most 10 sheets graded at once.\n- **2,000 waiting:** `submitSheet` is serialized per session by a lock, so the limit is exact. At the limit the station gets \"full, send again later\".\n- **Ending safely:** when the last grading finishes, the slot ends the session only if the waiting queue is empty. Dex makes that check and the close in one step. A sheet accepted at that moment keeps the session open until it is graded. A sheet sent afterwards is refused with \"session ended\".\n- **Grading:** each sheet is its own Flow, `SheetGradingFlow`, with the ID `grading-<session Flow ID>-<sheet ID>`, so markers can look it up by that ID. It calls a scoring stub (`src/scoring-service.ts`) that always returns 42 out of 100. A sheet that fails five times is counted as failed so the session can still end.\n- **Controller:** `src/controller.ts` has `startSession`, `submitSheet`, `getSessionView` (waiting, grading, graded and failed counts, plus open or ended), `getGrading` and `waitForSessionEnd`. `npm start` runs a short demo of these.\n\n**Tests**\n- **Concurrency and end:** a 25-sheet session never grades more than 10 sheets at once. It counts correctly, ends by itself and refuses a late sheet.\n- **Full session:** a session at 2,000 waiting sheets accepts exactly 10 more, then answers \"full\".\n- **Late arrivals:** 300 sheets sent while the session runs dry were all graded.\n- **How to run them:** `npm test` needs a running `dexcli dev`, and `DEX_FLOW_SERVICE_ADDRESS` must point at its Server address (the tests default to `127.0.0.1:8801`). They need a fresh server each time. Leftover sessions from earlier runs get picked up by the next run's worker and made one test fail.\n\n**Choices to know about**\n- **Sheet IDs:** a sheet ID must be unique within its session, because it forms the grading number. The first batch must hold 1 to 2,000 sheets; an empty first batch would leave the session open forever.\n- **Regrade:** I did not build regrading, only lookup by grading number.\n- **Busy answer:** many stations hitting one session at once can make `submitSheet` answer \"busy, send again later\" after about a dozen internal retries.\n- **Versions:** TypeScript is pinned to 5.9.3 because the graph analyzer fails on TypeScript 7. The installed `dexcli` is 1.48.0, newer than the 1.47.22 the compatibility table lists; it worked here.\n\n`README.md` has the commands. `src/application.ts` sets up the worker and client, and `test/marking.test.ts` holds the tests."
+}

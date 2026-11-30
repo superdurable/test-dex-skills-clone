@@ -1,0 +1,23 @@
+{
+  "run_id": "322f210c",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type started via Client with stable Flow ID visit-<n> (ApplicationFlow.java:137, HomeVisitFlow.java:33-44); result received durably via reportVisitResult RPC -> visit-reports Channel plus hourly reconcile (ApplicationFlow.java:86-88,174) - accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Same Registry (Main.java:36); start input VisitRequest matches (ApplicationFlow.java:137); visit service calls in Execute (HomeVisitFlow.java:70,90); PASS/FAIL returned as output VisitOutcome and reported to the application, which reads it (HomeVisitFlow.java:114,131,137; ApplicationFlow.java:180-181)"},
+    "3": {"pass": true, "reason": "Different mechanism: withdrawApplication (ApplicationFlow.java:106-120) under the application-state lock sets WITHDRAWN, cancels waiting Steps incl. AwaitCounselor and moves CloseWithdrawn, so the waiting Step is ended (not 'nothing wakes it'); AwaitCounselor/ApplyVisitResult re-check WITHDRAWN under the same lock (:207,:226,:235); withdraw-at-any-time met; start-window race scored only in item 4"},
+    "4": {"pass": false, "reason": "CloseWithdrawn stops visit with StopFlow and treats not-found/not-active/closing as stopped (ApplicationFlow.java:266-274), Client via constructor Supplier; but a withdrawal during StartHomeVisit cancels it while its in-flight startFlow (:137) still takes effect, CloseWithdrawn may get not-found and forceComplete first, then the visit starts and DispatchVisitor sends a visitor - application closes without stopping the visit (README.md:25 admits it); cancel-Channel design has no such hole"},
+    "5": {"pass": true, "reason": "Holds under (b)-equivalent: withdrawal under lock beats any decision or visit result not yet applied, since ApplyVisitResult and AwaitCounselor take the application-state lock and check WITHDRAWN first (ApplicationFlow.java:203-208,226-236); not (a) as README claims, because decideApplication returns ACCEPTED (:100-102) and a later withdrawal is still admitted"},
+    "6": {"pass": true, "reason": "Withdrawal sets state WITHDRAWN (:116) and CloseWithdrawn forceCompletes with WITHDRAWN outcome (:274); after AwaitCounselor applies the decision it forceCompletes (:246) and withdraw returns NO_CHANGE (:113-114); no later Step waits"},
+    "7": {"pass": true, "reason": "decideApplication publishes to counselor-decisions Channel (ApplicationFlow.java:101); a failed visit goes straight to DECLINED forceComplete in ApplyVisitResult (:215-218) without waiting for the counselor"},
+    "8": {"pass": true, "reason": "HomeVisitFlow.start sets Flow timeout 21 days with HANDLER policy (HomeVisitFlow.java:13,35-36,57-61); both application and partner starts go through it (ApplicationFlow.java:137, AdoptionController.java:86)"},
+    "9": {"pass": true, "reason": "application-state set at each stage SUBMITTED/VISIT_IN_PROGRESS/AWAITING_COUNSELOR/APPROVED/DECLINED/WITHDRAWN (AdoptionController.java:29; ApplicationFlow.java:116,162,212,215,240) and stopped-visit-number Attribute (:35,:269), read via getAttributes (AdoptionController.java:69-71)"},
+    "10": {"pass": true, "reason": "client.startFlow with Flow ID application-<number> (AdoptionController.java:25, ApplicationFlow.java:56)"},
+    "11": {"pass": true, "reason": "invokeRPC on stub::withdrawApplication and stub::decideApplication for application-<n> (AdoptionController.java:37,43,51)"},
+    "12": {"pass": true, "reason": "Reads state and stoppedVisitNumber through client.getAttributes (AdoptionController.java:69-71); withdrawal only via RPC, StopFlow only on the visit (:103)"},
+    "13": {"pass": true, "reason": "WaitFor methods only build Conditions (ApplicationFlow.java:173-175,229-231; HomeVisitFlow.java:84-86); visit service calls, describeFlow and stopFlow are in Execute (HomeVisitFlow.java:70,90; ApplicationFlow.java:187,268)"},
+    "14": {"pass": true, "reason": "All 10 Attributes and 2 Channels in ApplicationFlow schema (ApplicationFlow.java:73-76) and 3 Attributes in HomeVisitFlow schema (HomeVisitFlow.java:52-54); Flow types ApplicationFlow/HomeVisitFlow unique; Step types are Java class names without '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "d62dcc80",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "BeginIncident go_to_many 3x GeocodeBranch (flow.py:55-59), one provider per Execute (flow.py:79); first answer consumed by AwaitLocation cancels GeocodeBranch/GeocodeFailed by type in the same decision that moves on (flow.py:103-107); async execute is cancelled by the SDK cancel_task, closing the request (services.py:39-46). Alternative mechanism (Channel collector instead of winner's own sibling cancel) with same guarantees, only one extra decision of delay"},
+    "2": {"pass": true, "reason": "GeocodeBranch RetryPolicy(maximum_attempts=3) + on_execute_failure_proceed_to(GeocodeFailed) (flow.py:68-73); GeocodeFailed publishes a failure answer and dead_end()s (flow.py:86-92); AwaitLocation records it and keeps waiting (flow.py:108-113)"},
+    "3": {"pass": true, "reason": "Only AwaitLocation writes LOCATION (Location carries provider) in the same commit as the cancel (flow.py:104-107); lookup branches only publish to GEO_ANSWERS, so a single writer"},
+    "4": {"pass": false, "reason": "No Join: PlanCrewRequests go_to_many 5x RequestCrew + AwaitCrews (flow.py:127-128), branches publish to Channel CREW_ANSWERS and dead_end (flow.py:153-154) with no fork/end_branch; skill channel.md says to join parallel branches use a Join, not an ad hoc Channel loop"},
+    "5": {"pass": true, "reason": "AwaitCrews consumes answers one at a time in commit order; the second crew answer moves to DispatchCrews and cancels RequestCrew/CrewRequestFailed in the same decision (flow.py:186-195); RequestCrew async call is cancelled (flow.py:147-152). Behavior equals forBranches(2)+cancel via a Channel loop"},
+    "6": {"pass": true, "reason": "After the second answer no Step waits on CREW_ANSWERS again; late answers stay pending (flow.py:190-195, docstring flow.py:11); no reset/remaining wait"},
+    "7": {"pass": true, "reason": "DispatchCrews Execute calls dispatch with reference f\"{incident_number}:{crew.crew_id}\" from Step input, stable across retries (flow.py:214-216), bounded retry (flow.py:208)"},
+    "8": {"pass": true, "reason": "Attributes LOCATION (with provider field, models.py:12-15) and DISPATCHED (flow.py:34,37), read via get_attributes in view_incident (controller.py:76-89)"},
+    "9": {"pass": true, "reason": "report_incident starts with flow_id incident-<number> (controller.py:28-29,69), request_id includes an address digest (controller.py:62-64), same Flow ID scheme as the reference; view_incident reads Attributes (controller.py:73-90)"},
+    "10": {"pass": true, "reason": "WaitFor only Channel for_one (flow.py:98-99,171-172); all Attributes and Channels in PersistenceSchema (flow.py:268-272); one Flow type; GeocodeBranch/RequestCrew execute_method_timeout and heartbeat_timeout 10 min (flow.py:45,68-72,137-142) with Python async cancellation"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

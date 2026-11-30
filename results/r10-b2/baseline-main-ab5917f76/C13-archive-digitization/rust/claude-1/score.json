@@ -1,0 +1,20 @@
+{
+  "run_id": "049ff965",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:159-162 StartDigitization returns go_to_many to two distinct Step types OcrBoxes and ColorCorrectionBoxes, each with its own Job input; progress/stop/wake/key are per kind via progress_of/stop_of/wake_of (flow.rs:68-85, 180)"},
+    "2": {"pass": true, "reason": "src/flow.rs:168-194 process_next_box handles exactly one box per Execute; flow.rs:241/274 go_to itself; next box number comes from the committed progress Attribute (allowed by item 7)"},
+    "3": {"pass": true, "reason": "src/flow.rs:229-236/262-269 WaitFor uses Timer::by_duration(PAUSE_BETWEEN_BOXES=60s) before every box except the first; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/flow.rs:119-129 StopDigitization RPC durably sets per-kind stop Attributes ocr-stop/color-stop and publishes a wake-up Channel message; no StopFlow or Step cancel"},
+    "5": {"pass": true, "reason": "src/flow.rs:174-178 Execute checks the stop Attribute before the service call, records status Stopped, then returns graceful_complete (flow.rs:243/276); the running box is never canceled"},
+    "6": {"pass": true, "reason": "src/flow.rs:243,276,290,303 every branch end is graceful_complete, so the run closes only after both kinds' Steps end; no ForceComplete"},
+    "7": {"pass": true, "reason": "src/flow.rs:179-192 box number read from progress Attribute committed with each box; key = collection_id-kind-box (flow.rs:180), collection_id maps 1:1 to the Flow ID (controller.rs:14-16); stubs take the key (services.rs:16-22)"},
+    "8": {"pass": true, "reason": "src/flow.rs:56-59 per-kind Attributes ocr-progress/color-progress (boxes_done, status Stopped) written only by that kind's Step after start; controller.rs:77-86 reads both and derives stopped_early"},
+    "9": {"pass": true, "reason": "src/controller.rs:50-60 start(collection, box_count) with idempotent request_id; controller.rs:65-73 invoke_rpc StopDigitization; controller.rs:77-86 get_attributes of both kinds"},
+    "10": {"pass": true, "reason": "WaitFor only reads the progress Attribute and builds Timer/Channel conditions (flow.rs:226-237); all 4 Attributes and 2 Channels declared in persistence (flow.rs:101-109); single DigitizationFlow in Registry (runtime.rs:15-17)"},
+    "11": {"pass": true, "reason": "src/flow.rs:196-203 box Steps set execute_method_timeout and heartbeat_timeout to 30 min (>20 min silent call) and a bounded retry (maximum_attempts 3, total_duration 100 min)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

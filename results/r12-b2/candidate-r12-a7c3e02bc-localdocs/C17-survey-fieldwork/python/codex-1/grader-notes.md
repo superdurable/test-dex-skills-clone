@@ -1,0 +1,9 @@
+# C17-survey-fieldwork / 4b0bca13 评分备注
+
+- 整体质量较高：`FieldworkFlow` 是顶层 Flow，Flow ID 只由 fieldwork number 推出；start 用完整请求的 sha256 作 Request ID，加 DISALLOW + ignore_already_started，捕获 `FlowAlreadyStartedError` 并比对存储的 `ATTEMPT` 后才认领；每次 start 都带 30 天 Flow timeout；结果用 RPC→Channel + `ENDED` Attribute + 15 秒 reconcile 读取，三条路径都持久，且按 number 去重；quick study 达到阈值后在独立 Step 中逐个 `stop_flow`，等全部 stop 完成后才写报告。没有声明 lock，WaitFor 里只有 Timer/Channel，persistence schema 完整。compile 和 visualize 都通过。
+- 最严重的 Dex 规则问题：该方案把 run 绑定到认领的 run ID，但遇到 run 被替换时直接抛错（`study.py:91-92` 的 `read_panel_end` 和 `study.py:237-238` 的 `StopPanel` 都 `raise ValueError`）。fieldwork 团队在自己系统里 stop 后用同一 number 重启，reconcile 的 Execute 会每次都失败、整批卡住；`StopPanel` 永远不发 CLEANUP，`PublishReport` 一直等，study 永远不关闭。reported 分支对最新 run 调 `wait_for_flow` 也会在新 run 运行期间反复超时。controller 的 `retry_fieldwork` 在 study 运行时拒绝重试，但约束不了团队自己的系统。按 rubric 只在第 4 项扣一次，第 5、6 项不重复扣。
+- 第二个问题：任何一个 rejected admission 都会让 `JoinAdmissions` 直接跳到 `BeginClosing`（`study.py:151-152`），终止所有已认领的 fieldwork，然后 force_fail 整个 study。这违反了“rejected 只列出，不等待、不计数、不 stop，其他照常”的语义，quick study 的阈值也不再是 min(ceil(n/2), admitted)。第 5 项因此不通过。不过 fieldwork number 按 study/position 分了命名空间，这条路径实际很难触发。
+- rubric 没覆盖到的：好的一面是 `ATTEMPT` 作为身份通过 start 的 `with_attribute` 原子写入，身份比对可靠；`missing_outcome` 能区分 timeout、cancel 和 terminate；`StopPanel` 会确认终态，并把 stop 过程中自己结束的 fieldwork 列为 ended。不足：reconcile 只在 15 秒内没有新报告时才跑，报告不断到达时会推迟读取（不影响正确性）；`notify` 回调通过 controller 闭包注入到 Flow 构造函数，可以接受。
+- 照 skill 能避免的失败：第 4 项，flow.md 的“Child jobs with their own identity”写明 “a parent that ties runs records a read only while the latest run is the claimed one”，应该跳过或在下一个间隔再读，而不是抛错让 Step 一直失败。第 5 项，SKILL.md 的“Always catch a child's already-started error”和 flow.md 都写明 rejected admission “never wait for, count, or stop”，report 里列为 rejected，其余 fieldwork 照常进行，不该整体中止。
+
+rubric_passed/rubric_total: 7/9

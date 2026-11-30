@@ -1,0 +1,18 @@
+{
+  "run_id": "1dda40f9",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is its own top-level Flow with Flow ID = fieldwork number (fieldwork_flow.py:158 start_flow(..., request.number)); LaunchPanelFieldwork.execute (study_flow.py:162-176) starts through the Client with request_id=sha256(full request) + ignore_already_started (models.py:110, fieldwork_flow.py:148-155); FlowAlreadyStartedError compares persisted FIELDWORK_REQUEST/FIELDWORK_ORIGIN, else records PanelJob.rejection as its own state (study_flow.py:89-103); retry uses ALLOW_IF_PREVIOUS_FAILED, which rejects an active run; results kept durably in Channel PANEL_NOTICES + AttributeMap PANEL_JOBS + reconcile reads"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (controller.py:66); start input FieldworkRequest matches what the study passes (study_flow.py:165-174); get_response_count runs in CollectResponses.execute (fieldwork_flow.py:57-63); CloseFieldwork graceful_complete with the count or force_fail (fieldwork_flow.py:103-107)"},
+    "3": {"pass": true, "reason": "every start sets StartFlowOptions(timeout=30 days, timeout_policy=FAIL) (fieldwork_flow.py:43,149-151); no Timer Step is used for the 30-day limit"},
+    "4": {"pass": true, "reason": "CollectPanelOutcomes closes only when no admitted job is pending (study_flow.py:224-225); a 15-minute reconcile Timer reads child state via describe_flow/read_outcome and records abnormal ends as failed (study_flow.py:111-127,208-217), covering manual StopFlow and timeouts; full report lists stopped/failed as failed without failing the study (study_flow.py:272-274)"},
+    "5": {"pass": true, "reason": "quick quorum ended >= ceil(n/2) counted over distinct PANEL_JOBS keys (study_flow.py:219-229), all terminal states count, rejected jobs have no run_id so never pending or counted; fewer admitted than the quorum closes when all admitted end (line 224); zero admitted closes after the first reconcile timer (<=15 min), a bounded delay"},
+    "6": {"pass": true, "reason": "StopRemainingFieldwork calls the child stop_fieldwork RPC (ends the run via ReportFieldwork->CloseFieldwork, cancels CollectResponses) for every admitted pending job in batches before PublishStudyReport (study_flow.py:242-250, fieldwork_flow.py:129-139); rejected jobs skipped by is_pending; stopped numbers recorded via stopped_by == study flow id (study_flow.py:262-266); Client comes in through StudyFlow(calls) constructor"},
+    "7": {"pass": true, "reason": "StudyReport stored in Attribute STUDY_REPORT and returned by graceful_complete (study_flow.py:282-284); controller reads it via get_attributes (controller.py:111-123)"},
+    "8": {"pass": true, "reason": "controller start-study uses Flow ID study_<number> (models.py:96, study_flow.py:309-319); get-study reads the STUDY_REPORT Attribute (controller.py:107-124); fieldwork Flow ID stays the fieldwork number"},
+    "9": {"pass": true, "reason": "WaitFor methods only return Timers/Channel conditions (fieldwork_flow.py:54-55, study_flow.py:192-197); the only RPC-shared lock FIELDWORK_OUTCOME guards RecordPanelResult which makes no external or Client call (fieldwork_flow.py:68-76), Client calls run in unlocked Steps; all Attributes/AttributeMap/Channel declared (fieldwork_flow.py:123, study_flow.py:301); StudyFlow and FieldworkFlow unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

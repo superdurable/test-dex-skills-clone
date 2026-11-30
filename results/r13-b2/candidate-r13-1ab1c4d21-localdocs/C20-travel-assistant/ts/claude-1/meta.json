@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C20-travel-assistant/PROMPT.ts.md",
+  "started_at": "2026-11-28T06:48:41Z",
+  "finished_at": "2026-11-28T06:54:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built and works against a local Dex server and the provided test services. The checks were manual curl runs; there is no test suite, and I didn't run `dexcli visualize`.\n\n**What I ran**\n- **Plain answers:** a normal turn completed, with the answer saved to history.\n- **Search:** a flight search ran without approval and its result was saved.\n- **Booking, approval and queueing:** a booking waited for approval while a later message sat queued, then ran after approval. Approving the same request twice gave one booking, not two.\n- **Booking timeouts:** with two forced booking timeouts, the booking finished once under the same reference. The faults were consumed, so the retries were seen.\n- **Stop:** Stop during a pending approval cancelled the request without running it. Stop after approving still finished the booking and kept its result.\n- **Model switch:** the switch took effect on the next answer.\n- **History at scale:** 60 messages produced a summary and 2 archived history chunks, and paging back through them worked.\n\n**Not run:** a Worker crash or restart mid-booking, and Stop during a live model stream. Stop during a model call and a Worker restart are untested, and so is a browser reloading mid-answer. The live-answer stream endpoint was never called.\n\n**Delivered, under `/private/tmp/dexskills-claude.Baff4S/run`**\n- `src/flow.ts` holds the process, one long-lived Dex Flow per employee (`travel-<employee>`).\n- `src/controller.ts` starts the Worker and Client and has one method per user action and per state read.\n- `src/main.ts` is a small HTTP wrapper over the controller.\n- `src/services.ts` holds the calls to the provided services, and `README.md` describes the design.\n\n**Running it:** `DEX_FLOW_SERVICE_ADDRESS=<dex address> PORT=8080 npm start`, with `DEX_TEST_SERVICES_URL` set. The HTTP routes are in `src/main.ts`.\n\n**Design points**\n- **Approval:** each booking or cancellation request gets its own id, and an approval only counts if it matches the waiting request.\n- **Never twice:** the booking reference is `<flowId>:<requestId>`, so every retry, including one after a gateway timeout, is the same booking.\n- **Messages and history:** extra messages queue in order and are answered one after another. History is stored in chunks of 50 and read newest page first. The model gets a summary plus recent messages, summarizing once more than 40 are recent and keeping the last 12.\n\n**Assumptions**\n- **One tool call per reply:** if the model asks for several, only the first is used.\n- **Stop marker:** Stop saves a \"[Answer stopped by the employee]\" marker rather than the partial text.\n- **After Stop:** the next message waits until any booking already in progress finishes.\n- **History limit:** history lives in Dex state, which is capped at 64 MiB per run. That is very roughly 100k short messages, so after years of heavy use older chunks would need archiving elsewhere.\n- **Repeat approvals:** approving the same request twice returns the first reply instead of an error.\n\n**Processes:** I started one `dexcli dev` (pid 54692, ports 58711/58712) and one app process, and stopped only those by pid. I left the harness's own processes alone.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 120846,
+    "cache_read_input_tokens": 2321569,
+    "output_tokens": 37611,
+    "output_tokens_details": {
+      "thinking_tokens": 15151
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 120846,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1097,
+        "cache_read_input_tokens": 139893,
+        "cache_creation_input_tokens": 165,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 165
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0917469,
+  "num_turns": 25
+}

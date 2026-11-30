@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C9-refill-reminders/PROMPT.python.md",
+  "started_at": "2026-11-25T02:17:50Z",
+  "finished_at": "2026-11-25T02:20:37Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built with Dex in Python and passes a real end-to-end run. That run used a local `dexcli dev` server, SDK `dex-python-sdk` 1.45.17, and the SMS gateway stubbed. The Flow graph check (`dexcli visualize refill/flow.py --schema-version 2.0`) was valid. It came back invalid before I fixed two directive type names, and I haven't re-run it since.\n\nThe end-to-end test covers these cases:\n- An unreadable time sends the first reminder immediately and flags the prescription. The next reminder follows after the 3-day timer is skipped.\n- STOP ends the reminders with reason `PATIENT_REPLIED_STOP`. A later refill call changes nothing.\n- A readable future time sends nothing until it is due. A refill then ends the reminders with reason `REFILLED`, and the sent count is correct.\n- A repeated start of the same prescription is harmless.\n- The time parser is also checked directly on bad dates, unknown zones, a time skipped by a clock change, and a time repeated by one.\n\n## Files\n- `refill/flow.py` holds the process, one Flow per prescription.\n- `refill/services.py` holds the SMS stub, which returns a fixed result.\n- `refill/app.py` holds the Worker and the controller. Run `python app.py worker`, then `start`, `refill`, `stop` and `state` with a prescription ID. `start` also takes the patient's phone and the time text.\n- `refill/tests_e2e.py` is the end-to-end test. It needs `dexcli dev` running.\n- `README.md` has the run steps and the design.\n\n## How it behaves\n- **Timing:** the first reminder waits until the chosen time, and later ones go every 3 days. An unreadable time sends the first reminder immediately and sets a visible `first-reminder-time-unreadable` flag. The Flow never fails on bad input.\n- **Ending:** a refill or a STOP reply ends the reminders for good and records which one did. The first one wins. A reminder already being sent finishes before the end is recorded. After that, none start.\n- **No duplicates:** each text uses the reference `<flow id>-reminder-<n>`, which is the same on every retry. A timeout after sending is therefore dropped by the gateway.\n- **Visibility:** pharmacists see status, end reason, count of reminders sent, failed reminders, and the entered and converted first-reminder time. The count is a single counter, so months of reminders stay small.\n\n## Assumptions\n- **Accepted format:** `YYYY-MM-DD HH:MM <IANA zone>`. Anything else is unreadable.\n- **Clock changes:** a local time skipped by a clock change counts as unreadable. A repeated local time uses its first occurrence.\n- **Past times:** a readable time that is already past sends immediately and is not flagged.\n- **Interval drift:** the 3-day interval runs from when the previous send finished, so it drifts slightly.\n- **Failed sends:** a send that still fails after 5 attempts (10 minutes at most) is counted as failed and skipped. The 3-day schedule then continues.\n- **Authorization:** nobody is checked on the refill and STOP calls, so the controller is trusted.\n\nI stopped the local dev server and removed the temporary cache folders."
+}

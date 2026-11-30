@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-29T02:55:23Z",
+  "finished_at": "2026-11-29T02:58:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built and works against the real Dex server and the provided payroll service. I tested it locally with one run per scenario below. I ran no automated tests.\n\n**Tested:**\n- **Auto-approval:** a claim of 120 USD was approved and paid with no manager involved.\n- **Manager approval:** a 900 USD claim was approved by its manager and paid. A decision by someone who isn't the manager, and a decision from the finance director while the claim was still with the manager, were both refused with a reason.\n- **Escalation:** I set the escalation time to 3 seconds for the test. After it passed, the manager's late decision was refused and the finance director's decision counted.\n- **Concurrent decisions:** two decisions sent at the same moment gave one `accepted: true` and one `accepted: false`.\n- **Payroll faults:** I injected one timeout-after-apply and one unavailable response. The claim was still paid once, using a stable per-claim payroll reference.\n\n**What you have:**\n- `expense_claim_flow.py` is the process, with one run per claim. The claim number is the Flow ID.\n- `app.py` is the worker and client wiring.\n- `controller.py` is the command-line controller. Its commands are `worker`, `submit`, `decide` and `status`.\n- `README.md` has the run instructions.\n- `defs/` holds the rendered process graph, and `dexcli visualize` reports only a lock-declaration warning on it.\n\n**How it behaves:**\n- **Decisions and escalation:** every decision and the 3-day escalation share one lock, so only one counts. A refused decision comes back with an explanation.\n- **Payroll retries:** failures are retried with a capped backoff for up to 30 days, using the reference `expense-claim-<number>`.\n- **Status:** `status` shows who has to decide (`awaiting`), the state (`PENDING_MANAGER`, `PENDING_FINANCE_DIRECTOR`, `APPROVED`, `REJECTED` or `PAID`), the decision with its role, and the payroll payment number once paid.\n\n**Assumptions I chose:**\n- Only the named manager can decide at the manager stage. Any actor acting as finance director can decide at that stage.\n- A manager's decision after escalation is refused, and a rejection is final.\n- Exactly 500 USD is auto-approved.\n- A duplicate claim number is reported as already existing and is not restarted.\n- There is no authentication, so `controller.py` trusts the actor name it is given.\n- A claim that payroll still can't pay after 30 days fails, and its status stays `APPROVED`.\n- `--escalation-seconds`, or `EXPENSE_ESCALATION_SECONDS`, shortens the 3-day wait for testing.\n\n**Processes I started and left running:** `dexcli dev` (PID 56475, Dex server on 127.0.0.1:18801, Dex Web at http://127.0.0.1:8802) and the worker (PID 57395). I haven't stopped them. Stop them by PID only, and don't use name-based kills.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 85305,
+    "cache_read_input_tokens": 1399744,
+    "output_tokens": 15038,
+    "output_tokens_details": {
+      "thinking_tokens": 3712
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 85305,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1010,
+        "cache_read_input_tokens": 103803,
+        "cache_creation_input_tokens": 714,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 714
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6316504,
+  "num_turns": 20
+}

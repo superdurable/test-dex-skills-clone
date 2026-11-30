@@ -1,0 +1,19 @@
+{
+  "run_id": "9530254e",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.ts:30-33 BeginDigitization returns goToMany of finished.fork with ReserveOcr and ReserveColor (own Branch input each) plus CompleteDigitization"},
+    "2": {"pass": true, "reason": "digitization.ts:50-58/82-90 RecognizeBox/CorrectBox handle one box per execution; lane cycles PauseX -> ReserveX -> box Step with the next box from the committed done Attribute"},
+    "3": {"pass": true, "reason": "digitization.ts:65/97 PauseOcr/PauseColor WaitFor anyOf(Timer 60_000, stop Channel); no sleep"},
+    "4": {"pass": true, "reason": "digitization.ts:113-115 requestStop RPC (locks stopRequested) sets the Attribute and publishes wake Channels; no StopFlow"},
+    "5": {"pass": false, "reason": "Stop admission is right (ReserveOcr/ReserveColor lock stopRequested, digitization.ts:38-46/70-78), but the box Steps where the real service call goes (RecognizeBox/CorrectBox execute, digitization.ts:54-55/86-87) keep default StepOptions: the 1-minute default heartbeat timeout would end every silent 5-20 minute call mid-box; the 5-minute WORK_MS Timer in WaitFor only simulates service time"},
+    "6": {"pass": true, "reason": "digitization.ts:102-107 CompleteDigitization waits finished.forAllBranches then gracefulComplete; branches end with endBranch"},
+    "7": {"pass": true, "reason": "box number = ocrDone/colorDone Attribute committed with each box (digitization.ts:55/87); reference `${flowId}:ocr:${box}` / color"},
+    "8": {"pass": true, "reason": "digitization.ts:8-12 ocrDone/colorDone and ocrStopped/colorStopped written only by their own lane (initialized in BeginDigitization); controller.status reads them via getAttributes (main.ts:25-29)"},
+    "9": {"pass": true, "reason": "main.ts:7-29 start(flowId, requestId, {customerId, boxCount}) (the Flow ID identifies the collection), stop via invokeRPC(requestStop), status reads both kinds"},
+    "10": {"pass": true, "reason": "WaitFors only Timer/Channel/Join; all Attributes, Channels and Join in getPersistenceSchema (digitization.ts:112); Digitization, RecognizeBox, CorrectBox are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "63743a67",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:87 ScheduleFirstReminder computes the delay from context.flow_started_at (a Dex time) to the parsed instant; Remind.wait_for (flow.py:98-102) uses Timer.by_duration; each send GoTo(Remind) with a 3-day delay (flow.py:136)"},
+    "2": {"pass": false, "reason": "RPCs publish to REFILL/STOP and every wait is AnyOf(REFILL, STOP, Timer), but Remind.execute (flow.py:117-122) treats 'no Channel result' as 'Timer fired' (comment '# Timer fired.') and never calls context.has_timer_fired(): the rubric's explicit fail pattern"},
+    "3": {"pass": true, "reason": "flow.py:130 reference f\"{prescription_id}-reminder-{sent + 1}\" from the committed REMINDERS_SENT Attribute; prescription_id maps 1:1 to the Flow ID (controller.py:31, DISALLOW reuse); PauseAfterSendFailure keeps the same number"},
+    "4": {"pass": true, "reason": "REMINDERS_SENT set after each send (flow.py:133), END_REASON REFILLED/STOPPED (flow.py:120), read via client.get_attributes (controller.py:74-87)"},
+    "5": {"pass": true, "reason": "Acceptable alternative: ScheduleFirstReminder.execute parses; unreadable -> delay 0 and SCHEDULE_PROBLEM/FIRST_REMINDER_AT='immediately' (flow.py:75-82), then the normal 3-day loop; parse errors are caught (flow.py:65), no failure or retry loop"},
+    "6": {"pass": true, "reason": "parse_first_reminder (flow.py:53-67) uses ZoneInfo(zone_part) from the input and rejects DST-gap times by round trip; no Worker local zone, no external call"},
+    "7": {"pass": true, "reason": "controller.py:30-31 Flow ID refill-reminder-<id>, start with request_id/ignore_already_started/DISALLOW; record_refill and record_stop_reply RPCs (controller.py:60-64); get_state reads count, end_reason, schedule_problem"},
+    "8": {"pass": true, "reason": "Remind.wait_for only builds the wait; REMINDER_INTERVAL = timedelta(days=3) constant (flow.py:16), nothing shortens it"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of declares all 6 Attributes and both Channels (flow.py:163-166); Flow and Step types RefillReminderFlow, ScheduleFirstReminder, Remind, PauseAfterSendFailure are domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "9ff6cdcf",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/incident.rs:189 OpenGeocodingLookups go_to_many three lookups (accepted alternative: three provider Step types); AcceptLocation:322-336 cancel_step of the other two under LOCATION_USED lock (one extra hop, same guarantees); run_lookup:208 polls context.is_cancelled() and closes the request"},
+    "2": {"pass": true, "reason": "src/incident.rs:109-120 maximum_attempts(3); :237/:260/:283 on_execute_failure_proceed_to(GiveUpGeocodingProvider), which dead_ends (:373) unless all three are given up"},
+    "3": {"pass": true, "reason": "src/incident.rs:306-337 AcceptLocation holds LOCATION_USED lock, returns dead_end if already set, writes location+provider in the same decision that cancels the other lookups"},
+    "4": {"pass": true, "reason": "src/incident.rs:401-408 go_to_many five AskStationForCrew (one per station), each ending with go_to(RecordStationAnswer, crew+ETA) :443; no Join, but a lock-serialized STATION_BOARD counter is a durable race-free equivalent (rule 2)"},
+    "5": {"pass": true, "reason": "src/incident.rs:478-503 the second answer under STATION_BOARD lock returns go_to_many(DispatchCrew x2).cancel_step(&AskStationForCrew) in one decision; AskStationForCrew:430 withdraws on is_cancelled(); alternative to forBranches(2) with same guarantees"},
+    "6": {"pass": true, "reason": "src/incident.rs:463-466 later answers see board.decided and dead_end; no wait_for or reset anywhere"},
+    "7": {"pass": true, "reason": "src/incident.rs:562-565 DispatchCrew calls dispatch in Execute with dispatch_reference(incident_number, crew_id) :101, stable across retries; one Step per crew"},
+    "8": {"pass": true, "reason": "src/incident.rs:91 LOCATION_USED (LocatedAddress with provider) and :97 DISPATCHED_CREWS; read by controller.rs:107-117 get_attributes"},
+    "9": {"pass": true, "reason": "src/controller.rs:27-29 flow_id_for = incident-<number>; :87-100 start_flow_with_options with incident number and address; :104-130 reads Attributes"},
+    "10": {"pass": true, "reason": "no wait_for in src/incident.rs; all six Attributes declared at :160-168; domain Step names; lookup and station Steps have 15 min execute timeout and 30 s heartbeat timeout (:109-120)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

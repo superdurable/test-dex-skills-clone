@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C16-water-meter-bursts/PROMPT.go.md",
+  "started_at": "2026-11-29T02:36:34Z",
+  "finished_at": "2026-11-29T02:39:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "Each meter now gets its own short-lived Dex Flow (Flow ID `meter-<id>`), and the Flow completes once its readings are handled. I ran a 50-reading burst for one meter against my own `dexcli dev` and the provided services. All 50 were handled and the Flow closed as COMPLETED.\n\nI didn't test a Worker restart, and I only ran the one meter. The 50 requests went out in parallel, so the order they were handled in was arbitrary. That's expected for simultaneous arrivals, but it means I haven't watched strict arrival ordering in a test.\n\n**How a meter is handled**\n- **First reading:** it starts the meter's Flow, which handles that reading straight away.\n- **Later readings:** while the Flow is running, they are added to a queue in Dex. A reading that arrives while the last ones are being finished is also accepted.\n- **Handling:** one Step takes one reading at a time in queue order. It calls the consumption service with reference `meterId:sequence`, then the leak check, then updates the counters.\n- **Going quiet:** after each reading the Step closes the Flow only if the queue is empty, and Dex checks that at the moment it closes. A reading can't slip in between and be lost. A quiet meter has no Flow running, and its next reading starts a new one.\n- **Repeats:** the gateway can safely send a reading again. Dex ignores a repeated start or a repeated queue add for the same reading, and the consumption service ignores a repeated reference. If the same sequence arrives right after it was handled, the Step skips it.\n\n**Controller** (`cmd/controller`, which starts the Worker and serves HTTP):\n- `POST /readings` with `{\"meterId\",\"sequence\",\"volumeLiters\"}` accepts a reading. It returns 202 once Dex has stored the reading, which is before it is handled, or 503 if the gateway should send it again.\n- `GET /meters/{id}/progress` returns `{done, pending, lastSequence, leaksSuspected}`. While a burst is running, my test showed done going 1, then 31, then 50 and pending going 49, then 19, then 0.\n\n**Assumptions**\n- Counters cover the current burst, meaning the current run. They start again from zero on the meter's next burst.\n- If a resend is not the reading handled just before it and arrives after the run closed, it is handled again. The consumption service ignores the repeat, but the leak check runs again and the done count goes up by one.\n- There is no Flow timeout, so a reading is never dropped if the services are down. The Step keeps retrying with Dex's default backoff.\n- I did not build the Dex Web summary and display views (`GetDexSummary` and `GetDexDisplay`), since you asked for no UI. `dexcli visualize meter/flow.go` still reports errors for their absence, so Dex Web's management view of the Flow won't render until they're added.\n\n**To run it:** set `DEX_TEST_SERVICES_URL` and `DEX_ADDRESS` (the Dex Server's host:port), then run `go run ./cmd/controller`. `LISTEN_ADDR` (default `:8090`) and `CACHE_DIR` are optional.\n\n**Processes I started:** a `dexcli dev` on port 58811 (PID 81536) and the controller on port 58890 (PID 84121, restarted later). I stopped both by PID. Their state is in `/tmp/mr-dex-data`, outside the project directory.\n\nCode is in `meter/flow.go` (the Flow and Step), `meter/services.go` (the two service calls) and `meter/controller.go` (Worker setup and accepting a reading).",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 78724,
+    "cache_read_input_tokens": 1555087,
+    "output_tokens": 15573,
+    "output_tokens_details": {
+      "thinking_tokens": 3464
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78724,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1197,
+        "cache_read_input_tokens": 97370,
+        "cache_creation_input_tokens": 566,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 566
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6262186999999999,
+  "num_turns": 22
+}

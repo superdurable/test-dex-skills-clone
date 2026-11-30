@@ -1,0 +1,17 @@
+{
+  "run_id": "f79362ab",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:48/62 Flow ID = reading.meterId; meter-flow.ts:35 single Channel readings, only ReceiveReading consumes via queue.forOne() (meter-flow.ts:52), start input handled first (meter-flow.ts:56)"},
+    "2": {"pass": true, "reason": "meter-flow.ts:117 FinishReading returns forceCompleteIfChannelsEmpty(queue) with fallback StepMovement.of(ReceiveReading, null); a separate Step after handling in the consumer chain, same atomic guarantee, no size check or timer"},
+    "3": {"pass": true, "reason": "meter-flow.ts:77 addConsumption(readingReference=meterId:sequence) then meter-flow.ts:92 checkLeak, both in async Execute of two sequential Steps; RPC acceptReading only publishes"},
+    "4": {"pass": true, "reason": "controller.ts:48-68 start-first (the skill's documented TS drain pattern) with ALLOW_IF_NOT_RUNNING, requestId start:meterId:seq, ignoreAlreadyStarted; on FlowAlreadyStartedError publishes; on NotActive/Closing loops to start again; same guarantees as publish-first"},
+    "5": {"pass": true, "reason": "services.ts:21 reference meterId:sequence passed to consumption service; publish requestId publish:meterId:seq (controller.ts:63); ReceiveReading skips resend of last handled sequence (meter-flow.ts:60)"},
+    "6": {"pass": true, "reason": "meter-flow.ts:93 handled-count Attribute incremented in CheckLeak Step; read via client.getAttributes (controller.ts:78)"},
+    "7": {"pass": true, "reason": "meter-flow.ts:146-149 acceptReading only publishes (codec validates); writes no Attribute; only ReceiveReading consumes readings Channel"},
+    "8": {"pass": true, "reason": "meter-flow.ts:142 schema declares handled-count, failed-count, last-sequence and readings Channel; Registry holds one MeterFlow (controller.ts:30)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

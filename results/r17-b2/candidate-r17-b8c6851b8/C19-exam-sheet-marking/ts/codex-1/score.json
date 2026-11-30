@@ -1,0 +1,19 @@
+{
+  "run_id": "2efa1b86",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow (grading.ts:121) is its own Flow type in the same Registry (main.ts:27); LaunchGrading starts it through the Client with stable ID grading-<gradingNumber> and Request ID (session.ts:79-83), ObserveGrading waits durably on a Timer and reads attributes and status by run ID (session.ts:114-135); scoring is called in ScoreSheet.execute (grading.ts:46-61). Top-level child design, an allowed alternative."},
+    "2": {"pass": true, "reason": "One Flow per session, ID marking-<digest(sessionNumber)> (controller.ts:26,103); the batch is stored atomically at start as initial Attributes and the first Step LaunchFirstBatch starts the reserved slots (session.ts:32-57), so an early sheet is queued, not lost; controller refuses an empty batch and caps it at 10 + 2,000 so at most 2,000 wait (controller.ts:90-95)."},
+    "3": {"pass": true, "reason": "Slots are the active list under the sessionState lock: admit reserves only while active < 10 (session.ts:203), the first batch reserves at most 10 (session.ts:33), and RecordGrading refills a freed slot from the FIFO queue (session.ts:152-158); equivalent durable bound of 10 with all slots used while sheets wait."},
+    "4": {"pass": true, "reason": "admit RPC locks sessionState (session.ts:191) and refuses at queue.length >= 2000 (session.ts:210); RecordGrading takes the same lock, so concurrent sends cannot pass at 1,999; controller maps full to 429 with Retry-After and lock conflict to retry, then 503 intake_busy (controller.ts:72-75,196-207,223-225). The queue is an Attribute, so the 1,000-message Channel limit does not apply."},
+    "5": {"pass": true, "reason": "In-progress count (active) and queue change only under the sessionState lock (admit, RecordGrading); RecordGrading, when no sheet waits and active is empty, sets status ended and returns forceComplete in the same locked commit (session.ts:160-162), so an admit either commits first (non-empty active) or sees the closed run; with no Channel, this lock is equivalent to ForceCompleteIfChannelsEmpty."},
+    "6": {"pass": true, "reason": "submitSheet maps FlowClosingError and FlowNotActiveOrNotFoundError on a completed run to 410 session_ended (controller.ts:116-126); admit also returns ended (session.ts:194-196); it never restarts the session ID (default start, controller.ts:103)."},
+    "7": {"pass": true, "reason": "sessionState Attribute holds graded, failed, waiting and active (session.ts:13-20), read through client.getAttributes with grading = active.length (controller.ts:132-139); waiting is an Attribute counter kept under the lock, equivalent to a Channel size read."},
+    "8": {"pass": true, "reason": "MarkingController.startSession (controller.ts:87), submitSheet via the admit RPC (controller.ts:109), getSession (controller.ts:132), exposed over HTTP routes (controller.ts:238-266)."},
+    "9": {"pass": true, "reason": "No SubFlows; Step types have no '-'; admit only validates, checks sizes, enqueues and starts a Step (allowed RPC results, no external calls); all Attributes declared (session.ts:187-189, grading.ts:136-138); Flow types MarkingSession and SheetGrading are unique; only RecordGrading takes from the waiting queue."},
+    "10": {"pass": true, "reason": "ScoreSheet sets heartbeatTimeoutMs and executeMethodTimeoutMs to 65 minutes, maximumAttempts 3 and totalDurationMs 6 h (grading.ts:30-43), and passes context.cancellationSignal combined with a 61-minute AbortSignal.timeout to fetch (grading.ts:47-58)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

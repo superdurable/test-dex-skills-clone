@@ -1,0 +1,18 @@
+{
+  "run_id": "1f6e0b27",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/migration-flow.ts:63-66 StartMigration returns goToMany(ReadExportPage, WriteCatalogPage); the reader publishes to Channel export-pages (:88) and the writer consumes it with pages.forOne() (:106), so reading never waits for writing"},
+    "2": {"pass": true, "reason": "src/migration-flow.ts:86-93 one fetchPage per Execute, next cursor in ReadInput via goTo(ReadExportPage, {cursor}); :80-81 executeMethodTimeoutMs and heartbeatTimeoutMs are 3 min (>1 min); :87 passes context.cancellationSignal to the export call"},
+    "3": {"pass": true, "reason": "src/migration-flow.ts:106 a single WriteCatalogPage loop (started once at :65, re-entered via goTo at :138) consumes forOne; reader publishes one message per page in export order (:88) and :120-125 writes the page's records sequentially in order"},
+    "4": {"pass": true, "reason": "src/migration-flow.ts:121-122 writeRecord is called in the writer's Execute with recordReference(migrationNumber, record.recordNumber) (:32-33), a stable per-record reference containing the record number, so a retried page write is ignored by the catalog"},
+    "5": {"pass": true, "reason": "src/migration-flow.ts:88 the last page carries last=true on the same Channel (end-flag marker, an acceptable alternative) and :128-136 the writer completes only when it consumes it; the reader's gracefulComplete() at :91 only requests completion, which per Step decision rules waits for the still-active writer branch, so no write is lost (no ForceComplete, no Timer count check)"},
+    "6": {"pass": true, "reason": "src/migration-flow.ts:136 gracefulComplete({recordsRead, recordsWritten}); src/controller.ts:54 reads it with singleOutput (the reader's gracefulComplete carries no output)"},
+    "7": {"pass": true, "reason": "src/migration-flow.ts:42-43 Attributes records-read (written only by ReadExportPage :89 after initialization in StartMigration :60 before the fan-out) and records-written (only by WriteCatalogPage :127); src/controller.ts:43-47 reads both via client.getAttributes during the run"},
+    "8": {"pass": true, "reason": "src/controller.ts:28-34 startFlow with migrationFlowId(migrationNumber) = migration-<number> (migration-flow.ts:31); :43-47 getProgress reads both counts; :50-58 getReport uses client.waitForFlow and singleOutput"},
+    "9": {"pass": true, "reason": "src/migration-flow.ts:105-107 the only waitFor returns Wait.allOf(pages.forOne()) with no external call; :171-173 persistence schema declares all three Attributes and Channel export-pages; src/app.ts:12 Registry holds one Flow type CatalogMigrationFlow"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

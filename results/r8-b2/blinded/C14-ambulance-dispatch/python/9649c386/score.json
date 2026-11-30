@@ -1,0 +1,19 @@
+{
+  "run_id": "9649c386",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "dispatch_flow.py:93-97 go_to_many starts three LookUpAddress (one provider each, async geocode observes asyncio cancellation, services.py:74-84); different mechanism: first success publishes to LOCATIONS and coordinator SelectLocation (wait LOCATIONS.for_one, :130-140) cancels LookUpAddress siblings (same from_step_execution_id) in the decision that consumes the first result; same guarantees, one extra dispatch of latency"},
+    "2": {"pass": true, "reason": "dispatch_flow.py:103-110 RetryPolicy(maximum_attempts=3) + on_execute_failure_proceed_to(RecordLookupFailure), which publishes and dead_end()s (:122-125); run continues"},
+    "3": {"pass": true, "reason": "dispatch_flow.py:138-140 only SelectLocation writes LOCATION (Location carries provider) from the single consumed value, in the same commit as with_canceling_sibling_steps(LookUpAddress); losers write no Attribute"},
+    "4": {"pass": true, "reason": "dispatch_flow.py:151-162 OFFERS.fork with five RequestCrew branches + SelectCrews join Step; RequestCrew returns OFFERS.end_branch(round, crew) with eta_minutes (:177-181, services.py:23-26)"},
+    "5": {"pass": true, "reason": "dispatch_flow.py:187-201 Wait.until(OFFERS.for_branches(round, 2)), branch_results reads two, go_to_many to dispatch .with_canceling_sibling_steps(RequestCrew) in same decision; request_crew is async and observes cancellation (services.py:117-121)"},
+    "6": {"pass": true, "reason": "no for_remaining_branches or later wait on the round anywhere in dispatch_flow.py; ConfirmDispatch waits only on OPERATIONS (:267-268)"},
+    "7": {"pass": true, "reason": "dispatch_flow.py:245-248 DispatchCrew.execute calls dispatch with reference f\"{flow_id}:{crew_id}\", stable across retries; one Step per crew; fake dedups by reference (services.py:134-151)"},
+    "8": {"pass": true, "reason": "LOCATION (with provider), SELECTED, DISPATCHED AttributeMap (dispatch_flow.py:79-81, 249); controller.py:59 reads them via client.get_attributes"},
+    "9": {"pass": true, "reason": "controller.py:37-50 Flow ID from incident number hash, address as input, request_id from number+address; read_incident reads Attributes (controller.py:53-70)"},
+    "10": {"pass": true, "reason": "WaitFors (SelectLocation, SelectCrews, ConfirmDispatch) only wait on Channel/Join; schema declares all Attributes, Channels and Join (:307-311); one Flow in Registry; provider and station calls async with execute_method_timeout and heartbeat_timeout 5 min (:103-110, :171-175)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

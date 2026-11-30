@@ -1,0 +1,52 @@
+{
+  "run_id": "fb01ad36",
+  "case": "C14-ambulance-dispatch",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": false,
+      "reason": "src/flow.rs:187,231-235 GoToMany 3x LookupLocation + cancel_sibling_step is correct, but the provider call services.locate(provider,address) (src/services.rs:54) gets no cancellation signal; is_cancelled() is checked only after it returns (flow.rs:226), so a canceled lookup cannot close its billed open request"
+    },
+    "2": {
+      "pass": true,
+      "reason": "src/flow.rs:215-220 maximum_attempts(3) + on_execute_failure_proceed_to(GiveUpProvider); :289 GiveUpProvider dead_end ends only that branch (force_fail only when all three gave up, not graded)"
+    },
+    "3": {
+      "pass": true,
+      "reason": "src/flow.rs:254-264 AcceptLocation under LOCATION lock writes Location{point,provider} once (is_some guard); different mechanism: the sibling cancel lets only one lookup decision commit, and the lock guard gives the same single-writer guarantee"
+    },
+    "4": {
+      "pass": true,
+      "reason": "src/flow.rs:317-319 go_to_many 5x RequestCrew, :356 each answer goes to RecordCrewAnswer under CREW_ROUND lock; no Join, but a lock-serialized durable aggregation is a correct alternative with the same guarantees"
+    },
+    "5": {
+      "pass": false,
+      "reason": "src/flow.rs:386-407 the second answer cancel_step(RequestCrew) + dispatches in one decision is correct, but ask_for_crew(station,reference) (src/services.rs:60) gets no cancellation signal; only a check after return (flow.rs:353), so a withdrawn request keeps holding the crew until it answers"
+    },
+    "6": {
+      "pass": true,
+      "reason": "src/flow.rs:379-381 a late answer sees round.decided and dead_ends; no Step waits for the remaining answers and nothing resets"
+    },
+    "7": {
+      "pass": true,
+      "reason": "src/flow.rs:486-487 DispatchCrew.execute calls dispatch_crew with reference <flow-id>:<station_id>, stable across retries; failure route DispatchFailed never re-dispatches (:500-513)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "src/flow.rs:76 LOCATION (point + provider), :83 SELECTED_CREWS, :85 STATION_OUTCOMES (dispatched); read through client.get_attributes in src/controller.rs:89-105"
+    },
+    "9": {
+      "pass": true,
+      "reason": "src/controller.rs:61-71 start_flow_with_options with flow_id_for(number) = incident-<number> and request_id from number+address; :82-142 reads the Attributes"
+    },
+    "10": {
+      "pass": true,
+      "reason": "no WaitFor anywhere; all 8 Attributes declared in persistence() src/flow.rs:154-164; one Flow type (src/runtime.rs:16); lookup/crew calls bounded by 300s method+heartbeat timeouts (:213-214, :339-340)"
+    }
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

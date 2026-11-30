@@ -1,0 +1,20 @@
+{
+  "run_id": "883de87b",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "print_shop/order_flow.py:133-142 StartRendering builds one builder per photo from input.photos and returns go_to_many(*RENDERED.fork(...)); each RenderPhoto branch retries on its own (services-log shows only the 3 faulted photos retried)"},
+    "2": {"pass": true, "reason": "order_flow.py:120-121 AwaitRenders.wait_for waits on RENDERED.for_all_branches(input.join_round); no branch completes the run (failure route is dead_end, :82)"},
+    "3": {"pass": true, "reason": "order_flow.py:123-128 AwaitRenders.execute builds PackingSummary(order_number, len(results), results) from branch_results, writes it to PACKING_SUMMARY and graceful_complete(summary)"},
+    "4": {"pass": true, "reason": "order_flow.py:116 RenderPhoto.execute ends its branch with RENDERED.end_branch(context, round, result), committed with the Step result; no Attribute read-modify-write for results"},
+    "5": {"pass": true, "reason": "order_flow.py:88-98 render runs in async Execute with method and heartbeat timeout 6 min (>5 min call), execute_retry total_duration=1h, httpx client timeout 5.5 min (:102) and async cancellation"},
+    "6": {"pass": true, "reason": "order_flow.py:63-64,126-127 ORDER_STATUS Attribute (rendering set at start in controller.py:48, ready at completion) and PACKING_SUMMARY Attribute plus run output"},
+    "7": {"pass": true, "reason": "controller.py:46-49 client.start_flow(FLOW, order_number, OrderInput(photos), opts) with Flow ID = order number, request_id and ignore_already_started"},
+    "8": {"pass": true, "reason": "controller.py:51-59 get_attributes(ORDER_STATUS, PACKING_SUMMARY, FAILED_PHOTOS) reads status and summary; no RPC calls"},
+    "9": {"pass": true, "reason": "order_flow.py:29-34,135 PhotoJob carries only order_number, index, its own photo and join_round"},
+    "10": {"pass": true, "reason": "order_flow.py:133-137 branch set comes only from input.photos via enumerate; no clock or randomness in decisions or results"},
+    "11": {"pass": true, "reason": "order_flow.py:157 PersistenceSchema.of(..., RENDERED) declares the Join; controller.py:24 Registry([FLOW]) has one Flow type PrintOrderFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

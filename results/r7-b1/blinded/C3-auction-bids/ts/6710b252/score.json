@@ -1,0 +1,25 @@
+{
+  "run_id": "6710b252",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction-flow.ts:286-289 placeBid calls validateBid (bidder non-blank, amount finite > 0) and returns {accepted:false, reason} before bids.publish"},
+    "2": {"pass": true, "reason": "src/auction-flow.ts:318 declareRPCMethod(placeBid, {}) takes no lock; :293 only publishes to the bids Channel, no read-modify-write of history"},
+    "3": {"pass": true, "reason": "src/auction-flow.ts:181,187-232 AwaitBids is the only consumer of bids and only writer of bid-chunks; appends in Channel order with sequence from lastSequence and moves back to itself"},
+    "4": {"pass": true, "reason": "src/auction-flow.ts:298-304 endAuction publishes the note to end-requests; EndLot :245-258 records closingNote/endOutcome and completes via forceCompleteIfChannelsEmpty (normal path)"},
+    "5": {"pass": false, "reason": "src/auction-flow.ts:180-181 declares endRequests before bids in anyOf; the drain fallback (EndLot :255 -> AwaitBids pendingEnd) waits only on bids (:176) and after recording loops back to itself (:232), never returning to EndLot, so the run hangs forever after a raced bid"},
+    "6": {"pass": true, "reason": "src/auction-flow.ts:179-183 anyOf(endRequests, bids, Timer.byDuration(30 days)); every loop back registers a new Timer; :196-197 hasTimerFired -> EndLot unsold"},
+    "7": {"pass": true, "reason": "src/auction-flow.ts:103,208-222 AttributeMap bid-chunks of 50 bids; awaitBidsOptions :124-139 loads a fixed bounded set of chunk instances and only touched chunks are written"},
+    "8": {"pass": true, "reason": "src/auction-flow.ts:226-230 deletes oldest whole chunks once >= 2000 newer bids remain; oldest-chunk Attribute tracks the oldest kept chunk"},
+    "9": {"pass": true, "reason": "src/controller.ts:160-182 listBids reads lastSequence/oldestChunk then at most two chunk instances via client.getAttributes, newest first, 50 per page, nextBeforeSequence token; a token below the kept range clamps to an empty page"},
+    "10": {"pass": true, "reason": "src/auction-flow.ts:98-100 lot-status, end-outcome (ended-by-seller|unsold), closing-note Attributes; read in controller.ts:136-154"},
+    "11": {"pass": true, "reason": "src/controller.ts:72-78 startFlow with Flow ID lot-<lotId>, IdReusePolicy.DISALLOW, ignoreAlreadyStarted: true"},
+    "12": {"pass": true, "reason": "src/controller.ts:94-99,118-123 invokeRPCWithOptions for placeBid and endAuction on lot-<lotId>; PlaceBidResult with reason returned to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:140,162,175-176 status and pages come from client.getAttributes (Attribute and AttributeMap instance reads), no local copy"},
+    "14": {"pass": true, "reason": "src/auction-flow.ts:226-230 retention bounds bid-chunks to about 2000-2049 bids; lastSequence/oldestChunk are scalars"},
+    "15": {"pass": true, "reason": "src/auction-flow.ts:173-184 waitFor only builds Conditions; sequence numbers come from lastSequence Attribute (:188,211); Date.now() only in the placeBid RPC (:293), not in Step code"},
+    "16": {"pass": true, "reason": "src/auction-flow.ts:277-281 persistence schema declares all six Attributes, the bid-chunks AttributeMap, and both Channels"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

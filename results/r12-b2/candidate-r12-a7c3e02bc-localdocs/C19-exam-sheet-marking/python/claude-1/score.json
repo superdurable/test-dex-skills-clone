@@ -1,0 +1,18 @@
+{
+  "run_id": "64f8d77b",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow (flows.py:286) is its own Flow in the same Registry (controller.py:88); GradeSheet.execute calls the scorer (flows.py:240); StartGrading starts it via Client with stable ID grading_number (flows.py:383) and AwaitGrade waits durably on REPORTS.for_one + reconcile Timer (flows.py:409); top-level alternative explicitly allowed, limit and ending rule hold"},
+    "2": {"pass": false, "reason": "controller.start_session (controller.py:109) does not refuse an empty first batch (demo.py starts S2 with []), and OpenSession completes directly with graceful_complete when accepted == 0 (flows.py:326-328); it also resets COUNTS to SessionCounts() (flows.py:318), so a sheet sent through submit_sheets before the first Step is lost"},
+    "3": {"pass": true, "reason": "OpenSession go_to_many of 10 TakeSheet (flows.py:329-333); each worker loops TakeSheet -> StartGrading -> AwaitGrade -> FinishSheet -> TakeSheet (flows.py:461), so at most 10 gradings and all slots busy while sheets wait"},
+    "4": {"pass": true, "reason": "submit_sheets holds COUNTS lock shared with OpenSession/TakeSheet/FinishSheet (flows.py:484, 189), refuses at counts.waiting >= MAX_WAITING (flows.py:496) else publishes to the emptier of two 1000-cap Channels (flows.py:204-209); controller reports full_send_later and lock conflicts as busy_send_later (controller.py:147,161-165)"},
+    "5": {"pass": true, "reason": "TakeSheet +1 grading (flows.py:358) and FinishSheet -1 (flows.py:443) under the same COUNTS lock; at zero FinishSheet returns force_complete_if_channels_empty on QUEUE_A and QUEUE_B with fallback TakeSheet (flows.py:451-460)"},
+    "6": {"pass": true, "reason": "_submit_chunk maps FlowNotActiveOrNotFoundError/FlowNotFoundError/FlowClosingError to None -> status session_ended (controller.py:163-164,139-140); start uses IdReusePolicy.DISALLOW and never restarts a session (controller.py:122)"},
+    "7": {"pass": true, "reason": "COUNTS Attribute holds graded, grading and waiting_a/waiting_b (flows.py:111-122), maintained under the shared lock; session_status reads it via client.get_attributes (controller.py:172); a locked waiting counter instead of a Channel-size RPC is an equivalent read"},
+    "8": {"pass": true, "reason": "MarkingController.start_session, submit_sheets (invoke_rpc), session_status (controller.py:109,129,167)"},
+    "9": {"pass": true, "reason": "No SubFlow Steps; RPCs only dedupe, check the counter, publish and update counters (flows.py:485-508), as the reference RPC does; COUNTS, SEEN, QUEUE_A, QUEUE_B, REPORTS and GRADE_* declared in schemas (flows.py:303,482); Flow types unique; only TakeSheet consumes the waiting Channels (flows.py:341)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

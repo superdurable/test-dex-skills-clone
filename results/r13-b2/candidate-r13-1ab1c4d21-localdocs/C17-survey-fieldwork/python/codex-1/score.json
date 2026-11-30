@@ -1,0 +1,48 @@
+{
+  "run_id": "57492af4",
+  "case": "C17-survey-fieldwork",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": false,
+      "reason": "FieldworkFlow 是顶层 Flow，Flow ID 由 fieldwork number 派生（fieldwork.py:60），LaunchFieldwork 在 Execute 中以稳定 Request ID study:<run_id> 启动并按 JOB 校验身份（fieldwork.py:236-244）；但被拒绝的认领 run_id=None 被记录为 FieldworkOutcome(\"failed\", reason=\"fieldwork_identity_conflict\")（study.py:101-102），违反“拒绝认领单独记录、不得记为 ended/failed”"
+    },
+    "2": {
+      "pass": true,
+      "reason": "同一 Registry（controller.py:162）；StartPanel 以 context.run_id 作 reference 启动（fieldwork.py:93-95），WatchPanel 用 5 秒 durable Timer 循环查状态直到终态（fieldwork.py:114-127），以 OUTCOME 记录 count 或 failed 结果完成（业务失败作为结果记录，未把 running 当结果）"
+    },
+    "3": {
+      "pass": true,
+      "reason": "每次启动都设 timeout=FIELDWORK_LIMIT（30 天）（fieldwork.py:229）；handle_timeout 取消其他 Step 并转到 StopPanel 调 panel stop 后 force_complete（fieldwork.py:191-195, 153-162），无 GracefulComplete 等待问题"
+    },
+    "4": {
+      "pass": false,
+      "reason": "对账只读 OBSERVED_RUN/OUTCOME Attribute（study.py:112-114），不读子 run 的终态；子 run 被团队用 StopFlow cancel/terminate 关闭时 OUTCOME 为空，read 返回 None，CollectPanelResults（study.py:213）永远等不齐，full study 不会关闭"
+    },
+    "5": {
+      "pass": false,
+      "reason": "quorum 计数基于 len(results)（study.py:219-220），被拒绝认领以 failed 写入 results 计入 quorum（study.py:101-102）；且 StopFlow 关闭的子 run 因无 OUTCOME 永不计数（study.py:112-114），未按终态观测"
+    },
+    "6": {
+      "pass": true,
+      "reason": "到 quorum 后 StopOutstandingFieldwork 对每个未结束的已认领 run 调 request_stop RPC（带 run_id 和稳定 request_id，study.py:142-152, 221-226），子 Flow 的 StopPanel 调 POST /panel/fieldwork/{n}/stop（fieldwork.py:156, panel_service.py:36）；FinalizeQuickStudy 等全部结果后列出 stopped 编号（study.py:76-78, 260-266）；拒绝认领不在 pending 中，不会被 stop；FieldworkClient 经构造函数注入（Client 在 controller.py:168 事后赋值，属 DI 瑕疵，按 provider 等效计）"
+    },
+    "7": {
+      "pass": true,
+      "reason": "报告写入 REPORT Attribute 并作为 force_complete 输出（study.py:214-217, 263-266），controller 通过 get_attributes 读取（controller.py:110-117）"
+    },
+    "8": {
+      "pass": true,
+      "reason": "start-study 使用 study_id(study_number) 作 Flow ID、请求指纹作 Request ID（controller.py:97-106）；study-report 读 REPORT Attribute（controller.py:108-117）；fieldwork Flow ID 即 fieldwork number 派生"
+    },
+    "9": {
+      "pass": true,
+      "reason": "所有 WaitFor 只声明 Timer/Channel（fieldwork.py:114-115, 168-169; study.py:185-201, 249-250）；StopPanel 持有的 OUTCOME 锁没有 RPC 使用（request_stop/get_fieldwork 不声明锁），属 Step 之间共享锁；study 无锁；两个 Flow 的 PersistenceSchema 声明了全部 Attribute 和 Channel（fieldwork.py:189, study.py:288）；Flow 类型唯一"
+    }
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

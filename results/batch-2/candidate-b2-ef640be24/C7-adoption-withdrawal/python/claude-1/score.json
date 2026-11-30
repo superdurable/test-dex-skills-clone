@@ -1,0 +1,23 @@
+{
+  "run_id": "38c56bb3",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Alternative design: StartHomeVisit.execute adoption_application_flow.py:123-133 starts the top-level HomeVisitFlow through the Client with stable visit-<n> (home_visit_flow.py:68-87, request_id + ignore_already_started + DISALLOW); the visit reports back through record_visit_outcome RPC into visit-outcomes (app.py:84-92)"},
+    "2": {"pass": true, "reason": "app.py:117 one Registry with both Flows; HomeVisitRequest matches :127-129; visit service polled in AwaitVisitResult.execute home_visit_flow.py:103-119; pass/fail returned through the RPC Channel, the accepted alternative"},
+    "3": {"pass": true, "reason": "withdraw_application_request RPC publishes to withdrawals :279-288; AwaitHomeVisit any_of(WITHDRAWALS, VISIT_OUTCOMES) :144; AwaitCounselorDecision any_of(WITHDRAWALS, COUNSELOR_DECISIONS) :165"},
+    "4": {"pass": false, "reason": "WithdrawApplication.execute :190-196 stops the visit through a constructor-injected gateway, but app.py:64-74 catches only FlowNotActiveOrNotFoundError; FlowClosingError and FlowNotFoundError (separate classes in dex-python-sdk 1.45.17 runtime_errors.py) are not treated as already stopped"},
+    "5": {"pass": true, "reason": "WITHDRAWALS declared first in both waits (:144, :165) and checked first in Execute (:147, :168)"},
+    "6": {"pass": true, "reason": "withdrawal sets withdrawn and graceful_complete :195-196; decision completes at once :180-183; a late withdrawal is rejected by status or hits a closed run (controller.py:94-101)"},
+    "7": {"pass": true, "reason": "approve/decline RPCs publish to counselor-decisions via _publish_decision :290-297; a failed visit sets declined and completes :153-155"},
+    "8": {"pass": false, "reason": "start_home_visit sets timeout=21 days with FlowTimeoutPolicy.HANDLER, but handle_timeout home_visit_flow.py:153-159 only does go_to(ReportVisitOutcome) then graceful_complete while AwaitVisitResult is still polling; the HANDLER timeout does not cancel active Steps, so a never-answering visit stays open past 21 days (until the 22-day method timeout x3 attempts)"},
+    "9": {"pass": true, "reason": "application-status initial via start options controller.py:68, then awaiting_counselor/declined/approved/withdrawing/withdrawn :151-195; stopped-visit-number :194; read via get_attributes controller.py:103-116"},
+    "10": {"pass": true, "reason": "controller.py:62-71 start_flow with Flow ID application-<application_number>"},
+    "11": {"pass": true, "reason": "controller.py:77-101 invoke_rpc withdraw_application_request, approve_application, decline_application"},
+    "12": {"pass": true, "reason": "controller.py:103-116 Client get_attributes for status and stopped-visit-number; no StopFlow on the application"},
+    "13": {"pass": true, "reason": "wait_for methods :142-144 and :164-165 only return Conditions; visit service and stop_flow are in Execute"},
+    "14": {"pass": true, "reason": "get_persistence_schema :213-224 and home_visit_flow.py:150-151 declare every Attribute and Channel; domain Flow and Step names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

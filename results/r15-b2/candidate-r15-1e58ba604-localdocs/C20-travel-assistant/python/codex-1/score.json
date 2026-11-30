@@ -1,0 +1,52 @@
+{
+  "run_id": "e50e27e4",
+  "case": "C20-travel-assistant",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "controller.py:27 flow_id_for(employee) 派生 Flow ID，controller.py:41-52 IdReusePolicy.DISALLOW 且无 Flow timeout；travel_services.py:93-107 每次从 Conversation.summary/recent 与 turn.entries 重建模型输入，不依赖 provider 会话 ID"
+    },
+    "2": {
+      "pass": false,
+      "reason": "历史分页与保留满足（SaveTranscript travel_flow.py:228-245 先追加 SQLite，transcript.py:49-63 按 seq 分页），但 rubric 必需的 summary 覆盖显式消息范围缺失：Conversation(travel_types.py:34-39) 只有 saved_count/summary/recent，travel_flow.py:236-244 不记录 summary 覆盖的 seq 范围，只能推算"
+    },
+    "3": {
+      "pass": true,
+      "reason": "MODEL_CHOICE Attribute + set_model RPC 加锁(travel_flow.py:291-296)；BeginAnswer 在同一锁下把选择复制进 Turn.model(travel_flow.py:70)，GenerateAnswer 用 turn.model"
+    },
+    "4": {
+      "pass": true,
+      "reason": "RecordAnswer(travel_flow.py:131-135) 先提交带稳定 ID(run_id:step_execution_id 哈希，travel_services.py:85)的调用与 approval 再等待；decide_approval(travel_flow.py:298-311) 在 CONVERSATION 锁下校验 request_id 且仅 approved=True 放行；用 RPC 直接 StepMovement 代替 ChannelMap，同样持久、绑定调用 ID、无竞态；读工具直接走 ReadTravelTool"
+    },
+    "5": {
+      "pass": true,
+      "reason": "ApplyCardOperation 独立 Step(travel_flow.py:168-182)，reference=call.id(travel_services.py:167-172)，含 run_id 故跨会话唯一；重试及 RetryCardOperation 定时器循环复用同一 ToolWork 与 reference；services-log 中 timeout_after_apply 后均为 duplicate，无重复扣款"
+    },
+    "6": {
+      "pass": true,
+      "reason": "send_message 为 transactional RPC，只向 QUEUE/WAKE 发布(travel_flow.py:283-289)；只有一个 BeginAnswer 在上一轮 SaveTranscript 后才运行，取 pending_messages()[0] 并删除(travel_flow.py:66-73)，FIFO 且不并发开轮"
+    },
+    "7": {
+      "pass": true,
+      "reason": "stop_answer(travel_flow.py:313-330) 锁 CONVERSATION，不停 Flow，只取消 GenerateAnswer/ReadTravelTool，清 approval、给未开始调用记 stopped、标记 stopped；effect 阶段只置 stopping，ApplyCardOperation 不取消，RecordTool(travel_flow.py:201-208) 记录结果后结算；写 turn 状态的 Step 均持同一锁，SaveTranscript 仅在 settled 阶段写，RPC 此时不写"
+    },
+    "8": {
+      "pass": true,
+      "reason": "GenerateAnswer 在模型流式输出时写 LIVE Stream(travel_flow.py:97-104, travel_services.py:123-125)，RecordAnswer 把完成的回答提交到 CONVERSATION；只读 get_snapshot RPC(travel_flow.py:332-338) 返回 active turn(含 approval)、saved_count 与排队消息，已保存历史在外部 SQLite（规则 6 接受），controller.state(controller.py:85-101) 叠加并给出 history_count 供读尾页"
+    },
+    "9": {
+      "pass": true,
+      "reason": "controller.py:39-112 提供 start、send、approve/reject、stop、set_model、state(快照+历史分页 after/next_after)、stream(resume_token)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "模型与工具只在 GenerateAnswer/ReadTravelTool/ApplyCardOperation/SaveTranscript 的 execute 中调用，wait_for 只返回 WAKE 或 Timer；PersistenceSchema.of 含全部六个 Attribute/Channel/Stream(travel_flow.py:280-281)；Registry 只有一个 Flow，无凭据来自 Flow 输入"
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

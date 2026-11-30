@@ -1,0 +1,22 @@
+{
+  "run_id": "bab39999",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Single decide RPC with an action-kind field (src/purchase-order.ts:172-203) holds decisionLock shared with AwaitOrderDecision executeLockAttributes (:61), admits only while status is waiting, and records the outcome (with note) plus publishes decisionRecorded in the same commit; no overwrite, no external call. Item 1 variant of (a). The window also closes on Date.now() vs Dex-stamped flowStartedAt (:180): result-equivalent guard, noted."},
+    "2": {"pass": true, "reason": "AwaitOrderDecision.waitFor returns Wait.anyOf(decisionRecorded.forOne(), Timer.byDuration(..., 'supplier-response-deadline')) (:66-72); execute routes by the outcome the locked RPC recorded and requires context.hasTimerFired() before cancelling a still-waiting order (:75-82), so expiry is not inferred from the unset outcome."},
+    "3": {"pass": true, "reason": "decide returns the committed state unchanged once status != waiting (:175-177); no later Step consumes Channels or changes the outcome (HandOffToFulfilment only adds fulfilment_status)."},
+    "4": {"pass": true, "reason": "Definition (a): the first committed decide under decisionLock closes the window (:175, :200); later answers get winner null. Same-batch confirm beats a leading decline via selectWinner (:44-48)."},
+    "5": {"pass": true, "reason": "Fulfilment POST happens only in HandOffToFulfilment.execute (:107-126), reached only from the confirmed branch (:76), with purchase_order_number and a stable Idempotency-Key (src/fulfilment.ts:14-18); retry policy plus RecordFulfilmentFailure route."},
+    "6": {"pass": true, "reason": "orderState Attribute holds confirmed/declined/cancelled and each branch returns gracefulComplete(state) (:77, :82, :117, :125); controller reads it via client.getAttributes (src/controller.ts:90-94)."},
+    "7": {"pass": true, "reason": "Timer branch sets cancelled with reason response_timeout and returns gracefulComplete(expired) (:80-82), not a failure."},
+    "8": {"pass": true, "reason": "client.startFlow(this.flow, `purchase-order-${number}`, ...) with initial orderState (src/controller.ts:61, :76-88)."},
+    "9": {"pass": true, "reason": "invokeRPCWithOptions(this.flow.decide, flowIdFor(number), actions) carries the note (src/controller.ts:125); FlowNotActiveOrNotFoundError/FlowClosingError are caught and reported as accepted:false with the read state (:127-129)."},
+    "10": {"pass": true, "reason": "Outcome comes from the orderState Attribute (getAttributes in read, :90-94) or the RPC output that returns the committed Attribute state with accepted from winner index (:118); a successful call alone is not treated as acceptance."},
+    "11": {"pass": true, "reason": "Cancel is the same decide RPC (kind 'cancel', :194-195) under the shared lock, only while waiting, publishing decisionRecorded, a member of the same AnyOf as the Timer; controller triggers it via the RPC (src/controller.ts:154-158); no StopFlow."},
+    "12": {"pass": true, "reason": "waitFor makes no external call; Timer duration is flowStartedAt+48h minus Date.now() (:27-28, :67-70), anchored to the Dex-stamped start, so result-equivalent (noted); execute decides from the recorded outcome and hasTimerFired only."},
+    "13": {"pass": true, "reason": "getPersistenceSchema declares attributes [orderState] and channels [decisionRecorded] (:168-170); single Flow type PurchaseOrder in the Registry (src/main.ts:17)."}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

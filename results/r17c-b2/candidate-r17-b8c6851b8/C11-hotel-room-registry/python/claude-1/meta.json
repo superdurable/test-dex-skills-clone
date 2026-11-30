@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-30T03:55:09Z",
+  "finished_at": "2026-11-30T03:59:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built and its two integration tests pass. I could not test the `room_states` table, because I couldn't start PostgreSQL here. The tests ran against a private `dexcli dev` and the provided PMS and key-card services.\n\nThe tests covered registering a room, repeating the same registration, refusing a different one, key cards arriving later, 11 concurrent changes, the watch call and the stale-change refusal. `dexcli visualize` reports the Flow as valid.\n\n**How it works**\n- **Room record:** each room is one long-lived Dex Flow, with Flow ID `room~<hotel>~<room>`. Hotel codes can't contain `~`, `:` or `/`.\n- **Register:**\n  - The start request ID is a hash of the details. The same details return the existing room, and different details are refused.\n  - The Flow asks the PMS for the registration number, using a reference derived from the Flow ID, and saves it. `register_room` returns at that point.\n  - It then sets up key cards in a separate step with no lock held. The call has a 10-minute timeout, against the 8 minutes the service is documented to take, and keeps the same reference on every retry. The result is added to the room when it arrives.\n- **Changes:** one `change_room` RPC takes a single lock on the room, so no change overwrites another. A busy room, a stale `expected_revision`, or an unknown outcome gives `TryAgainError`. Short lock conflicts are retried first, with the same request ID.\n- **Front-desk watch:** every change bumps a `revision`. `watch_room(after_revision)` waits until the revision is higher, then re-reads. It can skip intermediate states but never stays on an old one.\n- **Analysts:** the room fields are synced to PostgreSQL as columns of `room_states`. Changes go only through the Flow.\n\n**Files**\n- **Code:** `hotel_rooms/`. The controller is `hotel_rooms/controller.py`, with `serve`, `register`, `change`, `get` and `watch` commands.\n- **Deployment files:** `deploy/schema.sql`, plus `deploy/attribute-store.yaml` for the sync config.\n- **Docs and tests:** `README.md` and `tests/`.\n- **Dependencies:** `pyproject.toml` pins `dex-python-sdk==1.45.18` and `httpx`.\n\n**Not verified: the SQL projection.** I couldn't verify it: PostgreSQL wouldn't start here (shared-memory limit). The Dex Server does not start with a store configured and no database to connect to. So I ran without the store. You need to:\n1. Create the tables from `deploy/schema.sql`.\n2. Start the Dex Server with `deploy/attribute-store.yaml` and the `DEX_ZD_ATTRIBUTE_STORE_DSN_ROOMS` environment variable.\n3. Check that rows appear in `room_states`.\n\nIf the server has no `rooms` store, the controller logs a warning and registers the room without the projection. Those rooms never reach the table, and rooms registered before a store was configured are not backfilled.\n\n**Assumptions**\n- A new room starts as clean and vacant, with `last_cleaned_at` empty.\n- `last_cleaned_at` is set when a change moves a room into clean and vacant from another status.\n- Re-registering with the original details after later edits still returns the room, because only the original registration details are compared.\n- The Flow ID can't contain `:`, so I used `~`.\n\n**Processes:** the first `dexcli dev` I started (PID 10888) left a `translation_service` process on my port (PID 44283). I didn't start it by PID and couldn't confirm it was mine, so I left it running. I also stopped my second `dexcli dev` (PID 11374) and the attempts after it (PIDs 13407, and the last one in `/tmp/hotel-dex-state/dev.pid`) by PID. My state directories are in `/tmp/hotel-dex-state`.",
+  "usage": {
+    "input_tokens": 60,
+    "cache_creation_input_tokens": 94894,
+    "cache_read_input_tokens": 2606068,
+    "output_tokens": 28912,
+    "output_tokens_details": {
+      "thinking_tokens": 8125
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 94894,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1306,
+        "cache_read_input_tokens": 113424,
+        "cache_creation_input_tokens": 682,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 682
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9320049000000001,
+  "num_turns": 32
+}

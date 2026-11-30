@@ -1,0 +1,19 @@
+{
+  "run_id": "27a0626d",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomController.flowId (RoomController.java:99-103) gives one Flow per room as room.<base64url(hotel)>.<base64url(room)>; base64url has no '.', so the encoding is unambiguous; changes go through RPC editRoom (RoomFlow.java:92-107) writing Attributes"},
+    "2": {"pass": true, "reason": "room Attribute (status, rate class, notes, last cleaned, key-card result inside one JSON object) is syncToAttributeStore (RoomFlow.java:69); start selects store 'rooms' via FlowConfig.attributeStoreNames (RoomController.java:49); config/attribute-store.yaml maps rooms to public.room_states; JSON object goes to a JSONB column with generated columns per field (sql/room_states.sql), a valid alternative to per-field Attributes"},
+    "3": {"pass": true, "reason": "No Flow code reads SQL; controller reads via client.getAttributes (RoomController.java:63-65, 95-97)"},
+    "4": {"pass": true, "reason": "RegisterRoom.execute (RoomFlow.java:123-128) takes no lock, calls services.registrationNumber(flowId + \"/registration\"), saves room with number and revision=1 in one commit, then goTo SetUpKeyCards; controller waits waitForAttributeMatch(revision > 0) (RoomController.java:56, 90-93), which is written in the same commit as the record"},
+    "5": {"pass": true, "reason": "SetUpKeyCards (RoomFlow.java:139-155) calls fake with flowId + \"/key-cards\" in Execute, method and heartbeat timeout 5 min > fake delay (default 180 s, capped at 4 min, StubServices.java:12); SaveKeyCards writes result under revision lock and deadEnd keeps the Flow open; blocking Thread.sleep has no client timeout (recommended, not scored)"},
+    "6": {"pass": true, "reason": "register (RoomController.java:45-53): stable Flow ID, requestId = SHA-256 of all six fields, IdReusePolicy.DISALLOW, ignoreAlreadyStarted(true); FlowAlreadyStartedException turned into RegistrationConflict refusal"},
+    "7": {"pass": true, "reason": "editRoom declares @RPC(lockAttributes = {\"revision\"}) plus an expected-revision check (RoomFlow.java:92-102); RpcLockConflictException returned as RETRY 'try again' (RoomController.java:71-73)"},
+    "8": {"pass": true, "reason": "revision set to 1 at registration and incremented by editRoom, SaveKeyCards and RecordKeyCardFailure under the revision lock in the same commit (RoomFlow.java:104, 169, 190, 200-209); awaitChange waits greaterThan(afterRevision) then reads (RoomController.java:77-97)"},
+    "9": {"pass": true, "reason": "editRoom only reads, validates and writes Attributes (RoomFlow.java:93-107); external calls only in Step execute"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(room, revision) declares every Attribute (RoomFlow.java:88-90); Registry holds only RoomFlow (Main.java:53)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

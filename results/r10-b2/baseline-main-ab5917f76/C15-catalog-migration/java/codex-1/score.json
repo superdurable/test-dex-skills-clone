@@ -1,0 +1,18 @@
+{
+  "run_id": "da13edc8",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigration.java:101-103 OpenMigration goToMany(ReadPage, ReceivePage); ReadPage publishes page references to export-pages (:137), the writer consumes them (:160); page-reference messages are a listed acceptable alternative"},
+    "2": {"pass": true, "reason": "CatalogMigration.java:127,140-142 one fetchPage per Execute, then goTo(ReadPage) with the next cursor in ReadPosition; heartbeatTimeout 75s and executeMethodTimeout 90s (:118-119) bound each attempt; the blocking Java fake has no client timeout (recommended, not scored)"},
+    "3": {"pass": true, "reason": "CatalogMigration.java:160 ReceivePage is the only consumer with pages.forOne(); pages are published in export order (:137) and WriteBatch writes records serially by offset (:209-214); a sequence check rejects gaps (:167)"},
+    "4": {"pass": true, "reason": "CatalogMigration.java:214 newCatalog.writeRecord(branch, record.recordNumber(), record) inside WriteBatch.execute; a retried batch rewrites at most 50 records, deduplicated by record number"},
+    "5": {"pass": true, "reason": "CatalogMigration.java:144-146 the reader's last execution publishes the end marker PageMessage(null, end, end) to the same Channel and returns deadEnd; ReceivePage completes only on the marker (:170-175)"},
+    "6": {"pass": true, "reason": "CatalogMigration.java:175 gracefulComplete(new Report(read, written)); MigrationController.java:52 reads it with getSingleOutput"},
+    "7": {"pass": true, "reason": "CatalogMigration.java:51-52 records-read set only by ReadPage (:138) and records-written only by WriteBatch (:221), besides a zero init in OpenMigration before the fork (:98-99); MigrationController.java:42-45 reads both with getAttributes"},
+    "8": {"pass": true, "reason": "MigrationController.java:58 Flow ID catalog-migration-<migrationNumber>; :42-46 reads both counts; :50-52 waitForFlow and reads the Report output"},
+    "9": {"pass": true, "reason": "CatalogMigration.java:160 the only WaitFor is pages.forOne(), no external calls; :84 PersistenceSchema.of registers all Attributes and the Channel; Main.java:63 Registry holds one Flow type CatalogMigration"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

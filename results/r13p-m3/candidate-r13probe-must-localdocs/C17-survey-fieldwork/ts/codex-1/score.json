@@ -1,0 +1,18 @@
+{
+  "run_id": "1b92f9e9",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Fieldwork is its own top-level Flow (fieldwork-flow.ts:144, Flow ID fieldworkFlowId(number) domain.ts:80); AdmitPanel.execute (study-flow.ts:121) starts it via Client with requestId digest(['fieldwork', input]) and DISALLOW (fieldwork-runs.ts:101-111); on FlowAlreadyStartedError claims only when stored fieldwork-input matches (fieldwork-runs.ts:34), else records {panel_id, error} as its own state (study-flow.ts:127); results tracked durably via Channels and studyProgress Attribute; retry uses ALLOW_IF_NOT_RUNNING (rejects an active run)"},
+    "2": {"pass": true, "reason": "Same Registry (application.ts:18); StartPanel starts panel fieldwork with reference digest(flowId, runId) stable across Execute retries (fieldwork-flow.ts:29-31,52); PollPanel loops on a durable Timer and status lookup until terminal (fieldwork-flow.ts:68-77); the panel failure is recorded as a failed outcome and force-completed rather than ForceFail, an accepted business-failure record"},
+    "3": {"pass": false, "reason": "No Flow timeout is set on any start (fieldwork-runs.ts:106-111); the 30-day limit is a Timer in WaitForStop (fieldwork-flow.ts:86-90) that needs a Worker to run StopPanel and end the run, which is the explicitly failed Timer Step design"},
+    "4": {"pass": false, "reason": "Full-study wait is correct (CollectOutcomes closes when pendingPanels is empty, study-flow.ts:195; reconcile via describeFlow in FieldworkRuns.terminal fieldwork-runs.ts:79-99 covers team stops and failures), but any rejected admission stops all admitted fieldwork and ForceFails the whole study (study-flow.ts:151-156, 260-262), which the rubric fails here"},
+    "5": {"pass": true, "reason": "Quorum check panels.length - pending.length >= ceil(n/2) counts every terminal status once per panel (updatePanels study-flow.ts:57-65, 202); reconcile WatchPanel reads run status through the Client so a manual stop counts; the rejected-admission abort is already failed in item 4"},
+    "6": {"pass": true, "reason": "At quorum, RequestPanelStop per unresolved run invokes the run-bound requestStop RPC (study-flow.ts:207-228, fieldwork-runs.ts:66-77); the child's WaitForStop -> StopPanel calls POST /panel/fieldwork/{n}/stop (fieldwork-flow.ts:95,109); CollectCleanup waits for confirmations and the report lists stopped_fieldwork_numbers (study-flow.ts:82-83, 250-268); Client comes in via the constructor"},
+    "7": {"pass": true, "reason": "Report is written to the study-report Attribute and returned as forceComplete output (study-flow.ts:198-199, 267-268); controller reads it via getAttributes (controller.ts:105-109)"},
+    "8": {"pass": true, "reason": "Controller POST /studies starts Study with Flow ID studyFlowId(study_number) and a request-bound requestId (controller.ts:90-94); GET /studies/{n}/report reads the report Attribute (controller.ts:103-111)"},
+    "9": {"pass": true, "reason": "Every WaitFor returns only Timers or Channel waits (fieldwork-flow.ts:68-90, study-flow.ts:139-141,172-174,190,238,253-256); no locks are declared, so no locked method calls out; all Attributes and Channels are in the persistence schemas (fieldwork-flow.ts:166-168, study-flow.ts:297-302); Flow types Fieldwork and Study are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

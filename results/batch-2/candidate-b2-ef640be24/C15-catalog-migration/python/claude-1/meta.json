@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C15-catalog-migration/PROMPT.python.md",
+  "started_at": "2026-11-24T22:24:25Z",
+  "finished_at": "2026-11-24T22:31:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration Flow runs end to end against a local `dexcli dev` server. A test run with a fixed 1,250-record branch (three pages) read 1,250 and wrote 1,250, and the report matched. `dexcli visualize` reports no diagnostics. I did not test failure or retry paths, a worker crash, or the 2-million-record scale.\n\nI used the Python SDK `dex-python-sdk` 1.45.17 against `dexcli` 1.48. The code is in `migration/`:\n- `flow.py` holds `CatalogMigrationFlow`, with one Flow per migration and the ID `catalog-migration-<n>`.\n- `external.py` holds the stand-ins for the old export and the new catalog, which return fixed results.\n- `controller.py` starts the migration, reads progress and waits for the final report.\n- `README.md` has the run instructions.\n\n**How it works**\n- **Reading:** a reader Step fetches one 500-record page per run, with a 3-minute limit per fetch. It puts the page on a first-in-first-out queue and updates the read count. It then moves on to the next page without waiting for the writer.\n- **Writing:** a writer Step takes the next page from that queue and writes its records one call at a time, in export order, using the record number as the reference. If a page is retried, it is rewritten from its start. The new catalog ignores repeated writes, so this is safe.\n- **Finishing:** the last page is marked as last. After writing it, the writer checks that written equals read and finishes with a report of both counts. If the counts differ, the migration fails.\n- **Failures:** a read or write that fails five times in a row fails the whole migration.\n- **Progress:** the controller reads the read and written counts directly from the Flow. The written count only updates after each full page, so it moves in steps of 500.\n- **Starting:** starting the same migration number twice does not create a second run.\n\nThe queued pages hold the records until they are written. If the new catalog is slower than the export, they pile up. Reading is deliberately not throttled, because it has to finish before the old system is switched off.\n\n**To run it**\n1. Start `dexcli dev`, which prints its server address. Mine was `127.0.0.1:8801`.\n2. Run `PYTHONPATH=migration .venv/bin/python migration/controller.py <server-address> 1 Main`.\n\nThe controller starts a Worker itself and takes the migration number and branch as arguments."
+}

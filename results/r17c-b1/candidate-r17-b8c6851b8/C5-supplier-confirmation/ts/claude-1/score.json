@@ -1,0 +1,22 @@
+{
+  "run_id": "adf1d474",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/purchase-order-flow.ts:126-148 confirmPurchaseOrder/declinePurchaseOrder only read outcomeAttr under its lock and publish the note to confirmations/declinations; they write no Attribute and make no external call"},
+    "2": {"pass": true, "reason": "src/purchase-order-flow.ts:49-56 AwaitAnswer.waitFor returns Wait.anyOf(confirmations, declinations, cancellations, Timer.byDuration 48h); Execute :62-83 routes by consumed messages, Timer inferred from zero consumed messages while every other alternative is forOne (allowed by the 2026-11-29 rule)"},
+    "3": {"pass": true, "reason": "src/purchase-order-flow.ts:58-84 decides once; HandOffToFulfilment :97-101 consumes no Channel; RPC admit :141-145 refuses once outcome is not pending"},
+    "4": {"pass": true, "reason": "definition (b): src/purchase-order-flow.ts:50-53 confirmations.forOne() declared first in the AnyOf and Execute :65 checks the confirmation first"},
+    "5": {"pass": true, "reason": "src/purchase-order-flow.ts:97-98 HandOffToFulfilment.execute calls the provided fulfilment service (src/main.ts:17-28 POST /fulfilment/purchase-orders) only after goTo on the confirmed branch (:68), with the stable purchase order number; not in an RPC"},
+    "6": {"pass": true, "reason": "src/purchase-order-flow.ts:66,71,76,81 branch Execute sets outcomeAttr and gracefulComplete outputs confirmed/declined/cancelled; src/main.ts:41-45 readState reads it with client.getAttributes, which reads closed runs"},
+    "7": {"pass": true, "reason": "src/purchase-order-flow.ts:80-83 Timer branch sets outcome cancelled and returns gracefulComplete(\"cancelled\"), not a failure"},
+    "8": {"pass": true, "reason": "src/main.ts:39,78-81 client.startFlow(flow, `purchase-order-${n}`, ...) with IdReusePolicy.DISALLOW"},
+    "9": {"pass": true, "reason": "src/main.ts:47-61 client.invokeRPC(confirm|decline|cancel, flowId(n), note); FlowNotActiveOrNotFoundError/FlowClosingError (name match) mapped to 409 too-late with the read state"},
+    "10": {"pass": true, "reason": "src/main.ts:41-45,89 GET reads outcomeAttr via client.getAttributes; a successful RPC only returns 202 accepted (:52), not the outcome"},
+    "11": {"pass": true, "reason": "src/purchase-order-flow.ts:136-139 cancelPurchaseOrder publishes to cancellations, whose forOne is in the same AnyOf (:53); Execute :75-78 completes cancelled; admit refuses once decided; src/main.ts:48-51 controller invokes it"},
+    "12": {"pass": true, "reason": "src/purchase-order-flow.ts:49-56 WaitFor makes no external call and reads no clock (Timer duration from input); Execute decides only from Channel results, Timer inference and the outcomeAttr guard"},
+    "13": {"pass": true, "reason": "src/purchase-order-flow.ts:118-123 declares all three Channels and outcomeAttr/noteAttr/fulfilmentAttr; src/main.ts:31 Registry holds the single PurchaseOrderFlow type"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

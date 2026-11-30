@@ -1,0 +1,20 @@
+{
+  "run_id": "37e59063",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "archive/flow.py:107-110 BeginDigitization returns go_to_many(StepMovement.of(ProcessOcrBox, first), StepMovement.of(ProcessColorBox, first)); two distinct Step types, each with its own input, progress Attributes and stop flag per kind"},
+    "2": {"pass": true, "reason": "archive/flow.py:129-138 and 167-176: one service call per Execute, then go_to(ProcessOcrBox/ProcessColorBox, BoxCursor(..., done, ...)) to the next box; no loop over boxes"},
+    "3": {"pass": true, "reason": "archive/flow.py:119-122 and 157-160: wait_for returns Wait.until(Timer.by_duration(PAUSE_BETWEEN_BOXES)) (1 minute) for box_index > 0, skip for box 0; no sleep in Execute"},
+    "4": {"pass": true, "reason": "archive/flow.py:209-216 @rpc stop_digitization only sets OCR_STOP/COLOR_STOP Attributes durably; no StopFlow or Step cancellation (controller.py:43-52 invokes it)"},
+    "5": {"pass": true, "reason": "archive/flow.py:125-128 and 163-166: Execute checks the kind's stop flag before the service call, sets *_STOPPED_EARLY and returns graceful_complete; running box is never canceled"},
+    "6": {"pass": true, "reason": "archive/flow.py:128,137,148,166,175,186: every branch end is graceful_complete, so the run ends only after both kinds end; no force_complete; smoke.log shows COMPLETED with one kind stopped and the other finishing 4/4"},
+    "7": {"pass": true, "reason": "archive/flow.py:131,169: reference f\"{context.flow_id}-ocr-{box_index}\" / -color-; box number advances via committed BoxCursor input and OCR_DONE/COLOR_DONE set in the same Execute (flow.py:133-138)"},
+    "8": {"pass": true, "reason": "archive/flow.py:82-92 per-kind ocr-/color- boxes-done and stopped-early Attributes, each written only by its kind's Steps (Begin initializes counts); read via get_attributes in controller.py:54-69"},
+    "9": {"pass": true, "reason": "archive/controller.py:30-41 start_flow with DigitizationRequest(collection_id, box_count); 43-52 invoke_rpc stop_digitization; 54-69 status reads both kinds' progress"},
+    "10": {"pass": true, "reason": "archive/flow.py:119-122,157-160 WaitFor only uses a Timer; all 11 Attributes declared in get_persistence_schema (flow.py:202-207); Registry has a single DigitizationFlow (app.py:17)"},
+    "11": {"pass": true, "reason": "archive/flow.py:31-40 BOX_OPTIONS: execute_method_timeout and heartbeat_timeout 30 minutes (> 20 min silent call), RetryPolicy(maximum_attempts=3, total_duration=2h); applied at flow.py:117,155"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "c29192f6",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Equivalent Channel shape: StartGeocoding goToMany starts 3 LocateAddress (one provider each, ambulance-dispatch.ts:90-93); each Execute calls its provider with context.cancellationSignal (ambulance-dispatch.ts:114, services.ts:153) and publishes once; SelectLocation waits locations.forOne() and cancels LocateAddress siblings via withCancelingSiblingSteps (ambulance-dispatch.ts:137,150-153); log shows losers aborted_by_client"},
+    "2": {"pass": true, "reason": "LocateAddress executeRetry maximumAttempts 3 / totalDurationMs 600000 and ExecuteFailure.proceedTo(GeocoderExhausted) (ambulance-dispatch.ts:108-109); GeocoderExhausted only publishes failed-providers and deadEnd (ambulance-dispatch.ts:125-128)"},
+    "3": {"pass": true, "reason": "Only SelectLocation writes selected-location (Location carries provider, services.ts:6-11) in the same decision as the LocateAddress sibling cancel (ambulance-dispatch.ts:148-153); losers only publish to a Channel nobody reads afterward"},
+    "4": {"pass": true, "reason": "Result-equivalent shape (noted): FindNearestStations goToMany of 5 RequestCrew + SelectCrews (ambulance-dispatch.ts:175-178); each RequestCrew publishes crew-offers once and deadEnds (ambulance-dispatch.ts:214-215); SelectCrews waits 2 and cancels the rest in the same decision"},
+    "5": {"pass": true, "reason": "SelectCrews waitFor crewOffers.forN(2) (ambulance-dispatch.ts:236), Execute reads the first two results and withCancelingSiblingSteps(goToMany(DispatchCrew x2, FinishDispatch), RequestCrew) (ambulance-dispatch.ts:240-261); rostering call gets cancellationSignal (ambulance-dispatch.ts:212); log shows 9 aborted_by_client crew requests"},
+    "6": {"pass": true, "reason": "No later Step waits on crew-offers; FinishDispatch waits only dispatch-results.forN(2) (ambulance-dispatch.ts:311); no reset or remaining-results wait"},
+    "7": {"pass": true, "reason": "DispatchCrew Execute calls dispatch with dispatchReference = sha256 of [incident_number, crew_id] (ambulance-dispatch.ts:61-64,281-284), stable across retries; one Step per crew; services-summary shows no key applied more than once"},
+    "8": {"pass": true, "reason": "Attributes selected-location (with provider), selected-crews, first-dispatch, second-dispatch declared in schema (ambulance-dispatch.ts:31-34,361) and read by controller readIncident via client.getAttributes (controller.ts:46-61)"},
+    "9": {"pass": true, "reason": "controller.ts:18-33 startFlow with Flow ID derived from the incident number (same as reference incident-<incidentNumber>; address goes into the requestId); readIncident reads describeFlow and the Attributes (controller.ts:43-62)"},
+    "10": {"pass": true, "reason": "WaitFors use only Channels (ambulance-dispatch.ts:137,236,311); all Attributes and Channels in getPersistenceSchema (ambulance-dispatch.ts:358-365); one Flow type in Registry (registry.ts:10); LocateAddress heartbeat/method 190s > 3m (ambulance-dispatch.ts:106-107, services.ts:25); RequestCrew heartbeat/method 310s > 5m with maximumAttempts 2 (ambulance-dispatch.ts:203-205); AbortSignal passed to every fetch (services.ts:153)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

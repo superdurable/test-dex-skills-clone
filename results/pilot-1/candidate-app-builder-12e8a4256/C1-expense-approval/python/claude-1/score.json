@@ -1,0 +1,25 @@
+{
+  "run_id": "53b696e7",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense_claim_flow.py:106 ClassifyClaim `amount_cents <= 500_00` goes to PayClaim, otherwise sets PENDING_MANAGER and goes to AwaitManagerDecision"},
+    "2": {"pass": false, "reason": "expense_claim_flow.py:121 AnyOf(Channel, Timer 3 days) is correct, but the deadline is a constructor parameter and run_scenarios.py:43 shortens it to timedelta(seconds=4) for tests instead of skipping the Timer (rubric: not shortened for tests; patterns.md deferred choice)"},
+    "3": {"pass": true, "reason": "expense_claim_flow.py:140 AwaitFinanceDirectorDecision waits only on FINANCE_DIRECTOR_DECIDED.for_one(), no Timer"},
+    "4": {"pass": true, "reason": "expense_claim_flow.py:205-207 and 219-221 each role RPC compares STATE with its awaiting value and returns accepted=False with ESCALATED_TO_FINANCE_DIRECTOR / NOT_YET_ESCALATED; DECISION records source MANAGER or FINANCE_DIRECTOR"},
+    "5": {"pass": true, "reason": "expense_claim_flow.py:199-212 RPC locks STATE, checks the awaiting value, sets the decided state, publishes; the loser gets lock conflict (retried in controller.py:143) then accepted=False ALREADY_DECIDED"},
+    "6": {"pass": true, "reason": "expense_claim_flow.py:73 DecisionRequest.comment defaults to empty; DECISION Attribute (line 209/223) keeps it on approve and reject"},
+    "7": {"pass": true, "reason": "expense_claim_flow.py:170 payroll call in PayClaim.execute with reference = input.claim_number (payroll_service.py:20), stable across attempts"},
+    "8": {"pass": true, "reason": "expense_claim_flow.py:158-163 RetryPolicy max interval 5 min, total_duration 3 days"},
+    "9": {"pass": true, "reason": "expense_claim_flow.py:109 auto path and _next_after_decision (line 93-96) for manager and director both go to PayClaim; REJECTED ends with graceful_complete"},
+    "10": {"pass": true, "reason": "STATE values PENDING_MANAGER_DECISION / PENDING_FINANCE_DIRECTOR_DECISION / APPROVED / REJECTED / PAID set by ClassifyClaim, AwaitManagerDecision, RPCs, PayClaim; PAYMENT_NUMBER set in PayClaim (line 171)"},
+    "11": {"pass": true, "reason": "controller.py:88-99 start_flow with Flow ID = claim number, IdReusePolicy.DISALLOW + request_id + ignore_already_started, FlowAlreadyStartedError mapped to DuplicateClaimError"},
+    "12": {"pass": true, "reason": "controller.py:108-148 invoke_rpc(decide_as_manager / decide_as_finance_director) with comment; refusal returned as DecisionResult(accepted=False, reason)"},
+    "13": {"pass": true, "reason": "controller.py:119 client.get_attributes(claim_number, CLAIM, STATE, DECISION, PAYMENT_NUMBER)"},
+    "14": {"pass": true, "reason": "wait_for methods (lines 120, 139) only build Conditions; no wall clock or randomness in Step code"},
+    "15": {"pass": true, "reason": "expense_claim_flow.py:199-226 RPCs only validate, write Attributes, and publish to Channels"},
+    "16": {"pass": true, "reason": "expense_claim_flow.py:195-197 schema declares CLAIM, STATE, DECISION, PAYMENT_NUMBER and both Channels; ExpenseClaimFlow and domain Step names"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

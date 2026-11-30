@@ -1,0 +1,23 @@
+{
+  "run_id": "f0822d17",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_revision.py:186-190 StartRound go_to_many builds one CheckApproval branch per adjustment, plus the consumer TakeNextApproval; checks run concurrently."},
+    "2": {"pass": true, "reason": "Alternative mechanism: budget_revision.py:222-308 one serial consumer chain (TakeNextApproval -> OpenDraft -> ComputeRevision -> SaveRevision, every exit back to TakeNextApproval) is the only path into the section, so the single chain acts as the one token; no Attribute lock or polled flag; same durability and no race."},
+    "3": {"pass": true, "reason": "OpenDraft:255, ComputeRevision:268, SaveRevision:287 are separate Steps; service_options:138-147 sets RetryPolicy(maximum_attempts=2); save input carries revised_balance_cents so a save retry does not recompute."},
+    "4": {"pass": true, "reason": "OpenDraft:257, ComputeRevision:270, SaveRevision:289 each use on_execute_failure_proceed_to(RecordApplicationFailure); RecordApplicationFailure:303-308 records failed and returns to TakeNextApproval (the release equivalent); handoff does only local work."},
+    "5": {"pass": true, "reason": "ComputeRevision:279-281 on obsolete records withdrawn in the same Execute and goes back to the consumer (releases the section), skipping SaveRevision."},
+    "6": {"pass": true, "reason": "CheckApproval:208 publishes to APPROVALS after its check; TakeNextApproval:226 Wait.until(APPROVALS.for_one()) takes approvals in arrival order, no department chain."},
+    "7": {"pass": true, "reason": "Join by a durable countdown: TakeNextApproval input counts remaining adjustments (:243, :281, :298, :308) and goes to PublishReport at 0 (:229-230); report has every OUTCOMES record; started_at taken at section entry (:244), finished_at at section exit (finish_application:171)."},
+    "8": {"pass": true, "reason": "PublishReport:324-325 stores REPORT Attribute and graceful_complete(report); controller.py:103-106 reads it through the Client."},
+    "9": {"pass": true, "reason": "TakeNextApproval:223-250 WaitFor only waits on the Channel and Execute only records outcome/started_at then goes to OpenDraft; the consumer is re-entered only from section exits (:281, :298, :308)."},
+    "10": {"pass": true, "reason": "controller.py:69-81 client.start_flow(FLOW, flow_id, request) with flow_id f\"budget-revision-{quarter}\" (:143) and the adjustment list as input."},
+    "11": {"pass": true, "reason": "controller.py:102-106 wait_for_flow then get_attributes(REPORT); no RPC calls."},
+    "12": {"pass": true, "reason": "Only WaitFor is TakeNextApproval:223-226 (Channel condition, no external call); decisions depend on input and fake service results."},
+    "13": {"pass": true, "reason": "budget_revision.py:352-353 PersistenceSchema.of(DEPARTMENTS, BALANCE, OUTCOMES, REPORT, APPROVALS); no token Channel exists, and APPROVALS carries only approval results."},
+    "14": {"pass": true, "reason": "No canceling-siblings option or cancel path anywhere in budget_revision.py; PublishReport uses graceful_complete only after all branches dead-ended."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

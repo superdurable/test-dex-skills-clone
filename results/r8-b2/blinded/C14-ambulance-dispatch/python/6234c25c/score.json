@@ -1,0 +1,19 @@
+{
+  "run_id": "6234c25c",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "ems/flow.py:233 LocateAddress go_to_many 三个 GeocodeAddress；flow.py:119-122 async execute 调用单个 provider，赢家 with_canceling_sibling_steps(GeocodeAddress)；async 任务取消使 services.geocode 的 finally 关闭请求 (services.py:40)"},
+    "2": {"pass": true, "reason": "ems/flow.py:112-113 RetryPolicy(maximum_attempts=3) + on_execute_failure_proceed_to(GiveUpProvider)；GiveUpProvider 在仍有 provider 时 dead_end (flow.py:103)，只结束该分支"},
+    "3": {"pass": true, "reason": "替代机制：赢家 decision 带取消后由 AcceptLocation 在 LOCATION 锁下只写第一个位置 (flow.py:128-134)，同时提交的落败者 dead_end；位置与 provider 都在 LocationUsed 中，保证只记录赢家"},
+    "4": {"pass": true, "reason": "替代机制：FindStations go_to_many 五个 RequestCrew + CollectCrews (flow.py:188-191)，每个分支在同一 commit 中 CREW_ANSWERS.publish 船员与 ETA 后 dead_end (flow.py:165-166)；单轮、单消费者的 Channel quorum 与 Join 有相同的持久性与提交顺序保证"},
+    "5": {"pass": true, "reason": "CollectCrews WaitFor CREW_ANSWERS.for_n(2) (flow.py:171)，Execute 读取两条结果并在转向 DispatchCrews 的同一 decision 中 with_canceling_steps(RequestCrew) (flow.py:177-181)；RequestCrew 为 async，取消关闭请求 (services.py:63)"},
+    "6": {"pass": true, "reason": "此后没有任何 Step 再等待 CREW_ANSWERS；无 reset，迟到消息留在 Channel 中不被消费 (flow.py:180)"},
+    "7": {"pass": true, "reason": "DispatchCrews.execute 中调用 dispatch_crew，reference 为 f\"{context.flow_id}/{crew.crew}\" (flow.py:216)，输入 CrewList 固定，重试时稳定；服务按 reference 去重"},
+    "8": {"pass": true, "reason": "LOCATION(含 provider) 与 DISPATCHED_CREWS Attribute (flow.py:76,80)，controller.get_incident 通过 client.get_attributes 读取 (controller.py:63)"},
+    "9": {"pass": true, "reason": "controller.py:49-59 Flow ID dispatch-<incident_number>（与参考答案一样只用事件号），request_id 由事件号+地址哈希生成；get_incident 读取 Attribute"},
+    "10": {"pass": true, "reason": "CollectCrews WaitFor 只等 Channel；所有 Attribute 与 CREW_ANSWERS 在 get_persistence_schema 中声明 (flow.py:258-260)；单一 Flow 类型；provider/station 调用为 async 可被取消，execute_method_timeout 与 heartbeat_timeout 均为 10 分钟 (flow.py:109-111,155-157)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

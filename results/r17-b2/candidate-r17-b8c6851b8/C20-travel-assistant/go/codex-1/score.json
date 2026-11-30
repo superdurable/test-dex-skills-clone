@@ -1,0 +1,19 @@
+{
+  "run_id": "bc042a0d",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "conversation/types.go:127 FlowID(employee) hashes the employee ID; flow.go:64-87 StartOptions has no Flow timeout (IDReuseDisallow + AlreadyStarted ignore); flow.go:319 modelMessages rebuilds input from model-context + active turn on every WriteAnswer, no provider conversation ID"},
+    "2": {"pass": true, "reason": "External store allowed (scoring rule 6): archive.go:36 append-only bbolt archive keeps every finalized turn with all user/assistant/tool messages, never deleted; archive.go:62 Page seeks one key and reads at most limit turns; flow.go:684-702 + 730 keep summary plus the last 8 turns, the summary covering exactly the turns before Recent[0] (range fixed by the Recent window, updated atomically in FinishTurn)"},
+    "3": {"pass": true, "reason": "flow.go:155 ChangeModel RPC writes session.Model under the session lock; flow.go:291 BeginTurn copies state.Model into Turn.Model, and WriteAnswer flow.go:391 uses active.Model for the whole turn"},
+    "4": {"pass": true, "reason": "flow.go:433-447 ApplyAnswer stores the tool call with stable RequestID (toolRequestID flow.go:307) and the pending Approval in the conversation Attribute before anything runs; flow.go:173-196 DecideApproval requires matching RequestID and Approved==true (controller.go:198 requires explicit bool); read tools go straight to ReadTool flow.go:449-453 (services.go:45-48 mutation flags)"},
+    "5": {"pass": true, "reason": "flow.go:561-581 RunMutation is its own Step after the locked BeginMutation admission; services.go:166 sends reference=RequestID = hash(FlowID,RunID,turn,round), same on every retry and unique per conversation; flow.go:566-568 retries 24h with that reference, then ToolUnavailable flow.go:591-593 records outcome 'unknown'; log shows 504 then duplicate 200 with the same reference"},
+    "6": {"pass": true, "reason": "flow.go:118-153 SendMessage appends to the queued-messages Attribute and publishes message-ready; flow.go:265-300 BeginTurn (WaitFor messageReady.ForOne) takes queue[0] only after FinishTurn flow.go:736 returns to it, so turns are serial and FIFO"},
+    "7": {"pass": true, "reason": "flow.go:210-239 StopAnswer (session lock) marks the turn stopped, records unstarted/pending calls as stopped, clears approval, cancels only WriteAnswer/ReadTool/BeginMutation and schedules ArchiveTurn; in executingMutation it leaves RunMutation running and SaveToolResult flow.go:621-628 keeps the result and finalizes; all turn-state writers take the session lock (lockedStep flow.go:114); no StopFlow"},
+    "8": {"pass": true, "reason": "flow.go:382-391 WriteAnswer writes cumulative text to Stream live-answer while the model streams (services.go:256-263); ApplyAnswer flow.go:465 commits the full message; GetState flow.go:241 returns active turn, pending approval and queued messages, and history page (controller.go:253) returns saved turns up to archived_through"},
+    "9": {"pass": true, "reason": "cmd/travel-assistant/controller.go:30-38 start, send, approval, stop, model, state, history page, and SSE stream with Last-Event-ID/resume token (controller.go:297-346)"},
+    "10": {"pass": true, "reason": "Model and tool HTTP calls only in Execute (WriteAnswer, ReadTool, RunMutation, ArchiveTurn summarize); BeginTurn WaitFor only waits on a Channel (flow.go:265); flow.go:56-62 schema declares all 3 Attributes, the Channel and the Stream; one Flow type in the Registry (main.go:62); no credentials in Flow input (StartFlow input nil, controller.go:119)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

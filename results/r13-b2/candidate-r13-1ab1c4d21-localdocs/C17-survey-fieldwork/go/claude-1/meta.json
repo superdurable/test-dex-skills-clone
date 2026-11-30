@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-28T06:15:13Z",
+  "finished_at": "2026-11-28T06:20:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the fieldwork job, the study job and a minimal HTTP controller in Go on the Dex SDK. The full-study, stop, retry and failure paths worked against the provided panel service. The quick-study path that stops stragglers was not exercised, because fieldwork in the test service finished too fast.\n\nI ran it on my own `dexcli dev` (port 28801) and have stopped the controller and that server by their PIDs. The harness's other processes were untouched.\n\n**What I tested**\n- **Full study:** it closed and its report listed each panel's response count.\n- **Failed fieldwork:** I forced one panel to fail with the `fieldwork_fails` fault. The report listed that panel as failed.\n- **Direct fieldwork:** I started it directly, stopped it, and retried it afterwards. The retry started a new run.\n- **Stop with no running fieldwork:** the controller sent the stop straight to the panel service, which returned status stopped.\n- **Quick study:** a 4-panel quick study closed with all four panels ended and nothing left to stop.\n- **Not tested:** the 30-day timeout. That path is written but never run.\n\n**What it does**\n- **Fieldwork job:** its Flow ID is the fieldwork number. It starts fieldwork at the panel service with a reference built from the Flow ID and run ID. It then checks status every few seconds, backing off to every 2 minutes. A stop request is handled in that same wait. After 30 days a timeout handler stops the fieldwork and records the outcome.\n- **Study job:** its Flow ID is `study-<number>`. It starts one fieldwork job per panel, numbered `FW-<study>-<panel>`, and polls their results.\n  - **Full study:** it closes when every panel has ended.\n  - **Quick study:** it closes when half of the panels, rounded up, have ended. It then stops the rest through the fieldwork job and directly at the panel service. A fieldwork that had already ended is listed as ended, not stopped.\n  - **Report:** researchers read it through `GET /studies/{n}/report`, even after the study has closed.\n- **Controller:** it also runs the worker.\n  - **Endpoints:** `POST /studies`, `GET /studies/{n}`, `GET /studies/{n}/report`, `POST /fieldwork`, `GET /fieldwork/{n}`, `POST /fieldwork/{n}/retry` and `POST /fieldwork/{n}/stop`.\n  - **Configuration:** it needs `DEX_TEST_SERVICES_URL`. `DEX_ADDRESS` defaults to `127.0.0.1:8801` and `LISTEN_ADDR` to `127.0.0.1:8080`.\n\n**Assumptions I made**\n- A fieldwork stopped by someone else counts as ended for a study's closing rule.\n- A study joins fieldwork that is already running under the same fieldwork number.\n- A retry starts a new run only if the previous one has ended. Otherwise the controller returns 409.\n- A study number can be used once. Starting it again returns 409.\n\nEverything is in `/private/tmp/dexskills-claude.4lQJUl/run`. The code is in `fieldwork/`, with `README.md` alongside it and a built `controller` binary.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 97587,
+    "cache_read_input_tokens": 1929168,
+    "output_tokens": 31676,
+    "output_tokens_details": {
+      "thinking_tokens": 8964
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 97587,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1080,
+        "cache_read_input_tokens": 115785,
+        "cache_creation_input_tokens": 1014,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1014
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9001167999999999,
+  "num_turns": 24
+}

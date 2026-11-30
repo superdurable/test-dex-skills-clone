@@ -1,0 +1,23 @@
+{
+  "run_id": "f4c9e403",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/budget-round.ts:150-153 StartRound goToMany maps every adjustment to its own CheckApproval branch; checks run in parallel"},
+    "2": {"pass": true, "reason": "Alternative mechanism: single consumer chain TakeApproval->OpenDraft->ComputeRevision->SaveRevision->RecordOutcome->TakeApproval (budget-round.ts:152,222,249,276,338); only one chain exists, so open-to-save never overlaps; durable Channel queue, no lock, no race, same guarantee as the token"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveRevision are separate Steps, each executeRetry maximumAttempts 2 (budget-round.ts:241,266,290); SaveWork carries the computed balanceCents so save retries do not recompute"},
+    "4": {"pass": true, "reason": "All three section Steps use ExecuteFailure.proceedTo(RecordApplicationFailure) (241,267,290), which records failed and goes to RecordOutcome, which returns to TakeApproval (309,338); TakeApproval does no external call"},
+    "5": {"pass": true, "reason": "budget-round.ts:273-275 obsolete result goes straight to RecordOutcome with withdrawn, skipping SaveRevision; RecordOutcome hands the section to the next adjustment (equivalent to releasing the token)"},
+    "6": {"pass": true, "reason": "budget-round.ts:204-205 TakeApproval waits approvalResults.forOne(); results arrive in check-completion order, no fixed department chain"},
+    "7": {"pass": true, "reason": "Attribute alternative: RecordOutcome decrements remaining and gracefulComplete at 0 (324-337); every adjustment yields exactly one approvalResults message (177,190) hence one outcome; startedAt set at section entry (219), finishedAt at section exit (274,296,310)"},
+    "8": {"pass": true, "reason": "Report is the budgetReport Attribute (budget-round.ts:107,372), read by controller.ts:118 client.getAttributes"},
+    "9": {"pass": true, "reason": "TakeApproval WaitFor only waits on the Channel (204-206); Execute only updates the report and goes to OpenDraft; the section is handed on only from RecordOutcome"},
+    "10": {"pass": true, "reason": "controller.ts:31,100 client.startFlow with the parsed adjustment list and Flow ID regional-budget-<quarter>"},
+    "11": {"pass": true, "reason": "controller.ts:110-118 waitForFlow, checks completed, then getAttributes(budgetReport); no RPC"},
+    "12": {"pass": true, "reason": "Only WaitFor is TakeApproval Channel forOne (205); routing depends on input flags and service results (211,273)"},
+    "13": {"pass": true, "reason": "budget-round.ts:372 declares budgetReport and approvalResults; no token Channel exists, so the token-only rule does not apply"},
+    "14": {"pass": true, "reason": "No withCancelingSiblingSteps or stop path anywhere in budget-round.ts; gracefulComplete happens only when remaining is 0"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

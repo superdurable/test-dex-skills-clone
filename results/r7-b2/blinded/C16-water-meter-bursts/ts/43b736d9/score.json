@@ -1,0 +1,17 @@
+{
+  "run_id": "43b736d9",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:5 flowId = meter-<sha256(meterId)> (one Flow per meter); flow.ts:11,26 one Channel `readings`, only RecordConsumption consumes via queue.forOne(); start input handled first (skipImmediately)"},
+    "2": {"pass": true, "reason": "flow.ts:44 CheckLeaks returns forceCompleteIfChannelsEmpty(null, StepMovement.of(RecordConsumption, undefined), queue); split into two Steps is an allowed alternative, fallback returns to the consumer"},
+    "3": {"pass": true, "reason": "flow.ts:30 recordConsumption(reading) and flow.ts:42 checkLeaks(reading) both in execute, in sequence; the reading passed carries meterId+sequence as the service reference (implicit, not a separate reference argument)"},
+    "4": {"pass": true, "reason": "controller.ts:14-25 start-first variant: startFlow with ALLOW_IF_NOT_RUNNING + reading-derived requestId + ignoreAlreadyStarted; AlreadyStarted (different reading) -> invokeRPC; NotActiveOrNotFound/Closing -> loop back to start; same guarantees as publish-first (SDK options.d.ts: ignoreAlreadyStarted applies only to matching requestId)"},
+    "5": {"pass": true, "reason": "flow.ts:30 consumption call carries meterId+sequence, which the service dedupes per the prompt; controller.ts:14 matching start requestId returns the existing run, controller.ts:20 publish requestId; only leak check/count may repeat"},
+    "6": {"pass": true, "reason": "flow.ts:12,43 Attribute `completed` incremented by CheckLeaks (consumer chain) per reading; controller.ts:33 client.getAttributes(id, completed)"},
+    "7": {"pass": true, "reason": "flow.ts:54 submitReading only validateReading + queue.publish, writes no Attribute; only RecordConsumption waits on the Channel (flow.ts:26)"},
+    "8": {"pass": true, "reason": "flow.ts:53 schema declares attributes [completed] and channels [queue]; codec typeName `Reading` (flow.ts:10), Flow/Step types MeterReadingsFlow/RecordConsumption/CheckLeaks are domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

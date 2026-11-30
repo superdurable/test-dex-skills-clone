@@ -1,0 +1,19 @@
+{
+  "run_id": "597ce95b",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "DocumentTranslation is its own Flow (translation.ts:137) in the same Registry (main.ts:23); vendor POST in TranslateDocument.execute (translation.ts:95); the account starts it through the Client with stable Flow ID translationNumber (account.ts:129) and waits durably with Timer-driven ReconcileTranslation (account.ts:162-197), one of the two passing designs"},
+    "2": {"pass": true, "reason": "Alternative mechanism: one VendorAccount Flow per account (model.ts:39, main.ts:54-61); ReserveWaiting moves tickets to `running` only while running.length < 25 under the intake lock (account.ts:54-76), and admit (account.ts:279-290) and ReleaseReservation (account.ts:234-236) wake it event-driven, so the bound is durable and slots refill while documents wait; not a Timer-retried counter or a Client-side limit"},
+    "3": {"pass": true, "reason": "admit RPC under intake lock returns false when waiting.length >= 500 (account.ts:266-292); the waiting list is an exact durable list changed only under the same lock by admit, ReserveWaiting and closeIntake, so it cannot drift"},
+    "4": {"pass": true, "reason": "Alternative mechanism: closeIntake takes the same intake lock and sets draining/closed (account.ts:295-305); admit refuses while draining (account.ts:273-276); ReserveWaiting starts nothing unless phase is open (account.ts:54-57) while reserved tickets still start; running jobs are not stopped; ReleaseReservation sets closed when the last slot frees (account.ts:233); there are no idle worker Steps, and waiting tickets stay parked in the intake Attribute for the next opening; the run stays a Step-less entity Flow, which the skill allows (SKILL.md: a long-lived run never needs to close and restart)"},
+    "5": {"pass": true, "reason": "accountFor uses SHA-256 of customerId modulo 4 over the fixed ACCOUNTS list (model.ts:3, model.ts:34-37), computed once in the controller (controller.ts:72)"},
+    "6": {"pass": true, "reason": "Controller starts TranslationSubmission with Flow ID = submission number and returns at once (controller.ts:76, 88-94); OfferToAccount retries a refusal or Dex error durably through a self-GoTo with a backoff Timer, 3s to 60s with no attempt limit (submission.ts:24-51), which survives restarts; admit deduplicates by ticketId (account.ts:269-272)"},
+    "7": {"pass": true, "reason": "Alternative mechanism: after close completes, admit of a document submitted after the close sets phase open and queues that document in the same locked commit (account.ts:273-290), so it is not lost; translations are top-level Flows with IDs from the document's token (controller.ts:73-74, account.ts:129), and the vendor key is the document's translationNumber (translation.ts:46), so a reopened account translates new documents and no SubFlow reuse problem exists"},
+    "8": {"pass": true, "reason": "accountSummary reports waiting.length and running.length from the locked intake Attribute (account.ts:29-36), read through client.getAttributes (controller.ts:193-200) at GET /accounts"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in any Step type; RPCs admit, closeIntake and stop only validate, read sizes, write locked Attributes and return nextSteps (account.ts:266-305, translation.ts:158-163); every Attribute is declared (account.ts:263, submission.ts:64, translation.ts:155); Flow types DocumentTranslation, VendorAccount and TranslationSubmission are unique"},
+    "10": {"pass": true, "reason": "TranslateDocument sets executeMethodTimeoutMs and heartbeatTimeoutMs to 6h+60s (translation.ts:24-25, 82-83), bounded retry maximumAttempts 3 with totalDurationMs (translation.ts:84), and passes context.cancellationSignal to the undici request (translation.ts:42, 95)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

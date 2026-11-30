@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:55:42Z",
+  "finished_at": "2026-11-25T02:59:56Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The budget revision round is built as one Dex Flow, `BudgetRevisionRoundFlow`, in TypeScript on `@superdurable/dex` 1.45.16. Type checking and the Flow graph render pass. I ran a demo round against a local `dexcli dev` stack, and it ended with the report listing all five outcomes. I also ran six adjustments through the Flow with instrumented fakes. Never more than one draft was open at once.\n\nThe `dexcli dev` stack is still running, with Dex Web at http://127.0.0.1:8804 and the Server at 127.0.0.1:8803. To run the demo again: `DEX_FLOW_SERVICE_ADDRESS=127.0.0.1:8803 npm start`. `npm run check` redoes the type check and the graph render. The fake services take a failed attempt as failing every time, so I did not exercise a retry that succeeds on the second attempt. I wrote no automated tests, since you didn't ask for any.\n\n**How a round runs**\n- **Approval checks:** Each department gets its own branch, and all the approval checks run at the same time. A check passes, fails, or comes back not approved. The check allows 12 hours per call and 2 attempts.\n- **One at a time:** A department whose check passes waits for a single token that only one adjustment can hold. It holds the token from opening the draft until it saves, is withdrawn, or fails. Every exit gives the token back, so a failed or withdrawn adjustment never holds up the others.\n- **Stages:** Open draft, compute and save are separate Steps with 2 attempts each. A failed save retries without computing again. If the service reports the adjustment obsolete while computing, it is recorded as withdrawn and nothing is saved.\n- **Report:** The round ends when every department has an outcome. The finance-readable report is stored in the `round-report` Attribute and shown in Dex Web. Each department shows its outcome, when it started and finished being applied (UTC), and a detail line. The structured outcomes are the Flow's result. `round-status` shows running or complete.\n\n**Files**\n- `src/budget-revision-round-flow.ts`: the Flow.\n- `src/services.ts`: the service interfaces and fixed-result fakes. The flags are `failOpenDraft`, `obsolete` and `failSave`.\n- `src/controller.ts`: `startRound`, `getRoundState` and `waitForRound`.\n- `src/main.ts`: wiring and the demo.\n\n**Assumptions**\n- Starting a round is the only user action, so the controller has no other triggers.\n- A department not approved, or whose check fails twice, is recorded as failed and never starts being applied. Department names must be unique and non-empty, or the round is rejected.\n- An empty adjustment list ends the round at once with an empty report.\n- \"Started\" is when the department got the token, and \"finished\" is when its outcome was recorded. These times come from Dex's durable timestamps rather than the wall clock, and are only accurate to the second.\n- A draft opened for an adjustment that is then withdrawn is not discarded, because the spec has no discard call.\n\n**Setup note:** I pinned TypeScript to 5.9.3, because the Dex graph analyzer crashed on the TypeScript 7 that npm installs by default."
+}

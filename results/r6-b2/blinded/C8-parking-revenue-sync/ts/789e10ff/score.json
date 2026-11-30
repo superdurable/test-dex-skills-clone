@@ -1,0 +1,21 @@
+{
+  "run_id": "789e10ff",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreement Flow per agreement; OpenAgreement validates total as an integer 1..1000 and forceFails otherwise (src/parking-flow.ts:27); AwaitOccurrence waits a durable Timer anchored at due = start + 6h (:30, :40); issued === total bounds the schedule (:55, :58)."},
+    "2": {"pass": true, "reason": "When the Timer fires, one decision returns goToMany(BookExport(item), AwaitOccurrence(next)) (src/parking-flow.ts:59); next.due = at + 6h is anchored to the scheduled time, so export duration does not cause drift (:47, :52)."},
+    "3": {"pass": true, "reason": "Equivalent mechanism: requestOccurrence RPC (:108-112, controller.ts:19-20 runNow/skipNext) publishes {kind, at} to the schedule-commands Channel; the wait is anyOf(commands.forOne(), Timer) (:40); run behaves like the Timer firing, skip counts done without exporting and starts the next wait (:47-57); the rhythm restarts from the command's at."},
+    "4": {"pass": true, "reason": "The last occurrence starts no next wait (goTo(BookExport) only, :58); RecordBooking/FinishAgreement/skip branch return gracefulComplete only when issued === total && done === total, otherwise deadEnd (:54-55, :85-86, :128); explicit counts, no ForceComplete, so pending failed exports keep the Flow open."},
+    "5": {"pass": true, "reason": "BookExport.execute books with reference `${ctx.flowId}:export:${item.number}` (src/parking-flow.ts:71); it is stable across retries, operator retries, and Worker restarts, and the window is fixed in the Step input."},
+    "6": {"pass": true, "reason": "executeRetry {maximumAttempts: 3, totalDurationMs: 22_000_000} (22000s >= 3x7200s + backoff) with executeFailure: ExecuteFailure.proceedTo(RecordFailure) (:68); RecordFailure writes status failed and ctx.recoveryError.detail into the export record in the Attribute (:96-97)."},
+    "7": {"pass": true, "reason": "Equivalent mechanism: the resolveFailure RPC (:113-119) replaces the operator-wait Step; retry returns nextSteps BookExport with the same export number (same reference), skip marks the export skipped, adds to done, and goes only to FinishAgreement; neither ends the whole agreement."},
+    "8": {"pass": true, "reason": "resolveFailure takes the export number (:113, controller.ts:21-22), checks status === 'failed' under the lockAttributes state lock, and in the same commit changes the status to working/skipped (:114-117, :131), so only one decision is accepted per failed export; the schedule branch keeps running."},
+    "9": {"pass": true, "reason": "The agreement-state Attribute holds done plus each export's status and error (:6-7); every writer holds executeLockAttributes/lockAttributes on that Attribute (:38, :80, :94, :127, :131); the controller reads it with client.getAttributes (controller.ts:23)."},
+    "10": {"pass": true, "reason": "controller.ts:15-23: startFlow uses the agreement ID and {total}; runNow/skipNext/retryFailed/skipFailed go through client.invokeRPCWithOptions; read uses client.getAttributes."},
+    "11": {"pass": true, "reason": "AwaitOccurrence.waitFor only computes the Timer from due and Date.now(); it calls no external system (:39-41); SIX_HOURS = 6h is not shortened (:3)."},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares attributes [state] and channels [commands] (:107); the names agreement-state and schedule-commands are domain names (:15-16)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "86370fc8",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CheckStock is the start Step (transfers/flow.py:189) and calls only get_stock before any write; too few units sets STATUS=refused and graceful_complete(REFUSED) (flow.py:67-71), so no stage or reversal runs."},
+    "2": {"pass": true, "reason": "DispatchNote -> RemoveUnits -> ArrivalNote -> AddUnits, one warehouse call per Step Execute with its own options and failure route (flow.py:75-130)."},
+    "3": {"pass": true, "reason": "_opts uses RetryPolicy(total_duration=STAGE_RETRY) with default 3600s (flow.py:25,48-51); the env override is test-only and the default meets the 1-hour budget."},
+    "4": {"pass": true, "reason": "Each stage routes exhaustion via on_execute_failure_proceed_to(Compensate{i}) (flow.py:51,183-186); SDK 1.45.18 accepts registered instances as targets (step.py on_execute_failure_proceed_to)."},
+    "5": {"pass": true, "reason": "Compensate(upto=i) reverses STAGES[i..0] in reverse order (flow.py:159-162), including the failed stage, which the service treats as a no-op if never applied; it never adds back units that were not removed."},
+    "6": {"pass": true, "reason": "Compensate sets STATUS=failed and graceful_complete(FAILED) after all reversals (flow.py:163-165); staff read it from transfer-status."},
+    "7": {"pass": true, "reason": "Compensate options use RetryPolicy(total_duration=REVERSAL_RETRY), default 86400s (flow.py:26,154-157); the SDK applies the target Step's own get_step_options when the fallback movement passes no options (_worker_dispatcher.py:435)."},
+    "8": {"pass": true, "reason": "ref() = '<transfer_id>:<stage>' and rev_ref() = '<transfer_id>:<stage>:reversal' (flow.py:40-45): stable across attempts and distinct per operation; services-summary shows no key applied twice and no key with several references."},
+    "9": {"pass": true, "reason": "transfer-status Attribute: in_progress set at start via StartFlowOptions.with_attribute (controller.py:59-60), completed (flow.py:128), refused (flow.py:69), failed (flow.py:163,137,172); refused and failed are distinct values."},
+    "10": {"pass": true, "reason": "client.start_flow(TRANSFER_FLOW, flow_id(tid), req, opts) with flow_id='transfer-<tid>' (controller.py:24-25,61); status reads the same flow_id(tid) (controller.py:70)."},
+    "11": {"pass": true, "reason": "client.get_attributes(flow_id(tid), STATUS, DETAIL, STAGE) (controller.py:70); no user actions, so no RPCs."},
+    "12": {"pass": true, "reason": "All warehouse calls (get_stock, write_note, remove_units, add_units, reverse) are inside execute methods; no wait_for is defined anywhere in transfers/flow.py."},
+    "13": {"pass": true, "reason": "No clock or randomness in Step code; retry budgets are retry-policy total durations plus failure routes (flow.py:48-51,154-157); env is read only at import for config."},
+    "14": {"pass": true, "reason": "STATUS, DETAIL, STAGE are all in PersistenceSchema.of (flow.py:194); one Flow type WarehouseTransferFlow in the Registry (controller.py:37)."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

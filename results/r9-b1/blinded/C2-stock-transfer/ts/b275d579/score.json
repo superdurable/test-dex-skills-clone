@@ -1,0 +1,23 @@
+{
+  "run_id": "b275d579",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:70-76 CheckSourceStock is the start Step; on available < quantity it sets transfer-status=refused and gracefulComplete(\"refused\") before any write or reversal"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:84-139 four Steps WriteDispatchNote -> RemoveSourceUnits -> WriteArrivalNote -> AddDestinationUnits, one effect per Execute, each with its own retry and executeFailure route"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:51-57 stageOptions: executeRetry totalDurationMs HOUR_MS, maximumAttempts 0 (no count limit, SDK step.ts), used by every stage Step"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:88,103,117,132 each stage Step ExecuteFailure.proceedTo(StepRef(\"ReverseTransfer\")); no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "src/transfer-flow.ts:157-167 currentStage Attribute (set by the previous Step) bounds which stages to undo; loop runs i=upTo..0 (reverse order); the failed stage is undone via reverseOperation, documented as no-op when never applied (warehouse.ts:13-17), so no stock is added back that was not removed"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:168-170 ReverseTransfer sets transfer-status=failed and gracefulComplete(\"failed\"); acceptable graceful completion with readable status"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:152 ReverseTransfer executeRetry totalDurationMs DAY_MS; SDK worker-dispatcher.ts:950 uses the fallback Step's getStepOptions when proceedTo has no explicit options"},
+    "8": {"pass": true, "reason": "src/transfer-flow.ts:60-61 stageReference `${transferId}:${stage}` and reversalReference `${transferId}:reverse:${stage}`; transferId is the Flow ID (controller.ts:37), distinct per operation, no clock/random/attempt"},
+    "9": {"pass": true, "reason": "transfer-status Attribute: in_progress via InitialAttribute at start (controller.ts:40), refused (transfer-flow.ts:73), completed (:135), failed (:168,:180); refused and failed are distinct values"},
+    "10": {"pass": true, "reason": "src/controller.ts:37-41 client.startFlow(this.flow, request.transferId, request, ...); getTransfer reads the same transferId (controller.ts:54)"},
+    "11": {"pass": true, "reason": "src/controller.ts:54 client.getAttributes(transferId, transferStatus, transferDetail, currentStage); no RPCs needed"},
+    "12": {"pass": true, "reason": "all warehouse calls are in execute (transfer-flow.ts:71,91,105,120,134,166); no waitFor is defined"},
+    "13": {"pass": true, "reason": "no Date/Math.random/clock in Step code; decisions depend only on getStock result and the currentStage Attribute (transfer-flow.ts:72,158-159)"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:212-214 persistence schema declares transferStatus, transferDetail, currentStage; Registry holds one Flow WarehouseTransferFlow (app.ts:11)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

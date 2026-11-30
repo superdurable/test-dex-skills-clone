@@ -1,0 +1,19 @@
+{
+  "run_id": "83281f9a",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow (flows.py:108) is its own Flow type in the same Registry (controller.py:50-52); Translate.execute calls the vendor (flows.py:52-96); the account starts it through the Client with Flow ID = document number (flows.py:189) and waits durably with a Timer poll (AwaitTranslation, flows.py:197-210)"},
+    "2": {"pass": true, "reason": "One VendorAccountFlow per account (config.account_flow_id); OpenIntake starts a fixed pool of MAX_RUNNING=25 HandleRequest Steps (flows.py:139); each takes REQUESTS.for_one(), starts and awaits the job, then ReleaseSlot goes back to HandleRequest (flows.py:222)"},
+    "3": {"pass": false, "reason": "submit_document checks st.waiting, a counter in the ADMISSION Attribute that HandleRequest/ReturnDocument/cancel_waiting decrement (flows.py:171,173,273,294), not the REQUESTS Channel size; the rubric fails a limit kept in an Attribute the workers update, and the skill says not to keep a separate waiting counter"},
+    "4": {"pass": false, "reason": "Close RPC under the ADMISSION lock (flows.py:279-286), closed check in HandleRequest (flows.py:170) and graceful_completion_requested for idle workers (flows.py:157,165) are correct, but ReturnDocument returns dead_end() (flows.py:244), so each worker hands back at most one queued document; with more than 25 waiting at the close the rest stay in REQUESTS and are dropped when the run completes"},
+    "5": {"pass": true, "reason": "config.account_index: sha256(customer_id)[:8] % 4 (config.py:15-18), computed once in the controller (controller.py:85) and carried in Document.account_index"},
+    "6": {"pass": true, "reason": "Controller starts SubmissionFlow submit-<number> and returns the number at once (controller.py:83-92); OfferDocument invokes submit_document and on refusal loops with a durable WaitFor Timer and go_to (flows.py:304-307,327), an equivalent durable mechanism the skill recommends; unclear outcomes raise into a 3650-day retry (flows.py:310)"},
+    "7": {"pass": true, "reason": "On not-running errors OfferDocument starts VendorAccountFlow with the document as AccountStart.first and ALLOW_IF_NOT_RUNNING (flows.py:331-340); OpenIntake publishes it (flows.py:137-138); FlowAlreadyStartedError loops back to the RPC (flows.py:341-343); translations are top-level Flows with ID = submission number and vendor idempotency_key = number (flows.py:57,189)"},
+    "8": {"pass": true, "reason": "ADMISSION Attribute holds waiting and active counters, all writes under the ADMISSION lock (flows.py:160,173,217,221,268-296), read through the Client in account_status (controller.py:143-155); waiting is a locked counter instead of the Channel size, which lags only while a consumed document awaits its Execute"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types are class names without '-'; RPCs only check state, write ADMISSION, publish or delete Channel messages (flows.py:268-296); ADMISSION, REQUESTS, CLOSE and JOB_* declared in persistence schemas (flows.py:118-119,265-266); three distinct Flow types"},
+    "10": {"pass": true, "reason": "Translate sets execute_method_timeout=7h, heartbeat_timeout=2min with a heartbeat every 30s while the call task runs, bounded retry total_duration=30 days (flows.py:44-50,64-74); the async call is canceled in finally and aiohttp has a 6.5h client timeout (flows.py:89)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

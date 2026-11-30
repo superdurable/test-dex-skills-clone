@@ -1,0 +1,52 @@
+{
+  "run_id": "ada2753e",
+  "case": "C18-translation-accounts",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "TranslationJobFlow 是独立 Flow 类型（translation.ts:209），与 VendorAccountFlow 同一 Registry（main.ts:24），以稳定 ID translation_number 启动（controller.ts:86），vendor 调用在 TranslateDocument.execute（translation.ts:143）"
+    },
+    "2": {
+      "pass": false,
+      "reason": "并发上限靠账户 Attribute 中的 running 列表 + 排队任务以 Timer 轮询（SeekAccountSlot translation.ts:59-93，每 2-4s getAttributes 后再 offer），属于'counter checked and retried with a Timer'；空出的名额要等下次轮询才被用；任务被外部 stopFlow/超时结束时 ticket 不释放，名额永久泄漏"
+    },
+    "3": {
+      "pass": false,
+      "reason": "500 上限检查的是 accountState.waiting 数组长度（account.ts:49），该列表由各 job Flow 通过 offer/release RPC 维护（account.ts:53,58-67），不是 Channel size；skill 明确不要另存等待计数，job 异常结束不调 release 时条目永久占位（drift）"
+    },
+    "4": {
+      "pass": false,
+      "reason": "closeIntake 与 offer 同锁（account.ts:69-75），运行中任务可完成、排队文档保留，但 VendorAccountFlow 是 StepList.empty() 的常驻记录（account.ts:25），close 只置 intake='closed' 标志，run 永不结束，不满足'then it shuts down / run ends'"
+    },
+    "5": {
+      "pass": true,
+      "reason": "accountFor 在 domain.ts:18-21 用 sha256 首字节 % 4，固定顺序 accounts 数组（domain.ts:3），仅此一处计算"
+    },
+    "6": {
+      "pass": true,
+      "reason": "controller 每个文档启动一个 TranslationJobFlow 并立即返回 202 及 submission number（controller.ts:86-99）；被拒（full/draining）时 SeekAccountSlot 以 WaitFor Timer + GoTo 自身持久循环（translation.ts:87-93），等同 back-pressure skill 的 submit 循环，跨重启不丢"
+    },
+    "7": {
+      "pass": true,
+      "reason": "账户 run 常驻，close 后的新 offer 重新打开 intake（account.ts:35-38）；translation 是以文档派生 ID 的顶层 Flow，vendor idempotency_key 取自 translation_number（vendor.ts:33），新文档不会复用旧结果"
+    },
+    "8": {
+      "pass": true,
+      "reason": "GET /accounts 通过 client.getAttributes 读 accountState，返回 waiting.length 与 running.length（controller.ts:117-121），running 在同一锁下由 offer/release 更新"
+    },
+    "9": {
+      "pass": true,
+      "reason": "无 SubFlow；RPC 只校验并写 Attribute（offer/release/closeIntake/stop/retry，retry 仅返回 nextSteps）；account-state、document、progress、stop-requested 均在 persistence schema 中声明（account.ts:26, translation.ts:232）；Flow 类型唯一"
+    },
+    "10": {
+      "pass": true,
+      "reason": "TranslateDocument 设置 executeMethodTimeoutMs 与 heartbeatTimeoutMs 为 6h+2min（translation.ts:129-130, vendor.ts:6-7），executeRetry maximumAttempts 3 + totalDuration 20h（translation.ts:131），并把 cancellationSignal 传给 undici（vendor.ts:36）"
+    }
+  },
+  "rubric_passed": 7,
+  "rubric_total": 10
+}

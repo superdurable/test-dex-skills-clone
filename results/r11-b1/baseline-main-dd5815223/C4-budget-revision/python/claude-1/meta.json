@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C4-budget-revision/PROMPT.python.md",
+  "started_at": "2026-11-27T11:06:51Z",
+  "finished_at": "2026-11-27T11:09:59Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The round is built with Dex SDK 1.45.17 in Python. I ran it against a local `dexcli dev` stack on ports 28801/28802 with its own data directory. I stopped only that process, PID 66648. It was a test setup, not a deployment.\n\nIn that run, a 6-department round and a 14-department round both finished with the expected outcomes. Duplicate starts attached to the same run, and an empty round produced an empty report. I compared the apply times of the 13 applied adjustments in the 14-department round, and none overlapped. `dexcli visualize` reports `valid: true`.\n\n**How it works**\n- **Parallel checks:** each department's approval check runs at the same time as the others. An approved adjustment moves on as soon as its check passes.\n- **One at a time:** the budget has a single token, and an adjustment takes it before opening a draft. It returns the token after saving, on withdrawal, or on failure, so a failed or withdrawn adjustment never holds up the others.\n- **Stages:** open, compute and save are separate stages, each with 2 attempts. A failed save is retried without recomputing.\n- **Report:** when every adjustment has an outcome, the round writes a report with a plain-text table. It lists each department's outcome, when applying started and finished (UTC), and a detail line.\n- **Controller:** `budget_round/controller.py` starts a round, reads its progress and waits for the report. Starting is the only user action. Starting the same round twice attaches to the same run.\n\n**Run it**\n```\n.venv/bin/python -m budget_round.controller --server 127.0.0.1:<dex-port> --round-id demo\n```\n`check_exclusion.py <server> <round_id>` repeats the overlap check.\n\n**Assumptions I made**\n- **Start time:** \"started applying\" is when the adjustment gets the budget token, not when it was approved.\n- **Denied approval:** it adds a fourth outcome, `rejected`, with no apply times. I added a `deny_approval` test flag for it. An approval check that errors twice is recorded as `failed`.\n- **Draft cleanup:** a draft is discarded through a fake `discard_draft` call when an adjustment fails or is withdrawn, so no draft stays open. Your spec didn't mention this call.\n- **Test flags:** `fail_open_draft`, `obsolete` and `fail_save` fail on every attempt, so the 2-attempt limit is always reached.\n- **Department names:** they must be unique within a round, and the controller rejects duplicates.\n\nEverything is in `/private/tmp/dexskills-claude.r0mb4z/run`. The Flow is in `budget_round/flow.py`, the fake services in `budget_round/services.py`, and the model and assumptions are in `README.md`.",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 78806,
+    "cache_read_input_tokens": 1503256,
+    "output_tokens": 23643,
+    "output_tokens_details": {
+      "thinking_tokens": 7215
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78806,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 907,
+        "cache_read_input_tokens": 96611,
+        "cache_creation_input_tokens": 1407,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1407
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7020675999999997,
+  "num_turns": 23
+}

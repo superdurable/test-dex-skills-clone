@@ -1,0 +1,19 @@
+{
+  "run_id": "e795e715",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "room_model.py:43-46 RoomIdentity.flow_id = room-<sha256(json [hotel, room])>, unambiguous encoding; all changes via RPC HotelRoom.update_room (room_flow.py:200-228) writing ROOM_STATE/REVISION; no code writes room_states"},
+    "2": {"pass": true, "reason": "room_flow.py:39 ROOM_STATE (status, rate_class, notes, last_cleaned_at, key_card_setup) sync_to_attribute_store=True, plaintext; controller.py:73-76 FlowConfig(attribute_store_names=['rooms']); attribute-store.yaml maps rooms -> public.room_states; schema.sql jsonb column room_state + generated columns, flow_id text PK (docs: JSON object -> JSONB column, single PK stores Flow ID)"},
+    "3": {"pass": true, "reason": "No Flow or controller code reads SQL; controller.get (controller.py:95-104) reads ROOM_STATE via client.get_attributes; Flow decisions use ROOM_STATE.get(context)"},
+    "4": {"pass": true, "reason": "RequestRegistrationNumber.execute (room_flow.py:93-97) calls PMS unlocked with reference pms-<flow_id> (room_flow.py:58); SaveRegistration under ROOM_STATE lock writes record with number and revision=1 in one commit (room_flow.py:112-132) then go_to SetUpKeyCards; controller waits wait_for_attribute_match(REVISION > 0) (controller.py:90,129-135), revision written in the same commit as the record, then reads it"},
+    "5": {"pass": true, "reason": "SetUpKeyCards.execute (room_flow.py:149-153) POSTs /key-cards/room-setups with reference keys-<flow_id>; heartbeat and method timeout 9 min > 8 min (room_flow.py:142-146), async httpx call is cancellable, client timeout 510s; RetryPolicy(maximum_attempts=5, total_duration=1h) bounded; SaveKeyCards writes result + revision under lock and dead_end keeps Flow open (room_flow.py:168-176). Note: on exhaustion RetryKeyCards re-arms a Timer loop forever"},
+    "6": {"pass": true, "reason": "controller.py:67-87 Flow ID from room, request_id = register-<sha256(full asdict(request))>, ignore_already_started=True, IdReusePolicy.DISALLOW; same details attach to existing run; FlowAlreadyStartedError -> compares Dex Attribute original_registration and raises RegistrationConflict; no external dedup store"},
+    "7": {"pass": true, "reason": "update_room declares @rpc(lock_attributes=(ROOM_STATE.lock(),)) (room_flow.py:200) plus expected_revision check (room_flow.py:205); controller maps RpcLockConflictError and revision_conflict to UpdateConflict 'try again' (controller.py:117-120)"},
+    "8": {"pass": true, "reason": "Integer REVISION written by save_room under ROOM_STATE lock in SaveRegistration (revision=1), SaveKeyCards (+1) and update_room (+1) (room_flow.py:43-45,129,175,225); controller.watch waits wait_for_attribute_match(REVISION > last seen) then reads (controller.py:137-151)"},
+    "9": {"pass": true, "reason": "update_room (room_flow.py:200-228) only validates, writes ROOM_STATE/REVISION via save_room, and returns; HTTP calls only in Step execute methods"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(ORIGINAL_REGISTRATION, ROOM_STATE, REVISION) (room_flow.py:197-198) covers every Attribute; Registry([HotelRoom]) single domain-named Flow type (controller.py:218)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

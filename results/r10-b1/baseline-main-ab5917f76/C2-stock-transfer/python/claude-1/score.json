@@ -1,0 +1,23 @@
+{
+  "run_id": "d6ad07ea",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "warehouse_transfer/transfer_flow.py:92-100 CheckStock is the start Step and reads stock before any write; too few units sets transfer-status=refused and graceful_complete, no stage or reversal runs"},
+    "2": {"pass": true, "reason": "transfer_flow.py:105-167 WriteDispatchNote -> RemoveUnits -> WriteArrivalNote -> AddUnits, one effect per Step, each with its own StepOptions and failure route"},
+    "3": {"pass": true, "reason": "transfer_flow.py:44,68-83 _retry: total_duration=1h, maximum_attempts=0 (SDK step.py:158: unlimited within total_duration), backoff capped at 5 min"},
+    "4": {"pass": true, "reason": "transfer_flow.py:107,125,142,160 each stage .on_execute_failure_proceed_to(BeginReversal); no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "transfer_flow.py:181-256 BeginReversal reads transfer-completed-stages, starts at the failed stage (may be applied after timeout) and chains Reverse* in reverse order; each reverse names the original reference and is a no-op when it never happened (warehouse_system.py:6-7)"},
+    "6": {"pass": true, "reason": "transfer_flow.py:261-268 MarkFailed sets transfer-status=failed and force_fail after ReverseDispatchNote"},
+    "7": {"pass": true, "reason": "transfer_flow.py:45,199-200 _reversal_options uses REVERSAL_RETRY_WINDOW=1 day total_duration on every Reverse* Step"},
+    "8": {"pass": true, "reason": "transfer_flow.py:64-65,111,128,146,163,210,224,238,252 references are '<transfer_id>:<op>' and '<transfer_id>:<op>:reverse', stable and distinct per operation; no UUID/clock/attempt"},
+    "9": {"pass": true, "reason": "transfer_flow.py:39-42,58 transfer-status Attribute: in_progress set at start (controller.py:56 with_attribute), refused (95), completed (174), failed (266,278); refused and failed are distinct"},
+    "10": {"pass": true, "reason": "controller.py:48-57 client.start_flow(FLOW, flow_id(req.transfer_id), req, options) with Flow ID 'transfer-<id>'; status read uses the same flow_id (controller.py:63)"},
+    "11": {"pass": true, "reason": "controller.py:60-72 client.get_attributes(flow_id, STATUS, STAGE, COMPLETED_STAGES, DETAIL) reads committed state on the same Flow ID"},
+    "12": {"pass": true, "reason": "transfer_flow.py all warehouse calls (wh.get_stock, write_ledger_note, remove_units, add_units, reverse_*) are inside execute(); no wait_for used"},
+    "13": {"pass": true, "reason": "transfer_flow.py has no clock or random use in Step code; controller.py:50 request_id is a deterministic sha256 of the request, outside Steps"},
+    "14": {"pass": true, "reason": "transfer_flow.py:306-307 PersistenceSchema.of(STATUS, STAGE, COMPLETED_STAGES, DETAIL) covers every Attribute; app.py:8 Registry holds only TransferStockFlow"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

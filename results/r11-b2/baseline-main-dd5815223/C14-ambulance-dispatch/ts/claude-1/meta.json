@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C14-ambulance-dispatch/PROMPT.ts.md",
+  "started_at": "2026-11-27T09:35:26Z",
+  "finished_at": "2026-11-27T09:40:14Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The dispatch process is built with TypeScript on Dex SDK `@superdurable/dex` 1.45.16, and a demo against a local Dex Server passed all three scenarios. The scenarios used fixed-result fake services. The Flow graph check (`dexcli visualize`) reports no diagnostics.\n\n**How it works.** There is one Flow per incident, `AmbulanceDispatchFlow`, with Flow ID `incident-<number>`.\n- **Locating the address:** all three providers are asked in parallel. The first answer is kept and the other two requests are cancelled, which closes them. A provider that fails three times is given up on. The incident fails only if all three fail.\n- **Asking for crews:** the five nearest stations are asked. When two have answered, both crews are dispatched and the other three requests are withdrawn. A third answer arriving later is ignored.\n- **No double dispatch:** each crew's dispatch reference comes from the Flow ID and the station. A retry after a dispatch-service timeout reuses the same reference, so the crew is not dispatched twice.\n- **What dispatchers see:** the location used, which provider found it, the crews dispatched, the stations withdrawn, provider failures, and any alerts.\n\n**Scenarios run:**\n- **Fastest provider wins:** the fastest provider won, the other two lookups were closed early, and the two fastest stations were dispatched once. The other three requests were withdrawn.\n- **Failing provider:** one failing provider was given up on and the rest still counted. A dispatch timeout after the dispatch had gone through was retried with no second dispatch.\n- **All providers fail:** the incident failed with status `failed: address could not be located`.\n\n**Files:**\n- `src/ambulance-dispatch-flow.ts` is the process.\n- `src/controller.ts` has `reportIncident`, `getIncident` and `waitForOutcome`.\n- `src/app.ts` does the Worker and Client wiring.\n- `src/services.ts` has the service interfaces and the fixed-result fakes.\n- `src/demo.ts` runs the scenarios, and `README.md` has the run commands.\n\n**Assumptions** (also in the README):\n- Reporting an incident is the only user action. Dispatchers only watch.\n- The same incident number with a different address is rejected. A repeat of the same report attaches to the existing run.\n- If fewer than two crews answer within 30 minutes, the other requests are withdrawn and the incident fails for a person to handle. The 30 minutes is my choice.\n- A station whose rostering system errors three times is skipped, and the others still count.\n- Provider and station calls are cut after 10 minutes each, standing in for \"a few minutes\", to bound billing.\n\nTypeScript is pinned to 5.9.3 because the Flow graph analyzer fails on TypeScript 7.\n\nI started one `dexcli dev` (PID 86302) for the demo, on ports 18801 and 18802 with its own state directory, and stopped only that PID. I did not touch the harness's processes.",
+  "usage": {
+    "input_tokens": 60,
+    "cache_creation_input_tokens": 91464,
+    "cache_read_input_tokens": 2335996,
+    "output_tokens": 33595,
+    "output_tokens_details": {
+      "thinking_tokens": 11342
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 91464,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 999,
+        "cache_read_input_tokens": 109449,
+        "cache_creation_input_tokens": 1227,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1227
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9355256000000001,
+  "num_turns": 30
+}

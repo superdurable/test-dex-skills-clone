@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C12-climbing-gym-members/PROMPT.go.md",
+  "started_at": "2026-11-29T02:13:10Z",
+  "finished_at": "2026-11-29T02:20:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The directory and check-in log are built in Go on Dex and work against a local `dexcli dev`. I ran the controller twice. The first run did 1,250 check-ins and the second did 5,400, which covers the log archiving.\n\n- **Registering and looking up:** a registration with `\" abc-12345\"` and a lookup with `\"aBc -12345 \"` reach the same member, and a second registration of the same card is refused.\n- **Concurrent desks:** 40 members registered at the same moment, and three simultaneous updates to one member kept all three changes. The update conflict path itself was not exercised: no update was told to try again during these runs.\n- **Check-in log:** the controller read all 5,400 entries back newest first in 54 pages of 100, with no gaps. Re-reading page 1 by its returned cursor gave identical entries.\n- **Leaving the chain:** closing the gym stopped its directory and log, and a lookup afterwards returned \"gym has left the chain\".\n\nI verified it only through the controller runs, with no unit tests. My own `dexcli dev` (PID 97718) is stopped, and I didn't touch any other process.\n\n**Design**\n- **Gym lifecycle:** one gym Flow owns the gym. It starts the directory shards when the gym joins and stops all of them when it leaves.\n- **Members:** each member is stored separately, keyed by the normalised card number (all whitespace removed, upper-cased). A lookup reads only that one member, and an update locks only that one member.\n- **Check-ins:** desks add check-ins without conflicting. One step puts them in order and stores them in 100-entry blocks.\n- **Log archiving:** every 5,000 entries move into a read-only archive Flow. A single Dex run holds at most 64 MiB of active state, so 300,000 members and millions of check-ins cannot fit in one run. That is why the directory is split into 16 shards and the log into archives.\n- **Pages:** a page is addressed by a cursor, which is the sequence number just above its newest entry. Reading a page by its cursor always returns the same entries. A call with no cursor always shows the newest entries.\n\n**Assumptions**\n- A check-in is confirmed once it is stored, but it shows up in the log a moment later.\n- Check-ins are not checked against the directory, so any well-formed card number is accepted.\n- The pending check-in queue holds 1,000. When it is full, the caller gets `ErrBusyLog` and retries.\n- Retrying a check-in that timed out can record it twice.\n- A same-member update conflict is retried briefly. If it still conflicts, the caller gets `ErrBusy`, meaning \"try again\".\n- Gym IDs are lower-cased and limited to letters, digits and hyphens.\n- Dex keeps a closed gym's data for 7 days. Reads of a closed gym return \"left the chain\" before they touch that data.\n\nTo run it, start `dexcli dev` on any free port, then `go run ./cmd/controller -addr 127.0.0.1:<dex-port>` (add `-checkins N` for a bigger log). The code is in `gym/`, the controller is in `cmd/controller/main.go`, and the design notes are in `README.md`.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 109588,
+    "cache_read_input_tokens": 1681841,
+    "output_tokens": 33144,
+    "output_tokens_details": {
+      "thinking_tokens": 11890
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 109588,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1046,
+        "cache_read_input_tokens": 128605,
+        "cache_creation_input_tokens": 195,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 195
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9380521,
+  "num_turns": 19
+}

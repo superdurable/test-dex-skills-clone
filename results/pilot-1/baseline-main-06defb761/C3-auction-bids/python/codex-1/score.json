@@ -1,0 +1,25 @@
+{
+  "run_id": "66ae16c5",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/process.py:66-69 place_bid returns RPCResult(BidResult(False, reason)) for a missing bidder or non-positive amount before any write; controller.py:59-62 pre-checks too."},
+    "2": {"pass": false, "reason": "auction/process.py:64 @rpc(lock_attributes=(STATE.lock(),)) and process.py:70-75 append to the single STATE Attribute; concurrent bids get RpcLockConflictError (controller.py:49 retries)."},
+    "3": {"pass": true, "reason": "Different mechanism: process.py:73-75 commits each bid with a sequence inside the locked RPC, so order and durability hold; the concurrency cost is scored in item 2."},
+    "4": {"pass": true, "reason": "Different mechanism: process.py:80-87 close_auction records the note and seller_closed under the lock, cancels Inactivity and moves to Finish, which completes (process.py:49-51)."},
+    "5": {"pass": true, "reason": "Different mechanism: bids and close are serialized by the same STATE lock (process.py:64,80), so every accepted bid is already committed before the end; no queue to drain."},
+    "6": {"pass": true, "reason": "Different mechanism: process.py:38-39 durable Timer.by_duration(30 days); every bid cancels Inactivity and schedules a new one (process.py:76-78), restarting the Timer without a clock comparison."},
+    "7": {"pass": false, "reason": "auction/process.py:22,75 all bids live in one AuctionState Attribute, a 2,000-bid rolling window rewritten on every bid; no chunked AttributeMap."},
+    "8": {"pass": true, "reason": "auction/process.py:75 keeps (state.bids + [bid])[-2000:], bounding the total (rubric allows a rolling window for this item)."},
+    "9": {"pass": false, "reason": "auction/controller.py:75-81 pages newest first with a before cursor, but each page reads the whole AuctionState with all 2,000 bids; it does not read only the chunks it needs."},
+    "10": {"pass": true, "reason": "auction/process.py:17-21 AuctionState.status/ending (seller_closed, inactivity_unsold)/closing_note, read by controller.py:69-73."},
+    "11": {"pass": true, "reason": "auction/controller.py:38-42 start_flow with the auction ID as Flow ID, ignore_already_started=True, IdReusePolicy.DISALLOW, stable request_id."},
+    "12": {"pass": true, "reason": "auction/controller.py:58-67 invoke_rpc for place_bid and close_auction; BidResult reason returned to the caller."},
+    "13": {"pass": true, "reason": "auction/controller.py:69-81 status and pages via Client get_attributes(STATE)."},
+    "14": {"pass": true, "reason": "Total state is bounded by the 2,000-bid window (process.py:75); the per-bid rewrite of that window is scored in item 7."},
+    "15": {"pass": true, "reason": "auction/process.py:38-39 WaitFor only returns a Timer; sequence comes from state.total_bids (process.py:73)."},
+    "16": {"pass": true, "reason": "auction/process.py:61-62 declares STATE, the only persistence definition the design uses."}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

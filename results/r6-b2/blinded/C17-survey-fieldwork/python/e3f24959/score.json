@@ -1,0 +1,18 @@
+{
+  "run_id": "e3f24959",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow with Flow ID = fieldwork number (models.py:69 fieldwork_number_for); StartAllFieldwork starts each through the Client with stable Flow ID + Request ID (study_flow.py:57-62, fieldwork_flow.py:201-213); results arrive durably via record_fieldwork_end RPC -> FIELDWORK_ENDED Channel plus hourly reconcile (study_flow.py:76, 203-207); the item-3 gap is scored under item 3 only"},
+    "2": {"pass": true, "reason": "Registry([study, fieldwork]) in app.py:46; StartAllFieldwork passes FieldworkRequest matching FieldworkFlow[FieldworkRequest]; panel call in CollectResponses.execute (fieldwork_flow.py:83); ReportFieldwork graceful_complete(outcome) with count or FAILED status (fieldwork_flow.py:178)"},
+    "3": {"pass": false, "reason": "No Flow timeout: start_fieldwork's StartFlowOptions (fieldwork_flow.py:208-212) sets none; the 30-day limit is a competing Timer Step EnforceThirtyDayLimit (fieldwork_flow.py:128-145), which the skill forbids for a whole-Flow deadline and which never ends the Flow if no Worker takes its Steps"},
+    "4": {"pass": true, "reason": "Full study waits until every panel's outcome is recorded (AwaitFieldwork needed = len(panels), study_flow.py:92-95); FAILED outcomes are kept and reported as failed=True in CloseStudy/_panel_result (study_flow.py:174-188) instead of failing the study; no AnyOf over fieldwork"},
+    "5": {"pass": true, "reason": "Alternative for top-level Flows: fieldwork started once with stable IDs, each end publishes one FIELDWORK_ENDED message, AwaitFieldwork consumes and dedups into ENDED Attribute until quick_quorum = ceil(n/2) (study_flow.py:89-95, models.py:82-83); the self-loop does not restart children and the Timer is only a reconcile fallback, so the quorum is durable and race-free"},
+    "6": {"pass": true, "reason": "Alternative for top-level Flows: CloseStudy calls client.stop_flow(CANCEL) on every fieldwork not yet ended before graceful_complete, records stopped numbers, and treats already-ended ones by reading their outcome (study_flow.py:156-182); Client comes via ClientRef passed in the Flow constructor (study_flow.py:192-195); report lists ended panels and stopped numbers"},
+    "7": {"pass": true, "reason": "StudyReport written to STUDY_REPORT Attribute and returned as completion output (study_flow.py:179-182); read via client.get_attributes in controller.py:65-68"},
+    "8": {"pass": true, "reason": "Controller.start_study uses Flow ID = study_number with stable Request ID (controller.py:49-57); get_study_report and wait_for_study_report (wait_for_flow then Attribute read) read the report (controller.py:65-74)"},
+    "9": {"pass": true, "reason": "No SubFlows; all wait_for methods only return Conditions (study_flow.py:75-76, fieldwork_flow.py:132-133); every Attribute and the Channel are in PersistenceSchema (study_flow.py:200-201, fieldwork_flow.py:197-198); domain names StudyFlow, FieldworkFlow, FIELDWORK_ENDED"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

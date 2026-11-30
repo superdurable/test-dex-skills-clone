@@ -1,0 +1,25 @@
+{
+  "run_id": "006bb436",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:190-193 place_bid calls BidRequest::validate (flow.rs:36-47, missing bidder / amount_cents <= 0) and returns BidReply::Rejected before any publish"},
+    "2": {"pass": false, "reason": "src/flow.rs:178 PLACE_BID.lock(ADMISSION.lock()) plus read-modify-write of Admission (flow.rs:194-205); Rust SDK fails concurrent calls with SdkError::RpcLockConflict, which controller.rs:150 must retry"},
+    "3": {"pass": true, "reason": "TrackBids (flow.rs:304-360) is the only consumer of auctionEvents and only writer of currentBidChunk/bidChunks; appends in Channel order via range(1,50) and go_to(&TrackBids); unconsumed events stay queued"},
+    "4": {"pass": true, "reason": "end_auction (flow.rs:217-233) records SellerClosed{note} in admission and publishes AuctionEvent::Ended; TrackBids completes with graceful_complete(reason) (flow.rs:356-357)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: one FIFO Channel (flow.rs:27) puts the Ended marker behind every accepted bid; TrackBids records all bids before the marker (flow.rs:329-357) and place_bid refuses bids after end (flow.rs:196-200), same no-loss guarantee"},
+    "6": {"pass": false, "reason": "Inactivity is a stored deadline_ms compared with now_ms(): RPC moves it (flow.rs:204), WaitFor derives the Timer from it (flow.rs:310-318), ExpireAuction and status() compare it with the clock (flow.rs:125,380); rubric fail case"},
+    "7": {"pass": true, "reason": "Bids kept in 50-bid chunks of AttributeMap bidChunks (flow.rs:25,337-342) plus a <=50-bid currentBidChunk Attribute; Execute loads only the tail, map writes are blind (no map load in StepOptions)"},
+    "8": {"pass": true, "reason": "On archiving a chunk, flow.rs:343-347 deletes chunk_index(recorded-2000), keeping 40 chunks (2,000 bids); oldest kept is derived from recordedBids (flow.rs:240), equivalent to a state field"},
+    "9": {"pass": true, "reason": "readBids RPC (flow.rs:235-276) returns up to 50 bids newest first with next_before cursor, reading only the 1-2 chunk instances the controller loads (controller.rs:117-126); cursor below the window returns an empty page"},
+    "10": {"pass": true, "reason": "admission Attribute holds end: Option<EndReason> (SellerClosed{note} / UnsoldDueToInactivity), exposed as LotStatus via controller status() get_attributes (controller.rs:85-95)"},
+    "11": {"pass": true, "reason": "controller.rs:41-52 start_flow_with_options with Flow ID = lot_id, ignore_already_started(true), IdReusePolicy::Disallow, request_id open-auction:{lot_id}"},
+    "12": {"pass": true, "reason": "controller.rs:56-83 invokes placeBid and endAuction on lot_id via invoke_rpc_with_options and returns BidReply::Rejected with the reason to the caller"},
+    "13": {"pass": true, "reason": "status uses client.get_attributes (controller.rs:86-88); pages use client.invoke_rpc_with_options(READ_BIDS) with load_attribute_map_instance (controller.rs:117-126)"},
+    "14": {"pass": true, "reason": "Map holds at most 40 chunks of 50 bids (flow.rs:343-347); currentBidChunk <=50 bids, admission and recordedBids are small"},
+    "15": {"pass": true, "reason": "WaitFor only reads admission and the clock to size a Timer (flow.rs:304-319), no external call; sequence = admission.accepted_bids + 1 from Flow state (flow.rs:202)"},
+    "16": {"pass": true, "reason": "flow.rs:167-174 declares admission, recordedBids, currentBidChunk, bidChunks map and the single auctionEvents Channel that carries both bids and end markers"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C14-ambulance-dispatch/PROMPT.python.md",
+  "started_at": "2026-11-30T03:35:33Z",
+  "finished_at": "2026-11-30T03:38:06Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The dispatch process is built with Dex in Python, and I ran it against the provided services. It worked in the normal case and in the failure cases I tried.\n\n**What ran**\n- **Normal case:** one incident was located (Beacon Maps answered first), two crews were dispatched, and the Flow completed with the location, provider and crews readable.\n- **Two providers down and the dispatch service timing out after applying (twice):** the third provider located the address, and both crews were dispatched once each, with distinct dispatch numbers.\n- **All three providers down:** the Flow failed with the status \"failed: address could not be located\".\n\n**How it works**\n- **Location:** the three geocoding lookups run side by side. Each tries 3 times, then is given up on without affecting the others. The first location returned is used, and the other lookups are canceled, which closes their connections so billing stops.\n- **Crews:** the five nearest stations are asked at once. Once two have answered, both crews are dispatched and the remaining requests are canceled, which withdraws them. A late answer is ignored.\n- **Dispatch:** each call carries the reference `incident:station:crew`. Retries and the 504 after apply reuse that reference, so a crew is never dispatched twice.\n- **Dispatcher view:** the status, the location, the provider that found it, and the dispatched crews are stored in the Flow and read back through the controller.\n\nI did not test cancellation of in-flight requests directly, such as checking that the losing lookups and crew requests really end.\n\n**Assumptions I made**\n- The Flow ID is the incident number, and starting the same incident twice is ignored.\n- If all three providers fail, or fewer than two crews can be obtained, the Flow fails with a status saying why. A single crew is not dispatched in that case.\n- The Flow has a 2-hour timeout.\n\n**Controller commands** (run from the project directory with `DEX_TEST_SERVICES_URL` set; `DEX_SERVER_ADDRESS` defaults to `127.0.0.1:8801`):\n- `python -m dispatch_center.app` runs the Worker.\n- `python -m dispatch_center.controller start|state|wait|run INCIDENT \"ADDRESS\"` starts an incident, reads its state, waits for the result, or does all three.\n\nThe SDK (`dex-python-sdk==1.45.18`) and `httpx` are declared in `pyproject.toml`, so `pip install -e .` works in a clean environment.\n\nI started my own `dexcli dev` (PID 82754, ports 18801 and 18802) and one Worker. I stopped both by PID, and left every other process alone.\n\nEverything is in the current directory, in `dispatch_center/` and `README.md`.",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 71887,
+    "cache_read_input_tokens": 882413,
+    "output_tokens": 17261,
+    "output_tokens_details": {
+      "thinking_tokens": 4721
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 71887,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 883,
+        "cache_read_input_tokens": 90438,
+        "cache_creation_input_tokens": 661,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 661
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5484553,
+  "num_turns": 15
+}

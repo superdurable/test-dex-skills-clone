@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C20-travel-assistant/PROMPT.ts.md",
+  "started_at": "2026-11-24T23:03:11Z",
+  "finished_at": "2026-11-24T23:20:24Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the travel assistant with the released Dex TypeScript SDK (`@superdurable/dex` 1.45.16). It type-checks, and `src/demo.ts` passed every scenario against a private `dexcli dev` server I started on its own ports. The `dexcli visualize` graph check hung with no output, so the flow graph is unchecked. The demo exercises the happy path of each action; there are no unit tests and no crash-recovery tests.\n\n**What's in the directory**\n- `src/flow.ts` holds `TravelAssistantFlow`, one durable Flow per employee with the ID `travel-assistant-<employeeId>`.\n- `src/controller.ts` is the minimal controller. It starts the Flow, triggers each action (send message, Stop, approve or decline, switch model) and reads state, history pages and the live stream.\n- `src/services.ts` has the fixed-result fake services, including a ledger of charges and credits.\n- `src/types.ts` holds the shared types.\n- `src/demo.ts` runs every action end to end.\n- `README.md` has the design and the known limits.\n\n**How the requirements are met**\n- **Message order:** messages go into one FIFO queue, and the next one is taken only after the current answer closes. The queue stays visible to the screen.\n- **Approval:** the exact tool request is stored in the turn state, so it shows after a reload. The employee's decision carries only an ID, and the step runs the stored request.\n- **Never twice:** the booking reference is derived from the Flow ID and tool-call ID, so it is the same on every retry, and the fake service dedupes on it. The demo makes the service time out after booking, and the card was still charged once. If retries run out, a recovery step looks the reference up and reports booked, not run, or unknown.\n- **Stop:** Stop cancels only the model call, read-only tools and the approval wait. A booking or cancellation that has already started finishes, and its result is always saved before the answer ends. The demo checked this during the model call, with an approval pending, and during a running booking.\n- **History:** messages are kept in 50-message chunks, so any page can be read on its own. The model gets a summary plus the recent messages, and history is never deleted. The demo reached 170 messages with a summary written and complete, ordered paging.\n- **Model switch:** the preference is copied into the answer when it starts, so a switch applies from the next answer.\n\n**Known limits**\n- One Flow run collects Step history for years, and I did not test Dex at that scale or add a way to roll over to a fresh run.\n- A message leaves the queue a moment before its answer opens, so a screen could briefly show it in neither place.\n- A stopped answer's partial words are not saved. History records \"Answer stopped by the employee.\"\n\nTo run it, start `dexcli dev` on free ports, then `DEX_FLOW_SERVICE_ADDRESS=127.0.0.1:<port> npm run demo`."
+}

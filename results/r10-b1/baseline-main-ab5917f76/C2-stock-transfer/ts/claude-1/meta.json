@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-27T04:26:44Z",
+  "finished_at": "2026-11-27T04:29:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built with Dex in TypeScript, and the 5 integration tests pass against an isolated `dexcli dev`. It type-checks, and `dexcli visualize` produces a valid graph.\n\n**What each test showed**\n- **Completed:** a transfer completes and moves stock exactly once.\n- **Refused:** a transfer for more units than the source holds is refused without touching anything.\n- **Lost replies:** a warehouse call that applies the change but times out is retried without applying it twice.\n- **Reversal:** a stage that keeps failing is reversed, including the failed stage, and the transfer is marked failed.\n- **Incomplete reversal:** a reversal that can't finish is marked failed with the reversal flagged incomplete.\n\n**What was built**\n- **The process (`src/transfer-flow.ts`):**\n  - **Check:** it checks stock first and refuses if there aren't enough units.\n  - **Stages:** it then runs dispatch note, remove units, arrival note and add units, in that order.\n  - **Retries:** each stage retries for up to 1 hour.\n  - **Reversal:** if a stage still fails, it reverses from that stage backwards, retrying each reversal for up to 1 day.\n  - **Idempotency:** every operation uses the reference `<flowId>:<stage>`, and every reversal uses `<flowId>:undo-<stage>`.\n- **The controller (`src/controller.ts`):** `requestTransfer` starts a transfer and `getTransfer` reads its state, which is `in_progress`, `completed`, `refused` or `failed`. A small HTTP wrapper (`POST /transfers`, `GET /transfers/:id`) is in `src/main.ts`.\n- **The warehouse stand-in (`src/warehouse.ts`):** it returns fixed results, with stock always 100. The tests use a separate simulated warehouse.\n- **Other files:** `README.md` has the model, the commands and the assumptions.\n\nThe status stays `in_progress` while a reversal runs and becomes `failed` only once it ends.\n\n**Assumptions (also in the README)**\n- **Reversal operation:** the warehouse has a `reverse(reference, originalReference)` operation. It undoes the original if it was applied, does nothing if it wasn't, and blocks the original from arriving late.\n- **Rejections:** a confirmed rejection from the warehouse skips the 1-hour retry and goes straight to reversal. Any other error is retried.\n- **Refusals:** a transfer is also refused if the quantity isn't a positive whole number or the source and destination are the same.\n- **Transfer ID:** the caller supplies the `transferId`. Repeating an identical request attaches to the same transfer, and reusing the ID with different details returns a conflict.\n- **Concurrent transfers:** if another transfer drains the stock between the check and the removal, the removal is rejected, the transfer is reversed and it ends as failed rather than refused.\n\n**Not verified**\n- **Real timings:** the 1-hour and 1-day windows were not run. The tests shorten them through a timings setting.\n- **Worker crash:** a worker crash in the middle of a stage was not tested.\n- **Dex Web:** the Dex Web rendering itself was not checked.\n\n**Setup**\n- **TypeScript 5:** the project pins TypeScript 5, because TypeScript 7 breaks `dexcli visualize`.\n- **Heartbeat timeout:** Dex requires a heartbeat timeout of at least 10 seconds, so each step uses at least that.\n- **Processes:** I started one `dexcli dev` (PID 7169, state under `.local/`) and stopped it by that PID; I didn't touch the other `dexcli dev` processes on the machine.\n\nRun it with `npm start` after `dexcli dev`, and run the checks with `npm run typecheck` and `npm test`. `npm test` needs `DEX_FLOW_SERVICE_ADDRESS` pointing at a running Dex server.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 78072,
+    "cache_read_input_tokens": 1594410,
+    "output_tokens": 25766,
+    "output_tokens_details": {
+      "thinking_tokens": 6327
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78072,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1329,
+        "cache_read_input_tokens": 95680,
+        "cache_creation_input_tokens": 1604,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1604
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7294809999999999,
+  "num_turns": 25
+}

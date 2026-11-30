@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C16-water-meter-bursts/PROMPT.python.md",
+  "started_at": "2026-11-26T22:15:23Z",
+  "finished_at": "2026-11-26T22:17:07Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The meter-readings process is built in Python. I ran it against a local `dexcli dev`. A 50-reading burst, with every reading sent twice at once, was handled completely: the count reached 50 and the Flow then closed. A repeat and one new reading sent after the close started a new run, which also closed when done. `dexcli visualize` reports the Flow as valid.\n\n**How it works:** each meter has its own short Flow, `MeterReadingsFlow`, with the Flow ID `meter-<id>`.\n- **Handling:** readings wait in a queue in arrival order. Each one is added to the consumption service with the reference `meter:seq`, then checked for leaks. The Flow closes only when nothing is queued or being handled, so a quiet meter has nothing running.\n- **Accepting readings:** the controller's `accept_reading` starts the Flow, or adds the reading to the run that is already open. If that run closes at that moment, it starts a new one. Repeated sends are safe. If a reading can't be confirmed, it raises an error so the gateway sends it again.\n- **Operator view:** `read_progress` returns how many readings are done and how many leaks were found. These come from the Flow's stored state while it runs, and the last run's figures stay readable after it closes.\n- **Services:** the two external calls are stubs in `water/services.py` that return fixed results.\n\n**Assumptions:**\n- Sequence numbers start at 1.\n- A repeated reading is skipped only if the same sequence number was already handled in the current run. A repeat that arrives after the run closed is handled once more. The consumption service ignores it by reference, and I assumed the leak check can safely run twice.\n- The done count covers the current run (one burst). It starts again at zero on the next burst.\n- The Flow's stored state includes the list of handled sequence numbers. That list is bounded by the length of one burst.\n\nI started one `dexcli dev` for testing and stopped it by its PID only. I left the test harness's own processes alone.\n\n**To run it:** `.venv/bin/python controller.py --server localhost:<dex-port> demo`, against a running `dexcli dev`. The notes are in `README.md`.\n\nFiles are in `/private/tmp/dexskills-claude.nt06zv/run`:\n- `water/flow.py`\n- `water/services.py`\n- `controller.py`\n- `README.md`",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 61878,
+    "cache_read_input_tokens": 772563,
+    "output_tokens": 10818,
+    "output_tokens_details": {
+      "thinking_tokens": 2450
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 61878,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 770,
+        "cache_read_input_tokens": 80375,
+        "cache_creation_input_tokens": 715,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 715
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4330043,
+  "num_turns": 15
+}

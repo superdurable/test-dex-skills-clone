@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C16-water-meter-bursts/PROMPT.go.md",
+  "started_at": "2026-11-28T08:06:12Z",
+  "finished_at": "2026-11-28T08:09:14Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The meter-readings process is built with Dex in Go. I tested it against a `dexcli dev` I started myself, using the provided services.\n\n**Test result:** I sent a burst of 50 readings, including 5 resends. All 50 ended up done and the run completed by itself. A later reading started a fresh run. Concurrent publishes while the meter was mid-handling were all accepted. I only tested a single meter and did not test crash or failure paths.\n\n**Design:**\n- **One Flow per meter** (`meter-<id>`), in `meterflow/flow.go`. A run exists only while that meter has unhandled readings. It drains its queue, then closes only if the queue is still empty at that moment. A reading that arrives while the last one is finishing keeps the run open. A quiet meter therefore has nothing running.\n- **Ordering:** each reading goes through three steps in arrival order: take the next reading, add it to the consumption record, then run the leak check. Different meters are separate Flows.\n- **Repeat safety:** the consumption call uses `meter_id:sequence` as its reference, so retries are ignored by the service. The Flow also drops a resent sequence it has already handled in the same run.\n- **Accepting readings:** the controller starts the meter's Flow, or publishes into the run that is already active. If the run closes while it is publishing, it retries with a short backoff. Request IDs are derived from meter and sequence, so a gateway resend is recognised and not applied twice.\n- **Progress:** `GET /meters/{id}` returns done, queued, in-progress and suspected-leak counts, plus the run status.\n\n**Files:**\n- `meterflow/flow.go` holds the process.\n- `cmd/controller/main.go` is the controller. It starts the worker and client and serves `POST /readings` and `GET /meters/{id}`.\n- `README.md` has the run instructions.\n\n**Assumptions and limits:**\n- **Progress per run:** counts cover the current or latest run only. A new burst after the run closed starts again from 0.\n- **Resends across runs:** a resend that arrives after its run has closed is deduplicated only by the consumption service. The leak check runs again and the done count goes up by one.\n- **Failed calls:** an HTTP failure or non-200 from a service is retried with Dex's default retry policy (4 hours total). If the service stays down past that, the Flow fails and the readings still queued behind that one are not handled. I did not add a failure route or a Flow timeout.\n- **Controller API:** the controller takes JSON over HTTP, which I chose because you asked for no UI. It returns 503 if a reading is unconfirmed, and the gateway should resend the same reading.\n- **Processes:** I started two processes, the `dexcli dev` server and the controller, and stopped only those two by PID. The harness processes were left alone.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 78632,
+    "cache_read_input_tokens": 1529265,
+    "output_tokens": 16504,
+    "output_tokens_details": {
+      "thinking_tokens": 4208
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78632,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 926,
+        "cache_read_input_tokens": 97283,
+        "cache_creation_input_tokens": 561,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 561
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6325785,
+  "num_turns": 22
+}

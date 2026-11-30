@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C7-adoption-withdrawal/PROMPT.ts.md",
+  "started_at": "2026-11-30T03:31:33Z",
+  "finished_at": "2026-11-30T03:38:19Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption application process is built and runs end to end. I tested it against a local `dexcli dev` and the provided visit service, and I stopped my own processes afterwards by PID.\n\n**What I tested:**\n- A visit that passes put the application in awaiting-decision, and the counselor's approval worked.\n- A failed visit (using the `visit_fails` fault) declined the application.\n- A withdrawal while the visit was going closed the application as withdrawn and recorded the stopped visit number. The visit ended as `cancelled`.\n- A withdrawal or a second decision after the counselor decided changed nothing.\n- A visit started directly through `POST /visits` could be stopped by its visit number.\n\nI did not test the 21-day timeout, because the test environment doesn't run that long, so the timeout handler is unexercised. I also did not test a withdrawal arriving at the same moment as a visit result or a decision. That rule relies on the three decision RPCs sharing one lock, so the first to commit wins.\n\n**How it works:**\n- **`HomeVisitFlow`**: one Flow per visit number, which partner shelters can also start directly. It books with a reference of `<visit>:<runId>`, so retries book once. It then polls the status, backing off from 5 seconds to 10 minutes. A `stopVisit` RPC cancels the visit at the service. If nobody stops it, a 21-day timeout cancels the visit at the service and ends it as `timed_out`.\n- **`AdoptionApplicationFlow`**: starts the visit and receives its result. It also checks the visit every 5 minutes in case the report is lost. The result, counselor decision and withdrawal each run as an RPC under one shared lock. On withdrawal while the visit is going, it records `stoppedVisitNumber` and stops the visit. Staff can read the state at any time.\n- **Controller**: a small HTTP server with these routes:\n  - `POST /applications`\n  - `GET /applications/:n`\n  - `POST /applications/:n/decision` with `{approve}`\n  - `POST /applications/:n/withdrawal`\n  - `POST /visits`\n  - `GET /visits/:visitNumber`\n  - `POST /visits/:visitNumber/stop`\n\nThe SDK and TypeScript are declared in `package.json`, and `README.md` has the run steps.\n\n**Assumptions I made:**\n- The visit number defaults to `visit-<applicationNumber>`, and `POST /applications` accepts an optional `visitNumber`.\n- A failed, cancelled or timed-out visit declines the application.\n- The application Flow stays open after the decision, so its state stays readable. Closed runs are purged after 7 days, so I left it open.\n- If a visit with that number was already started with a different application number, the application is declined.\n\nEverything is in `/private/tmp/dexskills-claude.akr3sH/run`, mainly under `src/`.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 103727,
+    "cache_read_input_tokens": 2260472,
+    "output_tokens": 30975,
+    "output_tokens_details": {
+      "thinking_tokens": 10675
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 103727,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 950,
+        "cache_read_input_tokens": 122180,
+        "cache_creation_input_tokens": 759,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 759
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9508092,
+  "num_turns": 27
+}

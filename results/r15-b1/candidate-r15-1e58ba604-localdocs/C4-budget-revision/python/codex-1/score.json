@@ -1,0 +1,24 @@
+{
+  "run_id": "483b8b24",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_revision.py:141-144 StartRound go_to_many starts one CheckApproval per adjustment"},
+    "2": {"pass": true, "reason": "Alternative mechanism: one durable queue consumer (TakeApprovedAdjustment:180-188, started once at :142) walks open/compute/save and only returns to the queue after the section ends, so at most one adjustment is ever in the section; durable, no race, no Attribute lock"},
+    "3": {"pass": true, "reason": "OpenDraft:199, ComputeRevision:218, SaveRevision:240 are separate Steps, each step_options():64-73 maximum_attempts=2; save retry does not recompute"},
+    "4": {"pass": true, "reason": "OpenDraft->RecordOpenFailure (:204), Compute/Save->RecordApplyFailure (:223,:245) record failed and go_to(TakeApprovedAdjustment) (:264-275); check failure -> RecordApprovalFailure:170; handoff Execute does no failing work"},
+    "5": {"pass": true, "reason": "ComputeRevision:230-232 on 409 obsolete records withdrawn and returns the consumer to the queue in the same Execute, skipping SaveRevision (equivalent to release + end branch)"},
+    "6": {"pass": true, "reason": "CheckApproval:164 publishes to APPROVED as soon as its check passes; consumer takes APPROVED.for_one() (:182) in arrival order, no department chain"},
+    "7": {"pass": true, "reason": "FinalizeRound:281-289 waits OUTCOMES.for_n(len(adjustments)) and force_complete(report); started_at set when section starts (:186), finished_at when section left (:231,:252,:258)"},
+    "8": {"pass": true, "reason": "Report is completion output (force_complete(report) :289) and Attribute REPORT (:287); controller reads both"},
+    "9": {"pass": true, "reason": "TakeApprovedAdjustment WaitFor only waits on the Channel (:182), Execute only records progress and go_to(OpenDraft) (:184-188); consumer returns to queue only at section exits"},
+    "10": {"pass": false, "reason": "controller.py:27,63 start_flow uses fixed FLOW_ID 'regional-budget-revision' for every round, not a Flow ID per round; earlier rounds are only readable as the latest run"},
+    "11": {"pass": true, "reason": "controller.py:86-104 wait_for_flow then completions[0].decode(RoundReport); read_state reads Attributes; no RPCs"},
+    "12": {"pass": true, "reason": "Only WaitFors are Channel waits (:182,:282); branch decisions depend on input and service results"},
+    "13": {"pass": true, "reason": "get_persistence_schema:312-313 declares PLAN, PROGRESS, REPORT, APPROVED, OUTCOMES; no token Channel in this design, the queue Channel carries only approved adjustments"},
+    "14": {"pass": true, "reason": "No canceling-sibling options; FinalizeRound force_complete (:289) only cancels the idle consumer waiting in TakeApprovedAdjustment WaitFor after every outcome is recorded"},
+    "15": {"pass": true, "reason": "step_options():64-73 CheckApproval method+heartbeat timeout 4h0m30s (>4h), Compute 5m25s (>5m), maximum_attempts=2 plus total_duration; async httpx with asyncio.timeout per call (:96), httpx timeout=None (controller.py:149)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 15
+}

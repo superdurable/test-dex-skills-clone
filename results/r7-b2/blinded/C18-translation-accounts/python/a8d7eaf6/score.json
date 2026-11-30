@@ -1,0 +1,18 @@
+{
+  "run_id": "a8d7eaf6",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "translation.py:63-75 Translation is its own Flow type, registered in the same Registry (controller.py:39), vendor called in Translate.execute; the account starts it through the Client with stable ID translation-<submission> (translation.py:116) and waits durably with a Timer plus DescribeFlow loop (AwaitTranslation, :122-132), the allowed top-level design"},
+    "2": {"pass": true, "reason": "translation.py:79-81 one Flow per account (account-{n}, :54) with OpenAccount go_to_many of 25 TakeDocument workers; each takes one QUEUE.for_one() (:89), starts and waits for the translation, then ReleaseSlot goes back to TakeDocument (:141), a fixed bound of 25"},
+    "3": {"pass": true, "reason": "translation.py:160-165 offer_document returns RPCResult(False) when QUEUE.size >= LIMIT (500) or intake closed, otherwise publishes; no separate counter"},
+    "4": {"pass": true, "reason": "close_intake (:166-170) sets CLOSED under the same CLOSED lock as offer_document; TakeDocument checks CLOSED under the lock and sends taken docs to ReturnDocument (:95-96), which hands them back to their Submission (:106) that re-offers; idle workers end via AnyOf(QUEUE, graceful_completion_requested) + dead_end (:89-93), CloseAccount graceful_complete (:148-149); running top-level translations finish and their workers drain; matches the skill long-lived-parent pattern"},
+    "5": {"pass": true, "reason": "translation.py:48-49 account_for = sha256(customer) % 4, computed once in the controller (controller.py:52) and carried in Document.account; fixed IDs account-0..3"},
+    "6": {"pass": true, "reason": "controller.py:55 starts a Submission Flow with ID = submission number and returns at once; OfferDocument (:177-193) on refusal goes to DelayOffer, a durable 10 s Timer loop with no attempt limit (:197-201), and AwaitNotice re-offers returned docs (:215-216); a durable equivalent of the Step retry backoff"},
+    "7": {"pass": true, "reason": "OfferDocument (:184-189) on FlowNotActiveOrNotFound/FlowClosing starts the account with ALLOW_IF_NOT_RUNNING and ignore_already_started, then re-offers after a Timer; the doc is not start input but stays durably in the Submission (equivalent no-loss); translation IDs come from the submission number with DISALLOW reuse (:116) and the vendor key is translation_id(document) (:65), so a reopened run translates new docs"},
+    "8": {"pass": true, "reason": "translation.py:171-173 get_account_state RPC returns waiting = QUEUE.size and running = RUNNING, a counter changed by TakeDocument (+1, :97) and ReleaseSlot (-1, :140) under the shared CLOSED lock; read via controller.py:61 (it can lag a finished translation by the 10 s poll)"},
+    "9": {"pass": true, "reason": "No SubFlows, so the hyphen rule does not apply; RPCs (:160-173, :225-227) only validate, read sizes, write Attributes, and publish; every Attribute and Channel is in its Flow's PersistenceSchema (:75, :159, :224); Flow, Step, and payload type names are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

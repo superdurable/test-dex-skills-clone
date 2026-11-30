@@ -1,0 +1,25 @@
+{
+  "run_id": "96476ac7",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "lib.rs:107-118 place_bid returns BidResult::Rejected{reason} for empty bidder or amount_cents<=0 before touching STATE"},
+    "2": {"pass": false, "reason": "lib.rs:96 PLACE_BID.lock(STATE.lock()) and lib.rs:119-145 read-modify-write appends to STATE.bids; concurrent bids get RpcLockConflict (main.rs:11-21 retries it)"},
+    "3": {"pass": false, "reason": "No Channel and no consuming Step: STATE (bid history) has several writers, the RPCs (lib.rs:145,161) and InactivityTimer.execute (lib.rs:216); rule 2 does not apply because the skill's Inbound event loop rejects writing history from the RPC"},
+    "4": {"pass": true, "reason": "lib.rs:148-165 END_AUCTION records Ending::Seller{note} in STATE, cancels InactivityTimer and moves to FinishAuction, which completes (lib.rs:224-226)"},
+    "5": {"pass": false, "reason": "No AnyOf declaration order and no drain: FinishAuction uses plain force_complete (lib.rs:225); the item requires both, and the locked-RPC alternative is not a correct Dex design"},
+    "6": {"pass": false, "reason": "lib.rs:125,194-203,212 compares a last_activity wall-clock timestamp with now(); the Timer is computed from the clock, not restarted by a loop per bid"},
+    "7": {"pass": false, "reason": "lib.rs:24-29,137-145 all bids live in one AuctionState.bids Vec Attribute (rolling window of 2,000), rewritten on every bid"},
+    "8": {"pass": true, "reason": "lib.rs:142-144 rolling window removes the oldest bid beyond 2,000; rubric item 7 allows a rolling window to pass item 8"},
+    "9": {"pass": false, "reason": "lib.rs:166-188 READ_AUCTION loads the whole 2,000-bid STATE for every page instead of only the chunks it needs"},
+    "10": {"pass": true, "reason": "lib.rs:19-25 AuctionState.ending None | Seller{note} | InactiveUnsold, returned by READ_AUCTION (lib.rs:183-187)"},
+    "11": {"pass": true, "reason": "main.rs:32-41 start_flow_with_options with Flow ID = lot, request_id, ignore_already_started(true), IdReusePolicy::Disallow"},
+    "12": {"pass": true, "reason": "main.rs:42-59 invoke_rpc PLACE_BID / END_AUCTION on the lot Flow ID; Rejected{reason} printed to the caller"},
+    "13": {"pass": true, "reason": "main.rs:60-66 page and ending read via the read-only READ_AUCTION RPC through the Client"},
+    "14": {"pass": false, "reason": "lib.rs:24-29 the single state Attribute holds up to 2,000 bids, so the state field is not small"},
+    "15": {"pass": false, "reason": "lib.rs:194-202 wait_for calls SystemTime::now() to compute the Timer; skill step.md:28 requires WaitFor to be deterministic and safe to repeat"},
+    "16": {"pass": true, "reason": "lib.rs:91-93 STATE, the only persisted value, is declared; missing map and Channels are charged in items 2, 3 and 7"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 16
+}

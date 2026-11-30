@@ -1,0 +1,19 @@
+{
+  "run_id": "ce694da5",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/flow.ts:10-11,21,31,44-49 the three GeocodeAddress branches publish to Flow-wide Channels (locations, geocode-failures) and a sibling SelectLocation consumes forOne then cancels; the branches are joined with a Channel instead of a first-win winner decision or a Join, against the skill rule"},
+    "2": {"pass": true, "reason": "flow.ts:13,28 maximumAttempts 3 and ExecuteFailure.proceedTo(RecordGeocodeFailure), which publishes the failure and deadEnds (flow.ts:36-39); SelectLocation fails only on geocodeFailures.forN(3)"},
+    "3": {"pass": true, "reason": "flow.ts:46-49 SelectLocation writes the location (Location.provider, services.ts:3) into incident-state in the same commit as withCancelingSiblingSteps(GeocodeAddress)"},
+    "4": {"pass": true, "reason": "flow.ts:57 crewJoin.fork with one RequestCrew per nearest station (5, services.ts:11-18) plus SelectCrews; RequestCrew returns crewJoin.endBranch(crew) (flow.ts:65-68)"},
+    "5": {"pass": true, "reason": "flow.ts:75-79 forBranches(round, 2), branchResults, withCancelingSiblingSteps(goTo(DispatchCrew), RequestCrew) in one decision; requestCrew receives ctx.cancellationSignal (flow.ts:66, services.ts:23-24)"},
+    "6": {"pass": true, "reason": "no forRemainingBranches and no new round (flow.ts:72-81)"},
+    "7": {"pass": true, "reason": "flow.ts:87-90 one DispatchCrew execution per crew with reference <flowId>:station:<stationId>, stable across retries; failure route RecordDispatchFailure"},
+    "8": {"pass": true, "reason": "incident-state Attribute holds location (with provider) and dispatched crews (flow.ts:5,9), read with client.getAttributes in controller.ts:26"},
+    "9": {"pass": true, "reason": "controller.ts:8-20 Flow ID incident-<sha256(number)>, start input carries the address, requestId, ignoreAlreadyStarted; reads incident-state at controller.ts:26"},
+    "10": {"pass": true, "reason": "WaitFor only on Channel/Join conditions (flow.ts:44,75); incidentState, both Channels and crewJoin in the schema (flow.ts:112); domain Step names; 300 s execute timeout on GeocodeAddress and RequestCrew (flow.ts:13,28,64)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

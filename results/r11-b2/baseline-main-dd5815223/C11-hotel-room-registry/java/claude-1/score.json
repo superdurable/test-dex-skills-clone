@@ -1,0 +1,19 @@
+{
+  "run_id": "f3c08dae",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomFlow.java:16-18 flowId=room~{hotel}~{room}, RoomController.java:65-67 rejects '~' in hotelCode so the first '~' splits exactly (room is the last part); changes are RPCs changeRoom/retryKeyCards writing Attributes (RoomFlow.java:173-225)"},
+    "2": {"pass": true, "reason": "RoomFlow.java:21-33 all room Attributes syncToAttributeStore(); RoomController.java:83 configOverride attributeStoreNames(\"rooms\"); infra/attribute-store.yaml maps store rooms to public.room_states; no SQL writes in code"},
+    "3": {"pass": true, "reason": "No SQL access anywhere; screen reads via client.getAttributes (RoomController.java:117-127)"},
+    "4": {"pass": true, "reason": "RegisterRoom.execute (RoomFlow.java:82-95) calls PMS with reference=Flow ID, takes no lock, saves record + registration_number + revision=1 in one commit, then goTo SetUpKeyCards; controller waits waitForAttributeMatch(revision>=1) (RoomController.java:89) which is written in the same commit; this is the listed acceptable alternative of saving in the unlocked calling Step"},
+    "5": {"pass": true, "reason": "SetUpKeyCards (RoomFlow.java:107-123) calls keyCards.setUp in Execute with reference flowId+\"-key-cards\", heartbeatTimeout and executeMethodTimeout 30 min cover the silent several-minute call; RecordKeyCards writes key_card_result and deadEnd keeps the Flow open (RoomFlow.java:140-145); blocking Java call has no client timeout (not scored)"},
+    "6": {"pass": true, "reason": "RoomController.java:79-87 requestId=SHA-256 of all details, ignoreAlreadyStarted(true), IdReusePolicy.DISALLOW; SDK StartFlowOptions.java:320 returns existing run only on matching request ID, FlowAlreadyStartedException turned into RoomConflictException"},
+    "7": {"pass": true, "reason": "changeRoom and retryKeyCards declare @RPC(lockAttributes={\"revision\"}) plus expectedRevision check (RoomFlow.java:173-182,214); controller maps RpcLockConflictException to STALE_TRY_AGAIN (RoomController.java:99-101)"},
+    "8": {"pass": true, "reason": "revision set to 1 at register and incremented under the revision lock in changeRoom, retryKeyCards, RecordKeyCards, RecordKeyCardFailure (RoomFlow.java:93,143,164,209,222); watchRoom waits greaterThan(shownRevision) then reads (RoomController.java:134-143)"},
+    "9": {"pass": true, "reason": "RPC bodies only validate, set Attributes, and return (RoomFlow.java:173-225); retryKeyCards only returns a StepMovement, no external call"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of lists all 8 Attributes (RoomFlow.java:57-58); one Flow type RoomFlow in the Registry (RoomController.java:34)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,22 @@
+{
+  "run_id": "f78a914e",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/purchase-order.ts:73-74 confirmPurchaseOrder/declinePurchaseOrder 只 publish note 到 confirmations/declines 并写窗口 Attribute closed（Step 只加锁写入、不读取，符合 skill 的 reply window 模式），无外部调用"},
+    "2": {"pass": true, "reason": "purchase-order.ts:26 Wait.anyOf(confirmations.forOne(), declines.forOne(), cancellations.forOne(), Timer.byDuration(...)); Execute 先查 Channel results 再查 hasTimerFired()（:30-36），因只有胜出成员消费所以等价，且区分买方取消与超时前检查了 Timer，无轮询或时钟比较"},
+    "3": {"pass": true, "reason": "purchase-order.ts:29,73-75 窗口锁保证最多一条消息排队；TakeRecordedDecision(:42-52) 即 skill 的 TakeLateReply，只处理加锁前已提交的那一条；outcome 每条路径只设一次"},
+    "4": {"pass": true, "reason": "purchase-order.ts:26 confirmations.forOne() 声明在 declines.forOne() 之前；但窗口锁使确认/拒绝变为先提交者胜，README 也承认无法保证同时到达时确认优先（见 notes）"},
+    "5": {"pass": true, "reason": "purchase-order.ts:58-64 HandToFulfilment.execute 调 fulfilPurchaseOrder(context.flowId, `${flowId}:fulfilment`)，只由确认分支 :32/:49 goTo 进入，不在 RPC 中"},
+    "6": {"pass": true, "reason": "purchase-order.ts:11 outcome Attribute 由决策 Step 设为 confirmed/declined/cancelled（:32-36,:49-51），main.ts:27 client.getAttributes 读取（可接受的替代方案）"},
+    "7": {"pass": true, "reason": "purchase-order.ts:36-37 Timer 分支设 outcome cancelled(reason deadline) 后 gracefulComplete()，非失败"},
+    "8": {"pass": true, "reason": "main.ts:20,24 Flow ID 为 purchase-order-<sha256(PO 号)>，client.startFlow(flow, id, ..., {requestId, ignoreAlreadyStarted, IdReusePolicy.DISALLOW})"},
+    "9": {"pass": true, "reason": "main.ts:31 client.invokeRPC(flow.confirmPurchaseOrder/declinePurchaseOrder, id, {note})；窗口关闭返回 'closed'，:35-38 捕获 FlowNotActiveOrNotFoundError/FlowClosingError 并回报 outcome，不崩溃"},
+    "10": {"pass": true, "reason": "main.ts:26-28 read 动作读 outcome Attribute，未设置时报 waiting；RPC 结果只报 recorded/closed，不当作最终结果"},
+    "11": {"pass": true, "reason": "purchase-order.ts:75 cancelPurchaseOrder publish 到 buyer-cancellations，是 :26 同一 AnyOf 的第三个 Channel 成员，Execute :34 走 cancelled；main.ts:31 用 invokeRPC 触发；决定后窗口已关返回 closed，无 StopFlow"},
+    "12": {"pass": true, "reason": "waitFor(:24-27) 只算 Timer 时长（基于 flowStartedAt 与 Date.now，非外部调用或轮询）；Execute 只依据 Channel results、hasTimerFired 和 skill 规定的 size 快照"},
+    "13": {"pass": true, "reason": "purchase-order.ts:72 PersistenceSchema 声明 confirmations、declines、buyer-cancellations 三个 Channel 及 outcome、response-window-closed；Flow/Step/RPC 均为领域名"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

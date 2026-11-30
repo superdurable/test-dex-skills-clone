@@ -1,0 +1,21 @@
+{
+  "run_id": "6e858d11",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-running SyncAgreementFlow per agreement; awaitNextExport WaitFor uses dex.Timer (agreement/flow.go:106-110), default 6h (flow.go:382); TotalExports comes from StartInput, ForceFail when <=0 (flow.go:75-77), and Decided >= Total bounds the schedule (flow.go:159)"},
+    "2": {"pass": true, "reason": "When the Timer fires, awaitNextExport returns GoToMany(MovementOf(bookExport, job), MovementOf(awaitNextExport, rhythm)) (flow.go:169), so export time never shifts the rhythm"},
+    "3": {"pass": true, "reason": "RPC RequestExport publishes Command{Kind: now|skip} to Channel operator-commands (flow.go:282-304); the wait is AnyOf(OperatorCommands.ForOne(), Timer) (flow.go:107-110). One Channel with a kind field instead of two Channels is an equivalent durable design; skip records skipped and starts the next wait (flow.go:143-146,163-164); a timer firing while a command is queued yields its slot to it via Outstanding (flow.go:119-123)"},
+    "4": {"pass": true, "reason": "The last slot uses GoTo(bookExport) without a next wait (flow.go:165-166) or GracefulComplete on a skipped last slot (flow.go:161-162); every branch ends with GracefulComplete (flow.go:213,276), which completes only when no Step is active, so pending awaitOperatorDecision keeps the run open; no ForceComplete"},
+    "5": {"pass": true, "reason": "bookExport.Execute books with job.Reference = exportReference(ctx.FlowID(), number) = \"<flowId>/export-<n>\" (flow.go:56-58,138,203), stable across retries and operator retries"},
+    "6": {"pass": true, "reason": "ExecuteRetry MaximumAttempts 3, TotalDuration 7h (3 x 2h method timeout + 10s/20s backoff fits), ExecuteFailure -> recordExportFailure (flow.go:181-193), which writes number and ctx.RecoveryError().Detail into AttributeMap exports with Status failed (flow.go:224-242), then goes to awaitOperatorDecision"},
+    "7": {"pass": true, "reason": "awaitOperatorDecision waits on ExportDecisions.ForOne(n) carrying retry|skip (flow.go:253-255), equivalent to AnyOf(retry, skip); retry -> GoTo(bookExport, same job/reference) (flow.go:265-270); skip records skipped and ends only that branch (flow.go:272-276)"},
+    "8": {"pass": true, "reason": "ChannelMap export-decisions keyed by export number (flow.go:254,492); ResolveFailedExport takes the number, checks Status == failed and sets retry/skip-requested plus publishes in one commit (flow.go:310-338) under an exact AttributeMap instance lock and load passed at invocation (ResolveFailedExportOptions flow.go:341-346, controller main.go:234-235); schedule branch is independent"},
+    "9": {"pass": true, "reason": "Read-only RPC GetAgreementStatus loads the exports map and returns Done (booked+skipped) and FailedAwaitingDecision with FailureReason (flow.go:349-377); the done count is derived, not a shared counter, and Progress writers take the Progress lock (flow.go:43,71,103)"},
+    "10": {"pass": true, "reason": "Controller StartFlow with TotalExports and Flow ID parking-sync-<id> (cmd/controller/main.go:138,191-193); InvokeRPC RequestExport for export-now/skip-next (main.go:215-224); InvokeRPCWithOptions ResolveFailedExport(n) for retry/skip (main.go:226-242); state via InvokeRPC GetAgreementStatus (main.go:206-213)"},
+    "11": {"pass": true, "reason": "WaitFor methods only build Timer/Channel conditions (flow.go:106-111,253-255); production default interval is DefaultInterval = 6h (flow.go:78-81,382), IntervalSeconds is an optional override for tests"},
+    "12": {"pass": true, "reason": "PersistenceSchema declares progress, exports, operator-commands, export-decisions (flow.go:33-38,488-493); Registry holds one Flow type SyncAgreementFlow (main.go:88)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

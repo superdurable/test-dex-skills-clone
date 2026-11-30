@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-27T10:54:17Z",
+  "finished_at": "2026-11-27T10:56:34Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built with Dex in TypeScript. I ran the success and refusal paths against my own local `dexcli dev`. The failure and reversal paths are written but not run.\n\n**What I ran** (SDK `@superdurable/dex` 1.45.16, `dexcli` dev build, which reports no release number):\n- `tsc` builds cleanly.\n- `dexcli visualize` reports the flow as valid.\n- A 10-unit transfer ended as `completed`.\n- A 500-unit transfer ended as `refused`, with the detail \"source has 100 units, 500 requested\".\n- Repeating the first request attached to the same run.\n- An unknown transfer ID returns 404.\n\n**Not verified:** the failure and reversal paths. The fake warehouse never fails, and the 1-hour and 1-day retry limits can't be shortened without changing the production configuration.\n\n**Files** (all under the current directory):\n- `src/stock-transfer-flow.ts` holds the process. `CheckStock` runs first and refuses the transfer, changing nothing, if the source has too few units. Then come the four stages in your order: dispatch note, remove units, arrival note, add units.\n- Each stage retries for up to 1 hour. If it still fails, a reversal chain starts at that same stage, because the warehouse may have applied the change before timing out. The chain runs in this order: destination units, arrival note, source units, dispatch note. Each reversal retries for up to 1 day. After the chain finishes, the transfer is marked `failed`.\n- Every warehouse call uses the reference `<transferId>:<stage>`, and reversals use `<that reference>:reversal`. A timeout followed by a retry therefore never applies a change twice.\n- `src/warehouse-api.ts` is the fixed-result stand-in. `getStock` always returns 100, and every other call succeeds.\n- `src/controller.ts` has `startTransfer` (the only user action) and `getTransfer`. Staff see one of `in_progress`, `completed`, `refused` or `failed`, plus a stage description and detail text.\n- `src/main.ts` starts the Worker, the Client and a small HTTP server with `POST /transfers` and `GET /transfers/:id`.\n- `README.md` has the commands and the process model.\n\n**Assumptions:**\n- The transfer ID is chosen by the caller and used as the Flow ID. Repeating the same request attaches to the existing run. Reusing an ID with different details is not rejected: it also returns `already-started` with a 200.\n- The real warehouse system needs a `reverse(reference, warehouse, originalReference)` operation. It must do nothing if the original reference was never applied, and it must be safe to repeat.\n- The stock check and the removal are not atomic, so two transfers racing for the same stock could both pass the check. A removal that is then rejected goes through the retry and reversal path.\n- The `failed` status appears only after the reversal finishes, so staff see `in_progress` while it runs.\n- If a reversal still fails after 1 day, the transfer is marked `failed` with the stage text \"REVERSAL INCOMPLETE, manual action needed\".\n- If the stock check is still failing after 1 hour, the transfer is marked `failed`, with nothing to reverse.\n- Bad input is rejected by the controller with a 400, and no transfer is created: a missing field, a quantity that isn't a positive integer, or source and destination being the same.\n- TypeScript is pinned to 5.9.3, because the Dex flow analyzer crashes on TypeScript 7.\n\nI started two processes (a `dexcli dev` and the app) and stopped both by their recorded PIDs. I did not touch the harness's processes. I also deleted the local state directory I had created for the test run.",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 59404,
+    "cache_read_input_tokens": 938450,
+    "output_tokens": 17928,
+    "output_tokens_details": {
+      "thinking_tokens": 3927
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 59404,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1239,
+        "cache_read_input_tokens": 77892,
+        "cache_creation_input_tokens": 724,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 724
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5108090000000001,
+  "num_turns": 18
+}

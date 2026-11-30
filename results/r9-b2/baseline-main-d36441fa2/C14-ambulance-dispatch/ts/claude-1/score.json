@@ -1,0 +1,19 @@
+{
+  "run_id": "c65de085",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.ts:53-57 StartDispatch goToMany three GeocodeWithProvider; :75 passes context.cancellationSignal to geocode; :77 winner returns withCancelingSteps(goTo(AcceptLocation), GeocodeWithProvider) (Flow-wide cancel by type, equivalent here since only one parent)"},
+    "2": {"pass": true, "reason": "src/flow.ts:70-71 executeRetry maximumAttempts 3 + ExecuteFailure.proceedTo(GiveUpProvider); GiveUpProvider :95 deadEnd (forceFail only when all three fail, not scored)"},
+    "3": {"pass": true, "reason": "src/flow.ts:101-110 AcceptLocation under locationUsed lock writes location-used {provider, location} only if unset; winner carries the location durably in the Step input from the cancel commit (:77), so only the first is recorded with no race (alternative to writing in the winner's commit)"},
+    "4": {"pass": true, "reason": "src/flow.ts:115-121 RequestCrews goToMany five RequestStationCrew, each :141 goTo(AcceptCrewAnswer, answer) with crew and ETA; collection by a locked crew-answers Attribute instead of a Join, deduped by stationId (:173), same durability and no race"},
+    "5": {"pass": true, "reason": "src/flow.ts:176-187 the AcceptCrewAnswer that takes the second answer, under crew-answers lock, returns goToMany(DispatchCrew x2, ...) withCancelingSteps(RequestStationCrew) in one decision; :140 station call receives context.cancellationSignal"},
+    "6": {"pass": true, "reason": "src/flow.ts:173 later AcceptCrewAnswer executions deadEnd; no Join, no forRemainingBranches or reset anywhere"},
+    "7": {"pass": true, "reason": "src/flow.ts:206-207 DispatchCrew Execute uses reference `${flowId}:dispatch:${crewId}`, stable across retries; only the single AcceptCrewAnswer that reaches two answers starts the dispatches"},
+    "8": {"pass": true, "reason": "src/flow.ts:30,34 Attributes location-used (location + provider) and dispatched-crews; src/controller.ts:59-60 client.getAttributes reads them"},
+    "9": {"pass": true, "reason": "src/controller.ts:36,69-71 startFlow with Flow ID incident-<incidentNumber>, requestId hashed from incident number and address, ignoreAlreadyStarted; getState reads Attributes via client.getAttributes"},
+    "10": {"pass": true, "reason": "No WaitFor at all; src/flow.ts:300 declares all 8 Attributes; single DispatchFlow in Registry (controller.ts:40); geocode and station Steps have 10-minute execute and heartbeat timeouts (:38) and pass AbortSignal"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

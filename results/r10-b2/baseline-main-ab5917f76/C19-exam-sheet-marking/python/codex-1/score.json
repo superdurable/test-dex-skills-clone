@@ -1,0 +1,18 @@
+{
+  "run_id": "3b5bc8cd",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "grading.py:69 SheetGradingFlow is its own Flow, ScoreSheet.execute calls the scoring service (grading.py:63-64), registered with the session in one Registry (controller.py:72); StartGrading starts it via Client with stable ID grading-{number} (session.py:166-176) and ObserveGrading waits durably via wait_for_flow loop (session.py:190-199); limit and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID marking-{session_number} (session.py:74); OpenSession publishes the first batch and moves to the dispatcher (session.py:99-104); controller refuses empty or >2000 first batch before start (controller.py:113)"},
+    "3": {"pass": true, "reason": "DispatchSheets reserves at most SCORING_SLOTS - grading sheets per wait (session.py:113-120,151) and refills slots as FINISHED arrives; equivalent durable bound of 10 instead of a fixed worker pool, never one unbounded fork per sheet"},
+    "4": {"pass": true, "reason": "submit_sheet locks PROGRESS (session.py:217) and refuses at waiting >= 2000 with retry_later (session.py:233-234); publish and counter update in the same locked commit; two Channels A/B alternate per 1000 positions (session.py:85-90); lock conflict mapped to retry_later (controller.py:135-136)"},
+    "5": {"pass": true, "reason": "grading counter +selected/-outcomes under the PROGRESS lock in DispatchSheets (session.py:110-146); close via graceful_complete only when waiting==0 and grading==0 with status=ended in the same locked commit, and the locked RPC refuses after it (session.py:131-149,220-221): equivalent to ForceCompleteIfChannelsEmpty, no sheet lost"},
+    "6": {"pass": true, "reason": "controller maps FlowClosingError and FlowNotActiveOrNotFoundError (with stored status ended) to 'ended' (controller.py:137-144); never restarts marking-{session} for scans"},
+    "7": {"pass": true, "reason": "SessionProgress attribute holds graded, grading, and waiting counters (session.py:41-51), read through Client get_attributes (controller.py:156-169); waiting counter is kept exact under the shared lock, equivalent to the Channel size"},
+    "8": {"pass": true, "reason": "Controller.start (controller.py:112), submit via invoke_rpc submit_sheet (controller.py:123-154), session counts read (controller.py:156)"},
+    "9": {"pass": false, "reason": "submit_sheet writes a separate waiting counter and admission/busy maps under the Steps' lock (session.py:237-238, 82-84) instead of only validating, reading the Channel size, and publishing; skill patterns.md:273 'Do not keep a separate waiting counter' (other parts: no dash Step types, schema complete session.py:215 / grading.py:77, unique Flow types, only DispatchSheets consumes the queues)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

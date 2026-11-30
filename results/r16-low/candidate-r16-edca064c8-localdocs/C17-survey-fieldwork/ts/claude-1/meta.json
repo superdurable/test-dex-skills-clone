@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r16/skills/candidate-r16-edca064c8-localdocs",
+  "prompt_file": "/tmp/tds-r16/cases/C17-survey-fieldwork/PROMPT.ts.md",
+  "started_at": "2026-11-29T16:59:49Z",
+  "finished_at": "2026-11-29T17:06:59Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built both Flows and the HTTP controller in TypeScript on `@superdurable/dex` 1.45.16. I ran it against a local `dexcli dev` I started on its own ports and the provided panel service. A full study and two quick studies produced the right reports, including a panel that failed and a panel that was not admitted. I did not run the 30-day timeout. I also did not test a quick study actually stopping live fieldwork, because the test panels all finished within seconds. The stop path itself was tested by stopping fieldwork directly through the controller.\n\nI stopped only the processes I started (the controller and my own `dexcli dev`) and removed their state directory.\n\n**How it works**\n- **Fieldwork:** each fieldwork is its own top-level Flow, with the fieldwork number as its Flow ID, so the fieldwork team can look it up, restart it and stop it by that number.\n  - It starts the panel fieldwork, polls its status, and ends with a response count or a failure.\n  - A stop request makes it stop the panel fieldwork and record `stopped`.\n  - After 30 days the Flow's timeout handler stops the panel fieldwork and records `timed_out`.\n- **Admission:** each study starts `FW-<study>-<panel>` for every panel.\n  - A fieldwork already running with different details leaves that panel listed as not admitted. It is never stopped or counted.\n  - One already running with the same details is joined.\n- **Full study:** it closes when every admitted fieldwork has ended. The report gives each panel's response count or failure, plus the panels not admitted.\n- **Quick study:** it closes at half the panels, rounded up, or at all admitted panels if there are fewer.\n  - Fieldwork still going is stopped and the study waits for those stops to land. The report lists the panels that ended and the fieldwork numbers stopped.\n  - Fieldwork that ends on its own while the stop is in flight counts as ended, not stopped.\n- **Controller:** HTTP endpoints cover starting a study, reading its state and report, starting fieldwork directly, reading fieldwork, and stopping fieldwork. They are listed in `README.md`.\n\n**Assumptions**\n- The fieldwork number is `FW-<studyNumber>-<panelId>`.\n- Fieldwork with the same panel and questionnaire counts as \"same details\" and is joined.\n- A fieldwork that ends as timed out, or that an operator stopped, is reported as failed with a reason.\n- The study learns about ended fieldwork by polling every 1 to 120 seconds, so a study closes up to about two minutes after its last fieldwork ends.\n- This SDK version cannot read a specific run by run ID. If someone restarts a fieldwork after it ended but before the study reads its result, the study records it as failed (\"replaced by a newer run\").\n- Closed Flows are kept for 7 days by default, so a report can be read through the controller for that long.\n\nTo run it: `npm install && npm start`, with `DEX_FLOW_SERVICE_ADDRESS` pointing at your Dex server, `PORT` and `DEX_TEST_SERVICES_URL` set as needed. I did not run `dexcli visualize`.\n\nEverything is in the current directory. Start with `src/study-flow.ts`, `src/fieldwork-flow.ts` and `src/controller.ts`.",
+  "usage": {
+    "input_tokens": 68,
+    "cache_creation_input_tokens": 115156,
+    "cache_read_input_tokens": 3364029,
+    "output_tokens": 33357,
+    "output_tokens_details": {
+      "thinking_tokens": 10672
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 115156,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1100,
+        "cache_read_input_tokens": 133272,
+        "cache_creation_input_tokens": 1096,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1096
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1307329000000002,
+  "num_turns": 35
+}

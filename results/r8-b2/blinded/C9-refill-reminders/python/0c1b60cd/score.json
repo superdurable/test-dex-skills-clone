@@ -1,0 +1,18 @@
+{
+  "run_id": "0c1b60cd",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.py:52 flow_id_for); flow.py:87 computes the delay to the parsed instant, Remind.wait_for flow.py:102 uses a durable Timer.by_duration, later rounds use REPEAT_INTERVAL=3 days (flow.py:29,139); Remind->SendReminder->Remind is the accepted separate-Step variant; no sleep or scheduler"},
+    "2": {"pass": true, "reason": "record_refill/record_stop (flow.py:176-182) set END_REASON and publish END under END_REASON.lock(); every wait is any_of(END.for_one(), Timer) (flow.py:100); Remind.execute decides under the same lock (flow.py:97,106) and SMS runs in the unlocked SendReminder Step (design 2); checking the atomically written END_REASON instead of the Timer is equivalent since the Channel is only published together with it"},
+    "3": {"pass": true, "reason": "SMS call in SendReminder.execute with reference f\"{context.flow_id}:reminder:{input.occurrence}\" (flow.py:136-137), stable across retries"},
+    "4": {"pass": true, "reason": "REMINDERS_SENT incremented by SendReminder after each send (flow.py:138); END_REASON holds REFILLED/STOPPED; both read via client.get_attributes (controller.py:120)"},
+    "5": {"pass": true, "reason": "Acceptable alternative: ScheduleFirstReminder.execute parses (never raises, schedule.py:22), sets SCHEDULE_STATUS=UNREADABLE and delay 0 (flow.py:79-82), then normal 3-day rounds; run never fails or retries forever"},
+    "6": {"pass": true, "reason": "schedule.py:19-21 builds the local datetime with ZoneInfo(given zone) and converts to UTC; pure regex parse, no external calls"},
+    "7": {"pass": true, "reason": "controller.py:91 start_flow with flow_id_for(prescription_id); record_refill/record_stop invoke both RPCs (controller.py:95-106); get_state reads REMINDERS_SENT, END_REASON, SCHEDULE_STATUS via get_attributes (controller.py:120-135)"},
+    "8": {"pass": true, "reason": "Remind.wait_for only builds the Wait (flow.py:99-103), no external calls; production interval REPEAT_INTERVAL=timedelta(days=3) (flow.py:29), tests skip the Timer via skip_timer"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of declares all 7 Attributes and Channel END (flow.py:164-166); one Flow type ReminderFlow in the Registry (controller.py:59)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

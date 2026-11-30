@@ -1,0 +1,20 @@
+{
+  "run_id": "8f3b4269",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.rs:138-141 LaunchDigitization returns go_to_many to AdmitOcrBox and AdmitColorBox, each movement with its own BoxWork; progress (OCR/COLOR Attributes), locks and stop Channels (OCR_STOP/COLOR_STOP) are separate per kind"},
+    "2": {"pass": true, "reason": "src/digitization.rs:187-194 and 239-246 one box per RecognizeText/CorrectColor execution, then go_to Admit*Box with work.next() (two-Step loop per kind); no loop over all boxes"},
+    "3": {"pass": true, "reason": "src/digitization.rs:157-165 and 209-217 Admit*Box WaitFor uses durable Timer::by_duration(COOLDOWN 60s) for every box after the first; no sleep in Execute for the pause"},
+    "4": {"pass": true, "reason": "src/digitization.rs:99-118 transactional RequestStop RPC sets stop-requested Attribute and publishes to both per-kind stop Channels; no StopFlow or Step cancel"},
+    "5": {"pass": true, "reason": "src/digitization.rs:167-172, 249-259 Admit*Box Execute (holding its kind lock, shared with the RPC) checks STOP_REQUESTED before going to the service Step, records Phase::StoppedEarly and returns graceful_complete; running service Steps never canceled"},
+    "6": {"pass": true, "reason": "src/digitization.rs:171,191,223,243 every branch end is graceful_complete, so the run closes only after both kinds end; no ForceComplete"},
+    "7": {"pass": false, "reason": "box number advances via Step input and progress commits with StepDurability::Sync (digitization.rs:281), but fake_services.rs:12-20 recognize_text/correct_color take no reference from Flow ID, kind and box number, so a retried uncommitted box has no idempotency key for the service to deduplicate"},
+    "8": {"pass": true, "reason": "src/digitization.rs:17-19,36-41,249-277 per-kind ocr-progress/color-progress Attributes (boxes_done, phase incl. stopped_early) written only by that kind's Steps; read via client.get_attributes in controller.rs:60-71"},
+    "9": {"pass": true, "reason": "src/controller.rs:25-35 start_flow_with_options with box_count; 37-58 invoke RequestStop RPC; 60-71 reads both kinds' progress"},
+    "10": {"pass": true, "reason": "WaitFor only returns Timer/Channel waits (digitization.rs:157-165,209-217); all Attributes and Channels declared in persistence() lines 89-97; single Flow type Digitization registered in main.rs:126"},
+    "11": {"pass": true, "reason": "src/digitization.rs:279-289 service Steps set heartbeat_timeout and execute_method_timeout 22 min (>20), retry bounded by maximum_attempts(5) and total_duration 2h; fake polls context.is_cancelled (fake_services.rs:25)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

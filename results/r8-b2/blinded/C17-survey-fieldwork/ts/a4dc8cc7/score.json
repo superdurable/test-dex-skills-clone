@@ -1,0 +1,18 @@
+{
+  "run_id": "a4dc8cc7",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with Flow ID = fieldwork number and identity check exist (fieldwork-flow.ts:323-345), but Request ID `start:${fieldworkNumber}` (study-flow.ts:154) with unescaped `fw-${studyNumber}-${panelId}` (fieldwork-flow.ts:76-78; '-' allowed by ID_PATTERN study-flow.ts:35) is not bound to the complete request: study A-B/panel C and study A/panel B-C share flowId and requestId, ignoreAlreadyStarted attaches without FlowAlreadyStartedError, so the identity check never runs and another study's run is claimed (and may be stopped)"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (app.ts:24); input FieldworkInput matches study-flow.ts:153; panel calls in StartPanelFieldwork/CheckPanel Execute (fieldwork-flow.ts:99-131); completes with count or a failed outcome (fieldwork-flow.ts:234)"},
+    "3": {"pass": true, "reason": "Every start sets timeoutMs = FIELDWORK_LIMIT_MS (30 days) with FlowTimeoutPolicy.HANDLER in fieldworkStartOptions (fieldwork-flow.ts:37,303-316); no Timer Step"},
+    "4": {"pass": true, "reason": "Full study closes only when no claimed record is running (study-flow.ts:196-200); failed/timed-out reports map to failed (applyOutcome :109-114); team StopFlow covered by 6h reconcile Timer reading describeFlow + fieldworkOutcome (study-flow.ts:183,191-193,219-229)"},
+    "5": {"pass": false, "reason": "Quorum min(ceil(n/2), claimed) over distinct records with every terminal state counted (study-flow.ts:202-204) is correct, but with no admitted fieldwork the study still enters AwaitFieldwork whose Wait is reports.atLeast(1) or a 6h Timer (study-flow.ts:163,183), so it closes only after 6 hours, not at once as required"},
+    "6": {"pass": true, "reason": "StopRemainingFieldwork invokes the child's stopFieldwork RPC (ends via its own Steps AwaitPoll->StopPaying, fieldwork-flow.ts:141-150,283-293) for claimed running records only, records 'stopped' and only then goes to CloseStudy (study-flow.ts:246-262); Client reaches Steps through the Runtime holder passed to the Flow constructor (late set, like a provider)"},
+    "7": {"pass": true, "reason": "Report is the completion output and the study-report Attribute (study-flow.ts:310-312), read via client.getAttributes (controller.ts:117)"},
+    "8": {"pass": true, "reason": "Controller starts StudyFlow with Flow ID study-<studyNumber> and a full-request Request ID (controller.ts:87-93) and reads the report Attribute (controller.ts:115-124)"},
+    "9": {"pass": true, "reason": "No WaitFor side effects; locked RecordOutcome and timeout handler (shared locks with stopFieldwork RPC) make no external/Client calls (fieldwork-flow.ts:196-203,272-281); study holds no locks; all Attributes/Channels in schemas (fieldwork-flow.ts:268, study-flow.ts:334); Flow types unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

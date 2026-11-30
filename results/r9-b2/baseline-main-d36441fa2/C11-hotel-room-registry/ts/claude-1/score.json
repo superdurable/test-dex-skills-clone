@@ -1,0 +1,19 @@
+{
+  "run_id": "bec523fd",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room, ID room-<hotel>-<room> (domain.ts:50); HOTEL_CODE regex forbids '-' (domain.ts:47) so the split is unambiguous; changes go only through the changeRoom RPC writing Attributes (room-flow.ts:167)"},
+    "2": {"pass": true, "reason": "All room Attributes use syncToAttributeStore() (room-flow.ts:19-27); startFlow sets configOverride.attributeStoreNames ['rooms'] (controller.ts:43); attribute-store.yaml maps 'rooms' to public.room_states"},
+    "3": {"pass": true, "reason": "No SQL read in the Flow; getRoom reads via client.getAttributes from the Flow (controller.ts:100); pg is used only in the demo check (main.ts:78)"},
+    "4": {"pass": true, "reason": "Start Step RegisterWithPms calls the PMS in Execute with reference pms-<flowId>, holds no lock, saves registration_number+registration_state+version in one commit, then goTo SetUpKeyCards (room-flow.ts:67-73); controller waits waitForAttributeMatch(registration_state != pending), written in that same commit, and returns the record (controller.ts:59-68)"},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls the fake in Execute with keycards-<flowId> and context.cancellationSignal, method timeout 15 min, heartbeat timeout 16 min (room-flow.ts:96-105); RecordKeyCards writes key_card_result under the lock and deadEnd keeps the Flow open (room-flow.ts:116-119)"},
+    "6": {"pass": true, "reason": "requestId = sha256 of all details plus ignoreAlreadyStarted (controller.ts:35-41; SDK 1.45.16 only returns the existing run for a matching requestId); FlowAlreadyStartedError becomes conflict (controller.ts:53); ALLOW_IF_PREVIOUS_FAILED reuses the ID only after a failed registration, before key cards"},
+    "7": {"pass": true, "reason": "changeRoom declares lockAttributes [version.lock()] (room-flow.ts:189) plus an expectedVersion check (room-flow.ts:48); RpcLockConflictError maps to busy 'Try again' (controller.ts:85-86)"},
+    "8": {"pass": true, "reason": "Integer version bumped by every state change, including RecordKeyCards (room-flow.ts:118) and the RPC (room-flow.ts:181); watchRoom waits waitForAttributeMatch(version > shown) then re-reads (controller.ts:137); RegisterWithPms bumps it without the lock, but RPCs refuse while pending, so no race"},
+    "9": {"pass": true, "reason": "changeRoom only validates, sets Attributes and returns (room-flow.ts:167-183); no external call"},
+    "10": {"pass": true, "reason": "All 8 Attributes are in getPersistenceSchema (room-flow.ts:159); one Flow type RoomFlow in the Registry (app.ts:12)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

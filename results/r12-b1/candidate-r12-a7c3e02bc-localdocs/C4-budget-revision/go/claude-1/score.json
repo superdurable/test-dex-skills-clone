@@ -1,0 +1,23 @@
+{
+  "run_id": "1b9132bc",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "revision/flow.go:151-155 startRound uses dex.GoToMany with one checkDepartment movement per adjustment; each branch runs its own check Step (flow.go:180)."},
+    "2": {"pass": true, "reason": "Alternative mechanism: startRound starts exactly one applyNext chain (flow.go:151); openDraft->computeRevision->saveSheet only return to applyNext, so open..save is serialized structurally without Attribute locks or polled flags; same exclusion guarantee as a single token."},
+    "3": {"pass": true, "reason": "openDraft/computeRevision/saveSheet are separate Steps (flow.go:251-337), each with stageOptions MaximumAttempts: 2 (flow.go:396-405); a save retry reuses job.Revised and never recomputes."},
+    "4": {"pass": true, "reason": "All three stage Steps set ExecuteFailure ProceedToOnExecuteFailure(recordApplyFailure) (flow.go:258,281,318); recordApplyFailure records Failed and returns to applyNext (flow.go:345-361), freeing the chain; applyNext does no external call."},
+    "5": {"pass": true, "reason": "computeRevision on ErrObsolete records Withdrawn and frees the chain (GoTo applyNext/finishRound) in the same Execute, skipping saveSheet (flow.go:287-300); equivalent to release+deadEnd in this design."},
+    "6": {"pass": true, "reason": "applyNext takes whichever check result arrives first via ReadyAdjustments.ForOne (flow.go:221-233); no department-to-department chain."},
+    "7": {"pass": true, "reason": "Alternative join: recordOutcome counts one record per adjustment in DoneCount, written only by the serial chain, and moves to finishRound when done>=total (flow.go:413-430); finishRound completes with all Outcomes; StartedAt set when the section starts (flow.go:232), FinishedAt at each exit."},
+    "8": {"pass": true, "reason": "finishRound sets the Report Attribute and returns dex.GracefulComplete(report) (flow.go:384-391); readable through the Client."},
+    "9": {"pass": true, "reason": "applyNext WaitFor only waits on ReadyAdjustments.ForOne (flow.go:222); Execute makes no external call and only moves to openDraft or records a rejected check; the chain is freed only at section exits."},
+    "10": {"pass": true, "reason": "cmd/controller/main.go:100 Client.StartFlow with RoundInput (adjustment list) and FlowID budget-round-<roundId> (main.go:84)."},
+    "11": {"pass": true, "reason": "main.go:114 WaitForFlow then main.go:127 GetAttributes reads the round-report Attribute; no RPC calls needed."},
+    "12": {"pass": true, "reason": "The only WaitFor (flow.go:221) returns Until(ForOne) with no external call; branch decisions use only the check result and spreadsheet results (flow.go:231,287)."},
+    "13": {"pass": true, "reason": "All Attributes and the check-results Channel are in GetPersistenceSchema (flow.go:121-126); no token Channel exists, and the Channel carries only check results."},
+    "14": {"pass": true, "reason": "No WithCancelingSiblingSteps or cancel path anywhere in revision/flow.go; every section exit routes back to applyNext."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

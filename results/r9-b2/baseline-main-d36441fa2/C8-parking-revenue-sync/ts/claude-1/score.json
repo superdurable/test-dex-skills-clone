@@ -1,0 +1,21 @@
+{
+  "run_id": "15870d46",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per agreement (controller.ts:16,27); OpenAgreement validates totalExports as a positive integer (flow.ts:134-136); ScheduleNextExport WaitFor Timer.byDuration(6h) (flow.ts:153); isLast bounds the schedule (flow.ts:158,182)."},
+    "2": {"pass": true, "reason": "When the Timer fires, goToMany(BookExport(n), ScheduleNextExport(n+1)) starts the export and the next wait in one decision (flow.ts:185-188)."},
+    "3": {"pass": true, "reason": "triggerExportNow/skipNextExport publish \"now\"/\"skip\" to operator-commands; the wait is AnyOf(Timer, operatorCommands.forOne()) (flow.ts:153,359-366). One Channel carrying the command value gives the same guarantee as two Channels; skip counts the export and starts the next wait (flow.ts:161-171)."},
+    "4": {"pass": true, "reason": "The last occurrence starts no next wait (flow.ts:182-183); last booked, last skipped by schedule, and last skipped by operator all return gracefulComplete (flow.ts:169,231,281); no forceComplete."},
+    "5": {"pass": true, "reason": "Reference `${flowId}:export:${n}` (flow.ts:122,180) is fixed in the input; BookExport.execute books with it (flow.ts:223); it stays the same on Execute retries and operator retries (flow.ts:274)."},
+    "6": {"pass": true, "reason": "executeRetry maximumAttempts 3, totalDurationMs = 3*2.5h+10min, enough for three slow attempts plus 30s+60s backoff (flow.ts:210-214); ExecuteFailure.proceedTo(RecordFailedExport) writes n and recoveryError.detail into export-records (flow.ts:216,245-253)."},
+    "7": {"pass": true, "reason": "AwaitOperatorDecision waits on failureDecisions.forOne(n) carrying \"retry\"/\"skip\" (flow.ts:268); retry goes back to BookExport with the same input (flow.ts:273-274); skip records skipped and ends that branch with deadEnd (flow.ts:276-281)."},
+    "8": {"pass": true, "reason": "ChannelMap failure-decisions keyed by n; the RPCs take n (flow.ts:114,326-331); decideFailure checks status==failed and changes it to retrying/skipping in the same commit (flow.ts:369-376); the controller passes the instance lock and load of export-records/<n> (controller.ts:46,50; flow.ts:117-120); the schedule branch is independent."},
+    "9": {"pass": true, "reason": "Read-only RPC getAgreementState computes exportsDone from booked+skipped and lists the failed exports with their reasons (flow.ts:334-356); each Step writes only its own instance key, with no shared counter, so no Execute lock is needed."},
+    "10": {"pass": true, "reason": "Controller.start uses startFlow(totalExports, Flow ID parking-ledger-sync-<id>) (controller.ts:25-30); invokeRPC/invokeRPCWithOptions call the four actions (controller.ts:37-51); state is read through the getAgreementState RPC (controller.ts:57)."},
+    "11": {"pass": true, "reason": "The WaitFor methods return only Conditions (flow.ts:152-154,267-269); EXPORT_INTERVAL_MS = 6h is the production value (flow.ts:45)."},
+    "12": {"pass": true, "reason": "The persistence schema declares total-exports, next-export, export-records, operator-commands, and failure-decisions (flow.ts:309-314); one Flow type ParkingLedgerSyncFlow is registered (app.ts:12)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

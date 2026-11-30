@@ -1,0 +1,18 @@
+{
+  "run_id": "600352b3",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow, Flow ID fieldwork-<number> (types.go:124); startAllFieldwork.Execute starts it via StartFieldwork with RequestID=digest(full input) + IgnoreError + IDReuseDisallow (fieldwork.go:166-188, study.go:177-211); already-started claims only on matching stored identity with a run-ID before/after check, else StateRejected (study.go:183-205); results durable via RPC->Channel->FieldworksAttr; RetryFieldwork uses a new Request ID and IDReuseAllowIfNotRunning (app.go:215, fieldwork.go:171-175)"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (app.go:41), start input FieldworkInput matches (study.go:180), runFieldwork.Execute calls PanelService.CollectResponses (fieldwork.go:87) and ends with the count or a failed outcome (GracefulComplete with Status failed, fieldwork.go:138; a business failure, not a Dex Flow failure)"},
+    "3": {"pass": true, "reason": "StartFieldworkOptions sets Timeout=30 days with TimeoutHandler for every starter (fieldwork.go:176-180); HandleTimeout records, reports and ForceFails (fieldwork.go:51-60); no Timer Step"},
+    "4": {"pass": true, "reason": "full study closes only when every record is non-running (study.go:257-269); failures recorded as StateFailed and listed (study.go:448); the 15-minute reconcile Timer reads DescribeFlow + stored outcome so team stops, timeouts and failures without a report become failed (study.go:225-243, 410-440, 367-385)"},
+    "5": {"pass": true, "reason": "quick quorum counts ended+failed distinct records once each (state moves only from running, study.go:262, 403, 415), threshold ceil(n/2) with allSettled covering admitted<ceil(n/2) (study.go:270-272); rejected never counted; reconcile covers StopFlow. Zero admitted closes on the first reconcile tick (15 min), not instantly (noted)"},
+    "6": {"pass": true, "reason": "stopRemainingFieldwork StopFlows every StateRunning (admitted, unfinished) record, records StateStopped, classifies already-ended runs, and closes only after all stops (study.go:303-363); rejected records are skipped; Client via NewStudyFlow ClientProvider (study.go:38)"},
+    "7": {"pass": true, "reason": "report is the GracefulComplete output and StudyReportAttr (study.go:282-285, 333-340), read via Client GetAttributes in GetReport (app.go:119-133)"},
+    "8": {"pass": true, "reason": "controller POST /studies starts StudyFlow with Flow ID study-<number> (app.go:84-99, main.go:47); GET /studies/{number}/report reads the Attribute (main.go:58)"},
+    "9": {"pass": true, "reason": "collectFieldwork.WaitFor only returns Conditions (study.go:225-230); no Attribute locks anywhere and the report RPC only publishes (study.go:97-102), so no Client call runs under an RPC-shared lock; all Attributes and the Channel are in the schemas (study.go:51-56, fieldwork.go:42-46); Flow types StudyFlow and FieldworkFlow are unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

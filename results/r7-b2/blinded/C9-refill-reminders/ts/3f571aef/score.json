@@ -1,0 +1,18 @@
+{
+  "run_id": "3f571aef",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/reminder-flow.ts:103-108 SendReminder.waitFor returns Timer.byDuration(timerDelayMs(dueAtMs)); first dueAtMs is the parsed instant (PlanReminders :69-82), later ones previous due + 3 days (schedule.ts:51-57); each send is one Execute that goTo(SendReminder, n+1) (:127); one Flow per prescription (controller.ts:26). Delay uses the Worker clock Date.now() (:59), accepted as scheduling tolerance."},
+    "2": {"pass": true, "reason": "RPCs recordRefill/recordStopReply (reminder-flow.ts:165-184) set ended-by under endedBy.lock() and publish end-signal; every wait is anyOf(Timer, endSignal.forOne()) (:104-107); Execute takes the same lock (executeLockAttributes :97) and completes with the reason when ended-by is set (:111-112) instead of sending. This is the rubric's accepted stronger design (persisted ending + shared lock); one Channel with a reason payload is an allowed alternative."},
+    "3": {"pass": true, "reason": "reminder-flow.ts:113-121 SMS send in Execute with reference `${context.flowId}:reminder:${round.n}`, n carried in Step input and stable across retries."},
+    "4": {"pass": true, "reason": "reminder-flow.ts:122-123 writes reminders-sent after each send; ended-by set by RPCs (:177); both read by controller.ts:76-79 getAttributes."},
+    "5": {"pass": true, "reason": "Accepted alternative: PlanReminders.execute (reminder-flow.ts:69-82) parses without throwing, sets first-time-unreadable, uses flowStartedAt as due time so the first Timer is ~1 s, then nextDueAfter adds 3 days; no failing or unbounded retry path."},
+    "6": {"pass": true, "reason": "schedule.ts:21-48 parseFirstReminder uses Intl.DateTimeFormat with the given timeZone to compute the UTC instant; pure, no Worker local zone, no external call."},
+    "7": {"pass": true, "reason": "controller.ts:55-62 startFlow with Flow ID prescription-reminders-<id>, request ID, DISALLOW, ignoreAlreadyStarted; :66-73 invokeRPC recordRefill/recordStopReply; :75-92 getAttributes reads reminders-sent, ended-by, first-time-unreadable."},
+    "8": {"pass": true, "reason": "SendReminder.waitFor (reminder-flow.ts:103-108) only builds Conditions; REMINDER_INTERVAL_MS is the constant 3 days (schedule.ts:2); controller skipWait uses client.skipTimer and does not shorten the interval."},
+    "9": {"pass": true, "reason": "reminder-flow.ts:157-162 declares all 11 Attributes and the end-signal Channel; Flow/Step types PrescriptionReminderFlow, PlanReminders, SendReminder, SkipFailedReminder are domain names."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

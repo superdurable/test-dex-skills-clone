@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-24T19:17:06Z",
+  "finished_at": "2026-11-24T19:23:19Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process as one Dex Flow per claim, plus a small HTTP controller. I tested it against a local `dexcli dev` server, but I didn't test the 3-day escalation to the finance director or a payroll timeout. Auto-approval, the manager decision and payment all ran correctly end to end, and the race was handled as intended.\n\n## What's in the directory\n- **`claims/flow.go`**: `ExpenseClaimFlow`. The claim number is the Flow ID.\n- **`claims/fakes.go`**: a fake payroll service that always returns payment number `PAY-0001`.\n- **`cmd/controller/main.go`**: starts the Dex Worker and these endpoints:\n  - `POST /claims` starts a claim.\n  - `POST /claims/{n}/decision` takes a role (`manager` or `finance_director`), an actor, approve or reject, and an optional comment.\n  - `GET /claims/{n}` returns the current state.\n- **`README.md`**: how to run it.\n\nIt uses Dex SDK v1.45.16 with `dexcli` v1.48.0.\n\n## How it meets each requirement\n- **Auto-approval:** claims of 500 USD or less are approved by the Flow itself and go straight to payment. The caller only supplies the claim facts, never a status.\n- **Manager, then finance director:**\n  - A larger claim waits for the manager's decision and a 3-day Timer together.\n  - If the Timer fires first, the claim moves to the finance director, who has no deadline.\n  - After that move, a manager decision is refused, so only the finance director's counts.\n  - Each recorded decision says which role made it.\n- **Two simultaneous decisions:**\n  - The decision RPC locks the claim state, so one decision is accepted and the other gets `accepted: false` with a reason, as HTTP 409.\n  - If the winner closes the claim, as a rejection does, the loser gets the same \"not accepted\" answer instead of a 404. I fixed this after seeing it in the test.\n- **Payment exactly once:**\n  - The Flow pays through payroll using the reference `expense-claim-<claimNumber>`. Payroll treats repeats of that reference as one payment, so a retry after a timeout can't pay twice.\n  - Retries use backoff capped at 10 minutes, for up to 30 days, so a payroll outage of several hours doesn't lose the claim.\n- **Visible state:**\n  - `GET /claims/{n}` returns the status (awaiting manager, awaiting finance director, approved, rejected or paid) and who must decide.\n  - Once paid, it also returns the payroll payment number.\n  - It works after the claim has closed.\n\n## What I verified\n- `go vet` and the FDG lint (`dexcli visualize ... -lint app`) pass with no diagnostics.\n- **Auto-approved claim:** a 200 USD claim went to `paid` with a payment number.\n- **Manager flow:** a 900 USD claim waited for the manager, a finance-director decision was refused while it waited, and the manager's approval led to `paid`.\n- **Race:** two simultaneous manager decisions gave one accepted and one \"not accepted\".\n- **Unknown claim:** a decision on a claim that doesn't exist returned 404.\n\n## Not verified\n- The 3-day escalation, because the controller has no way to skip the Timer. It would need a `client.SkipTimer` call in a test.\n- Behaviour when payroll times out or is down. The fake payroll never fails.\n\n## Things to know\n- The controller trusts the `role` and `actor` in the request body. A real deployment would take those from the caller's login. The Flow only checks that the role matches the current stage and that the manager is the claim's manager. It doesn't check who the finance director is.\n- A manager decision that lands after the 3 days but before the Flow processes the Timer still counts."
+}

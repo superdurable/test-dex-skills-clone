@@ -1,0 +1,22 @@
+{
+  "run_id": "a1452905",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "PurchaseOrderFlow.java:103-113 submitReply stores the note in outcome/pendingDecline Attributes and decisionReady only publishes a fixed string, so the note never reaches a Channel; confirmOrder commits the final outcome itself (line 107, outcome.set CONFIRMED). outcome is both window and final result, so the reply-window exception does not apply."},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:160-163 AwaitSupplierAnswer.waitFor = Wait.anyOf(decisionReady.forOne(), durable Timer to flowStartedAt+48h); one wake Channel carries answers and buyer cancel. Execute (166-186) routes from the window Attributes under the shared outcome lock and checks hasTimerFired() (179) before expiry; alternative mechanism with the same guarantees (RPC deadline check at 119 is a skill-allowed late-reply rejection)."},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:91-98,119 refuse every answer/cancel once outcome is set, after the deadline, or while a decline is pending (except a same-ms confirm); outcome is written once and FulfilOrder/CloseOrder (224-252) never change it."},
+    "4": {"pass": true, "reason": "PurchaseOrderFlow.java:96-111: commit order under the shared outcome lock, definition (a) - a committed confirmation refuses every later decline; additionally a confirm in the same worker-clock millisecond as a provisional decline wins (FinalizeDecline holds the decline ~1s, 191-219). The extra admission only strengthens confirmation priority, so the 'window admits more than one answer' fail clause does not apply."},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:231-234 FulfilOrder.execute calls services.fulfil(order, flowId + \"/fulfil\") with a stable reference; reached only via CONFIRMED (168-169) or a same-ms confirm in FinalizeDecline (209-210); not in an RPC."},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:234,250 both branch Steps gracefulComplete(outcome) so the completion output is the outcome; the outcome Attribute is also read via client.getAttributes (PurchaseOrderController.java:62-72)."},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:178-185 Timer branch sets Outcome(CANCELLED, DEADLINE) and goes to CloseOrder, which ends with gracefulComplete (250), not a failure."},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:32-42 client.startFlow(flow, \"purchase-order-\"+orderId, ...) with Flow ID derived from the purchase order number (flowId at 75-81)."},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:46-54 invokeRPC(stub::confirmOrder/declineOrder, new SupplierReply(note)) on newRpcStub(flowId); 91-95 catch FlowNotActiveOrNotFoundException/FlowClosingException and return WINDOW_CLOSED when the retained run has an outcome."},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:61-73 get() reads the outcome Attribute via client.getAttributes; RPC calls return only a Receipt (RECORDED/WINDOW_CLOSED), not the outcome."},
+    "11": {"pass": false, "reason": "PurchaseOrderFlow.java:84 cancelOrder commits Outcome(CANCELLED, BUYER) itself and publishes a data-free wake-up; AwaitSupplierAnswer.execute only routes to CloseOrder (185) and does not decide the cancel from the winning Condition. Item 12 scores an RPC writing the outcome here; skill rule 'RPCs only publish'. Wake-up via the same AnyOf and controller call (Controller:56-59) are correct."},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:160-163,203-205 WaitFor only builds Conditions (clock used to compute a Timer duration, skill-allowed); Execute (166-186, 208-219) decides from hasTimerFired and the window Attributes under the shared lock, with no external call; deadline from context.getFlowStartedAt (123)."},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:64-66 PersistenceSchema.of(placedOrder, outcome, handlingResult, pendingDecline, decisionReady) declares every Attribute and Channel; Main.java:56 Registry has one PurchaseOrderFlow."}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

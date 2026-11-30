@@ -1,0 +1,25 @@
+{
+  "run_id": "a4e39bd2",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.go:93 recordClaim: AmountCents <= 50000 -> approved -> GoTo(payClaim) (flow.go:100), otherwise GoTo(awaitManager) (flow.go:102); > 500 USD pauses"},
+    "2": {"pass": true, "reason": "flow.go:110 awaitManager.WaitFor = AnyOf(decisionWake.ForOne(), Timer(72h)); Execute checks the recorded decision first, then HasTimerFired (flow.go:126) and escalates to awaitDirector; no sleep or polling, full 3 days"},
+    "3": {"pass": true, "reason": "flow.go:141 awaitDirector.WaitFor = Until(decisionWake.ForOne()), no Timer"},
+    "4": {"pass": true, "reason": "flow.go:66 SubmitDecision accepts only status awaiting_manager+source manager+actor Manager, or awaiting_finance_director+source finance_director+actor FinanceDirector; otherwise Accepted=false, which main.go:139 returns as HTTP 409; Decision.Source records the role"},
+    "5": {"pass": true, "reason": "flow.go:59 SubmitDecision is IsTransactional with LockAttribute(claimState), checks the awaiting status, sets approved/rejected, then publishes; the loser gets a lock conflict (retried, main.go:115-128) and then the not-awaiting refusal -> 409"},
+    "6": {"pass": true, "reason": "flow.go:22 Decision.Comment is omitempty (optional); flow.go:70 stores the whole Decision, comment included, in claim-state before the rejected completion"},
+    "7": {"pass": true, "reason": "flow.go:170 payClaim.Execute calls payroll.Pay with reference ctx.FlowID() (expense-<claimNumber>); stable, no UUID, clock or attempt number"},
+    "8": {"pass": true, "reason": "flow.go:171-172 any payroll error goes to waitPayroll (1-minute durable Timer, flow.go:191) and back to payClaim with no limit, so hours-long outages are covered; the error is not swallowed and paid is never set (another mechanism than Step retry, same guarantee)"},
+    "9": {"pass": true, "reason": "Auto approval (flow.go:100), manager approval (flow.go:122) and director approval (flow.go:152) all GoTo(payClaim{}); rejections end in GracefulComplete(\"rejected\") (flow.go:124, 154)"},
+    "10": {"pass": true, "reason": "flow.go:24-35 claim-state Attribute holds Status (awaiting_manager / awaiting_finance_director / approved / rejected / paid) and PaymentNumber; set by recordClaim, SubmitDecision, awaitManager escalation, payClaim (flow.go:178-179)"},
+    "11": {"pass": true, "reason": "main.go:71 client.StartFlow(flow, flowID(claimNumber) = expense-<n>, claim) with RequestID = claim hash, AlreadyStarted IgnoreError (only for the same RequestID per SDK options.go:535) and IDReuseDisallow; a different request gets FlowAlreadyStartedError -> 409 (main.go:73)"},
+    "12": {"pass": true, "reason": "main.go:116 client.InvokeRPC(flowID(number), flow.SubmitDecision, Decision{Actor, Source, Approved, Comment}); a refusal returns 409 (main.go:139-141), a closed Flow returns 409 (main.go:131)"},
+    "13": {"pass": true, "reason": "main.go:87 client.GetAttributes(flowID(number), ReadAttribute(claimState, &s)); no history parsing, no local copy"},
+    "14": {"pass": true, "reason": "WaitFor methods only return Conditions (flow.go:109-111, 140-142, 190-192); Steps use no wall clock or randomness to decide; the payroll reference is the Flow ID"},
+    "15": {"pass": true, "reason": "flow.go:61-83 SubmitDecision only reads and validates, then calls claimState.Set and decisionWake.Publish; the payroll call is only in payClaim.Execute"},
+    "16": {"pass": true, "reason": "flow.go:55-56 PersistenceSchema declares claim-state and decision-wake; Flow type ExpenseClaimFlow, Step types recordClaim/awaitManager/awaitDirector/payClaim/waitPayroll are domain names"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

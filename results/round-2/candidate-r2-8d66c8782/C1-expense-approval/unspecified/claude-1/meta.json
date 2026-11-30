@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-24T18:30:34Z",
+  "finished_at": "2026-11-24T18:33:07Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process in TypeScript with Dex under `/private/tmp/dexskills-claude.DYM4vW/run`. It type-checks and `dexcli visualize` reports it valid. I ran the demo against a local `dexcli dev`. The 3-day escalation and the payroll failure and retry paths are untested.\n\n**What I ran**\n- A claim of 120 USD went to `paid` automatically, with payroll number `PAY-expense-claim-S171711`.\n- A 2,500 USD claim waited for its manager. Two decisions fired at once, one approving and one rejecting. One was accepted and the other came back with `accepted: false` and a reason. The accepted one was the rejection, so the claim ended `rejected`.\n\n**How it works**\n- **Auto-approval and routing:** the Flow's first Step applies the 500 USD rule. The caller never sets a status.\n- **Manager deadline:** the manager step waits on the manager's decision or a 3-day timer, whichever comes first. If the timer wins, the claim moves to the finance director, who has no deadline. After that move, a manager decision is rejected as \"moved to the finance director\".\n- **One decision per claim:** `decideClaim` takes a lock on the claim status. The first decision is recorded as manager or finance director, with the optional comment. Any later one gets `accepted: false`. A decision that arrives in the same instant as the deadline still counts.\n- **Payment:** the payroll call uses the reference `expense-claim-<claimNumber>`, so a retry after a timeout cannot pay twice. It retries for up to 7 days to cover payroll being down for hours. After that the claim stays `approved` with a `paymentIssue` message. `retryPayment` in the controller starts it again.\n- **Reading state:** `getClaim` returns the claim, the status (`awaiting-manager`, `awaiting-finance-director`, `approved`, `rejected` or `paid`), who has to decide, the decisions with their source and comments, and the payroll payment number. It works for open and closed claims.\n- **Controller actions:** `submitClaim` is safe to repeat for the same claim number. `decideAsManager` and `decideAsFinanceDirector` return the accepted or not-accepted result.\n\n**Things to know**\n- Amounts are integer US cents, so 500 USD is 50,000.\n- Right after `submitClaim`, the status is briefly empty until the first Step runs. A decision sent in that window is rejected as \"not ready for decisions\". This happened in the demo when the first of the two simultaneous decisions arrived early. Retry if you see it.\n- The code checks that a manager decision comes from the claim's named manager. It does not check who the finance director is. Real caller authentication belongs at your HTTP layer.\n- I pinned `typescript@5` because the Dex analyzer crashed on TypeScript 7.\n- I assumed the app runs locally, not as a Managed Dex App on Dex Cloud. I did not ask first.\n\nTo run it, start `dexcli dev`, then `DEX_SERVER_ADDRESS=<printed address> npm start`.\n\nFiles are in `src/`:\n- `claim-flow.ts`\n- `controller.ts`\n- `services.ts`\n- `app.ts`\n- `main.ts`"
+}

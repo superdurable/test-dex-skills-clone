@@ -1,0 +1,19 @@
+{
+  "run_id": "83b48f07",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomController.java:20-23 flowId = room-<base64url(hotel)>.<base64url(room)>, '.' is outside the base64url alphabet so the encoding is unambiguous; changes go through RoomFlow.changeRoom RPC (RoomFlow.java:56-65) that writes Attributes; no SQL writes anywhere"},
+    "2": {"pass": true, "reason": "RoomFlow.java:15-16 room (snapshot with status, rateClass, notes, lastCleaned, keyCardResult) and revision use syncToAttributeStore(); RoomController.java:46 start selects store 'rooms' via FlowConfig.attributeStoreNames; attribute-store.yaml maps 'rooms' to public.room_states, sql/schema.sql creates it (JSONB snapshot column, not per-field columns)"},
+    "3": {"pass": true, "reason": "No code reads room_states; RoomController.read (line 52-54) uses client.getAttributes on the Flow; Flow decisions read only Attributes"},
+    "4": {"pass": true, "reason": "RoomFlow.java:27-31 RegisterRoom.execute calls FakeServices.registrationNumber(ctx.getFlowId()) and writes room (with number) and revision=1 in the same commit, then goTo SetUpKeyCards; RoomController.java:49 waits waitForAttributeMatch(revision > 0) and returns the saved room; revision is written in the same commit as the record, so the match proves it is saved"},
+    "5": {"pass": true, "reason": "RoomFlow.java:38-41 SetUpKeyCards calls FakeServices.keyCards(ctx.getFlowId()) in Execute with executeMethodTimeout 15m, heartbeatTimeout 15m and explicit retry (3 attempts, 50m); RecordKeyCards (line 45-54) writes keyCardResult under the revision lock and deadEnd() keeps the Flow open (StepDecision.deadEnd: no next Step, Flow not completed)"},
+    "6": {"pass": true, "reason": "RoomController.java:30-41 requestId = SHA-256 over all registration fields (length-prefixed); line 45 ignoreAlreadyStarted(true) + idReusePolicy DISALLOW: same request ID returns the existing run (StartFlowOptions docs), a different one throws FlowAlreadyStartedException that line 48 turns into a refusal; no outside dedup store"},
+    "7": {"pass": true, "reason": "RoomFlow.java:56 @RPC(lockAttributes = {\"revision\"}) on changeRoom with expected-revision check (line 59, returns applied=false); RoomController.java:59 maps RpcLockConflictException to 'room changed concurrently; try again'"},
+    "8": {"pass": true, "reason": "revision is advanced in the same commit by RegisterRoom (1), RecordKeyCards (RoomFlow.java:50-52, under revision lock) and changeRoom (line 60-63, under revision lock); RoomController.waitForChange (line 61-65) waits revision > displayedRevision then reads the room"},
+    "9": {"pass": true, "reason": "RoomFlow.changeRoom (line 57-65) only reads/validates, sets room and revision, and returns; no external call in an RPC"},
+    "10": {"pass": true, "reason": "RoomFlow.java:21 PersistenceSchema.of(room, revision) declares every Attribute; type names RoomFlow, RegisterRoom, SetUpKeyCards, RecordKeyCards are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

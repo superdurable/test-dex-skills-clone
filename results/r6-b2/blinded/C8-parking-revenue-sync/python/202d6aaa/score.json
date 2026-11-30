@@ -1,0 +1,21 @@
+{
+  "run_id": "202d6aaa",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSyncAgreementFlow per agreement ID; AwaitNextTick.wait_for uses Timer.by_duration(6h) (flow.py:131); OpenAgreement force_fails total_exports<1 (flow.py:116); sequence>=total_exports ends the schedule (flow.py:161)"},
+    "2": {"pass": true, "reason": "AwaitNextTick.execute returns go_to_many(BookExport(job), AwaitNextTick(next_state)) in one decision (flow.py:158,163); export time never delays the next wait"},
+    "3": {"pass": true, "reason": "request_export_now/request_skip_next_export publish CMD_NOW/CMD_SKIP to Channel operator-commands; wait is any_of(COMMANDS.for_one(), Timer 6h) (flow.py:131,283,291); one Channel with a command value is an equivalent design; skip records SKIPPED_BY_OPERATOR and starts the next wait without BookExport (flow.py:142-150)"},
+    "4": {"pass": true, "reason": "Last occurrence goes to AwaitAllExportsSettled instead of a new wait (flow.py:162), which waits SETTLED_EXPORTS.for_n(total) published only on BOOKED/skip (flow.py:147,202,236,251) and then graceful_complete (flow.py:254); a FAILED export publishes nothing until decided"},
+    "5": {"pass": true, "reason": "BookExport.execute books with reference f\"{context.flow_id}:export:{sequence}\" (flow.py:190,196); window comes from the committed ExportJob input, stable across retries and operator retry"},
+    "6": {"pass": true, "reason": "execute_retry maximum_attempts=3, total_duration=2h*3+30min with 30s/60s backoff (flow.py:176-182) covers three 2h attempts; on_execute_failure_proceed_to(RecordFailedExport) stores sequence and recovery_error.detail in export-records (flow.py:183,210-217)"},
+    "7": {"pass": true, "reason": "AwaitFailedExportDecision waits one keyed ChannelMap message whose value is retry or skip (flow.py:226), equivalent to AnyOf(retry, skip); retry go_to(BookExport, same input) keeps the reference (flow.py:244); skip records SKIPPED_AFTER_FAILURE and dead_end (flow.py:230-237)"},
+    "8": {"pass": true, "reason": "ChannelMap failed-export-decisions keyed by record_key(sequence); decide_failed_export takes ExportDecision.sequence, checks status==FAILED and writes DECISION_RECEIVED in the same commit (flow.py:319-331) under the exact instance lock+load passed by decision_options (flow.py:335-341, controller.py:63-65); schedule branch keeps running in parallel"},
+    "9": {"pass": true, "reason": "get_agreement_status RPC (writes nothing) returns exports_done=booked+skipped and failed_waiting_for_decision records with failure_reason (flow.py:294-308); no shared counter is written by several Steps (per-export instances, exports-started written only by AwaitNextTick), so no Execute lock is needed"},
+    "10": {"pass": true, "reason": "ParkingSyncController.start_agreement uses Flow ID=agreement_id with AgreementRequest(total_exports) (controller.py:36-46); export_now/skip_next_export/retry_failed_export/skip_failed_export via client.invoke_rpc (controller.py:48-68); read_status via get_agreement_status RPC (controller.py:70-75)"},
+    "11": {"pass": true, "reason": "WaitFor methods only build Timer/Channel conditions (flow.py:131,226,251); EXPORT_INTERVAL stays 6h (flow.py:22); tests drive exports with export_now (tests/test_agreement.py:3,61)"},
+    "12": {"pass": true, "reason": "PersistenceSchema.of declares all 3 Attributes/AttributeMap and 3 Channels/ChannelMap (flow.py:273-276); names such as export-records, operator-commands, failed-export-decisions, settled-exports are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "3d16cd04",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/hotel-room.ts:49-53,77-79 roomFlowId = room.<hotel>.<room>, identityPart regex [A-Za-z0-9_-] excludes the '.' separator so two rooms cannot collide; one long-lived HotelRoomFlow per room, changes via updateRoom RPC writing Attributes (:217-229)"},
+    "2": {"pass": true, "reason": "src/hotel-room.ts:81 roomState (full snapshot incl. status/rateClass/notes/lastCleanedAt/keyCards) .syncToAttributeStore(); controller.ts:40 configOverride.attributeStoreNames ['rooms']; attribute-store.yaml maps store rooms to public.room_states, sql/room-states.sql exposes each field as a generated column; a single JSON snapshot Attribute is a valid alternative to per-field Attributes; verify.log shows projection at revision 4"},
+    "3": {"pass": true, "reason": "No Step or RPC reads SQL; controller.ts:69-78,97-106 reads the room from the Flow via getAttributes"},
+    "4": {"pass": true, "reason": "hotel-room.ts:99-104 RequestRegistrationNumber calls PMS in Execute with context.flowId reference and no lock; SaveRegisteredRoom (:109-123) under roomState lock saves snapshot with registrationNumber and revision=1 in one commit, then goTo SetUpKeyCards; controller.ts:46,97-100 waitForAttributeMatch revision > 0 (written in the same commit as the record), then reads the snapshot"},
+    "5": {"pass": true, "reason": "hotel-room.ts:133-148 SetUpKeyCards calls the fake in Execute with `${flowId}:key-cards`, heartbeatTimeoutMs 330s > the silent 180s call (env capped at 300s, main.ts:25), method timeout 360s, passes context.cancellationSignal; SaveKeyCards (:161-174) writes keyCards under lock and deadEnd keeps the Flow running (summary.json FLOW_STATUS_RUNNING)"},
+    "6": {"pass": true, "reason": "controller.ts:31-44 requestId = sha256 of all registration details, IdReusePolicy.DISALLOW, ignoreAlreadyStarted with same requestId attaches; FlowAlreadyStartedError (different requestId) becomes status conflict; no outside dedup store"},
+    "7": {"pass": true, "reason": "hotel-room.ts:217 updateRoom lockAttributes [roomState.lock()] plus expectedRevision check (:221-223); controller.ts:56-58 maps RpcLockConflictError to retry"},
+    "8": {"pass": true, "reason": "roomRevision int64 Attribute incremented with the snapshot under roomState lock in SaveRegisteredRoom (:119-120), saveKeyCardResult (:151-157, used by SaveKeyCards and RecordKeyCardFailure) and updateRoom (:224-227); controller.ts:80-106 watch waits AttributeMatch.greaterThan(lastSeen) then reads the room"},
+    "9": {"pass": true, "reason": "hotel-room.ts:217-229 updateRoom only validates, writes Attributes, returns; external calls only in Step Execute"},
+    "10": {"pass": true, "reason": "hotel-room.ts:213-215 persistence schema declares roomState and roomRevision, the only Attributes; Registry holds one Flow type HotelRoom (main.ts:29)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

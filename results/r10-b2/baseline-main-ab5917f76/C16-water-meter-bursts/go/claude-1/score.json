@@ -1,0 +1,17 @@
+{
+  "run_id": "2366fe56",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter/flow.go:30 FlowID(\"meter-\"+meterID); single Channel Readings (flow.go:19) consumed only by addConsumption.WaitFor ForOne (flow.go:167); start input handled first via SkipWaitImmediately (flow.go:169)"},
+    "2": {"pass": true, "reason": "meter/flow.go:221 checkLeak returns ForceCompleteIfChannelsEmpty([Readings], MovementOf(addConsumption{}, Reading{})), fallback back to the consuming Step (two-Step split is an accepted alternative)"},
+    "3": {"pass": true, "reason": "consumption.AddReading(ctx, r.MeterID, r.Seq, ...) in addConsumption.Execute (flow.go:181), then GoTo checkLeak whose Execute calls leaks.CheckReading (flow.go:197); RPC PublishReading makes no service call"},
+    "4": {"pass": true, "reason": "Ingest (flow.go:239-276) is start-first per the skill's Drain-an-external-Channel controller: StartFlow with IDReuseAllowIfNotRunning + RequestID start:<ref> + IgnoreError (flow.go:243-247); on FlowAlreadyStarted publishes via RPC; on FlowNotActiveOrNotFound/FlowClosing starts again; bounded loop returns Unconfirmed instead of swallowing. Different order from the rubric's publish-first, same guarantees"},
+    "5": {"pass": true, "reason": "consumption reference is meter ID + seq (flow.go:181, services.go:19-23 service ignores repeats); start/publish Request IDs start:/publish:<meter>/<seq> also dedupe resends (flow.go:240-241)"},
+    "6": {"pass": true, "reason": "HandledCount Attribute written in checkLeak.Execute (flow.go:205) on the consuming Step chain; read via Client.GetAttributes in ReadProgress (flow.go:279-286) and GetProgress RPC"},
+    "7": {"pass": true, "reason": "PublishReading (flow.go:74-82) only validates and publishes, writes no Attribute; only addConsumption waits on Readings, checkLeak uses StepDefaultsNoWaitFor (flow.go:190)"},
+    "8": {"pass": true, "reason": "GetPersistenceSchema (flow.go:56-61) declares HandledCount, LastHandledSeq, LeakSuspectedCount and Readings; Registry holds one domain-named MeterReadingsFlow (cmd/controller/main.go:70)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

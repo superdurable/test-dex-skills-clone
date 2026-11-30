@@ -1,0 +1,18 @@
+{
+  "run_id": "2de28c71",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow (src/translation.ts:33) is its own Flow in the same Registry (controller.ts:6), vendor called in Translate.execute (translation.ts:27); account starts it via Client with stable ID translation-<number> (translation.ts:77) and waits durably with a Timer polling loop AwaitTranslation (translation.ts:84-91), the allowed top-level design"},
+    "2": {"pass": true, "reason": "One AccountFlow per account-1..4 (translation.ts:19); OpenAccount goToMany 25 TakeDocument workers (translation.ts:45), each takes queue.forOne() (53), runs one translation, then ReleaseCapacity goes back to TakeDocument (99)"},
+    "3": {"pass": true, "reason": "offerDocument RPC returns false when queue.size(ctx) >= 500 or closed, else publishes (translation.ts:115-119); no separate counter"},
+    "4": {"pass": true, "reason": "closeIntake and offerDocument share closed.lock() (translation.ts:115,120); TakeDocument decides under the same lock (52,57); idle workers end via AnyOf(queue, GracefulCompletion.requested()) -> deadEnd (53,56); queued docs returned to their submission via ReturnDocument RPC so the submission re-offers (67, 159); CloseAccount gracefulComplete ends the run when branches end (108); no StopFlow or cancel"},
+    "5": {"pass": true, "reason": "FNV-1a hash % 4 over fixed account-1..4 in one place accountId (translation.ts:18-19), used by controller and OfferDocument"},
+    "6": {"pass": true, "reason": "controller.submit starts SubmissionFlow submission-<number> and returns at once (controller.ts:16-17); refusal goes to RetryOffer durable Timer loop with no attempt limit (translation.ts:135,146-149), equivalent durable retry; the submission Flow keeps the document until a claim notice (153-161)"},
+    "7": {"pass": true, "reason": "On missing/closing account OfferDocument starts AccountFlow with ALLOW_IF_NOT_RUNNING and ignoreAlreadyStarted, then re-offers after a Timer (translation.ts:137-140): no start input, but the document stays in the submission Flow, same no-loss guarantee; translations are top-level with IDs from the document number and vendor key ctx.flowId=translation-<number> (27,77), so a reopened run translates new documents"},
+    "8": {"pass": true, "reason": "readAccount RPC returns queue.size and the running counter changed under running.lock() by TakeDocument (+1, 52,58) and ReleaseCapacity (-1, 98-99); controller.readAccount reads it (controller.ts:20)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, read size, set Attribute, publish (translation.ts:115-123,174); all Attributes and Channels declared in each Flow's schema (37,114,173); domain type names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

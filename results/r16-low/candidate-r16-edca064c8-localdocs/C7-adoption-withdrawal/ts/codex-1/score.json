@@ -1,0 +1,23 @@
+{
+  "run_id": "dd9ee6c9",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (src/home-visit.ts:169); StartHomeVisit.execute starts it via Client with stable Flow ID visitFlowId(visitNumber) (src/visit-jobs.ts:39-45, src/adoption.ts:92) and CheckHomeVisit waits durably on a Timer (src/adoption.ts:129): accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (src/main.ts:24); BookVisit posts with reference dex-home-visit:<runId>, stable across Execute retries (src/home-visit.ts:44-46,84-87); PollVisit polls GET status on a durable Timer until pass/fail and forceCompletes (src/home-visit.ts:97-118); application reads the outcome through readVisit (src/visit-jobs.ts:73-89)"},
+    "3": {"pass": true, "reason": "No Channel, but withdraw RPC under the shared state lock cancels CheckHomeVisit/ApplyVisitResult/FinalizeDecision and moves to StopTrackedVisit/CloseWithdrawal via cancelingSteps+nextSteps (src/adoption.ts:298-327): RPC step movement wakes the Flow durably and races are closed by the lock, same guarantees"},
+    "4": {"pass": true, "reason": "StopTrackedVisit.execute reads the stored visitRunId and invokes stopVisit on the visit Flow (src/adoption.ts:193-201, src/visit-jobs.ts:91-101, missing/closed treated as stopped); stopVisit moves the visit Flow to CancelVisit which always POSTs /cancellation, also before booking (src/home-visit.ts:137-157,197-209); the application closes only after ConfirmVisitStop sees the outcome; VisitJobs comes in through the Flow constructor"},
+    "5": {"pass": true, "reason": "Definition (c) stated in README.md (one durable second window): ApplyVisitResult and FinalizeDecision wait a Timer (src/adoption.ts:148,173) and recheck status under the shared lock; proposeDecision only returns a pending receipt and admits one proposal (src/adoption.ts:281-296); a withdrawal in the window cancels them and wins"},
+    "6": {"pass": true, "reason": "Withdrawal ends with status withdrawn and forceComplete({status:\"withdrawn\"}) (src/adoption.ts:225-239,247); after FinalizeDecision commits approved/declined the run completes and a later withdraw returns the closed state unchanged (src/adoption.ts:175-183,301-303)"},
+    "7": {"pass": true, "reason": "proposeDecision RPC records the decision and schedules FinalizeDecision (src/adoption.ts:281-296), an equivalent durable mechanism to a decision Channel; a failed visit declines in ApplyVisitResult without counselor input after the business window (src/adoption.ts:162-163)"},
+    "8": {"pass": true, "reason": "visitStartOptions sets timeoutMs 21 days with a HANDLER timeout that cancels at the provider and completes (src/home-visit.ts:19,59-61,211-219); used by both the application and partner starts (src/visit-jobs.ts:39-45)"},
+    "9": {"pass": true, "reason": "applicationState Attribute holds status starting_visit/awaiting_home_visit/awaiting_counselor/approved/declined/withdrawn and stoppedVisitNumber (src/adoption.ts:22-31,236); read with client.getAttributes (src/controller.ts:32-36)"},
+    "10": {"pass": true, "reason": "client.startFlow with adoptionFlowId(applicationNumber) (src/controller.ts:25-30, src/adoption.ts:42-44)"},
+    "11": {"pass": true, "reason": "invokeRPC(adoption.withdraw) and invokeRPC(adoption.proposeDecision) on that Flow ID (src/controller.ts:38-61)"},
+    "12": {"pass": true, "reason": "Reads status and stoppedVisitNumber with client.getAttributes (src/controller.ts:33); withdrawal goes through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "Every waitFor returns only a Timer (src/adoption.ts:129,148,173,210; src/home-visit.ts:97,165); booking, cancelling and stopping the visit run in Execute (src/home-visit.ts:84-87,137-157; src/adoption.ts:193-201)"},
+    "14": {"pass": true, "reason": "Attributes applicationState and visitState declared in getPersistenceSchema (src/adoption.ts:279, src/home-visit.ts:190), no Channels; Flow types AdoptionApplication and HomeVisit unique; no Step type contains '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

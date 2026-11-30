@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-28T20:02:34Z",
+  "finished_at": "2026-11-28T20:07:21Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built in Rust on Dex and tested against a local Dex server. A 3-photo order with two injected render failures finished as \"ready\" with a correct packing summary.\n\n**How it works** (in `src/flow.rs`):\n- **One run per order:** each order is one Dex run, and the order number is its ID.\n- **Parallel rendering:** all photos of an order are rendered at the same time, each as its own step. A retry or failure of one photo never re-renders the others or holds them up.\n- **Retries:** each photo retries on its own for up to an hour. Each render call gets a 6-minute timeout.\n- **Ready and summary:** the order becomes ready only when every photo has reported one result. The final step then writes the packing summary (photo count plus each photo's render result, once each) and finishes the order with it.\n- **Status:** staff read \"rendering\" or \"ready\", and the packing summary once it exists.\n\n**Controller** (`src/main.rs`) is a small HTTP service that also runs the Dex worker:\n- `POST /orders` starts an order and returns 400 unless it has 1 to 200 photos.\n- `GET /orders/{number}` returns the status and the packing summary.\n- Config comes from `DEX_SERVER_ADDRESS`, `CONTROLLER_ADDR` and `DEX_TEST_SERVICES_URL`. `README.md` has the run command.\n\n**Checks:**\n- The code builds, and `dexcli visualize` reports the flow valid.\n- I started my own `dexcli dev` and controller, and stopped only those two by their PIDs. The other `dexcli dev` processes on the machine are untouched.\n- I did not test the failure path where a photo is still failing after an hour, or an order of 200 photos.\n\n**Assumptions:**\n- **Photo that never renders:** one that still fails after an hour fails the whole order, with status `failed: photo X could not be rendered`. The other photos are cancelled.\n- **Render service has no idempotency key:** I assumed rendering the same photo twice is harmless.\n- **Resubmitting an order number** does nothing and returns the existing run.\n- **Duplicate photo IDs:** an order with the same photo ID twice is treated as two photos.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 78050,
+    "cache_read_input_tokens": 1306535,
+    "output_tokens": 12340,
+    "output_tokens_details": {
+      "thinking_tokens": 2034
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78050,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 729,
+        "cache_read_input_tokens": 97647,
+        "cache_creation_input_tokens": 594,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 594
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5663295,
+  "num_turns": 21
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "ab1283c7",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number and StartAllFieldwork starts it in Execute with stable Request ID (app.ts:21,33), but on FlowAlreadyStartedError startFieldwork joins the latest run via describeFlow with no check of its persisted identity (app.ts:22-25; fieldworkInput is stored but never compared), so a number owned by another request (e.g. FW-A-B + C vs FW-A + B-C collision, types.ts:51) is tracked and counted; no rejected-admission state exists"},
+    "2": {"pass": true, "reason": "Same Registry (app.ts:53); StartPanelFieldwork calls panel.start with reference flowId:runId, stable across Execute retries (fieldwork.ts:48); PollPanelFieldwork loops on a durable 20s Timer and status lookups until not running (fieldwork.ts:56-71), ending with the count or a recorded failed outcome (gracefulComplete with status failed, fieldwork.ts:35,83) - business-equivalent to failing the Flow"},
+    "3": {"pass": true, "reason": "fieldworkStartOptions sets timeoutMs THIRTY_DAYS_MS with HANDLER policy for every start (fieldwork.ts:20-28, app.ts:21); handleTimeout stops the panel and forceCompletes (fieldwork.ts:103-112); no Timer Step"},
+    "4": {"pass": true, "reason": "TrackFieldwork records each panel once from reports or a 60s reconcile read of the child's run status via describeFlow/getAttributes (study.ts:66-82, app.ts:40-46); any non-running state (failed, timed out, team StopFlow) is recorded as an ended entry; full closes only when results cover every panel (study.ts:42,85); failures are listed, not fatal"},
+    "5": {"pass": true, "reason": "needed = ceil(n/2) for quick (study.ts:42); results keyed by panelId so a report and reconcile count once (study.ts:73,80); every terminal state counts via reconcile; admitted = n since no rejection path exists (scored in item 1)"},
+    "6": {"pass": true, "reason": "StopRemaining (unlocked Execute) stops every panel without a result by calling panel.stop then the requestStop RPC (study.ts:97-105, app.ts:35-39), records studyStopped, then CloseStudy; gateway comes through the Flow constructor (study.ts:131-134)"},
+    "7": {"pass": true, "reason": "CloseStudy sets the studyReport Attribute and returns it as completion output (study.ts:119-122); readable via client.getAttributes (app.ts:76-78)"},
+    "8": {"pass": true, "reason": "startStudy uses Flow ID study-<studyNumber> with a stable Request ID (app.ts:65-68, types.ts:52); getReport reads the Attribute (app.ts:76-79, main.ts:32-35)"},
+    "9": {"pass": true, "reason": "Both waitFor methods only return Waits (fieldwork.ts:56-58, study.ts:66-68); no locks are declared, so no Client or panel call runs under an RPC lock; all Attributes and Channels are in the persistence schemas (fieldwork.ts:99, study.ts:141); Flow types FieldworkFlow and StudyFlow are unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

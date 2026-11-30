@@ -1,0 +1,20 @@
+{
+  "run_id": "5b39072c",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:100-122 DispatchPhotos builds one branch per input photo and PHOTO_RESULTS.fork + StepDecision::go_to_many; each RenderPhoto branch retries on its own"},
+    "2": {"pass": true, "reason": "src/flow.rs:207-209 PackOrder.wait_for uses Wait::until(PHOTO_RESULTS.for_all_branches(&round))"},
+    "3": {"pass": true, "reason": "src/flow.rs:211-256 PackOrder.execute builds PackingSummary{photo_count, render_results} from branch_results and graceful_complete(summary), also sets ORDER_STATE Ready"},
+    "4": {"pass": true, "reason": "src/flow.rs:167-175 RenderPhoto ends its branch with end_branch in the same Execute as the render; RecordRenderFailure (188-195) ends it once on exhaustion; no shared read-modify-write"},
+    "5": {"pass": true, "reason": "src/flow.rs:150-167 render runs in Execute; method and heartbeat timeout 320s (>5 min), retry total_duration 3600s with on_execute_failure_proceed_to; src/render.rs:25-29 blocking client timeout 305s"},
+    "6": {"pass": true, "reason": "src/flow.rs:38-47,250-256 ORDER_STATE Attribute holds Rendering/Ready{packing_summary}/Failed; summary is also the run output"},
+    "7": {"pass": true, "reason": "src/controller.rs:8-39 start_flow_with_options(PrintOrderFlow, flow_id(order_number), order) with Flow ID print-order-<sha256(order_number)>, derived from the order number"},
+    "8": {"pass": true, "reason": "src/controller.rs:42-45 get_attributes(ORDER_STATE) reads rendering or ready and the packing summary (Attribute read allowed); no RPC calls"},
+    "9": {"pass": true, "reason": "src/flow.rs:126-132 RenderLine carries only index, order_number, its own photo, and the JoinRound, not the whole order"},
+    "10": {"pass": true, "reason": "src/flow.rs:94-122 branch set comes only from order.photos; no clock or randomness in branching or results; retry budget is RetryPolicy total_duration plus failure route"},
+    "11": {"pass": true, "reason": "src/flow.rs:79-83 PersistenceSchema declares .join(&PHOTO_RESULTS) and ORDER_STATE; src/main.rs:62,88 registers only PrintOrderFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

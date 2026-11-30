@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.python.md",
+  "started_at": "2026-11-25T02:54:32Z",
+  "finished_at": "2026-11-25T02:56:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the revision round as one Dex Flow in Python, and a run of the controller against a local `dexcli dev` server finished with a correct report. `dexcli visualize` reports the Flow graph as valid. I only ran the single demo round. I wrote no automated tests, so `tests/` is empty.\n\n**How it works**\n- **Parallel checks:** each department is its own branch, and all approval checks start together. A check has a 12-hour limit and 2 attempts.\n- **One draft at a time:** a single ledger token stops two adjustments from being between draft and save together. Every exit returns the token: saved, withdrawn, or failed.\n- **Retries:** open draft, compute and save are separate Steps with 2 attempts each. A failed save is retried without computing again.\n- **Obsolete adjustments:** an adjustment the spreadsheet service reports as obsolete is recorded as withdrawn, and nothing is saved.\n- **Failures don't block others:** a failed or withdrawn adjustment hands the token on, so the rest continue.\n- **Report:** when every department is saved, failed or withdrawn, the round writes a readable text report. It lists each department's outcome, reason, and start and finish time. The Flow returns it as its output and also stores it as an attribute.\n\n**Controller:** `RoundController` starts a round, reads its status and report, and waits for the report. This process has no human actions, so there is nothing else for it to trigger.\n\n**Demo round:** Sales and Support were saved. Marketing and Operations failed, on the open-draft and save flags. Engineering was withdrawn, and Legal's approval was rejected.\n\n**Assumptions**\n- An approval that is rejected, or whose check fails twice, is recorded as failed. That adjustment never starts being applied, so its report line says \"never started\".\n- Report start and finish times are UTC wall-clock stamps taken when the Steps run. Dex has no durable clock for this.\n- I added two test flags beyond the three you listed, `approval_rejected` and `fail_approval_check`, so the fake approval service can be made to fail.\n\nTo run it, start `dexcli dev`, then run `.venv/bin/python -m budget_round.controller`. The code is in `budget_round/`, and `README.md` has the same run steps."
+}

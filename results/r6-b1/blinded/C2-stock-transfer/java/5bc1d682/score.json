@@ -1,0 +1,23 @@
+{
+  "run_id": "5bc1d682",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TransferFlow.java:41-46 CheckStock is the start Step and only reads warehouse.available(); on too few units it sets status REFUSED and gracefulComplete(\"refused\"), so no stage or reversal runs"},
+    "2": {"pass": true, "reason": "TransferFlow.java:51-76 WriteDispatch -> RemoveStock -> WriteArrival -> AddStock, one effect per Step via goTo chain, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "TransferFlow.java:53,60,67,74 each stage Step has executeRetry totalDuration(Duration.ofHours(1)); SDK default maximumAttempts is unlimited within total duration"},
+    "4": {"pass": true, "reason": "TransferFlow.java:53,60,67,74 onExecuteFailureProceedTo(ReverseDispatch/ReverseRemoval/ReverseArrival/ReverseAddition), a separate Step per failing stage, no inline try/catch"},
+    "5": {"pass": true, "reason": "TransferFlow.java:82-103 each reversal Step undoes the failed (possibly applied) stage then earlier stages in reverse order, via Warehouse.reverseIfApplied that undoes only an applied original (Warehouse.java:7); same design as the reference"},
+    "6": {"pass": true, "reason": "TransferFlow.java:34 undo() sets TransferStatus FAILED, and reversal Steps end gracefulComplete(\"failed\") (lines 82-103), readable through the status Attribute"},
+    "7": {"pass": true, "reason": "TransferFlow.java:26-29 reverse() StepOptions executeRetry totalDuration(Duration.ofDays(1)), used by all four reversal Steps"},
+    "8": {"pass": true, "reason": "TransferFlow.java:31,33 ref = c.getFlowId() + \"/\" + stage and undo ref = flowId + \"/undo-\" + stage; stable across attempts, distinct per operation, no UUID/clock/attempt"},
+    "9": {"pass": true, "reason": "Attribute status (TransferFlow.java:7) holds IN_PROGRESS (set at start, TransferController.java:18), COMPLETED (:75), REFUSED (:43), FAILED (:34,109,115); refused and failed are distinct"},
+    "10": {"pass": true, "reason": "TransferController.java:16-18 client.startFlow(flow, id, request, options with requestId and ignoreAlreadyStarted); status reads the same id (:21)"},
+    "11": {"pass": true, "reason": "TransferController.java:20-22 client.getAttributes(id, flow.status) on the same Flow ID"},
+    "12": {"pass": true, "reason": "All warehouse calls are inside execute() methods (TransferFlow.java:42,54,61,68,75,33); no WaitFor is used"},
+    "13": {"pass": true, "reason": "No clock or random use in any Step; decisions depend only on input and warehouse results (TransferFlow.java:41-115)"},
+    "14": {"pass": true, "reason": "Only Attribute status is declared in PersistenceSchema.of(status) (TransferFlow.java:25); TransferFlow and Steps CheckStock, WriteDispatch, RemoveStock, ReverseRemoval, MarkReversalFailed etc. are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

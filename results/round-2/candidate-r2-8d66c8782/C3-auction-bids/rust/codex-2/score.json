@@ -1,0 +1,25 @@
+{
+  "run_id": "a07c9150",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "lib.rs:58-68 place_bid returns BidResponse::Rejected(reason) for empty bidder or amount_cents<=0 before BIDS.publish"},
+    "2": {"pass": true, "reason": "lib.rs:53,58-71 PlaceBid has no lock and only publishes to BIDS"},
+    "3": {"pass": true, "reason": "lib.rs:86-111 Track is the only consumer of BIDS (ForOne, acceptable) and only writer of LEDGER/CHUNKS; appends in Channel order and go_to(&Track)"},
+    "4": {"pass": true, "reason": "lib.rs:72-74 EndAuction publishes the note to CLOSE; Finish (127-140) records OUTCOME SellerClosed{note} and completes"},
+    "5": {"pass": true, "reason": "lib.rs:87-91 BIDS declared before CLOSE in any_of; Finish 129-139 force_complete_if_channels_empty on BIDS with fallback to Track(Some(outcome)) which drains and returns to Finish"},
+    "6": {"pass": true, "reason": "lib.rs:87-91 any_of(BIDS, CLOSE, Timer::by_duration(30d)); each bid loops to Track (109) registering a new Timer; neither Channel won -> UnsoldInactivity (113-118)"},
+    "7": {"pass": false, "reason": "lib.rs:83-85 execute_load_attribute_map(&CHUNKS) loads every chunk instance (up to 40 x 50 bids) on every bid instead of only the current chunk"},
+    "8": {"pass": true, "reason": "lib.rs:99-105 on archive deletes chunk-40, keeping 40 archived chunks; oldest kept is derived from Ledger.next (controller.rs:35) (rule 2: derived from next_sequence)"},
+    "9": {"pass": true, "reason": "controller.rs:31-54 reads LEDGER then only the needed CHUNKS instances via Client get_attributes, newest first, with an exclusive sequence cursor; a cursor below oldest yields an empty page"},
+    "10": {"pass": true, "reason": "lib.rs:11-14,128 OUTCOME Attribute SellerClosed{note} | UnsoldInactivity plus describe_flow status (main.rs:65-69)"},
+    "11": {"pass": true, "reason": "controller.rs:10-19 start_flow_with_options with Flow ID = lot id, request_id, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "controller.rs:20-25 invoke_rpc PLACE_BID / END_AUCTION; Rejected(reason) printed to caller (main.rs:51-60)"},
+    "13": {"pass": true, "reason": "controller.rs:26-54 and main.rs:65-69 reads via client.get_attributes and describe_flow"},
+    "14": {"pass": true, "reason": "State bounded to 40 archived chunks + LEDGER.current (<50) + small OUTCOME (lib.rs:96-106)"},
+    "15": {"pass": true, "reason": "lib.rs:86-92 wait_for builds only Conditions; sequence from Ledger.next (lib.rs:98)"},
+    "16": {"pass": true, "reason": "lib.rs:43-50 declares BIDS, CLOSE, LEDGER, OUTCOME, CHUNKS"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

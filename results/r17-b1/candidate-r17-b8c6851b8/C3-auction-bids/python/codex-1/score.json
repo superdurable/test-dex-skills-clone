@@ -1,0 +1,25 @@
+{
+  "run_id": "af943c53",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "place_bid calls parse_bid first and returns BidDecision(False, reason) before any write (lot_auction/process.py:156-159, 93-102)"},
+    "2": {"pass": true, "reason": "Locked RPC; controller _mutate retries RpcLockConflictError without bound and with the same request_id, so no double admission (lot_auction/controller.py:84-95)"},
+    "3": {"pass": true, "reason": "Direct locked append: sequence from STATE, bid slot and STATE written in the same RPC commit under ADMISSION_LOCK (lot_auction/process.py:154,166-168)"},
+    "4": {"pass": true, "reason": "end_auction records Closure('seller', now, note) and publishes SELLER_CLOSED; AwaitAuctionEnd graceful_complete(closure) with the note (process.py:171-182, 134-141)"},
+    "5": {"pass": true, "reason": "Close and admission serialize on ADMISSION_LOCK (RPCs and Step execute_lock_attributes); each bid is recorded when accepted, so no admitted bid is lost (process.py:86,124,154,171)"},
+    "6": {"pass": false, "reason": "WaitFor waits only SELLER_CLOSED and a Timer whose duration is idle_deadline minus datetime.now(); unsold is decided by a clock comparison in closure_at, not HasTimerFired, and bids never wake the Step (process.py:112-117,126-138); rubric names this as a fail"},
+    "7": {"pass": true, "reason": "Equivalent partitioned layout: one AttributeMap instance per bid in a 2,000-slot ring; append writes only one instance plus small STATE (process.py:84,89-90,167)"},
+    "8": {"pass": true, "reason": "Ring slot (sequence-1)%2000 overwrites the oldest bid; last_sequence tracks the oldest kept sequence, so total stays at 2,000 (process.py:89-90; controller.py:141)"},
+    "9": {"pass": true, "reason": "AuctionController.bids reads at most 50 known map instances via client.get_attributes newest first with next_before cursor; a dropped cursor yields an empty page (controller.py:128-151)"},
+    "10": {"pass": true, "reason": "Read-only get_status returns open/ended plus Closure reason seller or inactivity with outcome unsold; bids are refused past the deadline, so unsold never coexists with bidding (process.py:163-164,184-193)"},
+    "11": {"pass": true, "reason": "start_flow with Flow ID = auction_id, IdReusePolicy.DISALLOW and ignore_already_started=True (controller.py:67-75)"},
+    "12": {"pass": true, "reason": "invoke_rpc place_bid / end_auction on auction_id; BidDecision with reason is returned and printed to the caller (controller.py:97-123, 204-214)"},
+    "13": {"pass": true, "reason": "Pages use client.get_attributes over STATE and BIDS instances; status uses the read-only get_status RPC, which works on a retained closed run (controller.py:125-151)"},
+    "14": {"pass": true, "reason": "State is one small AuctionState plus at most 2,000 small bid instances (process.py:62-66, 89-90)"},
+    "15": {"pass": true, "reason": "No WaitFor calls an external system; sequence comes from STATE.last_sequence+1 (process.py:166). WaitFor reads the wall clock only to size its Timer"},
+    "16": {"pass": true, "reason": "PersistenceSchema.of(STATE, BIDS, SELLER_CLOSED) declares every resource used (process.py:151-152)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

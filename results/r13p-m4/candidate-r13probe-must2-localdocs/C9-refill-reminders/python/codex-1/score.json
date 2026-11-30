@@ -1,0 +1,18 @@
+{
+  "run_id": "7b04972c",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.py:42 flow_id_for); ScheduleFirstReminder stores the parsed instant in next-reminder-at (reminder_flow.py:79-82), WaitForReminder waits Timer.by_duration(remaining) (reminder_flow.py:95-97), SendReminder sets now+REMINDER_INTERVAL (3 days, :51,:131) and go_to(WaitForReminder) (:132); no sleep loop. Uses the Worker clock instead of first_attempt_at, which the rubric does not require."},
+    "2": {"pass": true, "reason": "One end_reminders RPC with an EndReason payload (refilled/stop) sets end-reason and publishes end-requested under the end-reason lock (reminder_flow.py:171-178); every wait is any_of(Timer, END_REQUESTED.for_one()) (:96-99,:142-145). Instead of checking the Timer, WaitForReminder.execute checks end-reason under the same lock (:90,:101-104), which the RPC writes atomically with the publish, so 'not ended' implies the Timer fired; the send decision commits under that lock and the SMS call runs in the unlocked SendReminder (:113-128), matching design (2) with the same guarantees."},
+    "3": {"pass": true, "reason": "SMS call in SendReminder.execute with reference f\"{context.flow_id}:{count + 1}\" from the sent-count snapshot (reminder_flow.py:124-128); the count is only written after success, so Step retries and the RetryUnconfirmedReminder route reuse it; services-summary shows no key applied twice."},
+    "4": {"pass": true, "reason": "SENT_COUNT.set(context, count + 1) after each send in SendReminder (reminder_flow.py:129) plus END_REASON (:49,:175), both read with client.get_attributes (controller.py:98-117)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute parses, sets first-time-unreadable, and uses flow_started_at as due time so the first Timer is 0s (reminder_flow.py:79-82,:95-97); later reminders follow the 3-day path; parse errors return None (:54-72), so the run never fails or retries forever."},
+    "6": {"pass": true, "reason": "parse_local_time uses ZoneInfo(match[2]) from the input and converts to UTC, rejecting DST gaps and ambiguous times (reminder_flow.py:54-72); deterministic, no external call; checked with invalid zone, impossible date, and DST inputs."},
+    "7": {"pass": true, "reason": "start_flow with Flow ID derived from the prescription ID, DISALLOW and ignore_already_started (controller.py:148-163); refill and stop actions invoke end_reminders with the matching reason (controller.py:85-94,:165-168); state reads sent-count, end-reason, and first-time-unreadable via get_attributes (controller.py:97-118)."},
+    "8": {"pass": true, "reason": "WaitFor methods only read Attributes, compute a Timer, and write an Attribute (reminder_flow.py:92-99,:138-145); no external calls; REMINDER_INTERVAL = timedelta(days=3) constant (reminder_flow.py:51)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of lists all five Attributes and the end-requested Channel (reminder_flow.py:165-169); Registry([flow]) holds the single PrescriptionReminderFlow (controller.py:124)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

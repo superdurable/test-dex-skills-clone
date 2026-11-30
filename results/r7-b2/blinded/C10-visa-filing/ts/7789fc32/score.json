@@ -1,0 +1,20 @@
+{
+  "run_id": "7789fc32",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa.ts:30-32 Submit Execute calls submit with reference ctx.flowId (= applicationNumber), executeRetry maximumAttempts 5 (default backoff fits totalDurationMs 120s), ExecuteFailure.proceedTo(SubmissionFailed); SubmissionFailed (:43-45) notifies staff with a stable key and records 'submission failed', safe to repeat"},
+    "2": {"pass": true, "reason": "src/visa.ts:54-57 WaitFor Timer shape: PollCheck waits Timer(15 min, 'check-poll'), Execute makes one lookup with AbortSignal.timeout(5000), RecordCheck (:70) returns to PollCheck as a normal branch; no round counter, but the loop is bounded by the 14-day Flow timeout, which the skill accepts as the loop's deadline"},
+    "3": {"pass": true, "reason": "src/visa.ts:56 one 5 s lookup inside the default Execute method timeout; RecordCheck :67 detects a change against the committed check-status Attribute"},
+    "4": {"pass": true, "reason": "src/visa.ts:34,75-81 CheckDeadline started with PollCheck from Submit waits a durable Timer(3 days) and, under outcome.lock() shared with RecordCheck, records 'check overdue' only while outcome === 'checking'; NotifyOverdue (:90) notifies staff; approval cancels it (:69), refusal force-completes"},
+    "5": {"pass": true, "reason": "src/visa.ts:68 refused sets check-status and outcome 'refused' and returns forceComplete('refused'), no retry"},
+    "6": {"pass": true, "reason": "src/visa.ts:67 RecordCheck writes the Stream only when the status differs from check-status and sets check-status in the same commit for every status; controller.ts:20-21 reads Attributes and readStream with resumeToken"},
+    "7": {"pass": true, "reason": "src/visa.ts:108 choosePickup RPC publishes to Channel pickup-choice; AwaitPickup (:98-99) waits forOne, records pickup and completes"},
+    "8": {"pass": true, "reason": "controller.ts:16 timeoutMs 14 days; SDK 1.45.16 resolves the default policy to HANDLER when handleTimeout exists; visa.ts:109-113 withdraws by reference with an idempotency key, notifies the traveler, records 'expired'"},
+    "9": {"pass": true, "reason": "controller.ts:16 startFlow with Flow ID a.applicationNumber and 14-day timeout; :19 invokeRPC choosePickup; :20 getAttributes incl. checkStatus; :21 readStream with resumeToken"},
+    "10": {"pass": true, "reason": "src/visa.ts:54,78,98 every waitFor only declares a Timer or Channel; locks only on short RecordCheck/CheckDeadline (:64,:77), none across the polling wait"},
+    "11": {"pass": true, "reason": "src/visa.ts:107 schema declares all 5 Attributes, Channel pickup-choice and Stream check-changes; names are domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

@@ -1,0 +1,24 @@
+{
+  "run_id": "896d3f25",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "revision/round.go:150-155 startRound.Execute 用 dex.GoToMany 为每个 adjustment 启动一个 checkApproval 分支并行检查"},
+    "2": {"pass": true, "reason": "revision/round.go:154,206-240 不同机制：唯一的 nextAdjustment 消费链从 approvals Channel 一次取一条结果并串行走 openDraft->computeFigures->saveSheet，只有回到 nextAdjustment 才取下一条，互斥覆盖三个阶段，无 Attribute 锁或轮询标志，保证等价于单 token"},
+    "3": {"pass": true, "reason": "revision/round.go:244-347 open、compute、save 是三个独立 Step，各自 ExecuteRetry=stageRetry（round.go:366-367 MaximumAttempts: 2），save 重试不重新 compute"},
+    "4": {"pass": true, "reason": "revision/round.go:253,284,325 三个区段 Step 均 ProceedToOnExecuteFailure(recordApplyFailure)，round.go:355-364 记 failed 并回到 nextAdjustment 释放消费者；nextAdjustment 只做 Channel/Attribute 操作，没有业务失败"},
+    "5": {"pass": true, "reason": "revision/round.go:295-304 computeFigures 收到 409 obsolete 时在同一 Execute 记 withdrawn 并直接回到 nextAdjustment（等价于释放 token），跳过 saveSheet"},
+    "6": {"pass": true, "reason": "revision/round.go:206-208 nextAdjustment 用 approvals.ForOne() 取最先到达的通过结果，部门之间没有固定顺序链"},
+    "7": {"pass": true, "reason": "revision/round.go:386-402 不同机制：单消费链按 Remaining 计数，每个 adjustment 的结果（含 approval 失败）恰好消费一次，Remaining==0 时 GracefulComplete(report)；开始时间在进入区段时记录（round.go:231-233），结束时间在离开区段时记录（round.go:397-400）"},
+    "8": {"pass": true, "reason": "revision/round.go:77,143 报告既是 RoundReport Attribute，也是完成输出；cmd/budget/main.go:225,249 通过 Client 读取"},
+    "9": {"pass": true, "reason": "revision/round.go:206-240 nextAdjustment 的 WaitFor 只 Until(approvals.ForOne())，Execute 只记开始时间后 GoTo openDraft；消费者只在 save、withdrawn、recordApplyFailure 三个出口释放"},
+    "10": {"pass": true, "reason": "cmd/budget/main.go:71,206-211 client.StartFlow 以 adjustment 列表为输入，Flow ID 为 regional-budget-<ROUND_ID>（如 2026-Q4）"},
+    "11": {"pass": true, "reason": "cmd/budget/main.go:237-252 WaitForFlow + DecodeSingleOutput 读取类型化报告，另有 GetAttributes 读取状态，无 RPC 调用"},
+    "12": {"pass": true, "reason": "revision/round.go:206-208 唯一的 WaitFor 不调用外部系统；分支决定只依赖输入和服务结果（round.go:216,295）"},
+    "13": {"pass": true, "reason": "revision/round.go:99-104 RoundReport 与 approvals 都在 GetPersistenceSchema 中声明；设计没有 token Channel，approvals 只承载审批结果"},
+    "14": {"pass": true, "reason": "revision/round.go 全文没有 WithCancelingSiblingSteps 或取消区段 Step 的路径"},
+    "15": {"pass": true, "reason": "revision/round.go:165-171 checkApproval ExecuteMethodTimeout 与 HeartbeatTimeout 均为 4h30s，round.go:279-285 computeFigures 均为 5m30s；stageRetry 为 2 次且有 TotalDuration；revision/services.go:65-67 用从 dex.Context 派生的 context 发请求，可被取消"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 15
+}

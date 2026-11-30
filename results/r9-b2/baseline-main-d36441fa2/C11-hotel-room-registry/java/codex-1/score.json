@@ -1,0 +1,19 @@
+{
+  "run_id": "ac903cd8",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived Flow per room, ID room.<hotel>.<room> (RoomFlow.java:37-39); parts validated to [A-Za-z0-9_-] with no '.', so the join is unambiguous (RoomFlow.java:32); changes go through RPC updateRoom writing Attributes (RoomFlow.java:105-118)."},
+    "2": {"pass": true, "reason": "Attribute state (whole snapshot: status, rateClass, notes, lastCleaned, keyCardResult) has syncToAttributeStore (RoomFlow.java:81); start selects attributeStoreNames(\"room-states\") (RoomController.java:53); db/attribute-store.yaml maps it to public.room_states. One jsonb column instead of per-field columns still meets the SQL requirement."},
+    "3": {"pass": true, "reason": "No Flow code touches SQL; screen reads use client.getAttributes on the Flow (RoomController.java:68)."},
+    "4": {"pass": true, "reason": "Unlocked start Step RegisterRoom calls the property stub with flowId+\":registration\" and saves state plus revision=1 in one commit (RoomFlow.java:143-146, save at 129-132), then goTo ProvisionKeyCards; controller waits waitForAttributeMatch(revision > 0) (RoomController.java:60,84), revision is written in the same commit as the record."},
+    "5": {"pass": false, "reason": "Key-card call in Execute with flowId ref and result recorded by RecordKeyCards, Flow stays open (deadEnd), but executeMethodTimeout and heartbeatTimeout are only 4 min (RoomFlow.java:161-162) for a setup that 'takes several minutes'; the stub is capped at 180 s to fit (Main.java:184-187), so a healthy 4-7 min setup fails every attempt; no margin as the skill requires."},
+    "6": {"pass": true, "reason": "Request ID = SHA-256 of sorted-JSON registration, IdReusePolicy.DISALLOW, ignoreAlreadyStarted(true); FlowAlreadyStartedException becomes RegistrationConflict (RoomController.java:47-58,94-101); identical repeat attaches and returns the record."},
+    "7": {"pass": true, "reason": "@RPC(lockAttributes=\"state\") with expected-revision check (RoomFlow.java:105-113); RpcLockConflictException returned as RETRY and CLI says try again (RoomController.java:78-79, Main.java:139-141)."},
+    "8": {"pass": true, "reason": "revision advanced in the same commit as state by RegisterRoom, updateRoom, and RecordKeyCards under the state lock (RoomFlow.java:115,145,185,193-194); awaitChange uses waitForAttributeMatch(revision > lastSeen) then reads (RoomController.java:83-87)."},
+    "9": {"pass": true, "reason": "updateRoom and republishRoom only read/validate, set Attributes, and return (RoomFlow.java:105-127); external calls are only in Step Execute."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(state, revision) declares every Attribute (RoomFlow.java:97); single Flow type RoomFlow in the Registry (Main.java:75)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "ef14d6b9",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (home-visit.ts:108); StartHomeVisit starts it through the Client with stable ID visitFlowId(applicationVisit(...)) and requestId adoption-visit:<runId> (adoption.ts:80-95), then CheckHomeVisit waits durably by Timer plus describeFlow/readVisit polling (adoption.ts:101-124): the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Registered in the same Registry (main.ts:16) with matching Visit input; BookVisit books with reference home-visit-sha(flowId, runId), stable across retries (home-visit.ts:27-43); PollVisit waits a durable Timer then looks up status until pass/fail (home-visit.ts:48-80); forceComplete({status}) output, read by the parent via query-only readVisit on the closed run (adoption.ts:57, 118-122)"},
+    "3": {"pass": true, "reason": "withdraw RPC (adoption.ts:286-303) writes withdrawn under the applicationState lock and either publishes the wake Channel (before the claim) or atomically cancels CheckHomeVisit/ApplyVisitResult/AwaitCounselor/DecideApplication and moves to StopWithdrawnVisit; this RPC Step movement replaces the named Channel AnyOf with the same durability and wakes every waiting Step, so it passes as an equivalent mechanism"},
+    "4": {"pass": false, "reason": "Main path stops the visit via the stopVisit RPC, whose CancelVisit calls the service cancellation and seals an in-flight booking (home-visit.ts:85-149, adoption.ts:202-241), but StartHomeVisit.execute checks withdrawn before re-running startVisit (adoption.ts:76-78): an attempt that started the visit Flow and failed before its commit, plus a withdrawal meanwhile, makes the retry close as not_needed without a claimed run (adoption.ts:205-207), so the visit Flow runs on and a visitor is sent"},
+    "5": {"pass": false, "reason": "submitDecision only records counselorProposal and returns accepted (adoption.ts:305-315) while status stays awaiting_counselor, so withdraw still sees pending (adoption.ts:290) and overrides an already admitted decision during the 1 s arbitration (adoption.ts:174-192): the window admits two requests and a withdrawal after the counselor decided changes the outcome, which is neither definition (a) nor (b)"},
+    "6": {"pass": true, "reason": "Every withdrawal path sets status withdrawn and forceComplete({status: \"withdrawn\"}) (adoption.ts:205-239, 292); DecideApplication completes with approved/declined and no later Step waits (adoption.ts:189-191)"},
+    "7": {"pass": true, "reason": "submitDecision publishes the wake Channel with the proposal recorded under lock (adoption.ts:312-313); a failed visit goes straight to declined in ApplyVisitResult (adoption.ts:149-151)"},
+    "8": {"pass": true, "reason": "startVisit sets timeoutMs 21 days with FlowTimeoutPolicy.FAIL (home-visit.ts:16, 159-160), used for the application start, the partner start, and retries (adoption.ts:85, controller.ts:71, 116)"},
+    "9": {"pass": true, "reason": "applicationState Attribute holds status waiting_for_visit (initial, adoption.ts:324-326), awaiting_counselor, approved, declined, withdrawn, plus stoppedVisitNumber after a confirmed cancel (adoption.ts:226-229); read by client.getAttributes (controller.ts:81)"},
+    "10": {"pass": true, "reason": "startApplication calls client.startFlow with applicationFlowId(applicationNumber) (adoption.ts:318-328, controller.ts:66)"},
+    "11": {"pass": true, "reason": "controller invokes applications.withdraw and applications.submitDecision with invokeRPCWithOptions on that Flow ID (controller.ts:88-90)"},
+    "12": {"pass": true, "reason": "GET /applications/:n reads applicationState and claimedVisitRun via client.getAttributes (controller.ts:80-82); withdrawal only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "All waitFor methods return only Timers or the wake Channel (adoption.ts:106, 137, 160, 181, 248; home-visit.ts:53); book, cancel, and the stop RPC run in Execute (home-visit.ts:40-43, 90-104; adoption.ts:202-221)"},
+    "14": {"pass": true, "reason": "AdoptionFlow declares applicationState, claimedVisitRun, wake (adoption.ts:282-284); HomeVisitFlow declares visitState (home-visit.ts:128-130); Flow types AdoptionFlow and HomeVisitFlow are unique; no SubFlow Step"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

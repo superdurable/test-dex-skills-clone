@@ -1,0 +1,23 @@
+{
+  "run_id": "436e5c39",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "revision/flow.go:148-153 BeginRound returns GoToMany with one CheckApproval per adjustment plus FinishRound"},
+    "2": {"pass": true, "reason": "flow.go:56 draftToken Channel; published once at flow.go:145 before the fork; AcquireDraftToken WaitFor ForOne at flow.go:205; returned only via releaseDraft (flow.go:340-345) at section exits"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveRevision are separate Steps each with RetryPolicy MaximumAttempts 2 (flow.go:225,254,285); save retry reruns only SaveRevision"},
+    "4": {"pass": true, "reason": "AcquireDraftToken, OpenDraft, ComputeRevision, SaveRevision all use ProceedToOnExecuteFailure(RecordApplicationFailure) (flow.go:200,226,255,286); RecordApplicationFailure records failed and publishes token (flow.go:315-319)"},
+    "5": {"pass": true, "reason": "ComputeRevision on errObsolete calls releaseDraft(withdrawn) in the same Execute and returns DeadEnd, skipping SaveRevision (flow.go:261-266)"},
+    "6": {"pass": true, "reason": "CheckApproval GoTo AcquireDraftToken right after its own check (flow.go:175); every branch races for the single token, no department chain"},
+    "7": {"pass": true, "reason": "FinishRound waits outcomes.ForN(count) (flow.go:359), reads all records and writes the Report before GracefulComplete (flow.go:362-382); StartedAt set on section entry (flow.go:209-210), FinishedAt on section exit (finishApplication flow.go:322-329)"},
+    "8": {"pass": true, "reason": "report stored in declared Attribute FinalReport (flow.go:54,379) and read by the controller via client.GetAttributes (cmd/budget/main.go:196-207)"},
+    "9": {"pass": true, "reason": "AcquireDraftToken WaitFor only waits ForOne and Execute only stamps StartedAt and GoTo OpenDraft (flow.go:204-213); token released only in releaseDraft at section exits"},
+    "10": {"pass": true, "reason": "cmd/budget/main.go:172 client.StartFlow with the Round input and Flow ID budget-<region>-<quarter> (flow.go:390-392)"},
+    "11": {"pass": true, "reason": "cmd/budget/main.go:98 client.WaitForFlow then readState reads the report Attribute (main.go:184-209); no RPC calls"},
+    "12": {"pass": true, "reason": "WaitFors only wait on Channels (flow.go:205,355-360); service calls live in Execute; routing depends only on input and service results"},
+    "13": {"pass": true, "reason": "GetPersistenceSchema declares Balance, FinalReport, draftToken, outcomes (flow.go:76-81); draftToken carries only a bool token"},
+    "14": {"pass": true, "reason": "no canceling-sibling option or stop path anywhere in revision/flow.go; every section exit is DeadEnd after releasing"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

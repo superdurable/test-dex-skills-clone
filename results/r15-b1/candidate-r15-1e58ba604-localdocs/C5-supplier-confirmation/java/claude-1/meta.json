@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C5-supplier-confirmation/PROMPT.java.md",
+  "started_at": "2026-11-29T03:28:00Z",
+  "finished_at": "2026-11-29T03:31:21Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase-order process is built with Dex in Java, and I ran its main paths against a real Dex server and the provided fulfilment service. Two cases aren't covered. A buyer cancel was only tested on a still-open order. Two answers landing at the same instant never happened in my test, so that tie rule is untested. There is no automated test suite, only the manual runs I describe below.\n\n**How it works**\n- Each purchase order is one Dex Flow, and the Flow ID is the PO number.\n- One waiting Step races four things: supplier confirm, supplier decline, buyer cancel, and a 48-hour Timer. If several are ready at once, confirm wins, then decline, then buyer cancel.\n- The three answer actions lock the same window flag as the deciding Step, so the first decision closes the window. A later answer gets a 409 reply that includes the final outcome.\n- An answer that arrives after the Timer fires but before the decision commits still counts.\n- A confirmed order is handed to fulfilment, and the fulfilment number is stored. A declined or cancelled order just closes.\n- The outcome is stored on the Flow and stays readable after it closes. Reading it returns `pending`, `confirmed`, `declined` or `cancelled`, plus a reason (`supplier`, `buyer` or `timeout`), the note and the fulfilment number.\n\n**Controller and files**\n- The endpoints are:\n  - `POST /purchase-orders` to start one\n  - `POST /purchase-orders/{n}/confirm|decline|cancel` with a note\n  - `POST /purchase-orders/{n}/expire-deadline`, which skips the 48-hour Timer and is for testing\n  - `GET /purchase-orders/{n}` to read the state\n- The code is in `src/main/java/com/acme/po/`, and `README.md` has the run commands.\n- It uses Maven with `io.superdurable:dex-sdk` 1.45.2. The controller needs `DEX_TEST_SERVICES_URL` set.\n\n**What I ran**\n- Confirm, decline, buyer cancel and timeout each ended in the right outcome. A confirmed order got a fulfilment number from the real service.\n- Answers sent after a decision returned 409 with the final outcome.\n- I sent a confirm and a decline together once, and the decline won. It happened to reach the server first, so it doesn't test the same-moment tie rule.\n- After a fresh start, the Timer takes a moment to exist. The skip-deadline endpoint retries briefly for that.\n\n**Assumptions**\n- A buyer cancel counts as an answer and ends the order at once as `cancelled`, with reason `buyer`.\n- If two answers arrive before a decision commits, confirm beats decline, which beats buyer cancel. Otherwise the first one to commit wins.\n- `confirmed` is the outcome as soon as the supplier confirms. The fulfilment number shows up afterwards.\n- I assumed the fulfilment call is safe to repeat for the same PO number, since the service doc doesn't say so. If it keeps failing, Dex retries it for up to four hours and then fails the Flow. The outcome stays `confirmed`.\n- Setting `PO_SUPPLIER_WINDOW_SECONDS` shortens the 48-hour window for testing.\n\n**Processes**\nI started my own `dexcli dev` on ports 18801 and 18802 and my own app process, and stopped both by their recorded PIDs. Both are stopped. I left the harness's processes alone.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 90239,
+    "cache_read_input_tokens": 1961568,
+    "output_tokens": 20404,
+    "output_tokens_details": {
+      "thinking_tokens": 4168
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 90239,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1158,
+        "cache_read_input_tokens": 108382,
+        "cache_creation_input_tokens": 1069,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1069
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7612488000000001,
+  "num_turns": 26
+}

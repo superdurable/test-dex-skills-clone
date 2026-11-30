@@ -1,0 +1,18 @@
+{
+  "run_id": "1245b35a",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: controller.go:63-75 StartFlow with the gym ID as Flow ID, IDReuseDisallow, no Timeout; controller.go:77-78 StopFlow ForceCompleteFlow closes it as one unit; members and check-ins are AttributeMaps of that run written by RPCs (gym.go:50-52)"},
+    "2": {"pass": true, "reason": "gym.go:83-91 Partition = FNV-1a32(canonical) % 4096 as instance name; Bucket.Members maps canonical card -> Member (gym.go:30-32); controller.go:85-98 loads only Members.Load(key); SaveMember/FindMember read only that instance (gym.go:98,130)"},
+    "3": {"pass": true, "reason": "gym.go:71-82 Canonical (TrimSpace + ToUpper) is used by Partition (gym.go:84), by the controller through Partition (controller.go:85,94), and by both RPCs as the dictionary key (gym.go:93,106,125,138)"},
+    "4": {"pass": true, "reason": "controller.go:89 locks only LockAttributeMap(Members, key); other partitions proceed; a same-partition race gets RPCLockConflictError reported to the caller (README), plus ExpectedRevision check returns Conflict on a stale write (gym.go:107-108), so no change is lost"},
+    "5": {"pass": false, "reason": "gym.go:90 uses an inline literal 4096 with no named constant and no code comment saying the count is persisted layout and must not change; only README mentions 4,096, without the key-move consequence"},
+    "6": {"pass": true, "reason": "gym.go:142-176 AddCheckin locks State and Log[current] (gym.go:60), appends to current, and archives a full 100-entry chunk to the immutable instance chunkKey(firstSeq) (gym.go:141,158-163) in the same RPC call"},
+    "7": {"pass": true, "reason": "Snapshot-anchored tokens: controller.go:109-136 fixes anchor = Next-1 and loads current plus at most two chunk instances; gym.go:179-223 returns entries anchor..anchor-99 newest first and Next = anchor-100; sequences <= anchor never change, so re-reading a token is stable (allowed by the rubric's anchored-token clause)"},
+    "8": {"pass": true, "reason": "controller.go: Open (63), Save for register and update with partition lock+load (80-91), Find with partition load (92-100), CheckIn (101-108, load/lock declared on the RPC), Page with chunk loads (109-137), CloseGym (77-79)"},
+    "9": {"pass": true, "reason": "gym.go:62-64 declares Members, Log, State in GetPersistenceSchema; Flow type GymFlow is a domain name (Bucket/log/State are somewhat generic but not rule violations)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

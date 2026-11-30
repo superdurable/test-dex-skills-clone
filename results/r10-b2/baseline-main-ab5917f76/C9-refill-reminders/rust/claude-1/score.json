@@ -1,0 +1,18 @@
+{
+  "run_id": "d32e4801",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:226-231 AwaitReminder WaitFor uses a durable Timer whose delay reaches the parsed due instant (due - now, clamped at 0); next_slot (flow.rs:339) adds 3 days; one reminder = AwaitReminder decide + DeliverReminder send, then GoTo AwaitReminder (flow.rs:294); no sleep or external scheduler. The worker clock is read only to compute a schedule, which the skills allow"},
+    "2": {"pass": true, "reason": "flow.rs:140-144 both RPCs publish ENDED_SIGNAL (one Channel with a reason, an accepted alternative) and set ended-by; wait is AnyOf(ENDED_SIGNAL, Timer) (flow.rs:228); Execute checks ENDED_BY, then has_any_timer_fired (flow.rs:235-240); decision commits under the ENDED_BY lock shared with the RPCs, and the SMS call runs in unlocked DeliverReminder (flow.rs:223, 268-278), design (2)"},
+    "3": {"pass": true, "reason": "flow.rs:273 reference = flow_id-run_id-reminder-occurrence, stable across retries; SMS call is in DeliverReminder Execute"},
+    "4": {"pass": true, "reason": "flow.rs:289-290 reminders-sent written after each send; ended-by attribute (flow.rs:162); controller.rs:117-143 get_state reads both"},
+    "5": {"pass": true, "reason": "flow.rs:181-200 PlanFirstReminder Execute parses; Err sets schedule.outcome=unreadable and due=now, so Timer delay 0 sends at once, then 3-day cadence; never fails (accepted alternative of validating in an earlier Execute)"},
+    "6": {"pass": true, "reason": "schedule.rs:23-33 parses the IANA zone with chrono-tz and from_local_datetime (DST gap rejected, ambiguous takes first); pure, no external call"},
+    "7": {"pass": true, "reason": "controller.rs:29-52 starts with Flow ID refill-reminders-<id>; :55-92 invokes MarkPrescriptionRefilled / RecordStopReply; :117-143 reads reminders-sent, ended-by, and schedule (unreadable outcome)"},
+    "8": {"pass": true, "reason": "flow.rs:226-231 WaitFor calls no external system; flow.rs:28 REMINDER_INTERVAL_SECS = 3 days constant in production, not shortened"},
+    "9": {"pass": true, "reason": "flow.rs:124-136 declares all 9 Attributes and ended-signal Channel; lib.rs:10 registers a single RefillReminderFlow"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "f74c1e5a",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisit is its own Flow type (home_visit.py:111); StartHomeVisit starts it through the Client with stable Flow ID adoption-visit-<number> and Request ID (adoption.py:96, home_visit.py:148-161), then AwaitHomeVisit polls its run durably on a Timer (adoption.py:127-136): the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (controller.py:45); start input VisitRequest matches what StartHomeVisit passes (adoption.py:92-96); ask_visit_service runs in CheckVisit.execute (home_visit.py:77-78); pass/fail is committed as the VISIT outcome in the same commit as graceful_complete (home_visit.py:93-94) and the parent reads it via VisitJobs.read; equivalent to reading the output"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes WITHDRAWALS under the APPLICATION lock (adoption.py:236-245); visit wait is AnyOf(WITHDRAWALS, reconcile Timer) standing in for the visit Condition (adoption.py:128); counselor wait AnyOf(WITHDRAWALS, DECISIONS) (adoption.py:169)"},
+    "4": {"pass": true, "reason": "StopHomeVisit.execute stops the claimed visit run via the visit's stop_visit RPC with run_id (adoption.py:190-197, home_visit.py:124-132,185-194) before FinalizeWithdrawal closes; closing/not-active are caught and reconciled; Client provider passed via Flow constructor (adoption.py:218, controller.py:44); stop RPC is the skill-endorsed run-scoped alternative to StopFlow with the same guarantee"},
+    "5": {"pass": true, "reason": "Locked-round arbitration: both RPCs and the deciding Steps share APPLICATION lock (adoption.py:106,143,166,236,247); ReviewHomeVisit and AwaitCounselor check WITHDRAWING first (adoption.py:147,173) and close the round by moving status out of awaiting; README.md:16-20 states the definition (requests admitted before arbitration, withdrawal wins); WITHDRAWALS declared before DECISIONS"},
+    "6": {"pass": true, "reason": "Withdrawal ends with graceful_complete(WITHDRAWN) and status withdrawn (adoption.py:179-180,206-214); after AwaitCounselor commits approved/declined, withdraw returns False (adoption.py:241-242) and no Step waits for it"},
+    "7": {"pass": true, "reason": "submit_decision records the decision and publishes DECISIONS (adoption.py:247-258); a failed visit goes straight to DECLINED without the counselor (adoption.py:158-159)"},
+    "8": {"pass": true, "reason": "VisitJobs.start sets timeout=VISIT_LIMIT (21 days) with FAIL policy (home_visit.py:17,153-156) for application, partner (controller.py:88), and reopen starts"},
+    "9": {"pass": true, "reason": "APPLICATION Attribute holds status (awaiting_visit initial via start options, awaiting_counselor, withdrawing, withdrawn, approved, declined) and stopped_visit_number (adoption.py:44-50,75-78,154-158,208-213); read via client.get_attributes (controller.py:62-64)"},
+    "10": {"pass": true, "reason": "start_flow with application_id(number) = application-<number> (controller.py:56-60, adoption.py:65-66)"},
+    "11": {"pass": true, "reason": "invoke_rpc withdraw and submit_decision on application_id(number) (controller.py:66-79)"},
+    "12": {"pass": true, "reason": "read_application uses client.get_attributes (controller.py:62-64); withdrawal only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "wait_for methods return only Wait objects (adoption.py:127-128,168-169; home_visit.py:74-75); visit service call in CheckVisit.execute and stop in StopHomeVisit.execute"},
+    "14": {"pass": true, "reason": "PersistenceSchema declares APPLICATION, COUNSELOR_DECISION, WITHDRAWALS, DECISIONS (adoption.py:234) and VISIT (home_visit.py:122); Flow types AdoptionApplication and HomeVisit are unique; visit-starting Step StartHomeVisit has no '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

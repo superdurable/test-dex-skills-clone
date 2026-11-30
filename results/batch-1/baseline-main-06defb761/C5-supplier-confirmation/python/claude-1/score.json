@@ -1,0 +1,22 @@
+{
+  "run_id": "6eecae5a",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "purchase_orders/flow.py:146-158 _record 在 RPC 内写 OUTCOME（AwaitOutcome.execute :90 读取并据此决定）并用 datetime.now 判断，RPC 决定了结果"},
+    "2": {"pass": false, "reason": "flow.py:80-83 只有单一 outcome-recorded Channel + Timer，Execute 不检查 has_timer_fired，:91 把'没有 OUTCOME'当作超时；且 answer_deadline 是构造参数 (flow.py:130)，tests/test_purchase_order.py:18,26 缩短为 3 秒（owner 规则：判失败）"},
+    "3": {"pass": true, "reason": "OUTCOME 在同一 Attribute 锁下先写者胜 (flow.py:87,148-150,160-174)，写入后不再改变"},
+    "4": {"pass": false, "reason": "确认与拒绝谁先拿到 OUTCOME 锁谁赢 (flow.py:160-168)，没有确认优先机制"},
+    "5": {"pass": true, "reason": "flow.py:113-116 HandOffToFulfilment.execute 仅在确认分支调用 submit(purchase_order_id, supplier_id)，引用稳定，不在 RPC 中"},
+    "6": {"pass": true, "reason": "flow.py:116,124 graceful_complete(outcome) 作为完成输出，OUTCOME Attribute 经 controller.py:78-85 get_attributes 读取"},
+    "7": {"pass": true, "reason": "flow.py:91-102 超时写 cancelled 并转 ClosePurchaseOrder，:124 graceful_complete('cancelled')"},
+    "8": {"pass": true, "reason": "controller.py:35-46 Flow ID = purchase-order-<采购单号>，client.start_flow + ignore_already_started"},
+    "9": {"pass": true, "reason": "controller.py:48-58 invoke_rpc confirm/decline 带 SupplierAnswer(note)；:71-75 Flow 已关闭时报告已存结果"},
+    "10": {"pass": true, "reason": "controller.py:78-90 get_state 读 OUTCOME Attribute，wait_for_close 用 wait_for_flow + single_output"},
+    "11": {"pass": true, "reason": "flow.py:170-174 cancel_purchase_order publish 到 outcome-recorded Channel，该 Channel 与 Timer 在同一 AnyOf (:80-83)，等待 Step 被唤醒并路由到 cancelled；不是 StopFlow；决定放在 RPC 的问题已在第 1、4、12 项扣分"},
+    "12": {"pass": false, "reason": "Execute (:90) 依据 RPC 在 worker 墙钟检查下 (:154 datetime.now) 写入的 Attribute 决定，而非 HasTimerFired 与 Channel 结果"},
+    "13": {"pass": true, "reason": "flow.py:144 PersistenceSchema.of 包含 OUTCOME_RECORDED Channel 和两个 Attribute；类型名为领域名"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 13
+}

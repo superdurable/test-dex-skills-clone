@@ -1,0 +1,20 @@
+{
+  "run_id": "d76fb4b0",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization/flow.py:121-130 StartDigitization returns go_to_many(TRACK_FINISHED.fork(...)) with RecognizeText(BoxJob box 0) and CorrectColors(BoxJob box 0), each its own input, plus the AwaitBothTracks join; each kind advances on its own"},
+    "2": {"pass": true, "reason": "flow.py:144-149 and 174-179: one box per Execute, go_to(RecognizeText/CorrectColors, BoxJob(..., done, ...)) moves to itself with the next box number"},
+    "3": {"pass": true, "reason": "flow.py:136-139 and 166-169: wait_for returns Wait.until(Timer.by_duration(PAUSE_BETWEEN_BOXES)) for box > 0, a durable Timer; no sleep in Execute"},
+    "4": {"pass": true, "reason": "flow.py:222-226 @rpc stop_digitization sets the declared STOP_REQUESTED Attribute; no StopFlow or Step cancellation (controller.py:51-56 invokes this RPC)"},
+    "5": {"pass": true, "reason": "flow.py:91-93 _process_box checks STOP_REQUESTED before the service call, sets state 'stopped' and ends the branch via TRACK_FINISHED.end_branch (dead_end, join.py); also checks again after the box at 101-103 so no next box starts; running Execute never canceled"},
+    "6": {"pass": true, "reason": "flow.py:195-201 AwaitBothTracks waits on TRACK_FINISHED.for_all_branches(round) and only then graceful_complete; branches end with end_branch (dead_end), no ForceComplete"},
+    "7": {"pass": true, "reason": "box number travels in committed Step input BoxJob.box (flow.py:48-53, 148); service call reference f\"{context.flow_id}:{kind}:{input.box}\" at flow.py:95"},
+    "8": {"pass": true, "reason": "flow.py:70-73 per-kind ocr-boxes-done/ocr-state and color-boxes-done/color-state written only by that kind's Steps (_process_box with its own attrs, Fail* Steps); controller.py:59-69 reads them via get_attributes and derives stopped_early from state"},
+    "9": {"pass": true, "reason": "controller.py:40-48 start_flow with StartRequest(collection_id, box_count); 51-56 invoke_rpc(FLOW.stop_digitization); 59-69 read_state reads both kinds' progress"},
+    "10": {"pass": true, "reason": "wait_for only uses Timer/Join conditions (flow.py:136-139,166-169,196-197); PersistenceSchema.of declares all 5 Attributes and the Join (flow.py:217-220); domain names DigitizationFlow, RecognizeText, CorrectColors"},
+    "11": {"pass": true, "reason": "flow.py:36,77-81 _STEP_OPTIONS execute_method_timeout and heartbeat_timeout 30 min (> 20 min), execute_retry RetryPolicy(maximum_attempts=3, total_duration=3h), applied to both box Steps at 141-142 and 171-172"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

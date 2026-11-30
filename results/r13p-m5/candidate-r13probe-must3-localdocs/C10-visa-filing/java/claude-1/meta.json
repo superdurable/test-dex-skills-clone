@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must3-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C10-visa-filing/PROMPT.java.md",
+  "started_at": "2026-11-28T22:39:39Z",
+  "finished_at": "2026-11-28T22:48:54Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in Java on Dex SDK 1.45.2, and I ran it end to end against the provided services. The source is in `src/main/java/visa/`, with a `README.md` covering the run steps. `dexcli visualize` reports the Flow graph valid, with two harmless warnings that the start-input type is declared in another file.\n\n**How it works**\n- **Submission:** each application is one Flow, `visa-<applicationNumber>`. It submits to the portal using the application number as the reference, so repeats count as one submission. After 5 refused tries it records \"submission failed\" and notifies staff.\n- **Security check:** it looks up the status at a fixed interval (default 60s). Every status change goes to an Attribute and to a Dex Stream. A refused check is recorded as refused. After 3 days without a result it records \"check overdue\" and notifies staff.\n- **Pickup slot:** after approval, the traveler picks a slot once, and only after approval. Then the application completes.\n- **14-day expiry:** the Flow timeout hands over to an `ExpireApplication` step. That step cancels every other step, withdraws the case, notifies the traveler and records \"expired\".\n- **Controller:** the HTTP controller covers every action and read:\n  - `POST /applications` starts an application (safe to repeat).\n  - `POST /applications/{n}/pickup-slot` is the traveler's slot choice.\n  - `GET /applications/{n}` returns the current state, including for someone opening the screen later.\n  - `GET /applications/{n}/updates?token=` long-polls for the next status change, so a watching screen updates without reloading.\n\n**What I tested**\n- **Happy path:** approved, then pickup slot chosen, then completed. A second slot choice is rejected.\n- **Submission:** 5 refusals led to \"submission failed\".\n- **Security check:** a refused check, and a check stuck in review that ended as \"check overdue\".\n- **Expiry:** an approved application with no slot picked closed as \"expired\".\n- **Live updates:** the status stream returned changes with a resume token.\n\nI did not exercise the withdrawal call, because I didn't register a fault that would show it applied. I also didn't check the staff or traveler notifications against the provided services. I ran these with shortened limits (3s polls, 40s check limit, 90s application limit), set through environment variables. The defaults are the real 60s, 3 days and 14 days.\n\n**Assumptions**\n- The poll interval is 60s by default and can be changed with `CHECK_POLL_SECONDS`.\n- \"Submission failed\", \"check overdue\", \"refused\" and \"expired\" all end the application as a completed Flow. The outcome is in the status, which the controller reads from the Flow's Attributes.\n- A refused check does not notify the traveler, since that wasn't specified.\n- The notification endpoints take no reference, so a retried notification step could send a duplicate message.\n- The pickup slot is a free-form string, and the choice is final once made.\n\nI started my own `dexcli dev` (ports 28801 and 28802, state in `.local/dex-state`) and the controller. I stopped only those two by PID, and I didn't touch any other process.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 111738,
+    "cache_read_input_tokens": 2893599,
+    "output_tokens": 26832,
+    "output_tokens_details": {
+      "thinking_tokens": 7697
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 111738,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1037,
+        "cache_read_input_tokens": 131219,
+        "cache_creation_input_tokens": 797,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 797
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0047479000000001,
+  "num_turns": 31
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "2fc1a564",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "ReceiveIncident goToMany starts three LookupLocation executions (incident-dispatch-flow.ts:57-62), each Execute calls one provider with context.cancellationSignal (:83); a Channel arbiter AwaitLocation waits forOne and cancels LookupLocation in the decision that moves on (:105-115). Different mechanism, same guarantee: losers are canceled promptly and their requests aborted, no flag or Timer"},
+    "2": {"pass": true, "reason": "LookupLocation executeRetry maximumAttempts 3 plus ExecuteFailure.proceedTo(GiveUpProvider) (:77-78); GiveUpProvider publishes failed and deadEnds (:94-96); AwaitLocation keeps waiting for the others (:117-125)"},
+    "3": {"pass": true, "reason": "Only the first located outcome is consumed; AwaitLocation sets location and locationProvider in the same commit as withCancelingSteps(..., LookupLocation) (:111-115)"},
+    "4": {"pass": true, "reason": "Result-equivalent channel variant: SelectStations goToMany five RequestCrew plus AwaitCrews (:138-145); each RequestCrew publishes once and deadEnds (:166-168); AwaitCrews waits forN(2) and cancels RequestCrew in the same decision (:197-220)"},
+    "5": {"pass": true, "reason": "AwaitCrews waits crewAnswers.forN(2) (:197), reads the two results and returns withCancelingSteps(goToMany(dispatch fork), RequestCrew) (:201-220); roster.requestCrew receives context.cancellationSignal (:166)"},
+    "6": {"pass": true, "reason": "No Step waits on crewAnswers after AwaitCrews; no reset or remaining wait; late messages stay pending and are ignored (only FinishIncident waits on the separate dispatchJoin, :284)"},
+    "7": {"pass": true, "reason": "DispatchCrew.execute calls dispatcher.dispatch with `${context.flowId}:dispatch:${crewId}` stable across retries (:240-241), retry 5 attempts (:233)"},
+    "8": {"pass": true, "reason": "Attributes location, location-provider, dispatched-crew-1/2 (:21-27) read through client.getAttributes in controller.ts:84-94"},
+    "9": {"pass": true, "reason": "controller.ts:30 flowIdOf = incident-<number> (as the reference), requestId from sha256(number,address) (:68-71); getIncident reads Attributes via client.getAttributes (:84)"},
+    "10": {"pass": true, "reason": "WaitFors only return Conditions (:105-107, :196-198, :283-285); all 11 Attributes plus both Channels and dispatchJoin declared (:324-329); one Flow type; LookupLocation 5 min execute and 6 min heartbeat, RequestCrew 10/11 min (:75-76, :157-158); AbortSignal passed to provider and station calls"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "a8bd7871",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID fieldworkId(number) (model.ts:35), started in LaunchFieldwork Execute with stable requestId key(first-fieldwork,...) and identity check via readFieldwork (fieldwork-jobs.ts:13-29); but a rejected admission is written into the persisted report as status \"failed\" (study.ts:73-76 reportFor), violating 'never record it as ended or failed'"},
+    "2": {"pass": true, "reason": "Same Registry (main.ts:30); StartPanel sends input.reference, stable across Execute attempts (fieldwork.ts:64-65, fieldwork-jobs.ts:83-88); PollPanel loops on a durable Timer until terminal and stores count/failure in naturalOutcome (fieldwork.ts:92-107); panel failure is a recorded business outcome on a completed run, an acceptable alternative to failing the Flow"},
+    "3": {"pass": true, "reason": "Every startRun sets fieldworkDeadline timeoutMs=30 days, HANDLER policy (fieldwork.ts:258-261, fieldwork-jobs.ts:85); handleTimeout publishes stopRequested and DeadEnds, StopPanel stops the panel and GracefulCompletes after waking PollPanel via cleanupFinished (fieldwork.ts:93,170-172,221-226), no Timer Step"},
+    "4": {"pass": false, "reason": "Full study waits for every outcome and lists failures (study.ts:181-186), and reconcile covers team stops via describeFlow+retained read (fieldwork-jobs.ts:54-67); but any rejected admission moves the study to study-cleanup, stops all remaining fieldwork, and forceFails the study (study.ts:179-195,186) (rubric: fail once here, note item 5)"},
+    "5": {"pass": true, "reason": "Quick quorum ceil(n/2) counted over distinct panel records with any terminal outcome incl. failed/stopped/run-unavailable from the reconcile read (study.ts:48,180,191,206-224); rejected never counted; min(...,admitted) gap stems from the rejection-fails-study defect scored in item 4"},
+    "6": {"pass": true, "reason": "At quorum StopRemainingFieldwork is scheduled for every admitted run without outcome (study.ts:191-195), late admissions too (study.ts:199-201); requestStop RPC by run ID (fieldwork-jobs.ts:70-80) leads to StopPanel calling POST /panel/fieldwork/{n}/stop (fieldwork.ts:155-173, panel-service.ts:26-27); stopped numbers listed (study.ts:70-72); Client via constructor"},
+    "7": {"pass": true, "reason": "Report is the forceComplete output and studyState.report Attribute (study.ts:184-186), read by client.getAttributes in controller.ts:131-136"},
+    "8": {"pass": true, "reason": "POST /studies starts study-<hash(studyNumber)> with a stable request ID (controller.ts:103-109); GET /studies/{n}/report reads the Attribute (controller.ts:130-140); fieldwork Flow ID derived only from the fieldwork number"},
+    "9": {"pass": true, "reason": "No WaitFor calls anything (fieldwork.ts:92-94, study.ts:152-156); no locks declared, so no locked Client/panel calls; all Attributes and Channels declared (fieldwork.ts:214-219, study.ts:287-289); Flow types StudyFlow and FieldworkFlow unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

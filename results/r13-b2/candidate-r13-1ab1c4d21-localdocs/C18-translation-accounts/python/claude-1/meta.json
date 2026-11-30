@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C18-translation-accounts/PROMPT.python.md",
+  "started_at": "2026-11-28T06:04:00Z",
+  "finished_at": "2026-11-28T06:09:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation job and the account intake are built and checked against the provided vendor service. I only ran a small smoke test, so most of the failure and limit paths are untested.\n\n**What I ran:** `scripts/smoke.py` used 8 documents across the accounts, then closed account 0 and sent one more document to it. All documents translated. After the close, account 0 showed `closing`, then `shut_down`. The next document reopened it and completed.\n\n**What I did not test:**\n- The 500-waiting refusal.\n- Operator retry.\n- Operator stop.\n- Restart durability.\n\n**How it works:**\n- **Translation job:** each document is one job whose ID is its translation number. It calls the vendor with that number as the reference. While the call runs (up to 6 hours) it keeps the job alive. A 4xx answer fails the job at once, and other errors are retried.\n- **Account intake:** each account has one long-running intake. It has 25 slots and a waiting list capped at 500. When the list is full it refuses the document. Per-account waiting and translating counts come from the same record that enforces the limits.\n- **Submission:** the customer gets the number at once. A submission job then holds the document until its account accepts it. It re-offers every 10 seconds when refused, and it survives restarts. If the account is shut down, the offer reopens it.\n- **Customer to account:** a hash of the customer ID maps all of a customer's documents to the same account.\n- **Close:** it stops new starts, lets running translations finish, then shuts the intake down.\n- **Controller:** `translation_app/controller.py` starts the Worker and takes every action: submit, close, retry, stop, and the status and lookup reads. `README.md` has the commands.\n\n**Assumptions:**\n- The submission number is also the translation number.\n- On close, documents still waiting are not started. They are re-offered after a 30-second hold (set by `TRANSLATION_REOFFER_HOLD_SECONDS`), and that re-offer reopens the account. While the old intake is still draining, offers are refused and retried.\n- Retry sends the document back through its account, so the 25-slot limit still applies. It works on failed or stopped jobs.\n- Stop works while the document is being offered, waiting in the account, or running. There is a brief gap when a document moves from the waiting list to a started job, and a stop in that instant can miss.\n- One Worker process is capped at 256 concurrent tasks by the Dex server, and each running vendor call holds one for hours. Beyond about 230 simultaneous translations in total, run more Worker processes.\n\n**Cleanup:** I started one `dexcli dev` on ports 28801/28802 and stopped only that process. Everything is under the current directory, with the process code in `translation_app/` and the venv in `.venv/`.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 106831,
+    "cache_read_input_tokens": 1562514,
+    "output_tokens": 34480,
+    "output_tokens_details": {
+      "thinking_tokens": 18163
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 106831,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 953,
+        "cache_read_input_tokens": 124723,
+        "cache_creation_input_tokens": 1320,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1320
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9284513999999999,
+  "num_turns": 21
+}

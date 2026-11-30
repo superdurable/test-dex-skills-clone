@@ -1,0 +1,18 @@
+{
+  "run_id": "91fa3afa",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "BeginMigration go_to_many starts reader and writer together (migration.py:83), but the Channel carries only a PageReady notice; the records live in a Worker-local SQLite spool (spool.py, controller.py:118 state_dir/export.sqlite3; README assumes same host), and WriteCatalogRecord reads them from that disk (migration.py:164), so a writer on another Worker fails; the rubric scores a Worker-local store as a fail here"},
+    "2": {"pass": true, "reason": "ReadExportPage fetches one page per execution and goes to itself with page_number+1 in ExportPosition (migration.py:106-129); heartbeat_timeout and execute_method_timeout 90s (migration.py:96-101); async fetch bounded by asyncio.timeout(65) (migration.py:108)"},
+    "3": {"pass": true, "reason": "single writer chain AwaitExportPage waits PAGES_READY.for_one(key) (migration.py:138), keys are page_number//1000 buckets published in page order (migration.py:123-127), and WriteCatalogRecord writes offsets 0..count-1 one per Step (migration.py:170-176)"},
+    "4": {"pass": true, "reason": "write_record(branch, record) runs in WriteCatalogRecord.execute with the CatalogRecord carrying its number (migration.py:167-168, catalogs.py:47)"},
+    "5": {"pass": true, "reason": "end-flag alternative: the last page message has final=True (migration.py:126) on the same ordered queue; writer goes to FinishMigration only after writing that page's last record or on its empty final page (migration.py:142-143,174-175); reader ends with dead_end (migration.py:131)"},
+    "6": {"pass": true, "reason": "FinishMigration completes with MigrationReport(records_read, records_written) and also sets REPORT (migration.py:189-191)"},
+    "7": {"pass": true, "reason": "RECORDS_READ set only in ReadExportPage (migration.py:122), RECORDS_WRITTEN set only in WriteCatalogRecord (migration.py:171); controller reads them via get_attributes (controller.py:66-75)"},
+    "8": {"pass": true, "reason": "flow_id catalog-migration-{migration_number} (controller.py:45-59), read_migration reads both counts (controller.py:63-78), wait_for_flow + single_output(MigrationReport) (controller.py:84-89)"},
+    "9": {"pass": true, "reason": "only WaitFor is a Channel for_one with no external call (migration.py:137-138); all Attributes and PAGES_READY are in PersistenceSchema (migration.py:208-210); one Flow type CatalogMigration in the Registry (controller.py:120)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

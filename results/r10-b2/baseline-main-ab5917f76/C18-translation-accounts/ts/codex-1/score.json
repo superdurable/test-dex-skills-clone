@@ -1,0 +1,18 @@
+{
+  "run_id": "3a5285b6",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJob is its own Flow type (src/translation.ts:93), registered with VendorAccount in one Registry (src/application.ts:40); vendor called in Execute (translation.ts:38); account starts it via Client with stable ID translationNumber and durably reconciles it on a Timer (application.ts:110-122, account.ts:65) - the top-level child design"},
+    "2": {"pass": true, "reason": "One VendorAccount per account-N; DispatchAccount reserves min(25-active, waiting) under the intake lock (account.ts:76-83) and slots free only when reconcile sees the job not running (application.ts:91-93); equivalent durable dispatcher, bound holds and skipImmediately refills slots while documents wait (account.ts:60-62)"},
+    "3": {"pass": true, "reason": "offerDocument returns phase full at waiting.length >= 500 (account.ts:145) else appends; the waiting list is the queue itself, changed only under intake.lock by the RPC and DispatchAccount, so it cannot drift"},
+    "4": {"pass": true, "reason": "closeIntake sets draining under the same intake lock as offerDocument (account.ts:151-157,161-166); Dispatch reserves only when open (account.ts:77); running jobs reconciled until active=0 then gracefulComplete (account.ts:72-74); dropped waiting documents are kept by their submission Flows, which re-offer once the run ends (application.ts:57-82)"},
+    "5": {"pass": true, "reason": "accountFor = sha256(customerId) uint32 % 4 over a fixed accounts array (src/model.ts:4,22-25), computed once at submit and stored in the submission input (application.ts:196)"},
+    "6": {"pass": true, "reason": "Controller starts TranslationSubmission with Flow ID = submission number and returns at once (application.ts:133-143,193-197); OfferDocument invokes offerDocument and on refusal loops through a durable Timer RetryOffer with no attempt limit (submission.ts:26-53); equivalent durability to retry-policy backoff, document never dropped"},
+    "7": {"pass": true, "reason": "Inactive account -> startFlow with InitialAttribute intake holding the document and ALLOW_IF_NOT_RUNNING (application.ts:71-77); FlowAlreadyStartedError -> offering -> retry (application.ts:80); translation Flow IDs and vendor key derive from the submission number (application.ts:195, translation.ts:38), so a reopened run translates new documents"},
+    "8": {"pass": true, "reason": "getAccount reads the intake Attribute via client.getAttributes and returns waiting.length and active.length (application.ts:146-150), both kept under one lock by the account Flow"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types have no '-'; RPCs offerDocument/closeIntake/requestStop only read, write Attributes and publish (account.ts:140-158, translation.ts:113-123); all Attributes and Channels declared in each getPersistenceSchema; Flow types VendorAccount/TranslationSubmission/TranslationJob unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

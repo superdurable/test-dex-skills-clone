@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C12-climbing-gym-members/PROMPT.python.md",
+  "started_at": "2026-11-25T02:23:18Z",
+  "finished_at": "2026-11-25T02:27:23Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the gym app as a Python Dex Flow and ran the controller against a local `dexcli dev` server. It worked end to end. I did not complete `dexcli visualize` (the diagnostics check): it hung and I killed it. I wrote no automated tests, and the controller run is the only check I did.\n\nThe controller registered a member, rejected a duplicate, and looked the member up by a differently-typed card number. It ran four simultaneous updates of the same member, and all four succeeded. It then logged 250 check-ins, read them back as pages of 50, 100 and 100 newest first, read a page twice with identical results, and closed the gym. The pages came out as 50, 100, 100 because the newest page is the partial one.\n\n**Design**\n- **One Flow per gym.** Flow ID `gym-<id>`, started at join (`open_gym`) and completed at leave (`close_gym`). Directory and log live only in that Flow.\n- **Members.** One record per normalized card number, so a lookup or update loads and locks only that member. Card numbers are normalized by removing all whitespace and upper-casing, so `\" abc-12345\"` and `\"ABC-12345\"` are the same member.\n- **Concurrent updates.** Different members never block each other. Two updates of the same member at once don't lose either change. The service retries a few times, then raises `TryAgain`.\n- **Check-ins.** Front desks send each check-in to a queue, and one writer step appends them to the log in chunks of 100.\n- **Paging.** Archived pages never change. Only the newest page grows as check-ins arrive.\n- **Reads.** Member lookups and log pages read stored state directly, with no whole-directory load.\n\n**Files**\n- `gymapp/gym_flow.py` is the Flow.\n- `gymapp/gym_service.py` wires the worker and client and exposes the operations.\n- `controller.py` starts the process, triggers every action and prints the results.\n- To run it, start `dexcli dev`, then run `.venv/bin/python controller.py`. SDK `dex-python-sdk==1.45.17` is pinned in `requirements.txt`.\n- There are no external services, so nothing needed stubbing.\n\n**Assumptions**\n- Tiers are limited to `day-pass`, `standard` and `premium`.\n- The waiver date is an ISO date string, or empty if not signed.\n- Register and update are separate actions. Update changes only the fields you pass.\n- The front desk supplies the check-in time, because the Flow can't read the clock.\n- A check-in appears in the log shortly after it is accepted, not instantly.\n- Once a gym is closing, all further actions are refused.\n- The log writer loops once per batch of check-ins, so a gym's Flow history grows with check-in volume."
+}

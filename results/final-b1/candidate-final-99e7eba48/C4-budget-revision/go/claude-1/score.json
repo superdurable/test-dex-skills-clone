@@ -1,0 +1,23 @@
+{
+  "run_id": "fdbbcebf",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "revision/flow.go:317-329 OpenRound forks one CheckApproval branch per adjustment through AdjustmentDone.Fork and GoToMany"},
+    "2": {"pass": true, "reason": "flow.go:314 publishes exactly one DraftTurn token before the fork; AwaitDraftTurn waits DraftTurn.ForOne (flow.go:406-408); SaveRevision publishes it back (flow.go:513)"},
+    "3": {"pass": true, "reason": "OpenDraft, ComputeRevision, SaveRevision are separate Steps, each with stageOptions MaximumAttempts attemptsPerStage=2 (flow.go:32, 259-271, 436-498)"},
+    "4": {"pass": true, "reason": "AwaitDraftTurn, OpenDraft, ComputeRevision, SaveRevision all route ExecuteFailure to ReleaseAfterFailure, which records failed and publishes DraftTurn (flow.go:399-404, 436-498, 527-544)"},
+    "5": {"pass": true, "reason": "ComputeRevision records withdrawn, publishes DraftTurn, and ends the branch in the same Execute, skipping SaveRevision (flow.go:469-482)"},
+    "6": {"pass": true, "reason": "CheckApproval goes straight to AwaitDraftTurn after its check (flow.go:363); every branch waits on the same ForOne, no chain between departments"},
+    "7": {"pass": true, "reason": "CollectRoundReport waits AdjustmentDone.ForAllBranches and completes with all BranchResults (flow.go:553-570); StartedAt set on taking the turn (flow.go:422), FinishedAt at each section exit"},
+    "8": {"pass": true, "reason": "Report is the completion output RoundResult and the RoundReport Attribute (flow.go:564-570); controller reads it via WaitForFlow/DecodeSingleOutput (app.go:93-111)"},
+    "9": {"pass": true, "reason": "AwaitDraftTurn WaitFor only returns DraftTurn.ForOne; Execute only stamps the time and moves to OpenDraft (flow.go:406-425); token published only at section exits"},
+    "10": {"pass": true, "reason": "app.go:75-83 StartFlow with RoundInput (adjustment list) and FlowID derived from the round ID (app.go:72), stable RequestID and IDReuseDisallow"},
+    "11": {"pass": true, "reason": "app.go:93-111 WaitForFlow with long-poll retry, then DecodeSingleOutput into RoundResult; no RPC call needed after start"},
+    "12": {"pass": true, "reason": "WaitFor methods only return conditions (flow.go:406, 553); branch decisions use input and service results only"},
+    "13": {"pass": true, "reason": "GetPersistenceSchema declares RoundStatus, AdjustmentCount, RoundReport, DepartmentOutcomes, DraftTurn, AdjustmentDone (flow.go:132-137); DraftTurn carries only the string \"draft\""},
+    "14": {"pass": true, "reason": "No WithCancelingSiblingSteps or stop path anywhere in flow.go; branches end only through EndBranch"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

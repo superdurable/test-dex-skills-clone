@@ -1,0 +1,22 @@
+{
+  "run_id": "38f282c3",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "po_app/flow.py:194-211 confirm/decline RPCs publish the note to CONFIRMATIONS/DECLINES; only extra write is the answer-window lock Attribute, which the waiting Step never reads; no external call"},
+    "2": {"pass": false, "reason": "po_app/flow.py:100-107 AnyOf(confirm, decline, cancel, Timer 48h) is right, but Execute never calls context.has_timer_fired(); it treats 'no Channel result' (_decide returns None) as the deadline, which the rubric and skill patterns.md:620 explicitly forbid"},
+    "3": {"pass": true, "reason": "po_app/flow.py:71-74,194-199 _record sets outcome once and closes the answer window; later RPCs get WINDOW_CLOSED; after the decision no Step consumes the Channels"},
+    "4": {"pass": true, "reason": "po_app/flow.py:93-98 CONFIRMATIONS.for_one() is declared before DECLINES.for_one(), and _decide (flow.py:64) checks confirmations first; first-commit wins through the reply window as documented in the skill pattern"},
+    "5": {"pass": true, "reason": "po_app/flow.py:145-163 HandOffToFulfilment.execute calls hand_off(input.po_id,...) only on the confirmed branch (flow.py:109-110); po_id is the Flow ID, stable across attempts; not in an RPC"},
+    "6": {"pass": true, "reason": "po_app/flow.py:137,163,171 completion output PurchaseOrderResult(outcome) plus OUTCOME Attribute set in _record (flow.py:72); controller.get_state reads it via get_attributes (controller.py:74-77)"},
+    "7": {"pass": true, "reason": "po_app/flow.py:106-111,137 Timer branch records CANCELLED and CloseUnconfirmedPurchaseOrder ends with graceful_complete, not a failure"},
+    "8": {"pass": true, "reason": "po_app/controller.py:36-42 client.start_flow(flow, po_id, ...) with Flow ID = purchase order id"},
+    "9": {"pass": true, "reason": "po_app/controller.py:44-61 invoke_rpc(confirm/decline, po_id, note); FlowNotActiveOrNotFoundError/FlowClosingError return CLOSED_ALREADY, WINDOW_CLOSED returned, lock conflict retried with bounded backoff"},
+    "10": {"pass": true, "reason": "po_app/controller.py:74-80 get_state reads the OUTCOME Attribute and wait_until_closed uses wait_for_flow; RPC returns only 'recorded'/'window_closed', never treated as outcome"},
+    "11": {"pass": true, "reason": "po_app/flow.py:209-211,96 cancel_purchase_order publishes to CANCELLATIONS, a fourth member of the same AnyOf; Execute routes to CANCELLED; after the decision the window returns WINDOW_CLOSED; controller.cancel uses invoke_rpc (controller.py:60-61), no stop_flow"},
+    "12": {"pass": true, "reason": "po_app/flow.py:92-111 wait_for calls nothing external; Execute uses only Channel results and loaded Channel size (skill-documented reply-window check), no clock or external call"},
+    "13": {"pass": true, "reason": "po_app/flow.py:188-192 all three Channels and four Attributes in PersistenceSchema.of; domain names confirmations/declines/cancellations, Step and Flow names are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "96de3270",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-flow.ts:66-76 SubmitApplication.execute calls services.submit(input, context.flowId) with executeRetry maximumAttempts 5 and ExecuteFailure.proceedTo(RecordSubmissionFailure); visa-flow.ts:105-108 records phase 'submission failed' only while phase is 'submitting' (safe to repeat) and goes to NotifyStaff with stable reference `${flowId}:staff:${reason}` (visa-flow.ts:219)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor waits Timer.byDuration(POLL_INTERVAL_MS) (visa-flow.ts:128-131), execute makes one lookup (visa-flow.ts:136) and goes to RecordCheckStatus which returns to PollSecurityCheck (visa-flow.ts:180); not-ready is a normal branch; bounded by the 14-day Flow timeout; default Execute timeout bounds the attempt; the fake lookup is synchronous and takes no AbortSignal"},
+    "3": {"pass": true, "reason": "Timer shape needs no heartbeat; one synchronous lookup per Execute (visa-flow.ts:136); change detected against the committed checkStatus under state.lock() in RecordCheckStatus (visa-flow.ts:161,179)"},
+    "4": {"pass": true, "reason": "Deadline watchdog: RecordSubmission schedules PollSecurityCheck and WatchCheckDeadline together with goToMany (visa-flow.ts:92); the watchdog waits a durable Timer (visa-flow.ts:193-197) and, under state.lock() shared with RecordCheckStatus, records 'check overdue' only while phase is 'security check' (visa-flow.ts:191,202-204); approved/refused cancel it (visa-flow.ts:173,177). The Timer duration is sized once from a Worker-clock checkDueAt in the input, a minor deviation, but the bound itself is a durable Timer that polling retries cannot delay"},
+    "5": {"pass": true, "reason": "visa-flow.ts:175-177 refused sets checkStatus and phase 'refused' and returns gracefulComplete while canceling WatchCheckDeadline; no retry"},
+    "6": {"pass": true, "reason": "Every status change is committed to the visa-state Attribute with a revision bump (visa-flow.ts:48-51,179, received at :91); controller.watch waits client.waitForAttributeMatch(revision, greaterThan) and then re-reads Attributes (controller.ts:110-123); read() returns the current state for a fresh screen (controller.ts:63-81)"},
+    "7": {"pass": true, "reason": "RPC selectPickup publishes the slot to Channel pickup-chosen under state.lock() (visa-flow.ts:310-319); AwaitPickup waits pickupChosen.forOne() and gracefulComplete (visa-flow.ts:236-238)"},
+    "8": {"pass": true, "reason": "controller.ts:44-46 starts with timeoutMs APPLICATION_LIMIT_MS (14 days) and FlowTimeoutPolicy.HANDLER; handleTimeout records 'expired', cancels the active Steps and goes to WithdrawExpiredCase (visa-flow.ts:322-330), which withdraws with stable reference flowId (by case number, or by reference when none, visa-flow.ts:251), then NotifyExpiredTraveler notifies and forceComplete (visa-flow.ts:267-268)"},
+    "9": {"pass": true, "reason": "controller.ts:29 Flow ID derived from the application number (sha256), :44 14-day timeout; :88 invokeRPC selectPickup; :65 getAttributes reads state; :110 waitForAttributeMatch on revision"},
+    "10": {"pass": true, "reason": "Both waitFor methods return only Timers (visa-flow.ts:128-131,193-197); SubmitApplication and PollSecurityCheck take no lock; state.lock() shared with the RPC is taken only by short commit Steps without external calls (RecordSubmission, RecordSubmissionFailure, RecordCheckStatus, WatchCheckDeadline)"},
+    "11": {"pass": true, "reason": "visa-flow.ts:303-307 declares all 7 Attributes and Channel pickup-chosen; registry.ts:6 registers one VisaApplicationFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

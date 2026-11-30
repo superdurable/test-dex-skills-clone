@@ -1,0 +1,20 @@
+{
+  "run_id": "c8865530",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_flow.py:52-63 submit with reference = application number, maximum_attempts=5, on_execute_failure_proceed_to(SubmissionFailed); :68-73 records 'submission failed' and notifies staff with operation key <number>:submission-failed"},
+    "2": {"pass": true, "reason": "visa_flow.py:86-93 one Execute loops lookup with asyncio.wait_for(..., 5), heartbeat, sleep 30, returns to RecordCheckStatus on change (reference shape)"},
+    "3": {"pass": true, "reason": "visa_flow.py:92 heartbeat each round; 30 s + 5 s fits heartbeat_timeout 2 min (:80); resume state is the committed CHECK attribute"},
+    "4": {"pass": true, "reason": "visa_flow.py:118-129 CheckDeadline Timer(3 days) started with polling at submission (:62-63), locks application-status like RecordCheckStatus (:100), records 'check overdue' only while status is still 'security check', then NotifyOverdue :141-144 notifies staff with a stable key"},
+    "5": {"pass": true, "reason": "visa_flow.py:107-109 refused sets application-status 'refused' and graceful_complete, canceling the watchdog"},
+    "6": {"pass": true, "reason": "visa_flow.py:105-106 RecordCheckStatus commits check-status and writes the Stream once per change; controller.py:32-37 get_attributes, :39-47 read_stream with resume token"},
+    "7": {"pass": true, "reason": "visa_flow.py:194-200 RPC choose_pickup publishes to pickup-requests; AwaitPickup :149-156 waits for_one and completes"},
+    "8": {"pass": false, "reason": "controller.py:24-26 starts with 14 days + HANDLER, but handle_timeout (visa_flow.py:191-192) goes to ExpireApplication which ends with graceful_complete (:169) and cancels nothing; a deadline during AwaitPickup leaves that Step waiting (RPC now rejects slots), so the application is never closed as expired"},
+    "9": {"pass": true, "reason": "controller.py:19-27 Flow ID = application number with 14-day timeout; :29-30 invoke_rpc; :32-37 get_attributes; :39-47 read_stream with token"},
+    "10": {"pass": true, "reason": "WaitFor only returns Timer/Channel waits (:122, :150); PollSecurityCheck has no lock, only short RecordCheckStatus and CheckDeadline lock"},
+    "11": {"pass": true, "reason": "visa_flow.py:188-189 declares all 5 Attributes, the Channel and the Stream; domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "71a8b429",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow (marking/flows.py:234) is a top-level Flow with Flow ID = grading number, registered in the same Registry (controller.py:73); GradeSheet.execute calls the scorer (flows.py:184); StartGrading starts it with stable Flow ID/Request ID (flows.py:301-313), AwaitGrading waits durably via REPORTS ChannelMap + reconcile Timer (flows.py:329-367); limit of 10 and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<n> (flows.py:63); OpenSession publishes the first batch and go_to_many 10 workers (flows.py:256-265); controller caps the batch at 2000 before start (controller.py:101); an empty batch ends via force_complete only when the COUNTS counter (written by submit_sheets under the same lock) shows 0 outstanding (flows.py:261), so a sheet sent before the first Step is counted and graded -- same atomic guarantee"},
+    "3": {"pass": true, "reason": "Fixed pool of MAX_CONCURRENT_GRADINGS=10 HandleRequest workers (flows.py:263-265), each takes one sheet via for_one (flows.py:272) and loops back through RecordGrading -> HandleRequest (flows.py:396)"},
+    "4": {"pass": true, "reason": "submit_sheets RPC holds COUNTS.lock() (flows.py:446), refuses with FULL when waiting>=2000 else publishes (flows.py:453-458); counter-derived waiting is >= Channel size so the bound holds; two balanced lanes for the 1000 Channel limit (flows.py:154-158,399-410); controller retries lock conflicts and then reports FULL (controller.py:131-133)"},
+    "5": {"pass": true, "reason": "grading counter +1 in HandleRequest and -1 in RecordGrading, both under COUNTS.lock() (flows.py:275-280,375-385); at outstanding==0 RecordGrading returns force_complete_if_channels_empty on LANE_A and LANE_B with fallback HandleRequest (flows.py:386-395)"},
+    "6": {"pass": true, "reason": "controller maps FlowNotActiveOrNotFoundError/FlowClosingError to SESSION_ENDED and never restarts the session (controller.py:126-128); start uses IdReusePolicy.DISALLOW (controller.py:107)"},
+    "7": {"pass": true, "reason": "SessionCounts Attribute holds graded and grading (flows.py:92-101), read via Client get_attributes (controller.py:140-146); waiting is derived from accepted-graded-failed-grading under the same lock instead of a read-only RPC on Channel size -- a correct alternative readable through the Client, also after the session ends"},
+    "8": {"pass": true, "reason": "MarkingController.start_session (controller.py:99), submit_sheets via RPC (controller.py:116), get_session_status reads counts (controller.py:135)"},
+    "9": {"pass": true, "reason": "No SubFlows (no Step-type dash issue); RPCs submit_sheets/report_grading only check, publish and bump the accepted counter like the reference (flows.py:446-465); schemas declare COUNTS, both lanes, REPORTS and GRADING_REQUEST/RESULT (flows.py:245-246,443-444); Flow types unique; only HandleRequest consumes the waiting lanes (flows.py:272)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

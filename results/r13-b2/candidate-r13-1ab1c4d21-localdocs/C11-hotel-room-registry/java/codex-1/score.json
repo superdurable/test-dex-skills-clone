@@ -1,0 +1,19 @@
+{
+  "run_id": "733e24d7",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room; Room.Id.flowId (Room.java:21-27) joins base64url(hotel) and base64url(room) with '.', which is outside the base64url alphabet, so the encoding is unambiguous; changes go through RPC editRoom writing room_state/revision (RoomFlow.java:49-66)."},
+    "2": {"pass": true, "reason": "Alternative mechanism: one composite room_state Attribute (status, rate class, notes, last cleaned, key cards) is syncToAttributeStore (RoomFlow.java:21), projected to a jsonb column with generated query columns (db/schema.sql); start selects store 'rooms' via configOverride(FlowConfig.attributeStoreNames) (RoomController.java:87-89), mapped to public.room_states in db/attribute-store.yaml; no code writes SQL."},
+    "3": {"pass": true, "reason": "No Flow code touches SQL; screen reads use client.getAttributes on the Flow (RoomController.java:117, 157-159)."},
+    "4": {"pass": true, "reason": "AssignRegistrationNumber takes no lock and calls PMS in Execute with reference 'pms-'+flowId (RoomFlow.java:91-95, HotelServices.java:33,46), saves room_state with the number and revision=1 in one commit, then goes to SetUpKeyCards; controller starts the Flow, then waitForAttributeMatch(revision > 0), written in the same commit as the record (RoomController.java:92,107), and returns the saved record."},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls POST /key-cards/room-setups in Execute with reference 'key-cards-'+flowId (RoomFlow.java:137-139, HotelServices.java:38); heartbeatTimeout 9m and executeMethodTimeout 9m > 8m, retry maxAttempts 3 / total 30m (RoomFlow.java:129-131); HTTP client timeout 8m15s; SaveKeyCardSetup writes the result under the lock and returns deadEnd so the room stays open (RoomFlow.java:172-178)."},
+    "6": {"pass": true, "reason": "Alternative mechanism with the same guarantees: Flow ID from the room, IdReusePolicy.DISALLOW, the full registration stored as initial Attribute registration_request atomically with StartFlow (RoomController.java:84-86); FlowAlreadyStartedException branch reads that Dex Attribute and compares, returning the existing room or 409 refusal (RoomController.java:93-104); no Request ID, but no lookup outside Dex and never a second run."},
+    "7": {"pass": true, "reason": "editRoom declares @RPC(lockAttributes = {\"room_state\"}) plus an expectedRevision check (RoomFlow.java:49-57); RpcLockConflictException becomes 409 ROOM_BUSY 'try again' (RoomController.java:72-73)."},
+    "8": {"pass": true, "reason": "Long revision Attribute set by save() together with room_state in every writer: initial save (unlocked Step, allowed alternative), editRoom and SaveKeyCardSetup under the room_state lock (RoomFlow.java:63-71); controller waitForAttributeMatch(revision > after) then reads the room (RoomController.java:148-154)."},
+    "9": {"pass": true, "reason": "editRoom only reads state, validates the revision, writes Attributes, and returns (RoomFlow.java:50-61); no external call."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(registration, state, revision) declares all three Attributes (RoomFlow.java:42-44); Registry has a single RoomFlow (Main.java:45-46)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

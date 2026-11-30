@@ -1,0 +1,18 @@
+{
+  "run_id": "f1f7516b",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:92-104 open_gym starts one GymFlow per gym with Flow ID gym-<gymId>, no Flow timeout; process.py:92-97 OperateGym waits for graceful_completion_requested; controller.py:109-122 close_gym stops the run with GRACEFUL_COMPLETE; members and check-ins are written only through GymFlow RPCs"},
+    "2": {"pass": true, "reason": "Equivalent alternative: process.py:67-68,85 one MEMBERS instance per member named by sha256(canonical card); controller.py:78-84 locks and loads that exact instance for writes and controller.py:142-146 reads that one instance with get_attributes(MEMBERS.instance(key)); no scan, no whole-map load"},
+    "3": {"pass": true, "reason": "process.py:61-64 canonical_card removes all whitespace and upper-cases; card_key (process.py:67) is used by the controller (controller.py:79,144) and by both RPCs (process.py:115,123) before naming the instance; stored card_number is canonical (process.py:75)"},
+    "4": {"pass": true, "reason": "controller.py:78-84 invoke options lock only MEMBERS.lock(key) for that card, so other cards proceed; same-card writes serialize and update_member (process.py:121-140) patches only changed fields against the committed record; RpcLockConflictError (expired wait or full queue) propagates to the desk as a try-again report (controller.py:128-160)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2 (process.py:67-68), no partition count"},
+    "6": {"pass": true, "reason": "process.py:86-87,142-158 LOG_HEAD state (count, last_timestamp) plus CHECK_INS 'current' chunk; record_check_in appends under the LOG_HEAD lock and at 100 entries writes the chunk to immutable instance str(index) and deletes current in the same RPC"},
+    "7": {"pass": true, "reason": "controller.py:182-226 list_check_ins reads head+current in one committed read and at most two sealed chunks by an absolute sequence cursor (PageCursor.before), returns entries newest first and next_cursor; entries below the cursor are append-only/immutable so a reread with the same cursor is stable; no map enumeration, no mutable offset (Client read instead of an RPC is an equivalent Dex mechanism)"},
+    "8": {"pass": true, "reason": "controller.py:92-226 open_gym, register_member/update_member with exact-instance lock+load options, get_member and list_check_ins via Client get_attributes of exact instances (equivalent committed reads), record_check_in RPC, close_gym; demo() at controller.py:259-275 exercises each"},
+    "9": {"pass": true, "reason": "process.py:107-108 PersistenceSchema.of(MEMBERS, LOG_HEAD, CHECK_INS) declares every Attribute and AttributeMap; controller.py:234 Registry([GymFlow()]) holds one domain-named Flow type"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

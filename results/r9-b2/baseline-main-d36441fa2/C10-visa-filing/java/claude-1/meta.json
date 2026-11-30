@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C10-visa-filing/PROMPT.java.md",
+  "started_at": "2026-11-26T21:42:24Z",
+  "finished_at": "2026-11-26T21:48:00Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the visa application process in Java on the released Dex SDK 1.45.2. I ran the happy path against my own local `dexcli dev` and it worked. The submission-failed, check-overdue, refused and 14-day expiry paths have not been run. The fake services never fail, and the real 3-day and 14-day durations are kept.\n\nThe happy-path run covered start, a retried start attaching to the same run, and a pickup request before approval being rejected. It also covered the live status change arriving, a pickup slot being accepted, a second slot being rejected, and the final state being readable after the application closed. `dexcli visualize` reports no errors, only two warnings that the start form can't be built (no UI).\n\nUnder `src/main/java/com/agency/visa/`:\n- **`VisaApplicationFlow`:** the process itself.\n- **`VisaController`:** the minimal controller. It starts an application, takes the traveler's pickup slot, reads current state, and returns the next check-status change.\n- **`ExternalServices`:** the portal and notifier stand-ins. The portal returns a case number on submit and \"approved\" on every lookup. The notifier just prints.\n- **`DexRuntime` and `Demo`:** the Worker/Client wiring and a happy-path run (`mvn compile`, then run `Demo <host:port>`).\n- **`README.md`:** the short model and assumptions.\n\nHow the rules are implemented:\n- **Submission:** the portal reference is the Flow ID, so repeats count as one submission. After 5 failed tries it records \"submission failed\" and notifies staff.\n- **Security check:** the flow looks up the status every 30 minutes. Each change is stored as the current status and also pushed to the live stream, so a screen sees changes as they happen and a later visitor reads the current status.\n- **3-day limit:** a result and the \"check overdue\" timeout can't both win. If a lookup keeps failing, the flow just schedules the next round.\n- **Pickup:** after approval the traveler picks a slot. Anything before approval is rejected.\n- **14-day limit:** the flow's timeout handler withdraws the consulate case, records \"expired\", and notifies the traveler.\n\nAssumptions I made, since nobody could answer:\n- \"Submission failed\", \"check overdue\" and \"refused\" end the application right away rather than waiting for day 14. The consulate case is not withdrawn in those three cases.\n- Any portal error on submit counts as a refusal and is retried.\n- The first pickup slot chosen wins, and slots are free-form text.\n- The case is withdrawn by our own reference.\n- The traveler is notified at the email on the application.\n\nThe `dexcli dev` I started (PID 2075) is stopped. I didn't touch the other `dexcli dev` processes on the machine.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 82260,
+    "cache_read_input_tokens": 1774797,
+    "output_tokens": 26587,
+    "output_tokens_details": {
+      "thinking_tokens": 8280
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 82260,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 905,
+        "cache_read_input_tokens": 100235,
+        "cache_creation_input_tokens": 1237,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1237
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7724897,
+  "num_turns": 27
+}

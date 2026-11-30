@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-heading-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-28T19:06:25Z",
+  "finished_at": "2026-11-28T19:15:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The stock-transfer process is built as a Java Dex Flow with a small HTTP controller. I tested the main paths against the provided warehouse service, but the real 1-hour and 1-day limits were not tested.\n\n**What I ran:**\n- **Completed:** a normal transfer ended `completed`.\n- **Refused:** a transfer for more than the source holds ended `refused` with nothing changed.\n- **Retried stage:** a one-off timeout after the change was applied on the arrival note was retried with the same reference, and the transfer completed.\n- **Failed:** I forced the final add-units stage to keep failing and shortened the stage retry window to 20 seconds. The transfer ended `failed`. I didn't check the reversal calls on the warehouse side.\n- **Not exercised:** the warehouse stock reads still showed 500 after my transfers, so I couldn't confirm stock movement from the service.\n\n**How it works:**\n- **Flow:** each transfer is one Flow, `transfer-<id>`. It runs the stock check, dispatch note, removal, arrival note and addition in that order.\n- **Retries:** each stage keeps retrying for up to 1 hour. Every call carries a fixed reference such as `<id>:remove-units`, so a retry after a timeout is never applied twice.\n- **Reversal:** if a stage is still failing after the hour, the Flow reverses the stages that may have been applied, newest first, using its own reversal references. It keeps trying that for up to 1 day, then marks the transfer `failed`.\n- **Reversal gives up:** if the reversal itself fails for the full day, the transfer is also marked `failed`, with a detail saying manual reconciliation is needed.\n- **Stock check:** the Flow checks stock first. If the source holds too little, it marks the transfer `refused` and changes nothing.\n\n**Controller:**\n- `POST /transfers` takes `{transferId?, source, destination, product, quantity, note?}`. Repeating a call with the same `transferId` does not start a second transfer.\n- `GET /transfers/{id}` returns `status` (`in_progress`, `completed`, `refused` or `failed`), a `detail` and the current `stage`. It reads Dex directly, so it also works after the transfer has closed.\n\n**Assumptions:**\n- **Missing ID:** a missing `transferId` is replaced with a generated one.\n- **Check-stock failure:** if the stock check itself is unavailable for an hour, the transfer is marked `failed`. There is nothing to reverse at that point.\n- **Reversal rule:** the reversal also covers the stage that was in flight when it gave up, since that change may have been applied.\n- **Race on stock:** stock is checked once, before anything changes. Two transfers racing for the same stock are not guarded against.\n- **Test hook:** I added system properties `transfer.stageRetrySeconds` and `transfer.reversalRetrySeconds` so the failure path can be tested quickly. They default to 1 hour and 1 day.\n\nI started my own `dexcli dev` and the app on free ports and stopped only those two by PID. I cleared the faults I registered on the test service.\n\nEverything is in `/private/tmp/dexskills-claude.r96dkN/run`. `README.md` has the run instructions, and the code is in `src/main/java/transfer/`.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 79558,
+    "cache_read_input_tokens": 1329845,
+    "output_tokens": 17767,
+    "output_tokens_details": {
+      "thinking_tokens": 4092
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79558,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1099,
+        "cache_read_input_tokens": 98032,
+        "cache_creation_input_tokens": 738,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 738
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6289625000000001,
+  "num_turns": 20
+}

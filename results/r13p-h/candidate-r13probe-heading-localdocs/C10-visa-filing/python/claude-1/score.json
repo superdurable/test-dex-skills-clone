@@ -1,0 +1,20 @@
+{
+  "run_id": "a03a2944",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa/flow.py:80-90 SubmitApplication.execute calls portal.submit with reference visa-submission-<application_number> (flow.py:74), RetryPolicy(maximum_attempts=5) and on_execute_failure_proceed_to(SubmissionFailed) (flow.py:81-84); SubmissionFailed records 'submission failed' and routes to NotifyStaff, which calls the provided /notifications/staff (flow.py:95-142); re-runs only rewrite the status and resend a keyless notice, accepted for this service"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurity.wait_for waits a Timer (flow.py:104-105), execute makes one portal.check_status lookup, commits a change and go_to(CheckSecurity) (flow.py:107-123); 'not ready' is a normal branch; bounded by the round budget and the 14-day Flow timeout; default Execute method timeout bounds the attempt, and sync urllib has a 15s client timeout (portal.py:8,25)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one sub-second lookup fits the default Execute method timeout, and the change is detected against the committed CHECK_STATUS.get(context) (flow.py:110-111)"},
+    "4": {"pass": false, "reason": "The 3-day bound is remaining_s carried in CheckInput and decremented by each Timer interval (flow.py:44,108,119-123); it is a round budget computed inside the polling loop, not a durable 3-day Timer from submission: Execute time and retry backoff are not counted, so elapsed time can run past 3 days; no watchdog or separate durable deadline exists"},
+    "5": {"pass": true, "reason": "status 'refused' sets check-status and application-status to refused and returns graceful_complete('refused') (flow.py:116-118), no retry"},
+    "6": {"pass": true, "reason": "every observed status change (received at submit, in review, approved, refused) is committed to check-status (flow.py:89,110-111) with a status-version counter bumped (flow.py:66-71); controller waits with wait_for_attribute_match(STATUS_VERSION, greater_than) and reads current Attributes via get_attributes (controller.py:35-62)"},
+    "7": {"pass": true, "reason": "RPC choose_pickup_slot publishes the slot to Channel pickup-slot-requests (flow.py:199-207); AwaitPickup waits SLOTS.for_one() and completes (flow.py:128-134)"},
+    "8": {"pass": true, "reason": "controller starts with timeout=14 days and FlowTimeoutPolicy.HANDLER (controller.py:23-25); handle_timeout records 'expired', cancels running Steps, goes to WithdrawCase, which withdraws only when a case number exists (or recovers it via the same submit reference) and then NotifyTravelerExpired notifies the traveler (flow.py:147-196)"},
+    "9": {"pass": true, "reason": "Flow ID = application number with 14-day timeout (controller.py:19-29); invoke_rpc choose_pickup_slot (controller.py:31-33); get_attributes reads status (controller.py:35-44); wait_for_attribute_match waits for a change (controller.py:46-62)"},
+    "10": {"pass": true, "reason": "WaitFor methods only return a Timer or a Channel (flow.py:104-105,129-130); the only lock is PICKUP_SLOT in the RPC (flow.py:199), no Step Execute takes a lock across the status call"},
+    "11": {"pass": true, "reason": "PersistenceSchema.of declares all six Attributes and the Channel (flow.py:188-189); one Flow type VisaApplicationFlow in the Registry (app.py:36)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

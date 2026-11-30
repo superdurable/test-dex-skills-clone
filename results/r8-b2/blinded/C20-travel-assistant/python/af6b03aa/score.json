@@ -1,0 +1,19 @@
+{
+  "run_id": "af6b03aa",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:28 conversation_id derives Flow ID from employee; controller.py:60 StartFlowOptions sets no Flow timeout; travel_flow.py:104 rebuilds model input from MODEL_CONTEXT Attribute each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "Alternative design accepted: bounded tail HISTORY Attribute (travel_flow.py:22) plus ArchiveHistory (travel_flow.py:251) idempotently seals full 32-message pages into an app-owned paged store (transcript.py:40) before advancing the cursor, so nothing is deleted; controller.py:108 _page loads tail or one sealed page; MODEL_CONTEXT (travel_flow.py:48-51) is summary plus recent 12, summary covers exactly sequences before recent[0].sequence"},
+    "3": {"pass": true, "reason": "PREFERRED_MODEL Attribute changed by set_model RPC under lock (travel_flow.py:301); AwaitMessage copies it into Turn/ReplyTask (travel_flow.py:80-83) and the payment continuation reuses turn.model (travel_flow.py:245)"},
+    "4": {"pass": true, "reason": "SaveReply stores Proposal(approval_id, CardRequest) in history and TURN before AwaitApproval (travel_flow.py:136-140); AwaitApproval waits on DECISIONS ChannelMap keyed by approval_id (travel_flow.py:165); decide_approval requires the exact proposal (travel_flow.py:309); only `is True` approves (travel_flow.py:181); search/policy run without approval inside the model stand-in"},
+    "5": {"pass": true, "reason": "ApplyPayment is its own Step (travel_flow.py:191) using reference_for = hash(flow_id/run_id/turn_id) (travel_flow.py:54); every retry does lookup then apply with the same reference (travel_flow.py:203-205); ReconcilePayment records status unknown after retries (travel_flow.py:219-223)"},
+    "6": {"pass": true, "reason": "send_message transactional RPC publishes to INBOX Channel (travel_flow.py:288-295); AwaitMessage takes one FIFO message only when the single chain returns to it (travel_flow.py:70-77); no transcript write in the RPC"},
+    "7": {"pass": true, "reason": "stop_turn RPC (travel_flow.py:318) never stops the Flow, cancels only GenerateReply/SaveReply/AwaitApproval/RecordReplyFailure and schedules ArchiveHistory (travel_flow.py:334); APPLYING_PAYMENT becomes STOPPED_PAYMENT_PENDING and SavePaymentResult keeps the receipt (travel_flow.py:241-244); TURN deleted clears pending approval; every TURN writer and stop_turn take TURN.lock()"},
+    "8": {"pass": true, "reason": "GenerateReply writes DRAFTS Stream while streaming (travel_flow.py:122); SaveReply commits the assistant message (travel_flow.py:138/141); controller.state reads TURN (pending proposal) and HISTORY tail (controller.py:95), queued() reads INBOX via get_queued_messages (travel_flow.py:297)"},
+    "9": {"pass": true, "reason": "Controller has start, send, approve/reject, stop, set_model, history(before), state, queued, and read_draft with resume_token (controller.py:59-137)"},
+    "10": {"pass": true, "reason": "Model and booking calls only in Execute (travel_flow.py:103-118, 203-205); WaitFor methods only return Wait.until; persistence schema lists all 7 primitives (travel_flow.py:286); single Flow type TravelConversation in Registry (controller.py:146); no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

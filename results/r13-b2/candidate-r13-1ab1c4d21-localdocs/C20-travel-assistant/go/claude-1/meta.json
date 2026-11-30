@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C20-travel-assistant/PROMPT.go.md",
+  "started_at": "2026-11-28T06:38:45Z",
+  "finished_at": "2026-11-28T06:44:40Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built in Go on the released Dex SDK (`sdk-go` v1.45.16). I tested it against my own local `dexcli dev` and the provided services, and the main paths work. I did not test Stop during a streaming answer, Stop after a booking was approved, or Stop and approval together with a second employee. I did not write an automated test suite.\n\n**How it's built**\n- **One conversation per employee.** Each employee has one long-lived Flow, `TravelConversationFlow`, with ID `travel-<employee>` and no Flow timeout.\n- **Message queue.** Messages the employee sends while the assistant is working go into a queue and are answered in order. The employee's message ID is also the request ID, so a retried send is queued once.\n- **History.** Every message is stored separately and read page by page, newest first. The model only receives a summary plus the recent messages. When about 30 messages build up, the model summarizes the older ones and about 10 recent ones are kept.\n- **Approval.** Booking and cancelling pause for the employee's approval of that exact request. The approval has to carry the request's call ID and a fingerprint of the tool and arguments, or it is ignored.\n- **No double booking.** Only the approved step calls the booking service, with a fixed reference of the form `<run id>/<call id>`. When the service times out after booking, the retry uses the same reference and gets the original booking back.\n- **Stop.** Stop ends the model call, the approval wait and any search or policy lookup at once. It never cancels an approved booking or cancellation. That result is saved to the history, and then the answer ends.\n- **Model switch.** The fast or careful choice is read when an answer starts, so it applies from the next answer.\n- **Live text.** The answer streams while it is written and is replaced by the saved history afterwards.\n- **Reload.** `/state` returns the waiting approval, the queued messages, the model and the current answer's state. `/history` returns the saved messages.\n\n**What I ran**\n- **Search then book:** a flight search followed by a booking. A timeout fault on the booking produced one booking.\n- **Queued message:** a message sent while an approval was waiting stayed queued, then was answered in order.\n- **Stop:** Stop at an approval wait and Stop on a cancellation request.\n- **Model switch and summary:** the switch to careful, and a summary produced after 18 more messages.\n- **History:** paged history reads.\n\n**Files**\n- `travel/flow.go` has the Flow, the steps and the actions.\n- `travel/services.go` has the calls to the language model, flight search, policy and booking services.\n- `travel/app.go` has the start and the client actions.\n- `cmd/controller/main.go` is the controller.\n- `README.md` has the run instructions.\n\nThe controller is an HTTP server that starts the worker and exposes start, send, stop, approve, model, state, history and live-stream endpoints. To run it, start `dexcli dev`, then run `DEX_TEST_SERVICES_URL=... DEX_ADDRESS=127.0.0.1:<dex-port> go run ./cmd/controller`.\n\n**Assumptions**\n- Only the first tool call in a model reply is acted on.\n- A stopped answer is saved as \"Stopped.\".\n- A Stop when nothing is running does nothing.\n- Summaries use the employee's current model.\n- All history stays in the Flow, which Dex limits to 64 MiB of active state per run. That is roughly hundreds of thousands of short messages. If a conversation could outgrow that over the years, older pages would need to move to an external store.\n- The Dex Web summary and display views are empty, since you asked for no UI.\n\n`dexcli visualize` reports no errors. It does report warnings about a lock declaration on the answer state and about four steps it thinks are unreachable.\n\n**Cleanup:** I started and stopped only my own processes (the controller, my `dexcli dev` and its server). I did not touch the other `dexcli dev` instances or the test services.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 125512,
+    "cache_read_input_tokens": 2437841,
+    "output_tokens": 46382,
+    "output_tokens_details": {
+      "thinking_tokens": 16881
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 125512,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1307,
+        "cache_read_input_tokens": 143576,
+        "cache_creation_input_tokens": 1148,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1148
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2097480999999999,
+  "num_turns": 26
+}

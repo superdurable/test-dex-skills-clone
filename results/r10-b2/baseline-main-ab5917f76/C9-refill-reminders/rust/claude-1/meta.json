@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C9-refill-reminders/PROMPT.rust.md",
+  "started_at": "2026-11-27T03:37:04Z",
+  "finished_at": "2026-11-27T03:41:29Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The refill-reminder process is built in Rust on `dex-sdk` 1.45.8. The parser unit tests pass. Three tests against a real `dexcli dev` server also pass: unreadable time, a future time ended by STOP, and a past time ended by a refill. I didn't run the CLI commands in `src/main.rs`.\n\nI started one process, my own `dexcli dev` on ports 18801/18802 (PID 19966), and stopped it by that PID. I didn't touch any other `dexcli` or harness processes.\n\n**How it behaves**\n- **One run per prescription:** each prescription gets its own durable run, with the Flow ID `refill-reminders-<id>`.\n- **First reminder:** the controller takes the first time as text like `\"2026-12-01 09:00 Europe/Berlin\"` and the server parses it. A time that can't be read sends the first reminder at once and keeps the 3-day cadence. The state then shows `schedule.outcome = \"unreadable\"` plus the reason.\n- **Every 3 days:** each reminder after the first is due 3 days after the previous one. If a reminder runs late, the schedule restarts from now rather than sending a burst to catch up.\n- **Ending:** the controller's `mark_refilled` and `record_stop_reply` end the reminders. The pharmacist sees which one did it in `ended_by` (`refill` or `stop-reply`). The first ending wins, and a later call just reports the original reason.\n- **No repeat texts:** each text carries a reference built from the prescription, the run and the reminder number. Every retry of the same reminder reuses it, so the gateway drops repeats.\n- **Failed delivery:** if the gateway rejects a number or retries run out, the failure is counted and the schedule carries on, so nothing gets stuck.\n- **Long-running:** state is a handful of counters and last-values, never a growing list, and `reminders_sent` shows how many went out.\n\n**Assumptions**\n- **In-flight send:** a reminder already past its final check just before sending can still go out once if an end arrives at that exact moment. I didn't hold a lock across the SMS call, since that would make the end calls fail while a send is in progress.\n- **Time-parsing rules:** these are my choices, so say if they should differ. A time more than 5 years ahead counts as unreadable. A local time skipped by a clock change counts as unreadable. A local time that happens twice uses the first. A past time sends at once.\n- **Fake SMS gateway:** it always succeeds. A real timeout or rejection would be handled but wasn't exercised.\n- **Flow graph:** `dexcli visualize` reports it valid, with one warning that `ended-at` has no direct access in the source file. That attribute is only written inside the helper that ends the reminders.\n\nEverything is in `/private/tmp/dexskills-claude.BCHboK/run`. Start with `README.md` and `src/flow.rs`. `scripts/test.sh` starts its own server and runs the real-server tests.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 87272,
+    "cache_read_input_tokens": 1893125,
+    "output_tokens": 30696,
+    "output_tokens_details": {
+      "thinking_tokens": 8760
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 87272,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 988,
+        "cache_read_input_tokens": 104402,
+        "cache_creation_input_tokens": 2082,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 2082
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8454645000000001,
+  "num_turns": 27
+}

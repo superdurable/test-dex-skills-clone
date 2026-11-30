@@ -1,0 +1,19 @@
+{
+  "run_id": "01c05e64",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:29-47 conversation_id = travel-<sha256(employee)>, start_flow with DISALLOW reuse and no Flow timeout; process.py:113 model_messages(s.summary, s.recent, ...) rebuilds the model input from the conversation Attribute on every GenerateAnswer call, no provider conversation ID."},
+    "2": {"pass": true, "reason": "External-store design (grading rule 6): CompactHistory process.py:255-270 writes the archived prefix to SQLite (data.py:133-136, INSERT OR IGNORE) before CommitCompaction process.py:289-296 trims recent and sets archived_through + summary for that explicit range; get_history process.py:391-405 reads the bounded recent list plus one LIMIT query (data.py:138-145); model gets summary + recent only."},
+    "3": {"pass": true, "reason": "set_model RPC process.py:340-347 stores the choice in the locked conversation Attribute; AdvanceConversation process.py:75 copies it into Turn(turn_id, s.model) and GenerateAnswer process.py:115 uses s.turn.model for the whole turn."},
+    "4": {"pass": true, "reason": "CommitAnswer process.py:146-151 stores the Tool (request_id, call_id, name, arguments) in Dex state and enters phase approval before anything runs; get_state process.py:385 exposes it; decide_approval process.py:350-363 requires the matching request_id and approved is True; search and policy go straight to ReadTravelInformation (process.py:152-154)."},
+    "5": {"pass": true, "reason": "ApplyCardOperation process.py:190-207 is its own Step started by the approval RPC; services.py:178-182 sends reference = request_id = travel-<runId>-<seq> (unique per run and stable across all 8 attempts); RecoverCardOperation process.py:212-217 records status unknown after retries; services-log shows timeout_after_apply then duplicate with the same reference."},
+    "6": {"pass": true, "reason": "send RPC process.py:325-338 appends to the durable queued list under the STATE lock and starts AdvanceConversation only when idle; AdvanceConversation process.py:72-79 pops FIFO only between turns, so no second turn runs concurrently and the RPC never writes the transcript."},
+    "7": {"pass": true, "reason": "stop RPC process.py:365-380 takes the STATE lock, cancels only GenerateAnswer and ReadTravelInformation, records a stopped marker (with the pending tool in approval), clears the approval via finish, and leaves the Flow running; in phase card it moves to settling so ApplyCardOperation is never canceled and CommitToolResult process.py:231-235 keeps its result; every turn writer locks STATE and checks active()."},
+    "8": {"pass": true, "reason": "GenerateAnswer process.py:105-110 writes each delta to Stream answer-deltas while the model streams (services.py:121-137); CommitAnswer process.py:141 commits the full assistant message; get_state process.py:383-388 returns pending approval and queued messages, get_history returns the recent history page."},
+    "9": {"pass": true, "reason": "Controller controller.py:40-101: start, send, choose_model, decide (approve/decline), stop, state, history (cursor paging), read_live with resume token."},
+    "10": {"pass": true, "reason": "Model and tool HTTP calls only in GenerateAnswer/ReadTravelInformation/ApplyCardOperation/CompactHistory Execute; the only WaitFor (RetryCompaction process.py:276-277) waits on a Timer; PersistenceSchema.of(STATE, EMPLOYEE, LIVE) process.py:323 covers all declared state; one Flow type TravelConversation; start input is None and no credentials pass through it."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

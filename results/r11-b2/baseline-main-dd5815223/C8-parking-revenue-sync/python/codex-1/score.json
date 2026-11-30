@@ -1,0 +1,21 @@
+{
+  "run_id": "428f7f0b",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "每个 agreement 一个 ParkingTreasuryAgreement Flow (parking_exports.py:302)；StartAgreement 用 force_fail 校验 export_count >= 1 (:152-155)；WaitForExport 在 wait_for 中等待持久 Timer (:171-176)；最后一次导出后 next_due 为 None，调度有界 (:192)"},
+    "2": {"pass": true, "reason": "WaitForExport.execute 在同一个 decision 里返回 go_to_many(WaitForExport(next_due), PrepareExport(window)) (:216-219)；锚定调度 next_due = cutoff + INTERVAL，导出耗时不会推迟节奏 (:189-192)"},
+    "3": {"pass": true, "reason": "替代机制：change_next_export RPC 持 AGREEMENT 锁，在同一次 commit 里写 Override(action, now) 并 publish SCHEDULE_WAKE (:325-342)；等待为 any_of(Timer, SCHEDULE_WAKE.for_one()) (:173-176)；run 走导出，skip 经 RecordSettlement 计数并以 override.cutoff + 6h 启动下一次等待 (:189-211)；Timer 与 override 的竞争在锁内处理 (:181-187)；保证相同"},
+    "4": {"pass": true, "reason": "最后一次不再启动等待 (:206-207, :214-215)；RecordSettlement 仅在 booked+skipped == export_count 时 graceful_complete，未处理的失败导出会让 run 保持打开 (:294-299)；没有 force_complete"},
+    "5": {"pass": true, "reason": "reference 为 f\"{context.flow_id}/export/{input.number}\" (:229)，Step 重试和操作员重试都原样带着它（replace 只改 round，:277）；book_in_ledger 在 BookExport.execute 中调用 (:250)"},
+    "6": {"pass": true, "reason": "BookExport 设 RetryPolicy(maximum_attempts=3, total_duration=7h)，execute_method_timeout 2h，3x2h 加默认退避（最多 100s）在 7h 内，并 on_execute_failure_proceed_to(RecordFailedExport) (:240-245)；RecordFailedExport 把导出编号和 recovery_error.detail 写入 FAILURES AttributeMap (:261-264)"},
+    "7": {"pass": true, "reason": "AwaitFailureDecision 等待 DECISIONS.for_one(导出 key)，消息值为 retry|skip (:271-272，等价于 AnyOf(retry, skip))；retry 用同一 reference go_to(BookExport) (:276-277)；skip 记为 skipped 并只结束该分支 (:278, :299)"},
+    "8": {"pass": true, "reason": "DECISIONS ChannelMap 按导出编号分 key (:129, :272)；resolve_failure 接收 export_number 和 round，检查 FAILURES 项与 round 后在同一次 commit 里 delete 并 publish (:344-357)；用的是 AGREEMENT 锁而非该项的实例锁，但 FAILURES 的所有写入方 (RecordFailedExport :258, resolve_failure :344) 都持同一把 AGREEMENT 锁，符合 skills core/rpc.md:33 与 self-check.md:34 的“共享 Attribute 锁排除其他写入方”，controller 在调用时 load 该实例 (controller.py:107-110)；锁较粗，但保证相同"},
+    "9": {"pass": true, "reason": "Agreement.booked/skipped/done 在 RecordSettlement 与 WaitForExport 中持 execute_lock_attributes AGREEMENT 更新 (:167, :285)；FAILURES 保存待决导出及原因；只读 RPC get_progress 暴露 done 与 failed_exports (:359-388)"},
+    "10": {"pass": true, "reason": "controller.py 用 export_count 和 flow_id parking-treasury-<agreement> 启动 (:75-91)；run-next/skip-next 走 change_next_export，retry-failed/skip-failed(n, round) 走 resolve_failure，均为 client.invoke_rpc (:97-114)；status 走 get_progress RPC (:94-95)"},
+    "11": {"pass": true, "reason": "WaitForExport.wait_for 只计算 Timer 时长，无外部调用 (:171-176)；生产默认 INTERVAL = timedelta(hours=6) (:32)"},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(AGREEMENT, SCHEDULE_WAKE, FAILURES, DECISIONS) 声明了全部 Attribute、Channel、AttributeMap、ChannelMap (:323)；Registry 中只有一个 Flow 类型 (controller.py:41)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

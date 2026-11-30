@@ -1,0 +1,20 @@
+{
+  "run_id": "8cb83dc5",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/print-order-flow.ts:116-125 DispatchPhotos.execute returns goToMany(photoRenders.fork(...)) with one RenderPhoto branch per order.photos entry; each branch retries alone"},
+    "2": {"pass": true, "reason": "src/print-order-flow.ts:192-194 FinishOrder.waitFor waits on Wait.until(photoRenders.forAllBranches(round)); no branch completes the run"},
+    "3": {"pass": true, "reason": "src/print-order-flow.ts:196-217 FinishOrder.execute builds {photo_count, photos} from branchResults, sets orderState ready and gracefulComplete(packing_summary)"},
+    "4": {"pass": true, "reason": "src/print-order-flow.ts:164 and :176 each branch reports once via photoRenders.endBranch in the Execute that ends it (success or RecordRenderFailure route); no shared read-modify-write"},
+    "5": {"pass": true, "reason": "src/print-order-flow.ts:138-160 render in RenderPhoto.execute; executeRetry totalDurationMs 1h; method and heartbeat timeout 5m10s > 5 min; context.cancellationSignal passed to fetch (render-service.ts:26)"},
+    "6": {"pass": true, "reason": "src/print-order-flow.ts:105,216 orderState Attribute holds rendering/ready plus packing_summary (initial rendering set at controller.ts:53)"},
+    "7": {"pass": true, "reason": "src/controller.ts:18-19,50 client.startFlow(flow, print-order-<sha256(order_number)>, order, ...) with the order as input; ID derived from the order number"},
+    "8": {"pass": true, "reason": "src/controller.ts:62 client.getAttributes(orderFlowId, orderState) reads status and packing summary via an Attribute read; no RPC"},
+    "9": {"pass": true, "reason": "src/print-order-flow.ts:93-98,121 branch input is {orderNumber, position, photo, round}, only its own photo"},
+    "10": {"pass": false, "reason": "src/print-order-flow.ts:154,161-163 AbortSignal.timeout(remainingMs) from Date.now() cuts a running render short, and a render that succeeds after the cutoff is discarded and routed to RecordRenderFailure (clock judgment: fail)"},
+    "11": {"pass": true, "reason": "src/print-order-flow.ts:243-245 photoRenders Join declared in channels of getPersistenceSchema; single PrintOrderFlow in Registry (main.ts:30)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

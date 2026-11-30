@@ -1,0 +1,25 @@
+{
+  "run_id": "cb529706",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:200-202 place_bid calls validate_bid (auction.py:91-102) and returns ActionResult(False, reason) before INBOX.publish"},
+    "2": {"pass": false, "reason": "auction.py:198 place_bid declares lock_attributes=(ADMISSION.lock(),) and read-modify-writes the accepted_bids counter (auction.py:203-212); concurrent bids get RpcLockConflictError, which controller.py:103 only hides by unbounded retry"},
+    "3": {"pass": true, "reason": "auction.py:138-166 RecordBids is the only INBOX consumer and only CHUNKS/RECORDED writer, appends batch in Channel order, go_to(RecordBids); unconsumed events stay queued"},
+    "4": {"pass": true, "reason": "auction.py:216-225 close_lot publishes an end sentinel to INBOX via end_admission (auction.py:109-111) with the note in Admission.ending; auction.py:164-165 graceful_complete(ending)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: one ordered Channel, close_lot sets ending under the ADMISSION lock so no bid is accepted after the sentinel (auction.py:205); RecordBids records all bids before completing on the sentinel (auction.py:143-165)"},
+    "6": {"pass": false, "reason": "auction.py:129-136 Timer duration is idle_deadline (last-bid timestamp) minus utc_now(), and ExpireLot ends unsold only if utc_now() >= deadline (auction.py:182); a skipped Timer loops back instead of ending the lot"},
+    "7": {"pass": true, "reason": "auction.py:82,122 AttributeMap bid-chunks of 50 bids, Execute loads only CHUNKS.load(CURRENT) and writes full chunks plus current (auction.py:146-161)"},
+    "8": {"pass": true, "reason": "auction.py:157-160 deletes whole chunks older than the newest 2,000 bids; oldest kept chunk derived from RECORDED state (auction.py:162)"},
+    "9": {"pass": true, "reason": "controller.py:136-173 Client get_attributes reads only the needed chunk instances plus current, newest first, 50 per page, next_before token; dropped range returns empty page (controller.py:140-141)"},
+    "10": {"pass": true, "reason": "auction.py:227-235 query-only get_status returns open/ended plus Ending.reason (seller_closed / inactivity_unsold) and note; retained closed run can serve it (dex-dev.yaml retention)"},
+    "11": {"pass": true, "reason": "controller.py:53-60 start_flow with Flow ID lot_id, IdReusePolicy.DISALLOW, ignore_already_started=True"},
+    "12": {"pass": true, "reason": "controller.py:62-89 invoke_rpc place_bid / close_lot on lot_id; refusal ActionResult with reason printed at controller.py:265-267"},
+    "13": {"pass": true, "reason": "controller.py:126-128 status via invoke_rpc get_status; controller.py:137,159 pages via Client get_attributes on ADMISSION/RECORDED/CHUNKS instances"},
+    "14": {"pass": true, "reason": "auction.py:157-161 map bounded to about 2,000 bids plus current chunk under 50; Admission and RECORDED are small"},
+    "15": {"pass": true, "reason": "auction.py:125-136 WaitFor calls no external system; sequence from Admission.accepted_bids Flow state (auction.py:208), not clock or randomness"},
+    "16": {"pass": true, "reason": "auction.py:196 PersistenceSchema.of(ADMISSION, RECORDED, CHUNKS, INBOX) declares every Attribute, the AttributeMap and the single Channel"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

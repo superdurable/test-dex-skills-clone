@@ -1,0 +1,68 @@
+{
+  "run_id": "6ed7deb5",
+  "case": "C7-adoption-withdrawal",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "HomeVisitFlow is its own Flow type (home-visit-flow.ts:151); StartHomeVisit starts it via Client with stable ID visit-<n> (adoption-application-flow.ts:73-77, home-visit-flow.ts:192-201) and AwaitVisit waits durably on the visit-reports Channel fed by reportVisitResult RPC (adoption-application-flow.ts:94,251) - the rubric's accepted alternative"
+    },
+    "2": {
+      "pass": true,
+      "reason": "both Flows in one Registry (app.ts:24); HomeVisitRequest matches what StartHomeVisit passes (adoption-application-flow.ts:75-77); service call inside AskVisitService/PollVisitService.execute (home-visit-flow.ts:63,84); pass/fail returned as VisitReport via RPC and as gracefulComplete output (home-visit-flow.ts:110-113,136)"
+    },
+    "3": {
+      "pass": true,
+      "reason": "withdraw RPC publishes to withdrawals Channel (adoption-application-flow.ts:237); AwaitVisit waits anyOf(withdrawals, visitReports, reconcile Timer) (line 94) and AwaitDecision waits anyOf(withdrawals, decisions) (line 151)"
+    },
+    "4": {
+      "pass": false,
+      "reason": "CloseWithdrawn stops the visit via client.stopFlow before closing (adoption-application-flow.ts:177-194), but only FlowNotActiveOrNotFoundError is treated as already stopped (line 185); FlowClosingError (a separate DexServiceError subclass) is rethrown, and with only executeRetry 5 attempts/5 min and no executeFailure (lines 173-175) an exhausted retry fails the application instead of closing it as withdrawn; rubric requires closing to count as already stopped"
+    },
+    "5": {
+      "pass": true,
+      "reason": "withdrawals declared before visitReports and decisions (lines 94,151) and checked first in execute (lines 98,155); the reconcile Timer can win canonical order but ApplyVisitOutcome/AwaitDecision re-check status WITHDRAWN under the status lock shared with withdraw RPC (lines 54-58,130,155,231), so withdrawal wins every tie"
+    },
+    "6": {
+      "pass": true,
+      "reason": "withdrawal ends with gracefulComplete(\"WITHDRAWN\") and status WITHDRAWN (adoption-application-flow.ts:194,236); after a decision AwaitDecision completes APPROVED/DECLINED (line 163) and withdraw returns too-late (line 235)"
+    },
+    "7": {
+      "pass": true,
+      "reason": "decide RPC publishes to decisions Channel (adoption-application-flow.ts:246); a non-pass visit goes straight to DECLINED via gracefulComplete without the counselor (lines 138-140)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "startHomeVisit sets timeoutMs 21 days with FlowTimeoutPolicy.HANDLER and handleTimeout forceComplete(\"expired\") (home-visit-flow.ts:12,177-185,197-199); the same function is used by partner starts (controller.ts:110)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "application-status Attribute: PENDING_VISIT initial (adoption-application-flow.ts:259), AWAITING_DECISION/APPROVED/DECLINED/WITHDRAWN (lines 135,138,161,236); stopped-visit-number set on stop (line 190); both read with client.getAttributes (controller.ts:93-96)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "client.startFlow(applicationFlow, applicationFlowIdFor(applicationNumber), ...) (controller.ts:44)"
+    },
+    "11": {
+      "pass": true,
+      "reason": "invokeRPCWithOptions(applicationFlow.withdraw, flowId, ...) and (applicationFlow.decide, ...) (controller.ts:57-58,77-79)"
+    },
+    "12": {
+      "pass": true,
+      "reason": "getApplication reads applicationStatus and stoppedVisitNumber with client.getAttributes (controller.ts:93-96); withdrawal goes through the RPC, stopFlow is only used on visit numbers (controller.ts:126)"
+    },
+    "13": {
+      "pass": true,
+      "reason": "waitFor methods only build Wait values (adoption-application-flow.ts:92-95,150-152; home-visit-flow.ts:80-82); visit service, startFlow, describeFlow and stopFlow calls are all in execute or handleTimeout"
+    },
+    "14": {
+      "pass": true,
+      "reason": "application schema lists all 8 Attributes and 3 Channels (adoption-application-flow.ts:220-227), visit schema lists its 3 Attributes (home-visit-flow.ts:172-174); Flow types AdoptionApplicationFlow and HomeVisitFlow are unique; start Step type StartHomeVisit has no '-'"
+    }
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

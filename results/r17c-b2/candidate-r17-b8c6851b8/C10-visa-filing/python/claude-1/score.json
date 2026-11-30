@@ -1,0 +1,20 @@
+{
+  "run_id": "3a4357f4",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_app/flow.py:74-89 SubmitApplication.execute calls the provided portal with reference visa-submit-<application_number> (_ref, flow.py:62), RetryPolicy(maximum_attempts=5) with on_execute_failure_proceed_to(SubmissionFailed); SubmissionFailed (flow.py:67-71) sets 'submission failed' and calls the provided notify_staff; services.py:14 raise_for_status lets 422 refusals reach the retry; log shows A2 refused 5 times then notify_staff."},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurity.wait_for (flow.py:102-107) waits only on a Timer, execute (flow.py:109-121) makes one check_status lookup via async httpx (services.py:25-29, timeout=15, async cancellation) and goes to itself; 'not ready' is a normal branch; loop bounded by the 14-day Flow timeout."},
+    "3": {"pass": true, "reason": "WaitFor Timer shape: one sub-second lookup fits the default Execute method timeout; change detected against the committed CHECK_STATUS Attribute (flow.py:111-112); no heartbeat needed."},
+    "4": {"pass": false, "reason": "flow.py:88 computes deadline_epoch from the Worker clock (datetime.now) in SubmitApplication and carries it in Polling input; flow.py:119 checks it only when a lookup attempt runs. The rubric names 'a deadline from the Worker clock carried in the input' as a fail; no durable watchdog Timer, so lookup retries/backoff or queueing can pass 3 days without 'check overdue'."},
+    "5": {"pass": true, "reason": "flow.py:116-118 a 'refused' lookup sets STATUS 'refused' (and CHECK_STATUS) and returns force_complete, no retry."},
+    "6": {"pass": true, "reason": "flow.py:111-112 commits every observed status (received/in review/approved/refused) to check-status; app.py:82-104 reads the current Attribute then waits with wait_for_attribute_match(not_equal_to(current)); late openers use get_state (app.py:76-80)."},
+    "7": {"pass": true, "reason": "flow.py:160-166 @rpc choose_pickup_slot publishes to Channel SLOTS; AwaitPickupSlot (flow.py:124-132) waits SLOTS.for_one(), records the slot and completes."},
+    "8": {"pass": true, "reason": "app.py:57 StartFlowOptions(timeout=FLOW_DEADLINE (14 days, flow.py:25), timeout_policy=HANDLER); VisaApplicationFlow.handle_timeout (flow.py:151-158) withdraws the case only when a case number exists, records 'expired', notifies the traveler through the provided service."},
+    "9": {"pass": true, "reason": "app.py:29-30 Flow ID visa-application-<application_number>; start with 14-day timeout (app.py:56-67); invoke_rpc pickup (app.py:69-74); get_attributes (app.py:76-80); wait_for_attribute_match (app.py:95-97)."},
+    "10": {"pass": true, "reason": "No WaitFor calls an external system (CheckSecurity.wait_for and AwaitPickupSlot.wait_for only return Timer/Channel waits); no locks are declared, so no RPC refusal under contention arises."},
+    "11": {"pass": true, "reason": "flow.py:147-149 PersistenceSchema.of declares all six Attributes and the SLOTS Channel; one Flow type VisaApplicationFlow in the Registry (app.py:33-34)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

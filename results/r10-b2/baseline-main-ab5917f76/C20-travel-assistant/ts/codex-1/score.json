@@ -1,0 +1,19 @@
+{
+  "run_id": "f490a45e",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:10-15 conversationId hashes the employee ID; startAgentSession (controller.ts:40-42) sets no Flow timeout; the pinned @superdurable/dex-agents 0.6.17 builtin loop rebuilds model input from stored messages, no provider conversation ID"},
+    "2": {"pass": true, "reason": "travel-flow.ts:141-144 compaction on with retainedMessageLimit: null (README of 0.6.17: null keeps every message); controller.ts:104-161 pages via agentMessageIndex plus only the covering agentMessageChunks/agentMessages instances; contextSummary.lastSequence gives the summarized range"},
+    "3": {"pass": true, "reason": "controller.ts:78-84 updateSessionSettings RPC stores the choice; travel-flow.ts:87 resolveModel reads turn.sessionSettings, which the library snapshots per turn (builtin-loop-agent-runner.js:224, turnSessionSettings attribute)"},
+    "4": {"pass": true, "reason": "travel-flow.ts:114-115,133-134 book_flight and cancel_booking set requiresApproval: true; search/policy are effect read (travel-flow.ts:94,101); approval interruptId equals toolCallId in the library, controller.ts:63-70 resolveInterrupt with explicit boolean"},
+    "5": {"pass": true, "reason": "idempotent_write runs in CallTool, but every retry uses idempotencyKey flowId/turnId/toolCallId (agent-session-steps.js:800); travel-flow.ts:117-120 derives the reference from it and reconciles via lookupBooking before book; cancel dedupes by key and a UNIQUE booking constraint (travel-provider.ts:50,80-95); equivalent guarantee to single attempt"},
+    "6": {"pass": true, "reason": "controller.ts:53-61 sends through the library sendUserMessage RPC with a requestId, which queues into the session's FIFO inbox"},
+    "7": {"pass": true, "reason": "controller.ts:72-76 calls cancelTurn, not StopFlow; card tools are plain function tools in CallTool, not background tasks, and isCancellableByTurnControl (agent-session-transitions.js:878-884) never cancels a started call; equivalent to the single-attempt requirement"},
+    "8": {"pass": false, "reason": "Stream part passes (travel-flow.ts:68 writeTextDelta to agentEvents, controller.ts:163-177 readStream with resume token), but the reload reads (controller.ts:86-102 state, history) never return queued messages: agentState has no queue and getAgentSnapshot/queuedMessages is never read"},
+    "9": {"pass": true, "reason": "main.ts:15-28 dispatches start, send, approve/decline, stop, model, state, history page, cursor and readEvent with resumeToken (controller.ts)"},
+    "10": {"pass": true, "reason": "model and tools run inside library Step Execute; application declares no own Attributes; single Flow type EmployeeTravelConversation in application.ts:13; no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

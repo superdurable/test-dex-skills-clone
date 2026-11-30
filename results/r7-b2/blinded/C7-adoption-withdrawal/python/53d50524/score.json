@@ -1,0 +1,23 @@
+{
+  "run_id": "53d50524",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisit is its own top-level Flow (flows.py:78); StartHomeVisit starts it via Client with stable visit_id + request_id (flows.py:94), then AwaitApplicationEvent/CheckHomeVisit reconcile its terminal state on a durable Timer (flows.py:112,146); acceptable top-level child alternative, matching skill flow.md 'parent polls its terminal state'"},
+    "2": {"pass": true, "reason": "Registry([application, visit]) in controller.py:31; VisitRequest built from ApplicationRequest (flows.py:92); service call in AskVisitService.execute (flows.py:74); result is the Flow output and VISIT_RESULT Attribute, read by CheckHomeVisit via get_attributes (flows.py:149), equivalent durable outcome read per skill reconcile rule"},
+    "3": {"pass": true, "reason": "withdraw_application sets withdrawal_pending and publishes WAKE (flows.py:205-206); the only waiting Step waits AnyOf(WAKE, reconcile Timer) both in the visit stage and the counselor stage (flows.py:112), so a withdrawal wakes either wait; shared wake Channel plus locked state gives the same guarantee"},
+    "4": {"pass": true, "reason": "ArbitrateApplication routes withdrawal with a running owned visit to StopHomeVisit (flows.py:125-126), whose Execute calls client().stop_flow(visit_id) and treats FlowNotActiveOrNotFoundError/FlowClosingError as stopped (flows.py:171-174) before CloseWithdrawal; Client provider passed through AdoptionApplication constructor (flows.py:187), same pattern as reference"},
+    "5": {"pass": true, "reason": "All events are admitted as locked state flags and ArbitrateApplication (APP lock) checks withdrawal_pending before decision_pending and visit_result (flows.py:123-134), so a withdrawal pending in the same observation always wins; decide RPC refuses once withdrawal_pending (flows.py:213)"},
+    "6": {"pass": true, "reason": "CloseWithdrawal sets status 'withdrawn' and graceful_complete('withdrawn') (flows.py:183-184); a consumed decision completes the run with the decision (flows.py:128-130) and later withdraw RPC returns the final status without effect (flows.py:203-204)"},
+    "7": {"pass": true, "reason": "decide_application RPC stores decision_pending and publishes WAKE (flows.py:215-216); visit_result 'fail' goes straight to declined in ArbitrateApplication (flows.py:131-133) without the counselor"},
+    "8": {"pass": true, "reason": "visit_options sets timeout=21 days with FlowTimeoutPolicy.FAIL (flows.py:15,59) and is used both by StartHomeVisit (flows.py:94) and the partner start-visit command (controller.py:53)"},
+    "9": {"pass": true, "reason": "APP Attribute ApplicationState.status: initial 'starting_visit' via with_attribute (controller.py:49) held through the visit, then awaiting_counselor/approved/declined/withdrawing/withdrawn (flows.py:124-135,183); stopped_visit_number recorded (flows.py:183), readable via get_attributes"},
+    "10": {"pass": true, "reason": "controller.py:50 client.start_flow(application, app_id(args.application), ...) with app_id derived from the application number (flows.py:47)"},
+    "11": {"pass": true, "reason": "controller.py:69-73 invoke_rpc of withdraw_application and decide_application on app_id(number)"},
+    "12": {"pass": true, "reason": "controller.py:55-57 get_attributes(app_id, APP) shows status and stopped_visit_number; withdraw only through the RPC, stop-visit targets only the visit Flow (controller.py:64)"},
+    "13": {"pass": true, "reason": "wait_for methods return only Timer/Channel conditions (flows.py:71,112); visit service call, start_flow, describe_flow and stop_flow are all in execute (flows.py:74,94,146,172)"},
+    "14": {"pass": true, "reason": "PersistenceSchema.of(APP, WAKE) (flows.py:199) and PersistenceSchema.of(VISIT_RESULT) (flows.py:84) cover all Attributes/Channels; Flow types HomeVisit/AdoptionApplication and Step types are domain names without '-'; no SubFlow is used"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

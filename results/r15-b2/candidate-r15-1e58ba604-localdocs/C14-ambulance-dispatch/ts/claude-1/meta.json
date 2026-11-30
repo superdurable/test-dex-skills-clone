@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C14-ambulance-dispatch/PROMPT.ts.md",
+  "started_at": "2026-11-29T01:25:01Z",
+  "finished_at": "2026-11-29T01:30:53Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the dispatch process as one Dex Flow per incident, using TypeScript and `@superdurable/dex` 1.45.16. It ran correctly against the provided services, except that I couldn't confirm the Flow graph.\n\n**What I tested**\n- **Normal run:** the incident located, took two crews from the first two stations to answer, and dispatched both.\n- **Faults:** with Atlas and Beacon unavailable and two dispatch timeouts after apply, the incident was located by Compass and both crews were still dispatched.\n- **`dexcli visualize`:** it didn't finish within 2 minutes, so I stopped it. The Flow graph is unchecked.\n- **Not tested:** the case where all three providers fail, and the cancellation paths (withdrawing requests, closing lookups).\n\n**How it works**\n- **Locating:** the three provider lookups run in parallel as separate Steps. The first location returned is used and the other lookups are cancelled, which closes their open requests so billing stops. A provider is given up on after 4 failed attempts, and the others still count.\n- **Crews:** the five crew requests run in parallel. When the second station answers, the remaining requests are cancelled, which withdraws them and keeps those crews free. Later answers are ignored.\n- **Dispatch:** each crew is dispatched with the reference `<incident>:<crewId>`. A retry after a dispatch timeout reuses the same reference, so a crew is never dispatched twice.\n- **Controller:** `src/controller.ts` offers `POST /incidents` with `{incidentNumber, address}`, which is safe to repeat. It also offers `GET /incidents/:number`, which shows the location used, the provider that found it, and the dispatched crews with their dispatch numbers. It also shows which providers were given up on and which crews answered.\n- **Files:** the Flow is `src/incident-flow.ts`, and `README.md` has the run commands.\n\n**Assumptions**\n- If all three providers fail, the incident fails with status `LOCATION_FAILED`.\n- A station is given up on after 3 failed attempts.\n- If fewer than two stations answer once all five are resolved, the one available crew is dispatched. If none answer, the status is `NO_CREW`.\n- A crew whose dispatch keeps failing (8 attempts) is listed under `dispatchFailures`, and the incident still completes with status `PARTIALLY_DISPATCHED` or `DISPATCH_FAILED`.\n\n**Processes:** I started my own `dexcli dev` and the app on ports 18801, 18802 and 18080. I stopped both by PID and left the harness processes alone.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 94243,
+    "cache_read_input_tokens": 1355963,
+    "output_tokens": 21224,
+    "output_tokens_details": {
+      "thinking_tokens": 6194
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 94243,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 872,
+        "cache_read_input_tokens": 111612,
+        "cache_creation_input_tokens": 1843,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1843
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7248803,
+  "num_turns": 20
+}

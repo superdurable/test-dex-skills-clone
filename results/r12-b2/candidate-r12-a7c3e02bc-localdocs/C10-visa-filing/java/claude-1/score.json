@@ -1,0 +1,20 @@
+{
+  "run_id": "674ba56a",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:120-141 SubmitApplication Execute calls portal.submit(applicationNumber) with maximumAttempts(5) and onExecuteFailureProceedTo(RecordSubmissionFailed); :159-166 records 'submission failed', notifies staff with an idempotent key, isFinished guard makes it repeat-safe"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurityStatus :179-181 waits Timer(POLL_INTERVAL), :201 one lookupStatus in Execute (30s method timeout :186), not-ready goes back to itself :213; loop bounded by CheckDeadline 3-day Timer; Java blocking call has no client timeout (recommended, not scored)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup within executeMethodTimeout 30s :186; change detected against committed view.checkStatus :210"},
+    "4": {"pass": true, "reason": "CheckDeadline started with polling via goToMany at submission :139-141, waits Timer(3 days) :242, under the shared view lock records 'check overdue' + notifies staff only while state is SECURITY_CHECK :252-259; approval cancels it :205"},
+    "5": {"pass": true, "reason": "CheckSecurityStatus :206-208 refused sets state REFUSED and forceComplete(REFUSED), no retry"},
+    "6": {"pass": true, "reason": "every change (received :137, in review :210-211, approved/refused) committed to Attribute view with revision bump :95-100; controller waitForAttributeMatch(revision greaterThan) VisaApplicationController.java:63-65 and getAttributes for a fresh screen :45-46"},
+    "7": {"pass": true, "reason": "RPC selectPickupSlot publishes to Channel pickup-slots :290-300; AwaitPickupSlot waits pickupSlots.forOne() :273 and completes with the slot :283-285"},
+    "8": {"pass": true, "reason": "startOptions timeout 14 days + FlowTimeoutPolicy.HANDLER :75-91 used by controller :34; handleTimeout :305-315 records expired, withdraws via idempotent portal.withdraw by stable reference (case number nullable, Services.java:23-24), notifies traveler"},
+    "9": {"pass": true, "reason": "VisaApplicationController.java:32-39 startFlow with flowId visa-<applicationNumber> and 14-day startOptions; :92-103 invokeRPC selectPickupSlot; :43-55 getAttributes; :61-74 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "WaitFor only Timer/Channel (:180,:242,:273); the RPC takes no lock (:290 @RPC without lockAttributes); the view Execute lock over lookupStatus is shared only among Steps and the timeout handler"},
+    "11": {"pass": true, "reason": "PersistenceSchema.of(view, revision, traveler, pickupSlots) :70-72 covers every Attribute and Channel; single Flow type VisaApplicationFlow in Registry (DexRuntime/Main)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

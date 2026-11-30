@@ -1,0 +1,26 @@
+{
+  "run_id": "f9d1aa69",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Unspecified prompt; solution is TypeScript (package.json, src/expense-claim-flow.ts)."},
+    "1": {"pass": true, "reason": "ReceiveClaim.execute: amountUsd <= 500 goes to Reimburse, else ManagerDeadline (src/expense-claim-flow.ts:104-119); equivalent to '> 500 pauses'."},
+    "2": {"pass": true, "reason": "Alternative: ManagerDeadline waits Wait.until(Timer.byDuration(3 days)) (src/expense-claim-flow.ts:25,135) and escalates under the claim-state lock; decideClaim shares the lock and cancels ManagerDeadline (:252,280). Durable Timer, no race, production 3 days."},
+    "3": {"pass": true, "reason": "After escalation ManagerDeadline sets awaiting finance_director and deadEnd (:142-148); the Flow stays open waiting only for decideClaim, no Timer."},
+    "4": {"pass": true, "reason": "decideClaim compares request.role with claim-state awaiting.role and refuses with accepted=false and a reason (src/expense-claim-flow.ts:261-264); controller returns 409 (src/controller.ts:94)."},
+    "5": {"pass": true, "reason": "decideClaim locks claim-state, checks pending_decision, records the decided status atomically (:252-277); the loser gets a lock conflict (retried) then accepted=false 'claim is already ...' surfaced as 409 (src/controller.ts:94,104-114)."},
+    "6": {"pass": true, "reason": "DecisionRequest.comment optional (:63); stored in claim-state decision.comment on approve and reject (:268-277)."},
+    "7": {"pass": true, "reason": "payroll.pay called only in Reimburse.execute with reference `expense-claim-${claimNumber}` (src/expense-claim-flow.ts:172-180, src/payroll.ts:15-34); services log shows one reference per claim, duplicates on retry."},
+    "8": {"pass": true, "reason": "Reimburse executeRetry totalDuration 6h then ExecuteFailure.proceedTo(PaymentStalled), which waits 1h and returns to Reimburse indefinitely (:163-168,197-201); non-200 throws (src/payroll.ts:27-29)."},
+    "9": {"pass": true, "reason": "Auto approval goTo(Reimburse) (:111); manager and director approvals StepMovement.of(this.reimburse) (:282); rejection goes to CloseRejected."},
+    "10": {"pass": true, "reason": "claim-state Attribute holds status pending_decision/approved/rejected/paid with awaiting.role manager or finance_director and paymentNumber, set by ReceiveClaim, ManagerDeadline, decideClaim, Reimburse (:105-183,277)."},
+    "11": {"pass": true, "reason": "client.startFlow(flow, claim.claimNumber, claim, {requestId: submit-<claim>, ignoreAlreadyStarted: true}) with FlowAlreadyStartedError handled (src/controller.ts:45-53)."},
+    "12": {"pass": true, "reason": "client.invokeRPC(flow.decideClaim, claimNumber, {role, decider, outcome, comment}) (src/controller.ts:73-79,108); refusal returned as 409 with reason, lock conflict retried then 503."},
+    "13": {"pass": true, "reason": "client.getAttributes(claimNumber, claimState) on the same Flow ID (src/controller.ts:118)."},
+    "14": {"pass": true, "reason": "WaitFor methods only return Timers (:135,198); no polling; new Date() in ReceiveClaim/decideClaim only records decidedAt, no decision from the clock; payment keyed by stable reference."},
+    "15": {"pass": true, "reason": "decideClaim does validation, an Attribute write, and returns next/canceled Steps (documented RPC result effects); no payroll call in an RPC (:252-285)."},
+    "16": {"pass": true, "reason": "getPersistenceSchema declares claim-state, the only Attribute; no Channels (:243-245); one Flow type ExpenseClaimFlow in Registry (src/app.ts:7)."}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

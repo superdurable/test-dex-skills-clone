@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-27T20:53:15Z",
+  "finished_at": "2026-11-27T21:03:43Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in TypeScript on Dex SDK `@superdurable/dex` 1.45.16, with a minimal controller. The type-check passes. A smoke test ran 5 scenarios against a real local `dexcli dev` server, and all 5 passed.\n\nThe scenarios were: approved then pickup slot, live status updates then refused, check overdue, submission failed, and expired. I used shortened timings for the overdue and expiry cases, because Dex timers need whole seconds.\n\nThe FDG analyzer reports the graph as valid, with two warnings. One is that the start form can't resolve the `VisaApplication` type. The other is that `RecordExpiryCleanupFailed` isn't reachable from the start Step or an RPC. It only runs as the timeout-handler fallback, so the warning is expected.\n\nI started one `dexcli dev` (PID 60419) and stopped only that PID. The other processes on the machine were not touched.\n\n**What's in `/private/tmp/dexskills-claude.FmTnFe/run`**\n- `src/visa-application-flow.ts` is the process, one Flow called `VisaApplicationFlow`.\n- `src/services.ts` has the portal and notifier interfaces, plus fakes that return fixed results.\n- `src/controller.ts` has `startApplication`, `choosePickupSlot`, `getState`, `watchStatus` and `stop`.\n- `test/smoke.ts` is the smoke test, and `README.md` has the model and run commands.\n\n**How the process works**\n- **Submission:** the portal reference is the application number, so repeats count as one submission. After 5 failed tries it records `submission_failed` and notifies staff.\n- **Security check:** it polls the portal on a timer and saves each status change. A separate step races the final result against a 3-day timer and is the only one that decides. On timeout it records `check_overdue` and notifies staff.\n- **Refused:** the application is recorded as `refused`.\n- **Pickup slot:** after approval, `choosePickupSlot` books the slot. Only the first call succeeds; later calls return false.\n- **14-day limit:** this is the Flow timeout. Its handler withdraws the consulate case, notifies the traveler and closes the application as `expired`. If that handler keeps failing, a fallback step marks it `expired` and alerts staff.\n- **Live status:** one status value drives the screen. `watchStatus(appNo, lastSeen)` returns at once if the status differs from `lastSeen`, so a screen opened later gets the current status. Otherwise it waits for a change.\n\n**Assumptions**\n- `submission_failed`, `check_overdue` and `refused` end the application. Only `expired` withdraws the consulate case.\n- The poll interval is 30 minutes. Lookup errors are retried, then polling continues until the 3-day deadline.\n- If the 14-day limit hits before a case number exists, the withdrawal goes by our reference with no case number.\n- The traveler's email and name are saved with the application and used for the expiry notice.\n- The FDG analyzer can't read TypeScript 7, which this project builds with. I ran it against a separate TypeScript 5 copy (`DEX_TYPESCRIPT_COMPILER`); the README has the command.",
+  "usage": {
+    "input_tokens": 70,
+    "cache_creation_input_tokens": 101298,
+    "cache_read_input_tokens": 3068171,
+    "output_tokens": 33310,
+    "output_tokens_details": {
+      "thinking_tokens": 9332
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 101298,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1075,
+        "cache_read_input_tokens": 119489,
+        "cache_creation_input_tokens": 1021,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1021
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0452491000000002,
+  "num_turns": 36
+}

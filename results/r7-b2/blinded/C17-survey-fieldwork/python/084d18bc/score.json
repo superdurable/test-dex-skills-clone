@@ -1,0 +1,18 @@
+{
+  "run_id": "084d18bc",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Fieldwork is a top-level Flow (field_id=fieldwork-<number>, models.py:37) started in StartFieldwork.execute with a stable Flow ID and full-request Request ID (study.py:24-28), but no rejected-admission path: FlowAlreadyStartedError for a number owned by another request (controller start-fieldwork/retry-fieldwork use other Request IDs, controller.py:26-30) is uncaught, so the Step retries 2h and fails the whole study and leaves later panels unstarted; no persisted identity check (skill flow.md:111)"},
+    "2": {"pass": true, "reason": "Fieldwork is in the same Registry as Study (controller.py:46); start input FieldworkRequest matches study.py:24; panel call in AskPanel.execute (fieldwork.py:21) and the Flow completes with Outcome count or failed status (fieldwork.py:22-25,40)"},
+    "3": {"pass": true, "reason": "Every study start sets StartFlowOptions(timeout=timedelta(days=30), timeout_policy=HANDLER) (study.py:25); handle_timeout ends it (fieldwork.py:53-57)"},
+    "4": {"pass": true, "reason": "Full threshold = len(panels) (study.py:60); failed outcomes are recorded, and a 1-minute reconcile Timer reads non-RUNNING children through describe_flow/get_attributes so canceled or timed-out fieldwork ends as failed (study.py:39,51-59); study does not fail on child failure"},
+    "5": {"pass": true, "reason": "Quick threshold (n+1)//2 = ceil(n/2) (study.py:60) over a dict keyed by fieldwork number, so a report and a reconcile read count once (study.py:46-59); reconcile covers every terminal state; admitted always equals n because a rejection fails the study (see item 1)"},
+    "6": {"pass": true, "reason": "After quorum CollectFieldwork calls client.stop_flow for every non-ended panel, records stopped numbers, treats already-closed CANCELED as stopped, then closes (study.py:64-82); Client arrives via the dependencies object passed to the Flow constructor (study.py:85-87)"},
+    "7": {"pass": true, "reason": "Report is the STUDY_REPORT Attribute and the completion output (study.py:80-82), readable via client.get_attributes (controller.py:81)"},
+    "8": {"pass": true, "reason": "start-study uses Flow ID study_id(number)='study-'+number with full-request Request ID (controller.py:61-63, models.py:34); `study` command reads STUDY_REPORT via get_attributes (controller.py:77-85); fieldwork Flow ID is the fieldwork number"},
+    "9": {"pass": true, "reason": "WaitFor only declares Timer/Channel conditions (fieldwork.py:17-18, study.py:38-39); all Attributes and the ended Channel are in the persistence schemas (fieldwork.py:50-51, study.py:92-93) with domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

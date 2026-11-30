@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C14-ambulance-dispatch/PROMPT.rust.md",
+  "started_at": "2026-11-24T22:20:27Z",
+  "finished_at": "2026-11-24T22:25:07Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The incident process is built in Rust with the released `dex-sdk` 1.45.8 and runs against a local `dexcli dev` server. One run with the fake services completed, and the integration test passed. `cargo clippy` is clean.\n\nThe project is in `emergency-dispatch/`. In the run, the fastest provider, `charlie`, won. No geocoding request was left open, and the other three stations were released. The two nearest crews, ST-1 and ST-2, were each dispatched exactly once.\n\nEach incident is one Dex Flow, `incident-<number>`, built like this:\n\n- **Locating:** All three providers are asked at once. The first location wins, and the winner cancels the other two lookups. A provider's request is closed on every exit path, including cancellation, failure and timeout. A provider that fails three times is given up on, and the others still count. If all three fail, the incident fails with status `address-not-located`.\n- **Stations:** The five nearest stations are asked for a crew at the same time. The first two answers are taken. The other stations' requests are withdrawn right away, and the pending requests are cancelled. Later answers are never read.\n- **Dispatch:** Each crew is dispatched with a reference built from the Flow ID and the station. The fake dispatch service times out on the first call for each crew, and the retry is dropped as a repeat. That is why a crew can't be dispatched twice.\n- **What dispatchers see:** The location used, which provider found it, the providers that failed, the candidate stations and the dispatched crews are stored with the incident. The controller's `read_incident` returns all of it.\n- **Controller:**\n  - `report_incident` is the single user action. Reporting the same incident number twice returns the same run.\n  - `read_incident` returns what dispatchers see.\n  - `wait_until_closed` waits for the incident to finish.\n  - `src/main.rs` starts the process and runs one incident.\n- **Fake services:** `src/services.rs` has the fixed-result stand-ins for the geocoding providers, the station rostering and the dispatch service. `alpha` always fails, `charlie` answers fastest, and station answers arrive in station order.\n\nTo run it, start `dexcli dev`, then run `DEX_SERVER_ADDRESS=<dex server address> cargo run -- INC-1001`. The default address is `127.0.0.1:8801`, but my run used 8803, the port `dexcli dev` printed. The test is `cargo test -- --ignored`.\n\nA few things you should know:\n- **No FDG annotations:** I couldn't read the Rust FDG reference because the local docs server returned nothing. I added none rather than invent syntax. I also didn't run `dexcli visualize`.\n- **Incident timeout:** I chose a 2-hour limit on the whole incident as a safety net. Please confirm the value. When it expires, the incident fails, and every station request and geocoding request is released.\n- **Dispatch retries:** If dispatch retries run out, the incident fails with a status that lists the dispatch references. Repeating the dispatch by hand with those references is safe. There is no manual-retry step.\n- **Stopped for the dispatch step:** If one station's rostering system keeps failing, that station is skipped and the others still count. If fewer than two stations ever answer, the incident waits until the timeout.\n- **Local server:** I stopped the local server when I finished."
+}

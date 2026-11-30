@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-27T04:23:29Z",
+  "finished_at": "2026-11-27T04:26:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the transfer process in Java with Dex SDK 1.45.2, plus a small HTTP controller, and it works for completed and refused transfers. I haven't run the failure path (a stage failing for 1 hour, then reversal). I only ran it against my own temporary `dexcli dev`, which I've since stopped (PID 3343, plus the app).\n\n**How it works**\n- `StockTransferFlow` runs these steps in order: `CheckStock`, `WriteDispatchNote`, `RemoveFromSource`, `WriteArrivalNote`, `AddToDestination`. `CheckStock` refuses the transfer without changing anything if the source has too few units.\n- Each stage retries for up to 1 hour. If a stage still fails, `ReverseTransfer` reverses that stage and every earlier one, retrying for up to 1 day, and then marks the transfer failed.\n- Every warehouse call uses a reference built from the transfer's Flow ID and the stage (reversals add `-undo-`), so repeats and timeouts never apply a change twice.\n- `FakeWarehouseSystem` replaces the real service and always reports 100 units available.\n- `TransferController` and `TransferApp` expose two actions:\n  - `POST /transfers` starts a transfer. It returns 202, or 409 if that `transferId` already belongs to a different request.\n  - `GET /transfers/{id}` returns the state (`IN_PROGRESS`, `COMPLETED`, `REFUSED` or `FAILED`), the current stage and a reason.\n\n**What I ran**\n- I started a transfer of 10 units, retried the identical request, then sent a different request under the same ID. They returned `COMPLETED` (202 on both starts) and 409.\n- A transfer of 500 units came back `REFUSED` with \"insufficient stock: 100 available, 500 requested\".\n- `dexcli visualize` reports the Flow as valid. It only warns that the start input type `TransferRequest` is declared in another file.\n\n**Assumptions**\n- The stock check is itself a stage with the same 1-hour retry. If it keeps failing, the transfer is marked failed with nothing to reverse.\n- A request with quantity 0 or less, or the same source and destination, is refused.\n- The failed stage is reversed too, since it may have been applied before the timeout.\n- The warehouse's `reverse` call does nothing if the original operation never happened.\n- During reversal the status stays `IN_PROGRESS` with stage `REVERSING`. It becomes `FAILED` once reversal finishes.\n- If reversal still fails after 1 day, the status is `FAILED` with the reason \"REVERSAL INCOMPLETE\" so staff can step in.\n\nEverything is in `/private/tmp/dexskills-claude.fv5iAZ/run`. `README.md` has the build and run commands, and the Flow code is in `src/main/java/com/acme/transfer/`.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 74013,
+    "cache_read_input_tokens": 1006814,
+    "output_tokens": 17833,
+    "output_tokens_details": {
+      "thinking_tokens": 4358
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 74013,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 969,
+        "cache_read_input_tokens": 93035,
+        "cache_creation_input_tokens": 190,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 190
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5751274,
+  "num_turns": 16
+}

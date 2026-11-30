@@ -1,0 +1,25 @@
+{
+  "run_id": "4b159f3f",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense_flow.py:61 InitializeClaim: amount_cents <= 50000 (500 USD) -> approved -> go_to(ReimburseClaim); else awaiting_manager -> AwaitManager (:64-65)"},
+    "2": {"pass": true, "reason": "expense_flow.py:75 Wait.any_of(DECIDED.for_one(), Timer.by_duration(timedelta(days=3))); Execute :83 has_timer_fired -> awaiting_finance_director -> AwaitDirector; state checked first under the claim-state lock"},
+    "3": {"pass": true, "reason": "expense_flow.py:93 AwaitDirector.wait_for = Wait.until(DECIDED.for_one()), no Timer"},
+    "4": {"pass": true, "reason": "expense_flow.py:143-148 decide_claim maps claim-state status to the expected (source, actor) and returns DecisionResult(False, ...) for any other decider"},
+    "5": {"pass": true, "reason": "expense_flow.py:138-153 decide_claim locks claim-state (transactional), checks the awaiting status, sets approved/rejected and publishes in one commit; loser gets lock conflict (retried) then accepted=False"},
+    "6": {"pass": true, "reason": "expense_flow.py:34 comment defaults to \"\"; :151-152 stored in claim-state for approve and reject"},
+    "7": {"pass": true, "reason": "expense_flow.py:110-113 ReimburseClaim.execute calls payroll_pay with reference = context.flow_id (derived from the claim number); no UUID/clock/attempt"},
+    "8": {"pass": true, "reason": "expense_flow.py:106-119 in-Execute loop retries timeouts and connection errors for up to the 1-day method timeout with heartbeats, other errors use the default Execute retry; nothing swallowed or marked paid"},
+    "9": {"pass": true, "reason": "auto (:63), manager approval (:80) and director approval (:98) all go_to(ReimburseClaim); rejected completes (:82, :99)"},
+    "10": {"pass": true, "reason": "expense_flow.py:21-26 claim-state holds status (awaiting_manager / awaiting_finance_director / approved / rejected / paid), decision_source, comment, payment_number; set by the causing Step or RPC"},
+    "11": {"pass": true, "reason": "controller.py:61-62 start_flow with Flow ID \"expense-\"+sha256(claim number), request_id = hash of the claim, ignore_already_started + IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "controller.py:69-81 invoke_rpc(decide_claim) on the claim Flow ID with source, actor, comment; prints DecisionResult incl. accepted=False; lock conflicts retried then raised"},
+    "13": {"pass": true, "reason": "controller.py:65 client.get_attributes(claim_id(...), STATE)"},
+    "14": {"pass": true, "reason": "wait_for methods (:74, :92) only build Conditions; no clock or randomness drives Step decisions"},
+    "15": {"pass": true, "reason": "decide_claim (:139-154) only validates, sets claim-state, and publishes; finance_director() is a fixed-value validation lookup; payroll only in ReimburseClaim.execute"},
+    "16": {"pass": true, "reason": "expense_flow.py:136 PersistenceSchema.of(STATE, DECIDED); Flow ExpenseClaim, Steps InitializeClaim/AwaitManager/AwaitDirector/ReimburseClaim"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

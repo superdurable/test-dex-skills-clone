@@ -1,0 +1,19 @@
+{
+  "run_id": "5a29f5a8",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:19 flowIdFor = travel-<employeeId>; controller.ts:70-73 startFlow has no Flow timeout (ignoreAlreadyStarted); flow.ts:26-31 modelContext rebuilds input from historyMeta summary + chunks each ModelCall, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.ts:45-50 archives each full 50-message chunk under chunkKey and never deletes; every role is appended via appendMessages; controller.ts:100-107 historyPage loads historyMeta + one chunk instance by key; types.ts:27-29 summary covers seq < summarizedThrough and flow.ts:28-29 sends summary + recent messages after it"},
+    "3": {"pass": true, "reason": "flow.ts:393-397 typed setModelPreference RPC writes the model-preference Attribute; flow.ts:110-111 AwaitUserMessage copies it into turn.model at turn start; flow.ts:140 ModelCall uses current.model"},
+    "4": {"pass": true, "reason": "flow.ts:149-151 call IDs call-<seq>-<n> committed with the assistant message and pending-calls before any tool runs; flow.ts:182-186 pendingApproval in the turn Attribute; flow.ts:69,208 ChannelMap approvals keyed by callId; flow.ts:418-426 decideApproval requires callId + requestHash; flow.ts:81,188-190 search/policy run without approval (note: approved is a truthy check, main.ts:39 !!body.approved)"},
+    "5": {"pass": true, "reason": "flow.ts:231-262 ExecuteApprovedCall is its own Step, reference `${flowId}:${call.id}` (flow.ts:249) identical across its 3 retries and unique across employees; flow.ts:267-297 ReconcileEffect looks the reference up after retries and records not-done instead of rebooking with a new reference"},
+    "6": {"pass": true, "reason": "flow.ts:383-390 sendMessage only publishes to the user-messages Channel; flow.ts:99-101 only the waiting AwaitUserMessage consumes forOne in FIFO order after ResolveTurn returns to it"},
+    "7": {"pass": false, "reason": "flow.ts:409-414 Stop schedules a second ResolveTurn even when ModelCall already committed goTo(ResolveTurn) (ModelCall leaves phase 'model'); the stale ResolveTurn at flow.ts:327 then goTo(AwaitUserMessage) instead of ending, forking a second input loop that can start concurrent turns; resolution is not idempotent against the model-commit race. Also appendMessages calls model.summarize inside turn-locked Steps (flow.ts:46,97,168), so Stop cannot cancel summarization and gets RpcLockConflictError"},
+    "8": {"pass": true, "reason": "flow.ts:139-144 answer text written to the answer-text Stream via bufferedText while generating; flow.ts:150 completed assistant message committed to chunks; flow.ts:430-440 read-only getConversationSnapshot returns current chunk, turn.pendingApproval, queued messages"},
+    "9": {"pass": true, "reason": "controller.ts:68-117 openConversation, sendMessage, decideApproval, stop, setModel, snapshot, historyPage, readAnswerText/readTurnEvent with resumeToken"},
+    "10": {"pass": true, "reason": "model and tools are called only in execute (flow.ts:140,189,252); waitFor only returns Wait.until (flow.ts:99-101,207-209); flow.ts:374-380 schema lists every Attribute, AttributeMap, Channel, ChannelMap and Stream; domain names; Flow input is only employeeId (flow.ts:16)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

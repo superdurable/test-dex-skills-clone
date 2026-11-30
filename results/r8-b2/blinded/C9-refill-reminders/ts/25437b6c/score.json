@@ -1,0 +1,18 @@
+{
+  "run_id": "25437b6c",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.ts:23 refillFlowId); AwaitAndSendReminder.waitFor uses Timer.byDuration(nextReminderAt - Date.now()) toward the parsed instant, later nextReminderAt = acceptedAt + 3 days, and each send goTo's back to itself (refill-reminders.ts:101-128); delay uses the Worker clock, not firstAttemptAt, but rubric tolerates lateness"},
+    "2": {"pass": false, "reason": "SMS call runs in AwaitAndSendReminder.execute, which holds executeLockAttributes [endReason.lock()] (refill-reminders.ts:96, 121) that the endReminders RPC also takes (refill-reminders.ts:155); refill/STOP get RpcLockConflictError during the send and its retries (controller.ts:81 spins on it) - the explicit fail case"},
+    "3": {"pass": true, "reason": "SMS call in Execute with reference JSON.stringify([context.flowId, count]) where count = committed remindersSent + 1, stable across retries (refill-reminders.ts:118-125)"},
+    "4": {"pass": true, "reason": "remindersSent set after each send (refill-reminders.ts:126) and end-reason Attribute set by the RPC (refill-reminders.ts:161); both read via client.getAttributes (controller.ts:55-62)"},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute parses; unreadable -> dueAt = context.flowStartedAt (zero-delay Timer), flag first-schedule.unreadable = true, then normal 3-day loop; parse errors return undefined, never fail (refill-reminders.ts:71-79, schedule.ts:6-22)"},
+    "6": {"pass": true, "reason": "Temporal.ZonedDateTime.from with the given IANA zone and disambiguation reject yields an absolute epoch instant; deterministic, no external call (schedule.ts:14-16)"},
+    "7": {"pass": true, "reason": "ReminderController.start uses Flow ID derived from fill ID with DISALLOW and requestId; refill/stop invoke endReminders RPC (one RPC with reason input, equivalent to two); state reads count, end reason and unreadable flag via getAttributes (controller.ts:36-67)"},
+    "8": {"pass": true, "reason": "waitFor only reads an Attribute and builds AnyOf(Timer, Channel), no external call; intervalMs = 3 days constant with no override (refill-reminders.ts:60, 101-105)"},
+    "9": {"pass": true, "reason": "All four Attributes and stop-signal Channel are in getPersistenceSchema (refill-reminders.ts:148-153); single Flow type PrescriptionRefillReminders in the Registry (main.ts:36)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

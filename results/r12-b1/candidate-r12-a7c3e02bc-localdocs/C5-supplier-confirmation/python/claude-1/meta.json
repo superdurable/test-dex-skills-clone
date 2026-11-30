@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C5-supplier-confirmation/PROMPT.python.md",
+  "started_at": "2026-11-27T22:17:36Z",
+  "finished_at": "2026-11-27T22:18:51Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase-order process is built with Dex in Python, and a demo run against a local `dexcli dev` showed all four outcomes working. The demo covers a confirmation, a decline, a buyer cancel, and a timeout. It shortens the 48-hour window to 5 seconds, so the real 48 hours never ran.\n\n- **Process (`po/flow.py`):** `PurchaseOrderFlow` waits on three inputs and one 48-hour Timer. The inputs are a supplier confirm, a supplier decline, and a buyer cancel. The first one to arrive decides. If a confirm and a decline are ready together, the confirm wins. A confirmed order goes to a fulfilment step, and a declined or cancelled order closes.\n- **Outcome:** `confirmed`, `declined` or `cancelled` is saved on the run, with a reason and the supplier's note. It can be read after the order closes, and a buyer cancel and a timeout can be told apart by the reason.\n- **Late answers:** a late confirm, decline or cancel changes nothing and returns the existing outcome.\n- **Fake service (`po/services.py`):** the fulfilment handoff returns a fixed result.\n- **Controller (`po/controller.py`):** `PurchaseOrderController` starts the order and triggers confirm, decline and cancel. It reads the state with `get_state` and `wait_closed`. `run_demo.py` runs the scenarios against a local server.\n- **Graph check:** `dexcli visualize` reports no problems with the process.\n- **Server cleanup:** I started one `dexcli dev` of my own on ports 51801 and 51802, with PID 22573, and stopped only that PID. The harness's `dexcli dev` is untouched.\n\nAssumptions I made:\n- The flow ID is the purchase order ID, and a retried start of the same order attaches to the existing run. A different order that reuses an ID is rejected.\n- Two answers count as \"the same moment\" only if both are already waiting when the flow checks. Otherwise the first to commit wins.\n- The answer window is a constructor argument, default 48 hours. I only changed it for the demo.\n- The SDK is `dex-python-sdk` 1.45.17, installed in `.venv` with uv.\n\nTo rerun it, start a `dexcli dev` and run `.venv/bin/python run_demo.py localhost:<port>`. The README in this directory has the setup notes.",
+  "usage": {
+    "input_tokens": 24,
+    "cache_creation_input_tokens": 39499,
+    "cache_read_input_tokens": 477497,
+    "output_tokens": 8727,
+    "output_tokens_details": {
+      "thinking_tokens": 1321
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 39499,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 798,
+        "cache_read_input_tokens": 58158,
+        "cache_creation_input_tokens": 553,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 553
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.2930636999999999,
+  "num_turns": 13
+}

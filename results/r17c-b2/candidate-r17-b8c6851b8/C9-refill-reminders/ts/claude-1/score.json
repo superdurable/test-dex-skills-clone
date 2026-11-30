@@ -1,0 +1,18 @@
+{
+  "run_id": "f4a5a3b9",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One PrescriptionReminderFlow per prescription; AwaitReminder.waitFor builds Timer.byDuration(nextDueMs - now) to the parsed instant (src/flow.ts:78-81), SendReminder sets next due +INTERVAL_MS (3 days) and goTo(AwaitReminder) (src/flow.ts:119-120); no sleep or external scheduler. Uses the Worker clock instead of firstAttemptAt, within the accepted tolerance."},
+    "2": {"pass": false, "reason": "Design (2) is otherwise correct (endReminders RPC locks endReason and publishes stopSignal, src/flow.ts:155-162; AwaitReminder decides under the same lock with hasTimerFired, src/flow.ts:77-87), but the controller does not recover from RpcLockConflictError: src/main.ts:51-57 rethrows it and the HTTP handler answers 500 (src/main.ts:100-101), with no retry and no 'try again' answer. Also ScheduleFirstReminder writes endReason=\"\" without the lock (src/flow.ts:60), so a refill/STOP committed during that Execute is overwritten and AwaitReminder then ignores the consumed message (src/flow.ts:87)."},
+    "3": {"pass": true, "reason": "SMS call in SendReminder.execute with reference `${context.flowId}:reminder:${o.occurrence}` (src/flow.ts:106-107), stable across retries; Flow ID not reused (default DISALLOW); log shows the retry got 'duplicate'."},
+    "4": {"pass": true, "reason": "sent-count Attribute written by SendReminder after each successful send (src/flow.ts:117) plus end-reason (src/flow.ts:36,159); both read with client.getAttributes (src/main.ts:34-35)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute parses, sets time-unreadable and nextDueMs=now on failure (src/flow.ts:58-67); the first Timer is 0 s, later ones 3 days; parse never throws (src/schedule.ts:37-39), so the run neither fails nor gets stuck."},
+    "6": {"pass": true, "reason": "parseLocalReminderTime uses the given IANA zone through Intl.DateTimeFormat offsets (src/schedule.ts:7-36); deterministic, no external call, does not assume the Worker zone."},
+    "7": {"pass": true, "reason": "Controller starts with Flow ID = prescriptionId and requestId start-<id> (src/main.ts:26,79-81), triggers refill and stop through endReminders with the reason (src/main.ts:94-96), reads sent-count, end-reason, time-unreadable via client.getAttributes (src/main.ts:34-44)."},
+    "8": {"pass": true, "reason": "AwaitReminder.waitFor only reads an Attribute and the clock, no external system (src/flow.ts:78-81); INTERVAL_MS = 3 days constant (src/flow.ts:9)."},
+    "9": {"pass": true, "reason": "All 8 Attributes and the stop-signal Channel are in getPersistenceSchema (src/flow.ts:147-151); one Flow type PrescriptionReminderFlow in the Registry (src/main.ts:19)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

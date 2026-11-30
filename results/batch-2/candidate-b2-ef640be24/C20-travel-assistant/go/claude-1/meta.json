@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C20-travel-assistant/PROMPT.go.md",
+  "started_at": "2026-11-24T22:52:15Z",
+  "finished_at": "2026-11-24T23:10:09Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built in Go on Dex SDK v1.45.16, as one durable Flow per employee. It passes real-Server tests against `dexcli dev`. I have not tested a Worker restart or a conversation that runs for years. I ran a short live HTTP check of start, send, streaming and snapshot. Nothing else used the HTTP layer, so Stop, approvals and the model switch were never exercised over HTTP. Those ran only through the controller methods in the tests.\n\nThe dev server I started has been stopped, so rerun it to repeat the tests.\n\n## What it does\n\n- **Message order:** a send is only validated and queued, so concurrent sends never conflict. They are answered one at a time, in the order sent, after the current answer.\n- **Approvals:** booking and cancelling wait for an approval tied to the exact request. A wrong request digest, a second conflicting decision, or a decision after Stop is refused. The call that runs is the one stored with the approval.\n- **Never twice:** each booking or cancellation uses a reference built from the employee and call IDs. Retries after a timeout reuse that reference. If retries run out, the outcome is recorded as \"unknown\" and never re-issued. A test confirms the booking service really booked once after a timeout that came after booking.\n- **Stop:** it cancels the model call, read-only tools and the approval wait. A booking or cancellation that has already started is not cancelled, and its result is saved before the answer ends. Text streamed before Stop is not saved, only a \"stopped by the employee\" note.\n- **Long history:** messages are stored 50 to a chunk and never deleted. A page read loads one chunk. The model gets a summary plus the last 30 messages, and the summary is rebuilt as the history grows.\n- **Screen and reload:** live text and answer events go to two streams. They are best effort, so after a reload the snapshot RPC returns the newest page, any waiting approval, and the queued messages in one read.\n- **Model switch:** the model setting is copied when an answer starts, so a switch applies from the next answer.\n\n## The controller\n\n`controller/` exposes start, send, Stop, approve or decline, model switch, snapshot, history page and live reads, as Go methods and as HTTP. The employee comes from an `X-Employee-ID` header standing in for real authentication, and it is the only input to the Flow ID.\n\nThe external services are fixed-result stand-ins in `fakes/`. The fake booking service can book and then time out, and the fake model is scripted by keywords such as \"book\", \"cancel\" and \"slow\".\n\n## Tests\n\n`dexcli visualize` reports the Flow as valid. It warns that the Stop step is unreachable, because the analyzer cannot see a step an RPC schedules. It also warned that one step group was not a single run or choice. I moved the Stop step into its own group after that run and did not re-check it.\n\nThe nine tests in `controller/controller_test.go` cover these cases:\n- Message order and the model switch.\n- Approval and declining.\n- A timeout after booking.\n- Stop mid-answer, while waiting for approval, and during a booking.\n- An 80-message history with paging and summary.\n- A bad employee ID.\n\n## Limits\n\n- **History growth:** one Flow run per employee for years means one ever-growing Dex event history. I found no continue-as-new in the skill docs. Check the Server's history and state limits against your expected volume.\n- **Not-yet-answered messages:** they sit in the queue and appear in history only once answered.\n- **Server startup:** `dexcli dev` shuts down when its stdin closes, so run it in a terminal or keep stdin open.\n\nRun it with `dexcli dev`, then `go run ./cmd/travel -dex <printed address>`. The README has the endpoint table and the test command. Start with `travel/flow.go`."
+}

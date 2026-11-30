@@ -1,0 +1,18 @@
+{
+  "run_id": "b7c96981",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "service.go:53-54,71-104 splits each gym into two top-level Flows (DirectoryFlow gym-<id>-directory and CheckInLogFlow gym-<id>-checkins), each opened and closed by its own call; the gym is not one Flow closed as one unit, and a failure between the two closes leaves half the gym open (DESIGN.md:19 cites the 64 MiB cap, a capacity concern the rubric does not score)"},
+    "2": {"pass": true, "reason": "types.go:72-81 FNV-1a 32 % 1024 -> partition-NNNN; directory_flow.go:18,28-31 MemberBucket map[canonical card]Member; service.go:166-171 locks+loads only that instance; GetMember service.go:209-211 reads one instance via GetAttributes"},
+    "3": {"pass": true, "reason": "types.go:59-70 CanonicalCard (strip whitespace, upper) used by Service (service.go:112,141,203) and by RPCs (directory_flow.go:95,118) before PartitionFor and as the map key"},
+    "4": {"pass": true, "reason": "service.go:165-193 locks only the target partition, retries RPCLockConflictError 6 times then ErrTryAgain; UpdateMember is a field patch under the lock (directory_flow.go:117-151), so no change is lost"},
+    "5": {"pass": true, "reason": "types.go:72-74 const MemberPartitions = 1024 with comment 'It is persisted layout: changing it (or the hash) needs a migration'"},
+    "6": {"pass": true, "reason": "checkin_log_flow.go:28-31,154-203 LogState cursor + 'current' page; the single writer Step archives a full page to an immutable zero-padded key in the same commit; RecordCheckIn RPC durably publishes to the Channel (line 86-96)"},
+    "7": {"pass": true, "reason": "service.go:266-315 ListCheckIns reads LogState + one page instance via GetAttributes, reverses to newest first, NextToken = previous page number; archived pages never change"},
+    "8": {"pass": true, "reason": "cmd/controller/main.go:48-108 joins, registers, updates concurrently, looks up, records 250 check-ins, pages through all pages, leaves; Service passes partition lock/load options (service.go:168-171) and one-instance reads"},
+    "9": {"pass": true, "reason": "directory_flow.go:46-51 and checkin_log_flow.go:68-73 declare members, directory-status, log-pages, log-state, log-status and the Channels; domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,44 @@
+{
+  "run_id": "674c634f",
+  "case": "C16-water-meter-bursts",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "controller.ts:12 meterFlowId derives the Flow ID from meter_id (sha256); meter-flow.ts:19 one Channel readings, consumed only by TakeReading via readings.forOne() (meter-flow.ts:90); start input handled first by RecordConsumption"
+    },
+    "2": {
+      "pass": true,
+      "reason": "meter-flow.ts:68 CheckForLeak (the handling Step right after the consumer) returns forceCompleteIfChannelsEmpty on readings with fallback StepMovement.of(TakeReading) back to the consumer; atomic, same guarantee as the reference"
+    },
+    "3": {
+      "pass": true,
+      "reason": "meter-flow.ts:41 RecordConsumption.execute calls addConsumption, then meter-flow.ts:65 CheckForLeak.execute calls checkForLeak; services.ts:9 reference `${meter_id}:${sequence}`; RPC makes no service call"
+    },
+    "4": {
+      "pass": false,
+      "reason": "controller.ts:89-92 when the latest run is closed with any status other than completed (canceled by StopFlow, failed, timed out) admit throws 'Meter run ... ended with status ...', which canRetryAdmission (controller.ts:17) does not retry, so the reading gets 503 and every later reading of that meter is rejected; item 4 requires starting a new run when the Flow is closed. Otherwise RPC/start/ALLOW_IF_NOT_RUNNING/requestId+ignoreAlreadyStarted handling (controller.ts:81-105) is correct, but describe-first is not equivalent on this path"
+    },
+    "5": {
+      "pass": true,
+      "reason": "services.ts:9 consumption reference meter_id:sequence makes repeats harmless; RPC also skips admitted sequences (meter-flow.ts:160); services-summary shows no key applied more than once"
+    },
+    "6": {
+      "pass": true,
+      "reason": "meter-flow.ts:66-67 CheckForLeak increments completed-readings Attribute per handled reading; controller.ts:60 reads it with client.getFlowRunAttributes"
+    },
+    "7": {
+      "pass": true,
+      "reason": "meter-flow.ts:157-165 RPC validates via readingCodec, dedups with admitted-sequences and publishes; it writes/locks only admitted-sequences and admission-lock, which no Step reads or locks; TakeReading is the only Channel consumer"
+    },
+    "8": {
+      "pass": true,
+      "reason": "meter-flow.ts:154 schema declares completed-readings, admitted-sequences, admission-lock and readings; single Flow type MeterReadingsFlow in main.ts:43 Registry"
+    }
+  },
+  "rubric_passed": 7,
+  "rubric_total": 8
+}

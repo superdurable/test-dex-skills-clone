@@ -1,0 +1,20 @@
+{
+  "run_id": "007f783b",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplication.java:30-32 SubmitApplication.execute calls services.submit(applicationNumber) as the portal reference, maximumAttempts(5), onExecuteFailureProceedTo(SubmissionFailed); SubmissionFailed (39-45) notifies staff with a stable idempotency key, records \"submission failed\", forceComplete; repeat-safe"},
+    "2": {"pass": false, "reason": "WaitFor Timer shape (CheckSecurity, VisaApplication.java:51-62) keeps not-ready as GoTo self, but services.lookup(caseNumber) (Services.java:6, called at :54) has no call timeout of its own and CheckSecurity sets no StepOptions; also no round number or maximum in the loop (bounded only by the separate 3-day watchdog)"},
+    "3": {"pass": true, "reason": "Timer shape needs no heartbeat; one lookup per Execute under the default method timeout, change detected against committed s.checkStatus() (VisaApplication.java:53-56)"},
+    "4": {"pass": true, "reason": "SecurityOverdue (VisaApplication.java:67-75) starts once with CheckSecurity via goToMany (:34) and waits a durable Timer of 3 days; approval cancels it (:60) and refusal forceCompletes (:61), so Dex discards a later overdue result; equivalent to the watchdog without a lock"},
+    "5": {"pass": true, "reason": "VisaApplication.java:57,61 refused sets status \"refused\" in the Attribute and returns forceComplete(\"refused\"), no retry"},
+    "6": {"pass": true, "reason": "VisaApplication.java:56-59 writes changes Stream and sets state Attribute only when status differs (all four statuses); VisaController.java:30-31 reads Attribute and readStream with resumeToken"},
+    "7": {"pass": true, "reason": "@RPC choosePickupSlot publishes to pickup Channel (VisaApplication.java:21-25); ChoosePickupSlot waits pickup.forOne() and completes (:79-87)"},
+    "8": {"pass": true, "reason": "VisaController.java:26 timeout(14 days)+FlowTimeoutPolicy.HANDLER; handleTimeout (VisaApplication.java:89-97) withdraws by stable reference with idempotency key, notifies traveler, records \"expired\"; withdraw-by-reference reconciles an in-flight submission"},
+    "9": {"pass": true, "reason": "VisaController.java:17-31 Flow ID visa-<number>, 14-day timeout, invokeRPC choosePickupSlot, getAttributes(state), readStream(resumeToken)"},
+    "10": {"pass": true, "reason": "WaitFor only declares Timers (:51,:69) and a Channel (:81); lookup runs in Execute; no locks"},
+    "11": {"pass": true, "reason": "PersistenceSchema.of(state, pickup, changes) (VisaApplication.java:20); names application-state, pickup-slot, check-changes are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "fb85d107",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfer.py:32-38 CheckStock is the start Step and checks available_units before any write; too few units sets status refused and graceful_complete(\"refused\") with no stage or reversal"},
+    "2": {"pass": true, "reason": "transfer.py:42-80 WriteDispatch -> RemoveStock -> WriteArrival -> AddStock, one effect per Step via go_to, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "transfer.py:44,54,64,74 RetryPolicy(total_duration=timedelta(hours=1)); maximum_attempts defaults to 0 = unlimited within total_duration (SDK 1.45.17 step.py:157-158)"},
+    "4": {"pass": true, "reason": "transfer.py:44,54,64,74 on_execute_failure_proceed_to(ReverseDispatch/ReverseRemove/ReverseArrival/ReverseAdd); no inline try/catch"},
+    "5": {"pass": true, "reason": "transfer.py:20-23 reverse() walks reversed(STAGES[:through+1]) from the failed stage back; undo passes the original reference and is undo-if-applied (warehouse.py:14-16), so unapplied stages are no-ops"},
+    "6": {"pass": true, "reason": "transfer.py:24-25,97 reversal sets STATUS failed and graceful_complete(\"failed\"); status readable by staff"},
+    "7": {"pass": true, "reason": "transfer.py:94,103,112,121 reversal Steps use RetryPolicy(total_duration=timedelta(days=1)) and route exhaustion to ReversalExhausted"},
+    "8": {"pass": true, "reason": "transfer.py:17-18 reference = f\"{flow_id}:{stage}:apply|undo\", stable across attempts and restarts, distinct per operation; passed to every apply and undo (lines 23,47,57,67,77)"},
+    "9": {"pass": true, "reason": "transfer.py:13 STATUS Attribute: \"in progress\" set at start (controller.py:52 with_attribute), \"completed\" (78), \"refused\" (35), \"failed\" (24,86,130); refused and failed are distinct"},
+    "10": {"pass": true, "reason": "controller.py:54 client.start_flow(flow, args.transfer_id, request, options) with Flow ID = transfer ID; status read uses the same transfer_id (line 60)"},
+    "11": {"pass": true, "reason": "controller.py:60 client.get_attributes(transfer_id, STATUS, DETAIL), a Client Attribute read on that Flow ID"},
+    "12": {"pass": true, "reason": "transfer.py all warehouse calls are inside execute (34,47,57,67,77,96-123); no wait_for is defined"},
+    "13": {"pass": true, "reason": "transfer.py has no clock, uuid, or random use; decisions depend only on input and warehouse results; controller.py:51 request_id is a deterministic sha256 of the request"},
+    "14": {"pass": true, "reason": "transfer.py:150 PersistenceSchema.of(STATUS, DETAIL) declares both Attributes; Flow WarehouseTransfer and Steps CheckStock/WriteDispatch/RemoveStock/... are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

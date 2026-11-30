@@ -1,0 +1,25 @@
+{
+  "run_id": "2d37378a",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/workflow.go:116 routeClaim compares AmountUSD <= autoApproveLimit (model.go:13, 50_000 cents = 500.00 USD): <=500 GoTo reimburseClaim, >500 GoTo escalateToFinance (workflow.go:117,123)."},
+    "2": {"pass": true, "reason": "Different correct mechanism: escalateToFinance.WaitFor (workflow.go:136-143) waits on a durable dex.Timer to the stored deadline (managerWindow = 72h, model.go:12); the decision RPC shares the review lock with its Execute (workflow.go:41,133), checks the stored deadline, and cancels the Step via CancelingSteps (workflow.go:95,101), matching the skill's close-a-reply-window pattern; no sleep or polling."},
+    "3": {"pass": true, "reason": "After escalation, escalateToFinance.Execute sets AwaitingDirector and returns DeadEnd (workflow.go:151-157); the Flow stays open and only the DecideClaim RPC moves it, with no Timer."},
+    "4": {"pass": true, "reason": "DecideClaim (workflow.go:72-81) compares the role with the review status under the lock, plus the stored deadline: manager after escalation and director before escalation get accepted=false with a reason, which the controller maps to HTTP 409 (controller.go:97-101)."},
+    "5": {"pass": true, "reason": "DecideClaim locks the review Attribute (workflow.go:41), checks awaiting status (workflow.go:73), and writes Approved/Rejected (workflow.go:83-90) atomically; the loser either retries after RPCLockConflictError (client.go:110-124) and gets 'claim already has a decision', or sees the closed Flow, and receives HTTP 409."},
+    "6": {"pass": true, "reason": "Decision.Comment is optional (model.go:99, omitempty); DecideClaim stores the whole Decision in the review Attribute on both approve and reject (workflow.go:83,88)."},
+    "7": {"pass": true, "reason": "payroll.Pay is called only in reimburseClaim.Execute (workflow.go:189) with reference ctx.FlowID() = expense-claim-<number>; no UUID, clock, or attempt number; services-log shows one stable reference per claim across retries."},
+    "8": {"pass": true, "reason": "On any payroll error reimburseClaim loops back to itself through a durable 30s Timer (workflow.go:177-192) with the same reference, indefinitely; it never marks the claim paid on failure and does not give up within minutes."},
+    "9": {"pass": true, "reason": "Auto approval (workflow.go:117) and manager or director approval (RPC NextSteps workflow.go:94) all reach reimburseClaim; rejection goes only to closeRejectedClaim (workflow.go:100)."},
+    "10": {"pass": false, "reason": "The initial status (approved for auto claims, awaiting_manager and the deadline) is computed by the controller in initialReview (client.go:38, model.go:127-133) and written as an initial Attribute, not by the Step that decides it; 'paid' is never written to the status, only derived in the controller from the payment number (client.go:88-89); skill client.md says to compute the initial status in the first Step."},
+    "11": {"pass": true, "reason": "Service.Submit calls client.StartFlow with FlowID expense-claim-<number> (client.go:48-54), IDReuseDisallow, a hashed RequestID, and AlreadyStarted.IgnoreError (only for a matching RequestID per SDK options.go:535); a different-details duplicate maps FlowAlreadyStartedError to ErrClaimExists -> 409."},
+    "12": {"pass": true, "reason": "Service.Decide calls client.InvokeRPCWithOptions(FlowID(number), flow.DecideClaim, decisionRequest{actor, role, decision, comment}) (client.go:111); accepted=false surfaces as HTTP 409 (controller.go:97-101)."},
+    "13": {"pass": true, "reason": "Service.Get reads claim, review, and payroll-payment-number through client.GetAttributes on FlowID(number) (client.go:69-73); no history parsing or local copy."},
+    "14": {"pass": true, "reason": "No WaitFor calls an external system (workflow.go:136-144,177-182); Execute takes no clock decision. escalateToFinance.WaitFor computes the Timer from time.Until(stored deadline), which keeps the same absolute deadline (result-equivalent, noted); the RPC's time.Now() check against the stored deadline is the skill's hard-cutoff pattern."},
+    "15": {"pass": true, "reason": "DecideClaim does validation, Attribute reads and writes, and Step movement/cancellation only (workflow.go:56-103); no payroll call in any RPC."},
+    "16": {"pass": true, "reason": "PersistenceSchema declares claim, review, payroll-payment-number (workflow.go:35); no Channels used; one Flow ExpenseClaimFlow in the Registry (main.go:46)."}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

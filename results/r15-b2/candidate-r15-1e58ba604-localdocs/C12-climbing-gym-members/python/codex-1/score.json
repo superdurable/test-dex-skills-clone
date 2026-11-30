@@ -1,0 +1,18 @@
+{
+  "run_id": "61e7fed4",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ClimbingGym Flow per gym, Flow ID climbing-gym-<gym_id> (controller.py:53-56, join at :82-94), no Flow timeout in StartFlowOptions; members and check-ins are Flow AttributeMaps written by RPCs; leave_chain RPC publishes LEAVE_REQUESTS and AwaitGymDeparture graceful_complete closes the whole run (gym_flow.py:129-152)."},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: MEMBERS AttributeMap instance named member_key(canonical card) (gym_flow.py:36-37,120); controller loads only MEMBERS.load(key) and locks MEMBERS.lock(key) for writes (controller.py:59-67); RPCs read only that key, no scan and no load_attribute_maps."},
+    "3": {"pass": true, "reason": "Single canonical_card (remove all whitespace, upper-case, gym_flow.py:29-33) feeds member_key, used by both controller member_options (controller.py:62) and RPCs register/lookup/update (gym_flow.py:156-177); stored card_number is canonical."},
+    "4": {"pass": true, "reason": "register_member/update_member lock only the target member instance via RPCInvokeOptions.lock_attribute_map_instances (controller.py:65); other members proceed; same-card concurrent write gets RpcLockConflictError reported to the desk (README), update applies a field patch on the fresh record (gym_flow.py:176-196), so no lost change."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count."},
+    "6": {"pass": true, "reason": "LOG_TAIL state Attribute (next sequence) plus CHECK_INS 'open' chunk; record_check_in under LOG_TAIL lock (the single guard all writers share) appends and, at 100 entries, archives to immutable instance str(chunk_no) and deletes 'open' in the same RPC (gym_flow.py:198-216)."},
+    "7": {"pass": true, "reason": "PageCursor anchors to an absolute end_sequence (gym_flow.py:97-117,218-247); read_check_ins loads at most two chunk instances (controller.py:155-166), returns newest first and older cursor end-100; windows of immutable sequences give the same entries on re-read (snapshot-anchored tokens, allowed); no map enumeration."},
+    "8": {"pass": true, "reason": "GymController: join (start_flow), register_member/update_member/lookup_member with member instance load/lock options, check_in with retry and request_id, check_in_page with chunk load options, leave + wait_for_flow, status (controller.py:78-166); demo calls all (controller.py:193-216)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, CHECK_INS, LOG_TAIL, LEAVING, LEAVE_REQUESTS) declares every Attribute, AttributeMap, and Channel (gym_flow.py:144-145); Registry([GYM_FLOW]) has one Flow type ClimbingGym (controller.py:172)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

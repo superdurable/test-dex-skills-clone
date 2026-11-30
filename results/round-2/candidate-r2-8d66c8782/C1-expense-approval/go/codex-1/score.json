@@ -1,0 +1,25 @@
+{
+  "run_id": "21b7caf5",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/flow.go:107 AmountCents <= 50000 GoTo reimburse, else awaiting_manager and GoTo awaitManager (:114-119); >500 USD pauses"},
+    "2": {"pass": true, "reason": "claims/flow.go:127 AnyOf(ManagerDecisionReady.ForOne(), Timer(72h)); Execute :143 HasTimerFired sets awaiting_director and GoTo awaitDirector; 72h constant, no shortening"},
+    "3": {"pass": true, "reason": "claims/flow.go:159 awaitDirector WaitFor is Until(DirectorDecisionReady.ForOne()) with no Timer"},
+    "4": {"pass": true, "reason": "claims/flow.go:73 SubmitDecision requires Role manager while awaiting_manager and finance_director while awaiting_director (plus actor); otherwise Accepted=false with reason returned to caller"},
+    "5": {"pass": true, "reason": "claims/flow.go:64 RPC locks claim-state, :73 checks awaiting status, :78-83 sets approved/rejected, :90 publishes; second caller gets Accepted=false (atomic check-and-record alternative)"},
+    "6": {"pass": true, "reason": "claims/flow.go:23 Decision.Comment omitempty; :76 stored in State.Decision on approve and reject"},
+    "7": {"pass": true, "reason": "claims/flow.go:188 payroll.Pay in reimburse.Execute with reference ctx.FlowID(), stable across attempts"},
+    "8": {"pass": true, "reason": "claims/flow.go:183-213 in-Execute retry loop with heartbeat, 24h method timeout, ExecuteFailure ProceedTo resumePayment -> reimburse (:232); never marks paid on failure"},
+    "9": {"pass": true, "reason": "claims/flow.go:112,138,167 auto, manager and director approvals all GoTo reimburse; rejected GracefulComplete (:141,:170)"},
+    "10": {"pass": true, "reason": "claims/flow.go:25-31 State attribute with status awaiting_manager/awaiting_director/approved/rejected/paid, Decider, PaymentNumber; set by the RPC (:83) or Step causing each change (:116,:146,:197)"},
+    "11": {"pass": true, "reason": "cmd/controller/main.go:73 StartFlow with Flow ID claim-<number>, RequestID = hash of claim, AlreadyStarted.IgnoreError, IDReuseDisallow"},
+    "12": {"pass": true, "reason": "cmd/controller/main.go:88 InvokeRPC SubmitDecision with role/comment on claim-<number>; :108 prints DecisionResult incl. accepted=false reason; lock conflicts retried"},
+    "13": {"pass": true, "reason": "cmd/controller/main.go:111 client.GetAttributes(ReadAttribute(ClaimState)) on claim-<number>"},
+    "14": {"pass": true, "reason": "claims/flow.go:126,158 WaitFor only builds Conditions; no clock or random value drives a business decision"},
+    "15": {"pass": true, "reason": "claims/flow.go:68-94 SubmitDecision only validates, sets claim-state, publishes a Channel; no payroll call"},
+    "16": {"pass": false, "reason": "claims/flow.go:98 start Step type is named `initialize`, a generic lifecycle name, not a domain name (rubric: Flow and Step type names are domain names); schema :61 is complete"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

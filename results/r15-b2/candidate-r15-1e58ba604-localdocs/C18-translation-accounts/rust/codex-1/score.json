@@ -1,0 +1,19 @@
+{
+  "run_id": "5d8d9dd2",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own top-level Flow type (Flow ID T-<uuid>, stable, from the document), registered with VendorAccountFlow in one Registry (src/main.rs:65-69); the vendor call is in TranslateDocument::execute (src/translation.rs:406-438). A top-level job with its own lifecycle meets the tracked-job requirement; the account does not start it, the controller does, which is an equivalent design"},
+    "2": {"pass": false, "reason": "The 25 limit is a reservation list in the account-state Attribute (src/account.rs:124-141, 214-227); each waiting TranslationFlow polls CHECK_RESERVATION/CLAIM_RESERVATION on a 2-5 s Timer loop with no bound (AwaitReservation, src/translation.rs:228-263). That is the 'counter checked and retried with a Timer' that the rubric fails, and a polling RPC the skill rules out"},
+    "3": {"pass": true, "reason": "offer RPC under the account-state lock refuses with Admission::Full when state.waiting.len() >= 500, else enqueues (src/account.rs:191-198). The waiting list itself, not a separate counter, is the Attribute, changed only under the same lock, so it does not drift; an equivalent exact bound"},
+    "4": {"pass": false, "reason": "close RPC sets Draining under the offer lock and claims stop (src/account.rs:240-248, 126), running calls finish, queued documents are kept; but the account Flow has no start Step (StepList::empty(), src/account.rs:255) and never ends, so 'then it shuts down' (run ends after the drain) is not met, and parked TranslationFlows keep polling forever"},
+    "5": {"pass": true, "reason": "for_customer: FNV-1a over the customer ID modulo 4 with a fixed ACCOUNTS order, used in one place (src/account.rs:19-27, src/main.rs:260)"},
+    "6": {"pass": true, "reason": "Controller starts a TranslationFlow per document and returns S-/T- numbers at once (src/main.rs:256-278); OfferDocument re-offers on refusal through a durable Timer loop (src/translation.rs:185-219), which survives restarts; a durable equivalent of Step retry (fixed 2-5 s interval, no backoff, noted)"},
+    "7": {"pass": true, "reason": "The account run never ends, so reopening is a state change: an offer from a Flow started after the close moves Closed->Open (src/account.rs:178-189); ensure_account starts the account if absent (src/translation.rs:168-170). Translations are top-level Flows with IDs from the document and the vendor key is that Flow ID (src/translation.rs:419), so a new document can never reuse an old result"},
+    "8": {"pass": true, "reason": "account/accounts controller commands read the account-state Attribute through Client::get_attributes; waiting = queue length, running = reservations, both changed under the one account-state lock (src/main.rs:167-175, src/account.rs:105-112)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, read and write the locked Attribute, and (offer) start the InspectReservations Step, which an RPC result may do (src/account.rs:172-248, src/translation.rs:105-111); all Attributes declared (src/account.rs:258-260, src/translation.rs:128-133); Flow types VendorAccountFlow and TranslationFlow are unique"},
+    "10": {"pass": true, "reason": "TranslateDocument sets execute_method_timeout 6h+60s and heartbeat_timeout 60s with a heartbeat every 10 s while the call runs, retry bounded by maximum_attempts(3) and total_duration 19h, checks ctx.is_cancelled(), and the reqwest client timeout is 6h+30s (src/translation.rs:394-438, 341-345)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

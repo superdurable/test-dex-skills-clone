@@ -1,0 +1,18 @@
+{
+  "run_id": "4353e6df",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "GradingJob is a top-level Flow started via Client (MarkingSession.java:60-63) and scores in Execute (GradingJob.java:22-23), but nothing registers it with the session in any Registry (no Main/Registry; build.gradle mainClass exam.Main missing), and the durable wait is not idempotent: DispatchSheets decrements the in-grading count on any report without checking the grading number (MarkingSession.java:56), relying on RPCInvokeOptions.requestId (GradingJob.java:37), which the Java SDK lacks, so a retried NotifySession double-counts and breaks the limit and ending rule"},
+    "2": {"pass": true, "reason": "Flow ID session-<number> (Controller.java:12,20); controller refuses empty or >2000 first batch (Controller.java:15); ReceiveFirstBatch publishes the batch to sheets and goes to the dispatcher (MarkingSession.java:37-39)"},
+    "3": {"pass": true, "reason": "Equivalent mechanism: one dispatcher Step under the counts lock starts a grading Flow only while grading<10 (MarkingSession.java:49,57-64) and loops, so it fills all 10 slots while sheets wait; bound holds if reports are exactly once (see item 1)"},
+    "4": {"pass": true, "reason": "submitSheet is @RPC(lockAttributes={\"counts\"}), refuses at waiting>=2000 with FULL, otherwise publishes and increments (MarkingSession.java:22-29); DispatchSheets locks the same Attribute (MarkingSession.java:46); controller returns FULL or RETRY_LATER after lock conflicts (Controller.java:27-32)"},
+    "5": {"pass": true, "reason": "In-grading counter in counts, changed +1/-1 by DispatchSheets under AttributeLock.of(counts) (MarkingSession.java:46,56,64); at zero it returns forceCompleteIfChannelsEmpty(n, StepMovement.of(DispatchSheets), sheets) (MarkingSession.java:67-68), so a sheet accepted at that moment is drained"},
+    "6": {"pass": true, "reason": "Controller.submit catches FlowNotActiveOrNotFoundException | FlowClosingException and returns CLOSED_OR_NOT_FOUND (Controller.java:30); start uses IdReusePolicy.DISALLOW, never restarts (Controller.java:21)"},
+    "7": {"pass": true, "reason": "Counts(graded, grading, waiting) Attribute (MarkingSession.java:10-11) read through client.getAttributes (Controller.java:34-36); waiting is a locked counter kept equal to the Channel backlog instead of the Channel size, an equivalent read"},
+    "8": {"pass": false, "reason": "Controller has start/submit/counts methods (Controller.java:14-36), but no Client, Registry, or Worker is ever built and exam.Main does not exist (build.gradle application block), and submit uses RPCInvokeOptions.Builder.requestId, which the SDK does not have (Controller.java:28), so the controller cannot compile or run; README states it is not runnable"},
+    "9": {"pass": true, "reason": "No SubFlow Steps; Step types ReceiveFirstBatch/DispatchSheets/ScoreSheet/NotifySession have no '-'; RPCs validate, read, publish, and update the locked counter (MarkingSession.java:22-31); counts/sheets/reports and result declared in schemas (MarkingSession.java:20, GradingJob.java:16); only DispatchSheets consumes sheets"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-24T19:43:11Z",
+  "finished_at": "2026-11-24T19:45:43Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print order process is built in Rust with the released `dex-sdk` 1.45.7 crate. I ran it against a local `dexcli dev` server with a 3-photo order. It went from no status to Ready, and the packing summary listed 3 photos with one render result each. I did not test a failing render, retries, the validation rejection, or a 200-photo order.\n\n**How it works** (`src/print_order.rs`, one `PrintOrderFlow` per order):\n1. **Intake:** the first step checks the order has 1 to 200 photos with distinct IDs. It sets the status to rendering and starts one render step per photo at the same time, so the order takes about as long as its slowest photo.\n2. **Render:** each photo retries only itself, for up to an hour. It has a 15-minute limit per attempt, and retries back off. One slow or failing photo doesn't hold up or re-render the others.\n3. **Failed photos:** if a photo's retries run out, a recovery step records a failed result for it. The order then completes as `RenderFailed` and never becomes ready.\n4. **Packing:** once every photo has reported its one result, the last step builds the packing summary (photo count plus each photo's result). It stores the summary, sets the status to Ready and finishes the order with that summary.\n\n**Other files:**\n- **Render stub:** `src/render_service.rs` is the stand-in render service. It always returns a fixed success.\n- **Controller:** `src/controller.rs` has `submit_order`, which is safe to repeat for the same order ID. It also has `get_order`, which returns the status and, once ready, the packing summary.\n- **Demo:** `src/main.rs` runs the worker plus the controller. Start `dexcli dev`, then run `cargo run [order-id]`. It defaults to server `127.0.0.1:8801`, and `DEX_SERVER` overrides that.\n\n`dexcli visualize` reports the Flow as valid with no diagnostics.\n\n**Status before the first step runs:** `get_order` returns no status in the instant after submitting, before the first step has run. I left it empty rather than have the controller invent \"rendering\"."
+}

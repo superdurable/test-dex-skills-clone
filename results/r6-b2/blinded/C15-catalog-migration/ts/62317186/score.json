@@ -1,0 +1,18 @@
+{
+  "run_id": "62317186",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/migration-flow.ts:122 StartMigration goToMany(ReadExportPage, AwaitExportedPage); reader publishes to exportedPages (:156), writer waits on exportedPages.forOne() (:189)"},
+    "2": {"pass": true, "reason": "src/migration-flow.ts:146-164 ReadExportPage fetches one page per Execute and goTo itself with nextCursor in ReadInput; :140-141 executeMethodTimeoutMs and heartbeatTimeoutMs both 150_000 (>1 min)"},
+    "3": {"pass": true, "reason": "Single writer branch: AwaitExportedPage uses forOne (:189), WriteRecords writes page.records sequentially by index (:219-223) and loops back one page at a time (:228,:231); reader publishes one message per page in export order (:156)"},
+    "4": {"pass": true, "reason": "src/migration-flow.ts:221 writeRecord({ reference: record.recordNumber, record }) inside WriteRecords.execute; retried chunk rewrites are harmless per the record-number reference"},
+    "5": {"pass": true, "reason": "Accepted alternative: end flag on the same Channel; last page carries last=true (:153,:156) and reader deadEnds (:157); writer gracefulComplete only after writing the last-flagged page (:230-243)"},
+    "6": {"pass": true, "reason": "src/migration-flow.ts:238-243 gracefulComplete(MigrationReport{recordsRead, recordsWritten})"},
+    "7": {"pass": true, "reason": "records-read set only in ReadExportPage (:155), records-written set only in WriteRecords (:226); controller.ts:61 getAttributes reads both during the run"},
+    "8": {"pass": true, "reason": "controller.ts:32 flowIdOf = migration-<migrationNumber>; :44 startFlow; :61 getAttributes(recordsRead, recordsWritten); :82 waitForFlow + singleOutput()"},
+    "9": {"pass": true, "reason": "waitFor only returns Wait.until(exportedPages.forOne()) (:188-190); schema declares all 4 Attributes and the Channel (:288); domain names MigrationFlow, ReadExportPage, WriteRecords, AwaitExportedPage"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

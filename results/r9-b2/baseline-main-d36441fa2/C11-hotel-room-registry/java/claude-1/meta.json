@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C11-hotel-room-registry/PROMPT.java.md",
+  "started_at": "2026-11-26T21:50:18Z",
+  "finished_at": "2026-11-26T21:54:22Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room process is built in Java with Dex SDK 1.45.2, and I ran every user action against my own `dexcli dev` and a local PostgreSQL 16. I did not test the failure paths (PMS or key-card errors, a Postgres outage). I added no unit tests. `dexcli visualize` reports no errors.\n\n**What it does**\n- **Register:** `register` asks the PMS for the registration number, using the room's Flow ID as the reference, and saves the whole record in one commit. It returns after that commit. The key-card setup then runs in a separate step and adds its result to the room. If it fails, the room's key-card result is set to `FAILED`.\n- **Duplicates:** the start request ID is a hash of the details. The same details return the existing room, and key cards are set up once. Different details are refused with `RegistrationRefusedException`.\n- **Concurrent changes:** each change takes a lock on the room and must carry the revision the person was looking at. Of two simultaneous changes from the same view, one was applied and the other was told `BUSY_TRY_AGAIN`. A change from an out-of-date view gets `STALE_TRY_AGAIN`, and a change before registration finishes gets `NOT_READY_TRY_AGAIN`. Nothing is merged silently.\n- **Front-desk screen:** every change, including the key-card result, bumps a version. `awaitChange` and `follow` wait for the version to pass what the screen has seen, then read all fields in one request. The screen may skip intermediate states but cannot stay on an old one.\n- **Analysts:** Dex's Attribute Store sync fills `room_states` from the room's own record, and nothing else writes to it. In my run the row appeared in `room_states` a few seconds after the change. Give analysts a read-only role.\n\n**To run it**\n1. Run `sql/room_states.sql` as the table owner.\n2. Set `DEX_ZD_ATTRIBUTE_STORE_DSN_ROOMS`.\n3. Start `dexcli dev --attribute-store-config config/attribute-store.yaml`.\n4. Run `mvn compile exec:java -Dexec.args=\"<server address>\"`.\n\n`README.md` has the details. `Main` starts the Worker and runs every action. `RoomController` is the minimal controller. The PMS and key-card systems are fake functions returning fixed results.\n\n**Assumptions**\n- Hotel codes contain no `-` or `/`, and room numbers contain no `/`. The row key in `room_states` relies on this.\n- Any status change is allowed. Moving a room to clean and vacant sets `last_cleaned_at`.\n- `last_cleaned_at` is a text column holding an ISO-8601 time, because the Java SDK has no datetime attribute type. Analysts need to cast it to `timestamptz`.\n- A failed first registration can be retried with the same details. I did not test that path.\n- Registering again with the original details after later edits returns the existing room rather than refusing.\n- No authentication or authorization is modelled.\n\n**Processes I started:** `dexcli dev` (PID 8225 was recorded to a file, with its server child 8230) and PostgreSQL (PID 8209). All are stopped, and I touched no other processes. Scratch data is in `/tmp/dexskills-claude.oTCCoV/verify`.\n\nEverything is in `/private/tmp/dexskills-claude.oTCCoV/run/hotel`.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 111482,
+    "cache_read_input_tokens": 2184013,
+    "output_tokens": 34094,
+    "output_tokens_details": {
+      "thinking_tokens": 9250
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 111482,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1133,
+        "cache_read_input_tokens": 130575,
+        "cache_creation_input_tokens": 119,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 119
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0053693000000001,
+  "num_turns": 27
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "4f082382",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot.rs:139-141 place_bid calls validate_bid (lot.rs:123-131, blank bidder / non-positive or non-finite amount) and returns BidReceipt{accepted:false, reason} before LOT_COMMANDS.publish"},
+    "2": {"pass": true, "reason": "src/lot.rs:117 PLACE_BID registered with no lock; place_bid only reads SELLER_END and publishes to LOT_COMMANDS (lot.rs:148), never touches BID_CHUNKS/BID_COUNT"},
+    "3": {"pass": true, "reason": "src/lot.rs:191,198-235 CollectBids is the only consumer (at_least(1)) and only writer of BID_CHUNKS/BID_COUNT, appends in Channel order with seq from BID_COUNT, go_to(&CollectBids) at lot.rs:256"},
+    "4": {"pass": true, "reason": "src/lot.rs:159-173 CloseAuction stores the note in SELLER_END and publishes LotCommand::Close; CollectBids completes 'closed by seller' at lot.rs:247-254"},
+    "5": {"pass": true, "reason": "Alternative: one ordered Channel carries bids and Close, so bids queued before the close are appended in the same execution (lot.rs:213-231); end uses force_complete_if_channels_empty on LOT_COMMANDS with fallback to CollectBids (lot.rs:250-254) - same no-loss guarantee"},
+    "6": {"pass": true, "reason": "src/lot.rs:190-194 any_of(LOT_COMMANDS.at_least(1), Timer::by_duration(30 days)) registered fresh on each loop; unsold decided by empty channel results (lot.rs:200-207), equivalent to HasTimerFired in a two-Condition AnyOf, no clock comparison"},
+    "7": {"pass": false, "reason": "src/lot.rs:185 execute_load_attribute_map(&BID_CHUNKS) loads every map instance (SDK step_options.rs:270 'Loads every current instance') on every execution, and lot.rs:239 scans all_instance_keys; the append does not load only the current chunk"},
+    "8": {"pass": true, "reason": "src/lot.rs:237-245 deletes chunks wholly below total-2000; oldest kept chunk is derived deterministically from BID_COUNT instead of a separate state field (equivalent bound)"},
+    "9": {"pass": true, "reason": "src/controller.rs:175-210 bids_page reads BID_COUNT plus at most two chunk instances via client.get_attributes, newest first, 50 per page, has_older + page index as token; dropped range returns empty page (controller.rs:181-183)"},
+    "10": {"pass": true, "reason": "src/controller.rs:154-172 status combines SELLER_END Attribute and describe_flow status into Open / ClosedBySeller{note} / Unsold"},
+    "11": {"pass": true, "reason": "src/controller.rs:69-77 start_flow_with_options with Flow ID = lot_id, request_id open-<lot>, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:94-99,129-134 invoke_rpc_with_options PLACE_BID / CLOSE_AUCTION on lot_id; BidReceipt reason returned and printed (main.rs:34)"},
+    "13": {"pass": true, "reason": "src/controller.rs:155-156,177,190-196 page and status read through client.get_attributes and client.describe_flow, no local copy"},
+    "14": {"pass": true, "reason": "Map bounded to about 41 chunks by lot.rs:237-245; BID_COUNT is a u64 and SELLER_END a short note (lot.rs:86-90)"},
+    "15": {"pass": true, "reason": "src/lot.rs:188-195 wait_for is pure; seq comes from BID_COUNT (lot.rs:210-216); clock only used in the RPC for the accepted_at_ms data field (lot.rs:153)"},
+    "16": {"pass": true, "reason": "src/lot.rs:107-113 declares BID_COUNT, SELLER_END, BID_CHUNKS and the single Channel LOT_COMMANDS"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

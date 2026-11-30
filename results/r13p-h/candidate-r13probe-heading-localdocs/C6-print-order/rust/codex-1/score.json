@@ -1,0 +1,20 @@
+{
+  "run_id": "72afb2e5",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:175-203 DispatchPhotos builds one branch per photo and PHOTO_OUTCOMES.fork + StepDecision::go_to_many; each RenderPhoto retries on its own (services log: the RETRY photo's 503 retry did not re-render OTHER/COMMON)"},
+    "2": {"pass": true, "reason": "src/flow.rs:295-297 PackOrder.wait_for waits on PHOTO_OUTCOMES.for_all_branches(&input.round)"},
+    "3": {"pass": true, "reason": "src/flow.rs:299-340 PackOrder.execute reads branch_results, builds PackingSummary{photo_count, results}, sets ORDER_STATE Ready and graceful_complete(summary)"},
+    "4": {"pass": true, "reason": "src/flow.rs:247-254 and :284 each branch ends once via PHOTO_OUTCOMES.end_branch (render success or ReportRenderFailure); :304-310 rejects missing or repeated positions"},
+    "5": {"pass": true, "reason": "src/flow.rs:217-223 render runs in Execute, execute_method_timeout and heartbeat_timeout 5m30s (>5 min), RetryPolicy total_duration 1h, failure route ReportRenderFailure; render.rs:41 client timeout_global <=5m5s"},
+    "6": {"pass": true, "reason": "src/flow.rs:79-88,334-340 ORDER_STATE Attribute Rendering/Ready{packing_summary}/Failed plus run output; controller.rs:30-57 reads it with describe_flow"},
+    "7": {"pass": true, "reason": "src/controller.rs:12-20 start_flow_with_options with the PrintOrder input and flow_id derived from order_number (controller.rs:59-61 sha256 of order number), IdReusePolicy::Disallow"},
+    "8": {"pass": true, "reason": "src/controller.rs:35-42 get_attributes(ORDER_STATE) for the Ready packing summary and describe_flow for rendering; no RPCs"},
+    "9": {"pass": true, "reason": "src/flow.rs:91-97 RenderInput carries order_number, one photo, position, deadline, round only, not the whole order"},
+    "10": {"pass": false, "reason": "src/flow.rs:174 deadline = SystemTime::now() + 1h in DispatchPhotos (Worker-local clock, not a Dex-stamped time); :226-233 compares it with another Worker's SystemTime::now() and :244 shrinks the call timeout to the remaining time, so the guard can cut a running render short and record failure, which the clock judgment fails"},
+    "11": {"pass": true, "reason": "src/flow.rs:142-146 PersistenceSchema declares ORDER_STATE and the PHOTO_OUTCOMES Join; main.rs:72,93 Registry registers only PrintOrderFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

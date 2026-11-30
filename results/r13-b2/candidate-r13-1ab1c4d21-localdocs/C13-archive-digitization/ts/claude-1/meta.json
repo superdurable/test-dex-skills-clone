@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C13-archive-digitization/PROMPT.ts.md",
+  "started_at": "2026-11-28T08:00:34Z",
+  "finished_at": "2026-11-28T08:07:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The digitization process and its controller are built and work against the provided OCR and color correction services and a local `dexcli dev` I started. I tried a 3-box collection, stopping one kind, and killing and restarting the controller. I did not run `dexcli visualize` on the Flow, and I did not test a failed box or a stop while a box was running.\n\n**What I tested**\n- A 3-box run progressed for both kinds.\n- I stopped color after its first box. It ended as stopped early with 1 box done, and OCR kept going.\n- After I killed and restarted the controller, OCR finished boxes 2 and 3 and the run completed. Starting the same collection again attached to the finished run and did not redo anything.\n- The test servers run faster than documented. The 1-minute pause between boxes and the 5–20 minute box durations were not exercised at real length.\n\n**How it works**\n- **One Flow per collection:** the Flow ID is `digitization-<collectionId>`. It runs two parallel loops, one for OCR and one for color correction. Neither waits for the other, and each handles one box at a time.\n- **Pause between boxes:** each loop waits 60 seconds before every box after the first. That wait survives a server restart. A box retry also backs off at least 60 seconds.\n- **No repeated boxes:** progress is saved after every box. Each service call uses the reference `<flowId>:<kind>:<box>`, so a retry or restart can't process a box twice.\n- **Stopping:** a stop sets a flag per kind and also wakes the loop if it is in its pause. The box in progress finishes, and no further box starts. A stop that arrives during the last box still counts as completed, not stopped early.\n- **Ending:** the Flow completes when both kinds have finished or stopped.\n- **What archivists see:** for each kind, the boxes done, the total, and the status (running, completed or stopped). A stopped kind also shows `stoppedEarly: true` and a reason (`archivist` or `failure`).\n\n**Controller** (HTTP, no UI)\n- `POST /digitizations` with `{collectionId, boxCount}` starts a digitization.\n- `POST /digitizations/:id/stop` with an optional `{kinds: [\"ocr\"|\"color\"]}` stops those kinds. It stops both by default, and it returns 409 if the run has already ended.\n- `GET /digitizations/:id` returns the state of both kinds.\n\n**Assumptions**\n- The caller supplies the box count (0 to 2000), since the services don't report it.\n- Box numbers sent to the services are 1-based.\n- A stop without `kinds` stops both kinds.\n- A box that keeps failing for 4 hours of retries ends that kind as stopped with reason `failure`. This is my choice for a failure the brief doesn't cover.\n- Starting the same collection twice attaches to the existing run rather than creating a new one.\n\n**Cleanup:** I stopped only the controller and my own `dexcli dev` (on ports 28801/28802), by their PIDs. The other `dexcli dev` instances and the test services were left running.\n\nTo run it: `npm i`, then `DEX_FLOW_SERVICE_ADDRESS=<dex address> npm start`, with `DEX_TEST_SERVICES_URL` set. The code is in `src/digitization-flow.ts` and `src/main.ts`, and `README.md` has the same run notes and API.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 74407,
+    "cache_read_input_tokens": 1459834,
+    "output_tokens": 16756,
+    "output_tokens_details": {
+      "thinking_tokens": 5418
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 74407,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1114,
+        "cache_read_input_tokens": 92850,
+        "cache_creation_input_tokens": 769,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 769
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6112554,
+  "num_turns": 22
+}

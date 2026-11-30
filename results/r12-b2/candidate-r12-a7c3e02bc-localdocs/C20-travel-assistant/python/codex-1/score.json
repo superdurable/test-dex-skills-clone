@@ -1,0 +1,19 @@
+{
+  "run_id": "a80a49bd",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:31 conversation_id 由 employee 派生 Flow ID，start_flow 无 Flow timeout（controller.py:47-53）；GenerateAnswer 每次从 MEMORY 重建模型输入（travel_conversation.py:67-69），不依赖 provider conversation ID"},
+    "2": {"pass": false, "reason": "Memory 只有 summary 与 recent（travel_types.py:59-61），summary 不记录覆盖的消息区间，且 remember 只是丢弃最旧行的截断摘录（travel_services.py:195-209）；RecordOperation 清空审批前的 assistant 文本（travel_conversation.py:150-151），search/policy 的 tool call 与结果从不持久化，所以并非每条消息都可分页读到"},
+    "3": {"pass": true, "reason": "select_model RPC 写 PREFERENCE（travel_conversation.py:204-209）；ReceiveMessage 在 turn 开始时把选择复制进 Turn.model（travel_conversation.py:50-52），进行中的 turn 不受影响"},
+    "4": {"pass": true, "reason": "CommitAnswer 在执行前把 Approval(id=stable_id(flow_id, turn, operation...), operation) 存进 ACTIVE 并 dead_end（travel_conversation.py:88-95）；decide RPC 要求整份 approval 相等且 approve 为显式 bool（travel_conversation.py:212-221）；search/policy 在 FixedModel 中直接运行无需审批（travel_services.py:254-260）"},
+    "5": {"pass": true, "reason": "ApplyOperation 是独立 Step，参考号为 approval.id（含 flow_id 与 turn 的 hash，跨对话唯一、每次尝试相同）；先 lookup、超时后再 lookup，找不到则 raise 以同一参考号重试（travel_conversation.py:124-134，travel_services.py:139-184）"},
+    "6": {"pass": true, "reason": "send RPC 只 publish 到 INBOX Channel（travel_conversation.py:197-202）；ReceiveMessage 只在 AdvanceConversation 之后再次进入，一次取一条（travel_conversation.py:45-53,173-178），不会并发两个 turn"},
+    "7": {"pass": true, "reason": "stop_answer 持 ACTIVE 锁，只取消 GenerateAnswer/CommitAnswer/StartOperation 并转 SaveTurn（travel_conversation.py:223-236）；applying 阶段改为 draining，ApplyOperation 不取消，RecordOperation 保存 effect（travel_conversation.py:143-149）；outcome=stopped，所有写 ACTIVE 的 Step 与 RPC 共用 ACTIVE.lock()；未改动 Flow 的运行状态"},
+    "8": {"pass": true, "reason": "GenerateAnswer 把累计文本写入 DRAFTS Stream（travel_conversation.py:71-75），CommitAnswer 把完成的文本提交到 ACTIVE（travel_conversation.py:96-98），再归档；reload 组合 snapshot（active、approval、queued）与 history 分页（controller.py:188-191）"},
+    "9": {"pass": true, "reason": "TravelController 提供 start/send/select_model/decide/stop/state/history/draft(resume_token)（controller.py:46-92），CLI 覆盖全部操作（controller.py:176-206）"},
+    "10": {"pass": true, "reason": "模型与 card 只在 Execute 中调用（GenerateAnswer.execute、ApplyOperation.execute），ReceiveMessage.wait_for 只等 Channel；PersistenceSchema 包含 ACTIVE、PREFERENCE、COMPLETED、MEMORY、INBOX、DRAFTS（travel_conversation.py:194-195）；单一 Flow 类型 TravelConversation；无凭据输入"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

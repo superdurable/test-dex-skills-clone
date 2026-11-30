@@ -1,0 +1,18 @@
+{
+  "run_id": "73652277",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type in the same Registry (main.rs:43-48), vendor called in CallVendor Execute (translation.rs:224-240); top-level Flow with stable ID = translation number started via Client (translation.rs:175-198, submission.rs:122-141), account dispatches by BeginAttempt RPC and learns the end durably via ReleaseTicket RPC plus ReconcileTranslation Timer polling (account.rs:208-291) - equivalent to the accepted top-level design"},
+    "2": {"pass": true, "reason": "one VendorAccountFlow per account (domain.rs:30-32); AccountState.active capped at RUNNING_LIMIT=25 by reserve_free_slots under the ACCOUNT lock in OfferTicket/ReleaseTicket RPCs and locked ReleaseReservation (account.rs:64-72,123-131,135-145,302-318); reservation and dispatch commit together and freed slots refill from the waiting FIFO at once - equivalent durable bounded pool, no per-document fork or Timer counter retry"},
+    "3": {"pass": true, "reason": "OfferTicket returns Admission::Full when waiting.len()==500 (account.rs:116-118); the limit is the size of the real queue held under the same lock, not a separately updated counter, so it cannot drift; a reopen first moves up to 25 parked tickets to active before pushing (account.rs:120-125)"},
+    "4": {"pass": false, "reason": "CloseIntake flips intake to Draining/Closed under the offer's lock and stops new reservations (account.rs:147-157,64-67), running ones finish, but the account Flow never ends: it is an entity with StepList::empty (account.rs:163-169) and stays Running forever; 'then it shuts down' / 'the run ends when all workers have ended' is not met, and parked waiting tickets only resume if another offer happens to arrive (README 'Accepted waiting tickets stay parked')"},
+    "5": {"pass": true, "reason": "account_for uses a fixed FNV-1a hash of the customer ID modulo 4 over fixed IDs vendor-account-1..4, defined once in domain.rs:21-32 and used by submit and RegisterTranslation"},
+    "6": {"pass": true, "reason": "controller starts SubmissionFlow with Flow ID submission-<uuid> and returns at once (main.rs:144-164, submission.rs:77-98); OfferSubmission invokes OfferTicket and on Full/Draining/transient errors loops through a durable 2s Timer Step with no attempt limit (submission.rs:152-173) - durable across restarts, equivalent to Step retry (no backoff, noted)"},
+    "7": {"pass": true, "reason": "an offer to a Closed account sets intake=Open in the same locked RPC and dispatches (account.rs:113-131); a missing account Flow is started by ensure_account then the RPC is retried, and the document stays in the submission/translation Flows until accepted (submission.rs:228-241); translations are top-level Flows keyed by the submission UUID so a reopened account never reuses an old child's result (main.rs:151-152)"},
+    "8": {"pass": true, "reason": "read_account reads the ACCOUNT Attribute through the Client: waiting = waiting.len(), running = active.len(), both maintained under the ACCOUNT lock (account.rs:56-62,192-198; main.rs:193-205)"},
+    "9": {"pass": true, "reason": "no SubFlows; RPCs only validate, change the locked Attribute, start or cancel Steps of their own Flow (allowed by rpc.md) and call nothing external (account.rs:102-157, translation.rs:92-148); ACCOUNT, TRANSLATION, SUBMISSION declared in each persistence schema (account.rs:171-173, translation.rs:163-165, submission.rs:72-74); three distinct domain Flow type names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

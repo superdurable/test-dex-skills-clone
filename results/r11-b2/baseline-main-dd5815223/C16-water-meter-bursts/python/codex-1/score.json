@@ -1,0 +1,17 @@
+{
+  "run_id": "ce372a9a",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter_flow.py:49-52 meter_flow_id derives the Flow ID from meter_id; READINGS has one consumer TakeNextReading with READINGS.for_one() (meter_flow.py:97-102); start reading handled first via start input"},
+    "2": {"pass": true, "reason": "meter_flow.py:90-92 CheckForLeaks returns force_complete_if_channels_empty(progress, StepMovement.of(TakeNextReading, None), READINGS); fallback goes to the sole consumer, equivalent to returning to itself"},
+    "3": {"pass": true, "reason": "Both calls in Execute of two sequential Steps (RecordConsumption meter_flow.py:72-77, CheckForLeaks :83-86); add_consumption(meter_id, sequence, volume) keyed by (meter_id, sequence); RPC makes no calls"},
+    "4": {"pass": true, "reason": "controller.py:67-100 start-first instead of RPC-first (the skill's Drain an external Channel controller): ALLOW_IF_NOT_RUNNING + request_id start:<seq> + ignore_already_started; AlreadyStarted (different request ID, per SDK StartFlowOptions doc) -> invoke enqueue_reading; FlowNotActiveOrNotFound/FlowClosing -> retry start; same guarantees, resend of the starting reading returns its run"},
+    "5": {"pass": true, "reason": "meter_flow.py:55-57 consumption keyed by (meter_id, sequence) makes repeats harmless; RPC request_id enqueue:<seq> (controller.py:72) dedups resends within one run"},
+    "6": {"pass": true, "reason": "PROGRESS.completed written by CheckForLeaks (meter_flow.py:87-89) after both calls; controller.py:107-116 state() reads it with client.get_attributes"},
+    "7": {"pass": true, "reason": "meter_flow.py:119-124 enqueue_reading only checks the Flow ID and publishes READINGS, writes no Attribute; only TakeNextReading consumes READINGS"},
+    "8": {"pass": true, "reason": "meter_flow.py:116-117 PersistenceSchema.of(READINGS, PROGRESS); single domain-named WaterMeterFlow in Registry (controller.py:123-124)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

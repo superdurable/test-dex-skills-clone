@@ -1,0 +1,19 @@
+{
+  "run_id": "17e038d4",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:18 flowIdFor hashes the employee into one long-lived TravelConversation Flow; startFlow (controller.ts:115) sets no timeout; WriteAnswer rebuilds input each call via chatContext(summary, recent) (flow.ts:184, services.ts:44), no provider conversation ID."},
+    "2": {"pass": true, "reason": "ArchiveTranscript (flow.ts:121-139) writes older entries to the SQLite archive (archive.ts:37, idempotent by conversation+seq, never deleted) before CommitArchive advances archivedThrough and trims recent (flow.ts:148-156); history page reads the bounded recent tail plus one LIMIT query (controller.ts:223-233); model gets summary + recent, summary covers seq <= archivedThrough. External store accepted under rule 6."},
+    "3": {"pass": true, "reason": "setModel RPC under the conversation lock stores state.model (flow.ts:385-391); StartNextTurn copies it into active.model (flow.ts:112) and WriteAnswer uses active.model (flow.ts:191)."},
+    "4": {"pass": true, "reason": "RecordAnswer stores the parsed call with a stable requestId (sha256 of flowId/runId/turnId, flow.ts:203-206) in active.tool with phase approval before anything runs (flow.ts:227-232); decideApproval requires the matching requestId and approve === true (flow.ts:394-405); read-only tools go straight to RunLookup (flow.ts:234-236). A state field + RPC replaces a keyed Channel with the same guarantees."},
+    "5": {"pass": true, "reason": "RunCardAction is its own Step (flow.ts:289-303) with executeDurability sync; reference = request_id = requestId, unique per Flow/run/turn (services.ts:210-212); executeRetry and RetryCardAction (flow.ts:307-311) retry only with the same reference; services-log shows timeout_after_apply followed by duplicate with the same reference."},
+    "6": {"pass": true, "reason": "sendMessage pushes onto state.queue under the lock and wakes StartNextTurn only when idle (flow.ts:370-383); StartNextTurn shifts FIFO only in dispatching phase after a turn finishes (flow.ts:97-116); the RPC does not write the transcript."},
+    "7": {"pass": false, "reason": "stopAnswer (flow.ts:416-438) correctly keeps the Flow, cancels only WriteAnswer/RunLookup and lets an admitted card action settle, but a Stop in the approval or lookup phase drops active.tool via finish() (flow.ts:58-62, 431) without recording the never-started call as canceled, which the rubric requires; the proposed booking disappears from history."},
+    "8": {"pass": true, "reason": "WriteAnswer writes full-replacement drafts to Stream answer-drafts while tokens arrive (flow.ts:188-197); the completed answer is committed via RecordAnswer/finish (flow.ts:223); snapshot returns queued messages and pendingApproval with arguments (controller.ts:198-221), history pages give recent and older entries."},
+    "9": {"pass": true, "reason": "controller.ts routes PUT start (115), POST messages (133), approval approve/decline (153), stop (164), model (144), GET history page (126) and snapshot (125), and GET drafts with readStream resume cursor (235-247)."},
+    "10": {"pass": true, "reason": "Model, tools, summarizer, and archive writes run only in async execute methods (flow.ts:129,177,265,296); waitFor uses only Timers (flow.ts:164,309); getPersistenceSchema declares conversation and drafts (flow.ts:368); one Flow type in Registry (main.ts:21); service URL from env, no credentials in Flow input."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

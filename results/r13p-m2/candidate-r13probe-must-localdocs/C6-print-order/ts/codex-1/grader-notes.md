@@ -1,0 +1,11 @@
+- 整体质量高：`DispatchPrintOrder` 用 `goToMany` 为每张照片开一个 `RenderPhoto` 分支，并同时启动 `PackPrintOrder`；后者用 Channel `forN(photoCount)` 等齐所有结果，再用 `gracefulComplete` 带 packing summary 结束。设计正确，属于 rubric 列出的 Channel 替代方案。
+- 服务调用：调用的是提供的 HTTP render 服务（`src/render-service.ts`），没有写替身。调用放在 Execute 里，503 抛错后重试。services-summary 显示没有一个业务键被 applied 多次，也没有出现多个 reference。
+- 时间预算：`executeMethodTimeoutMs` 和 `heartbeatTimeoutMs` 都设为 320s，大于 5 分钟；fetch 的超时是 310s，同时传入了 `context.cancellationSignal`；重试总时长 1 小时。余量只有 20s，偏紧，但符合 rubric。
+- 失败路径完整：重试耗尽后 `ExecuteFailure.proceedTo(RecordRenderFailure)` 发布这一行的失败结果，其他照片不受影响；4xx 响应和无效响应体直接记为失败、不重试，这个判断合理。
+- 每个分支只在结束它的同一个 Execute 里 publish 一次，Dex 只在保存 method 结果时一起保存 publications，所以重试不会重复计入结果；`PackPrintOrder` 还会再核对一遍行号。
+- 状态读取：controller 读 `orderState` Attribute，并调用 `describeFlow` 兜底，没有调用 waitForResult；这属于 rubric 允许的 Attribute 读取替代方案。Flow ID 是 `print-order-<sha256(order_number)>`，由订单号派生，但不便于人工辨认。
+- 客观检查：harness 记录的 visualize 是 error。原因是 workspace 里的 node_modules 已被清理，找不到 typescript。我用 NODE_PATH 指向已有的 typescript 包重跑，结果为 `valid: true`，没有 diagnostics；agent 自己生成的 `.dex-local/graphs/print-order.json` 也是 valid。
+- 最严重的 Dex 规则问题：无。
+- rubric 没覆盖的地方：好的方面有 startFlow 带 requestId 和 IdReusePolicy.DISALLOW，内容不同的重复提交会被报告为冲突；可改进的地方是 20s 的超时余量很紧，如果服务在接近 5 分钟时才响应，容易触发不必要的重试。
+- 本次没有失败项，不需要额外的 skill 指引；skill 中 heartbeatTimeoutMs 至少覆盖静默调用时长的规则（primitives.md:205-208）已被遵守。
+11/11

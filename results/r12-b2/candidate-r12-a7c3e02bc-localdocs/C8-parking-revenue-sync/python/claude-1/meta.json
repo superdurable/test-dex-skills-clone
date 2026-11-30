@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C8-parking-revenue-sync/PROMPT.python.md",
+  "started_at": "2026-11-27T20:41:28Z",
+  "finished_at": "2026-11-27T20:45:35Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The sync agreement is built as one Dex Flow, `ParkingSyncFlow`, with a small controller. An end-to-end run against my own `dexcli dev` passed. I did not run any other test or a real-duration run. `dexcli visualize` reports the graph valid with no diagnostics.\n\nThe e2e script uses 4-second intervals and 5 exports. Export 1 ran on the timer, 2 by run-now, 3 was skipped, and 4 and 5 failed. The operator retried 4 and skipped 5, and a second decision on 5 was rejected. The agreement then closed with 3 booked, 1 scheduled skip and 1 operator skip. The same start call sent twice attached to one run.\n\n**How it works**\n- **Rhythm:** each decision starts the export and the next 6-hour wait together, so a slow export never shifts later ones. Run-now and skip-next count as that export and restart the 6 hours.\n- **Booking:** an export books under the reference `<flow-id>:export:<n>`, which stays the same across retries and operator retries, so the ledger sees one booking.\n- **Failures:** after 3 failed tries an export is listed with its window and error, and each failed export gets its own retry or skip decision. Later exports carry on meanwhile.\n- **Completion:** the agreement ends once all exports are done and no failed export is waiting.\n\n**Assumptions**\n- \"Done\" counts booked exports and skipped ones, whether skipped by the schedule or by an operator.\n- A schedule skip leaves its takings in the next export's window. An operator-skipped failed export is not booked, and its takings are not carried into a later export.\n- An export times out after 2.5 hours, which covers the stated 2-hour maximum.\n- A retry after a failure gets a fresh set of 3 tries.\n- Operator calls can fail with a lock conflict while a progress update is in flight. The caller repeats them.\n- Run-now and skip-next are rejected once every export has been decided.\n- The Dex SDK is `dex-python-sdk` 1.45.17, pinned in `requirements.txt`.\n- To make the ledger stub reject an export, add its number to `services.FAILING_EXPORTS`.\n\n**Process cleanup**\nI started one process, my own `dexcli dev` (PID 52783, ports 58811 and 58812, state in `.local/`). It is no longer running. The kill call reported no such process, and no process on those ports remains, so it had already exited. I did not touch the harness's processes.\n\nThe commands to run it are in `README.md`. Files are in `/tmp/dexskills-claude.fLVnbh/run`:\n- `parking_sync/flow.py`\n- `parking_sync/services.py`\n- `parking_sync/controller.py`\n- `parking_sync/__main__.py`\n- `scripts/e2e.py`",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 61846,
+    "cache_read_input_tokens": 1237906,
+    "output_tokens": 20341,
+    "output_tokens_details": {
+      "thinking_tokens": 6145
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 61846,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 934,
+        "cache_read_input_tokens": 80917,
+        "cache_creation_input_tokens": 141,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 141
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5746685999999999,
+  "num_turns": 22
+}

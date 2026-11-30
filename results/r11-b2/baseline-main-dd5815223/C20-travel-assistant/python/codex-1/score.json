@@ -1,0 +1,19 @@
+{
+  "run_id": "50366932",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:37 session ID = travel-+sha256(employee); start_session with request_id, ignore_already_started, no Flow timeout (controller.py:39-45); dex-agents 0.6.17 AgentSessionFlow rebuilds model input from stored messages, no provider conversation ID"},
+    "2": {"pass": true, "reason": "travel_process.py:159 CompactionPolicy on and :165 retained_message_limit=None keeps every message; controller.py:88-130 history loads AGENT_STATE+AGENT_MESSAGE_INDEX then only overlapping AGENT_MESSAGE_CHUNKS instances and window entries; ContextSummary.last_sequence gives the summarized range"},
+    "3": {"pass": true, "reason": "controller.py:52-55 update_session_settings({model}); travel_process.py:156 resolve_model reads settings; 0.6.17 session_flow.py:1450 copies settings into TurnSessionSettings at turn start, so a running turn keeps its model"},
+    "4": {"pass": true, "reason": "travel_services.py:107,122 book_flight/cancel_booking requires_approval=True; search/policy ToolEffect.READ (:94,:100); controller.py:57-58 resolve_interrupt(approval_id, approved=bool) releases only that interrupt bound to the stored call"},
+    "5": {"pass": true, "reason": "travel_services.py:89-91,113,128 reference = sha256(context.idempotency_key) = flow_id/turn_id/tool_call_id, same on every attempt and unique across conversations; IDEMPOTENT_WRITE runs in CallTool (3 attempts reusing the key, then OUTCOME_UNKNOWN); fake ledger dedups by reference and timeout path looks up by reference (:117-120)"},
+    "6": {"pass": true, "reason": "controller.py:47-50 send_user_message publishes to the library's QueuedUserMessages Channel; turns take messages FIFO after the current turn"},
+    "7": {"pass": true, "reason": "controller.py:60-63 cancel_turn(turn_id); card tools return str (no tool task) and run in CallTool, which 0.6.17 cancel_turn does not cancel (session_flow.py:1196-1250 cancels only RunModel/CompactContext/waits); RPC locks TurnCancellationRequest and PendingInterrupts"},
+    "8": {"pass": false, "reason": "Streaming passes (travel_process.py:91 write_text_delta to library event Stream, controller.py:132-138 read_agent_event with resume token), but the reload read controller.py:65-86 state() returns no queued messages and the library get_agent_snapshot is never called, so queued employee messages vanish after a reload"},
+    "9": {"pass": true, "reason": "controller.py:196-224 start, send, model, approve/reject, stop, state, history --before, watch --resume-token"},
+    "10": {"pass": true, "reason": "Model and tools run in library RunModel/CallTool Execute; only library state declared; single Flow type TravelConversation in Registry (controller.py:238); no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

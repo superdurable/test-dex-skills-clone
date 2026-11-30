@@ -1,0 +1,19 @@
+{
+  "run_id": "ac739263",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomIds.java:11,23-25 Flow ID hotelCode.roomNumber, parts limited to [A-Za-z0-9_-] so '.' splits exactly; changes go through RPC applyRoomChange (RoomFlow.java:49-90) writing Attributes on the long-lived room Flow"},
+    "2": {"pass": true, "reason": "RoomFlow.java:18-27 all room Attributes syncToAttributeStore; RoomController.java:54 configOverride attributeStoreNames(room_states); config/attribute-store.yaml maps store to table room_states with rowKey {hotel_code}.{room_number}"},
+    "3": {"pass": true, "reason": "Reads use client.getAttributes on the Flow (RoomController.java:100-116); no code reads SQL"},
+    "4": {"pass": true, "reason": "Alternative mechanism: RoomController.java:50-67 saves the record as initial Attributes, which commit atomically with the start (skills core/flow.md:32,91) and startFlow returns once accepted (core/client.md:19); the key-card Step SetUpKeyCards is not awaited, so the request returns as soon as the record is durable"},
+    "5": {"pass": true, "reason": "RoomFlow.java:106-121 SetUpKeyCards calls the fake service in Execute with flowId+'-key-cards', executeMethodTimeout and heartbeatTimeout 30 min, maximumAttempts(3), failure route; RecordKeyCardResult writes key_card_result and the Flow dead-ends open (RoomFlow.java:137-139)"},
+    "6": {"pass": true, "reason": "RoomController.java:50-71 Flow ID from room, requestId = SHA-256 over all six fields (RoomIds.java:28-46), ignoreAlreadyStarted + IdReusePolicy.DISALLOW, FlowAlreadyStartedException turned into RoomConflictException"},
+    "7": {"pass": true, "reason": "RoomFlow.java:49 @RPC(lockAttributes={\"revision\"}) plus expectedRevision check (52-55); RoomController.java:88-92 bounded retry of RpcLockConflictException then TRY_AGAIN, nothing swallowed"},
+    "8": {"pass": true, "reason": "revision incremented by the RPC (RoomFlow.java:87-88) and by RecordKeyCardResult/RecordKeyCardFailure under the revision lock (92-96,133,151); RoomController.java:128-136 waitForAttributeMatch greaterThan(lastSeen) then reads"},
+    "9": {"pass": true, "reason": "applyRoomChange (RoomFlow.java:49-90) only validates, writes Attributes, returns; the key-card call is in a Step"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of declares all six Attributes (RoomFlow.java:45); RoomFlow, SetUpKeyCards, RecordKeyCardResult, RecordKeyCardFailure are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "4de3c2d6",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:164 SubmitClaim uses amountUsd <= 500 (same as > 500 for escalation): goTo PayClaim at :173, otherwise goTo AwaitManagerDecision at :176"},
+    "2": {"pass": true, "reason": "expense-claim-flow.ts:192 Wait.anyOf(managerDecisionSignal.forOne(), Timer.byDuration(MANAGER_DEADLINE_MS)); :26 defaults to 3 days (env override only for tests); :198 hasTimerFired moves to AwaitFinanceDirectorDecision"},
+    "3": {"pass": true, "reason": "expense-claim-flow.ts:217 AwaitFinanceDirectorDecision waits only on Wait.until(directorDecisionSignal.forOne()), no Timer"},
+    "4": {"pass": true, "reason": "expense-claim-flow.ts:321 the RPC compares request.role with claim-state.awaiting, which escalation sets to finance_director at :199; a mismatched role gets accepted:false, and main.ts:112 returns 409"},
+    "5": {"pass": true, "reason": "expense-claim-flow.ts:313 RPC locks claim-state, checks state.decision at :318, and records the decision at :338 in one locked call; the loser gets accepted:false (409 at main.ts:112), and a lock conflict is retried at main.ts:66 and then refused the same way (acceptable alternative)"},
+    "6": {"pass": true, "reason": "DecisionRequest.comment is optional (expense-claim-flow.ts:64); it is stored in claim-state.decision.comment at :335, and the rejection path keeps that state at :231"},
+    "7": {"pass": true, "reason": "expense-claim-flow.ts:252-258 payroll call is in PayClaim.execute; reference = `expense-claim-${claim.claimNumber}` at :254 (no UUID, clock, or attempt number); services-log shows one reference per claim"},
+    "8": {"pass": true, "reason": "expense-claim-flow.ts:247 executeRetry totalDurationMs 30 days, with unlimited attempts (SDK maximumAttempts default 0); failure route ExecuteFailure.proceedTo(RecordPaymentFailure) at :249; non-200 throws at :139"},
+    "9": {"pass": true, "reason": "Auto approval (:173) and approval by either role through applyDecision (:229) all goTo PayClaim; rejection ends with gracefulComplete at :232"},
+    "10": {"pass": true, "reason": "claim-state Attribute (ClaimState :48-58) holds status plus awaiting manager|finance_director (:146-153); the RPC sets the decision at :338, PayClaim sets paid and paymentNumber at :261"},
+    "11": {"pass": true, "reason": "main.ts:89 client.startFlow(flow, `expense-claim-${claimNumber}`, claim, {requestId: submit-<n>, ignoreAlreadyStarted: true, idReusePolicy: DISALLOW}); FlowAlreadyStartedError mapped to 409 at :95"},
+    "12": {"pass": true, "reason": "main.ts:64 client.invokeRPC(flow.submitDecision, flowId, request) with role, decidedBy, approved, and comment (:111); a refusal returns 409 at :112, not swallowed"},
+    "13": {"pass": true, "reason": "main.ts:50 client.getAttributes(flowIdOf(claimNumber), claimState) on the same Flow ID"},
+    "14": {"pass": true, "reason": "WaitFor at expense-claim-flow.ts:191-193 and :216-218 only builds Conditions; no clock or randomness in Steps; the payment reference is derived from the claim number"},
+    "15": {"pass": true, "reason": "submitDecision (expense-claim-flow.ts:313-341) only validates, writes claim-state, and publishes a Channel; no payroll call"},
+    "16": {"pass": true, "reason": "expense-claim-flow.ts:305 declares claim-state and both Channels; main.ts:20 Registry holds only ExpenseClaimFlow"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

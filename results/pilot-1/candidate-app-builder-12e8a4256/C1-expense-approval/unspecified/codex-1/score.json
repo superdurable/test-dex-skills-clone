@@ -1,0 +1,26 @@
+{
+  "run_id": "3747d87b",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Chose TypeScript: package.json depends on @superdurable/dex 1.45.16; Flow in src/expense-claim.ts."},
+    "1": {"pass": true, "reason": "src/expense-claim.ts:23 RouteClaim `amountCents <= 50_000` goes to PayClaim, else EscalateClaim (:24); the run then pauses for a decision RPC."},
+    "2": {"pass": false, "reason": "No single AnyOf(decision, Timer) Step: EscalateClaim waits only on a Timer computed from Date.now() (src/expense-claim.ts:33) and the RPC cancels it; the deadline is also enforced by a wall-clock check in the decision RPC (:74). Separate deadline enforcement and cancel-the-other-Step shape (skill core/patterns.md:502, :531)."},
+    "3": {"pass": true, "reason": "Alternative mechanism: after EscalateClaim deadEnd (:36) the run stays open with no Timer and the director's RPC schedules PayClaim (:83); no deadline for the director."},
+    "4": {"pass": true, "reason": "src/expense-claim.ts:78-80 accepts only when status matches role and actor; otherwise accepted:false; decision Attribute records role (:81)."},
+    "5": {"pass": true, "reason": "submitDecision locks status (src/expense-claim.ts:87), checks eligibility, sets the decided status (:82); the loser gets accepted:false (:80), surfaced by controller.ts:26 after lock-conflict retries."},
+    "6": {"pass": true, "reason": "Decision.comment optional (src/expense-claim.ts:5); whole Decision stored in the decision Attribute for approve and reject (:81)."},
+    "7": {"pass": true, "reason": "Payroll call in PayClaim.execute (src/expense-claim.ts:50) with reference `expense:${claimNumber}`; no UUID, clock, or attempt."},
+    "8": {"pass": true, "reason": "In-Execute retry loop with heartbeat every 30s for up to 24h per execution plus executeRetry totalDurationMs 7 days (src/expense-claim.ts:44-57); never marks paid on failure."},
+    "9": {"pass": true, "reason": "Auto route goTo(PayClaim) (:23); manager/director approvals schedule PayClaim via RPC nextSteps (:83); rejection schedules nothing (:84)."},
+    "10": {"pass": false, "reason": "Initial status (approved vs awaiting_manager) is computed and written by the controller via InitialAttribute with its own copy of the 500 USD rule (src/controller.ts:19); RouteClaim (src/expense-claim.ts:22-25) sets no status, so the value is not set by the Step that causes it."},
+    "11": {"pass": true, "reason": "src/controller.ts:19 startFlow with Flow ID from sha256(claimNumber), requestId + ignoreAlreadyStarted + IdReusePolicy.DISALLOW; FlowAlreadyStartedError rethrown as 'Claim number already exists' (:20)."},
+    "12": {"pass": true, "reason": "src/controller.ts:26 invokeRPC(flow.submitDecision, id, {actor, role, outcome, comment}); returns accepted:false to the caller."},
+    "13": {"pass": true, "reason": "src/controller.ts:36 client.getAttributes(id, claim, status, decision, paymentNumber)."},
+    "14": {"pass": false, "reason": "EscalateClaim.waitFor sizes its Timer from Date.now() (src/expense-claim.ts:33), so WaitFor is not deterministic or repeat-safe (skill core/step.md:28)."},
+    "15": {"pass": true, "reason": "submitDecision (src/expense-claim.ts:71-85) only reads/writes Attributes and returns step movements; payroll only in PayClaim."},
+    "16": {"pass": true, "reason": "Schema declares claim, status, decision, payment-number (src/expense-claim.ts:70); no Channels used; ExpenseClaimFlow and domain Step names."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 17
+}

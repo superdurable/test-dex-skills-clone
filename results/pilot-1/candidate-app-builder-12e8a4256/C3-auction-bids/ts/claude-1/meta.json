@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-app-builder-12e8a4256",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-24T07:36:41Z",
+  "finished_at": "2026-11-24T07:40:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as a Dex Flow in TypeScript, and I ran it against a local `dexcli dev` server. The 30-day unsold path was not run; the code is written but unexercised.\n\nI opened a lot, sent 2,300 concurrent bids, paged through them, then ended the auction. All 2,300 bids were accepted with no refusals or lock conflicts. Paging back from the newest bid returned exactly the last 2,000 (down to number 300) in 40 pages. After the end, a new bid was refused as lot-not-open. The ended lot kept its closing note, and a bid accepted just before the end showed up in its history. Testing the unsold path would need Dex's SkipTimer on the 30-day timer, or a shortened timer.\n\n**How it works**\n- **Bids:** `placeBid` checks the bidder and amount, then appends the bid to a durable queue without taking any lock. Invalid bids come back right away with the reason: `invalid-bidder`, `invalid-amount` or `lot-not-open`. A bid refused for any of those reasons is never refused because of concurrency.\n- **Recording:** One step takes bids off the queue in arrival order, in batches of up to 100, and stores them in chunks of 100. It deletes chunks that fall outside the newest 2,000. A copy of the newest 50 bids is kept so the first page needs no chunk reads.\n- **Ending:** `endAuction` stores the closing note and wakes the recorder. The recorder drains every remaining accepted bid, then closes the Flow. If the 30-day timer fires while an accepted bid is still queued, the bid counts and the 30 days restart.\n- **Reading:** `getBids(lotId, before?)` returns 50 bids newest first, plus the cursor for the next older page. `getLotStatus` returns `open`, `ended` (with the closing note) or `unsold`. Both still work after the lot closes.\n\n**Timing**\n- A bid shows in the history a moment after it is accepted. In my demo run, a read made right after the bid and the end showed no bids yet; a later read showed the bid.\n- Ending the auction retries a few times if it collides with the recorder's brief lock on the lot outcome.\n\nThe code is in `src/auction-lot-flow.ts` (the Flow) and `src/auction-controller.ts` (the controller). `src/main.ts` runs each action once and `src/stress.ts` is the concurrent test. No external services were needed, so there are no stubs. I didn't add automated tests or a Dex Web display beyond the step grouping annotations.\n\nTo run it: `npm run build`, start `dexcli dev`, then `node dist/main.js`."
+}

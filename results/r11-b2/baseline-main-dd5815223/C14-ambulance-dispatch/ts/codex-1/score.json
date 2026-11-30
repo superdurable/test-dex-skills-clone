@@ -1,0 +1,19 @@
+{
+  "run_id": "1f2456c7",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/incident.ts:79-84 LocateIncident goToMany starts three GeocodeAddress (one per provider); GeocodeAddress.execute:103-111 passes context.cancellationSignal to geocode and the winner returns withCancelingSiblingSteps(goTo(RequestNearestStations), GeocodeAddress, NoLocationAvailable)"},
+    "2": {"pass": true, "reason": "src/incident.ts:60-64 maximumAttempts 3 plus executeFailure: ExecuteFailure.proceedTo(RecordGeocoderExhausted) at :98; RecordGeocoderExhausted:120-123 publishes the provider and returns deadEnd, so only that branch ends"},
+    "3": {"pass": true, "reason": "src/incident.ts:106 only the winning GeocodeAddress Execute sets locationUsed (LocatedAddress includes provider, services.ts:9-12,115) in the same decision as the sibling cancel at :107"},
+    "4": {"pass": true, "reason": "src/incident.ts:152-158 crewReplies.fork with five RequestCrew branches (nearestStations slice(0,5), services.ts:121-127) plus AcceptFirstTwoCrews; RequestCrew:175 endBranch(round, offer) carrying crewId and etaMinutes"},
+    "5": {"pass": true, "reason": "src/incident.ts:184-186 waitFor forBranches(round, 2); execute:189 branchResults then :198-211 withCancelingSiblingSteps(goToMany(dispatch fork), RequestCrew) in one decision; RequestCrew passes cancellationSignal at :173 (extra WithdrawCrewRequest Steps also withdraw explicitly)"},
+    "6": {"pass": true, "reason": "No forRemainingBranches or reset on crewReplies anywhere; FinishDispatch:260-262 forAllBranches waits only on the separate dispatchAndWithdrawal Join whose branches are never canceled"},
+    "7": {"pass": true, "reason": "src/incident.ts:224-228 DispatchCrew.execute calls dispatch with reference `${flowId}/dispatch/${crewId}`, stable across retries; one Step per crew with bounded retry :60-64"},
+    "8": {"pass": true, "reason": "Attributes locationUsed (with provider), firstDispatch, secondDispatch at src/incident.ts:52-54, written at :106 and :229-233; read by controller.ts:34-44 via client.getAttributes"},
+    "9": {"pass": true, "reason": "controller.ts:8-14 Flow ID ambulance-<sha256(incidentNumber)>; start:19-28 startFlow with requestId hashed from number+address so a different address conflicts; read:31-45 getAttributes; derives the ID from the incident number like the reference"},
+    "10": {"pass": true, "reason": "WaitFors (incident.ts:133-135,184-186,260-262) only read Channel/Join conditions; schema :305-310 declares 4 Attributes, the Channel and both Joins; one Flow in Registry (main.ts:41); 6-min execute and heartbeat timeouts :60-64 exceed the minutes-long calls; AbortSignal passed at :104,:173"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C4-budget-revision/PROMPT.python.md",
+  "started_at": "2026-11-27T22:09:54Z",
+  "finished_at": "2026-11-27T22:14:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The budget revision round is built in Python on Dex as one Flow per round, `BudgetRevisionRoundFlow`. It runs end to end against a `dexcli dev` I started on its own ports. The 7 integration tests pass, and the demo round prints a readable report. `dexcli visualize` reports no errors. Its one warning is that the start form can't resolve `RoundRequest`, which sits in another file. I stopped my own `dexcli dev` by its PID (17153) and left the harness's processes alone.\n\n**How it works**\n- **Fan-out:** the round forks one branch per department. All approval checks run at the same time, each with a 12-hour timeout for the long-running call.\n- **Exclusive drafts:** an approved adjustment takes the only sheet token before it opens a draft. Every way out hands the token back and reports one outcome, so a failed or withdrawn adjustment never holds up the others. The test shows never more than one open draft, and each adjustment computed from the previous save.\n- **Stages and retries:** open draft, compute and save are separate Steps, each with 2 attempts. A save that fails once is retried without recomputing; the test shows 1 compute and 2 saves.\n- **Withdrawn:** an obsolete result during compute records the adjustment as withdrawn, and nothing is saved.\n- **Report:** when every department is saved, failed or withdrawn, the round ends with a text table for finance staff. It lists each department's outcome, when applying started, when it finished (UTC), and a detail line. The same data is also stored as typed fields.\n- **Controller:** `RevisionController` has `start_round`, `get_state` and `wait_for_report`. Starting the same round ID again attaches to the existing run. The round has no other user actions, because approvals are automatic.\n- **Test flags:** on `Adjustment`, `approval_rejected`, `fail_approval`, `fail_open_draft`, `fail_compute`, `obsolete`, `fail_save` and `fail_save_once` drive the fake services.\n\n**Assumptions**\n- A rejected approval, or an approval service that fails twice, counts as failed. Such an adjustment never started applying, so its start time is blank.\n- \"Started\" means the adjustment got its turn on the sheet. \"Finished\" means it was saved, failed or withdrawn.\n- A failed compute counts as a failed stage after 2 attempts. Drafts that won't be saved are discarded on a best-effort basis.\n- Each department may have one adjustment per round; the controller rejects duplicates.\n- The order in which approved adjustments take their turn isn't fixed. The report lists departments in request order.\n\nThe README has the run commands. To run the demo, start your own `dexcli dev` as the README shows, then run `.venv/bin/python -m budget_round.controller 127.0.0.1:18801`.\n\nEverything is in `/private/tmp/dexskills-claude.kHWX08/run`, starting with `budget_round/flow.py`, `budget_round/controller.py` and `README.md`.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 91833,
+    "cache_read_input_tokens": 2137110,
+    "output_tokens": 29835,
+    "output_tokens_details": {
+      "thinking_tokens": 8288
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 91833,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 995,
+        "cache_read_input_tokens": 109511,
+        "cache_creation_input_tokens": 1534,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1534
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.879505,
+  "num_turns": 28
+}

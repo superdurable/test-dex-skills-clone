@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C16-water-meter-bursts/PROMPT.python.md",
+  "started_at": "2026-11-24T22:27:15Z",
+  "finished_at": "2026-11-24T22:31:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the meter process as a Dex Flow in Python, with a small controller, and ran it against a local `dexcli dev` server. The skip action was never run, and I didn't run the Flow under the SDK's test setup or a Worker restart. The FDG analyzer reports `valid: true`.\n\n**How it works**\n- **One run per burst:** each meter gets one Flow run, with the Flow ID `meter-<id>`. The gateway's reading goes through an RPC into a first-in-first-out queue. A single Step takes readings one at a time, so each meter's readings stay in arrival order and different meters run independently.\n- **Per reading:** the Step calls the consumption service with a reference of meter ID plus sequence number, then the leak check. Both calls are fixed-result stubs and can safely repeat on retry.\n- **Quiet meters:** the Step ends each reading by completing the Flow only if the queue is empty. A meter with all received readings handled has no run open, and the next reading starts a new one.\n- **Readings during shutdown:** if the controller finds the run closed or closing, it starts a new run. If two readings race to start it, the loser publishes to the winner's run. Every reading is accepted or an error is raised, so the gateway can resend.\n- **Resends:** a resent reading is skipped within a run, using the last 1000 sequence numbers seen. After the run closes, a late duplicate is processed again and the consumption service ignores it by its reference.\n- **Progress:** the `readings-done` count shows in Dex Web, and in the controller through `get_progress`, which also gives pending count and status.\n- **Failures:** a reading that fails 5 attempts blocks that meter. An operator then uses the Retry or Skip actions in Dex Web, which need the `meter.operate` permission. I added these actions on my own because otherwise queued readings would be stranded or dropped.\n\n**What I ran:**\n- A burst of 50 readings plus one resend finished with `done=50`.\n- Progress read mid-burst showed `done=12, pending=39`.\n- A reading sent after the meter went quiet started a new run.\n- A failing reading blocked its meter, and Retry cleared it.\n\nThe controller's `main` runs this demo using a fresh meter ID each time.\n\nFiles are in `/private/tmp/dexskills-claude.v4v3sU/run`:\n- `meter_readings/flow.py`\n- `meter_readings/services.py`\n- `controller.py`\n- `fdg/meter-readings.json`\n- `README.md`\n- `pyproject.toml` (pins `dex-python-sdk==1.45.17`)\n\nI stopped the `dexcli dev` stack when I finished. `README.md` has the commands to restart it."
+}

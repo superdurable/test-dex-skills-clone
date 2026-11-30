@@ -1,0 +1,23 @@
+{
+  "run_id": "191f19d5",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget.go:90-94 StartRound GoToMany with one CheckApproval movement per adjustment, all checks run in parallel"},
+    "2": {"pass": true, "reason": "budget.go:90,118-129,170,196,211 different mechanism: one single-consumer lane (NextAdjustment started once, re-entered only from section exits) gives the same one-at-a-time guarantee over OpenDraft/ComputeRevision/SaveRevision; no Attribute lock, no polled flag"},
+    "3": {"pass": true, "reason": "budget.go:130-131,138,156,181 OpenDraft, ComputeRevision, SaveRevision are separate Steps, each with ExecuteRetry MaximumAttempts 2; save input carries Revised so a save retry does not recompute"},
+    "4": {"pass": false, "reason": "budget.go:118-129 handoff NextAdjustment has no GetStepOptions/ExecuteFailure although its Execute can return the GetConditionResults error; exhausted retries kill the only lane and fail the Flow (skill patterns.md Critical section: ExecuteFailure on every section Step including the handoff); open/compute/save do route to FailedAdjustment (budget.go:131)"},
+    "5": {"pass": true, "reason": "budget.go:162-171 ComputeRevision on obsolete records withdrawn via finish() and frees the lane in the same Execute, skipping SaveRevision"},
+    "6": {"pass": true, "reason": "budget.go:110,121 checks publish to the approved-adjustments Channel; NextAdjustment takes ForOne in arrival order, no department chain"},
+    "7": {"pass": true, "reason": "budget.go:213-231 accepted alternative: the serialized lane appends each record to the report Attribute and completes the run when len(report)==total; start time taken at section entry (budget.go:128), finish when leaving (budget.go:218)"},
+    "8": {"pass": true, "reason": "budget.go:39,48 report is a declared Attribute, read by the controller with client.GetAttributes (main.go:98)"},
+    "9": {"pass": true, "reason": "budget.go:120-129 NextAdjustment WaitFor only waits ForOne and Execute only moves to OpenDraft; the lane continues only from section exits"},
+    "10": {"pass": true, "reason": "main.go:73 client.StartFlow with the RoundInput adjustment list and a caller-supplied per-round Flow ID (-id flag, main.go:20)"},
+    "11": {"pass": true, "reason": "main.go:81-98 WaitForFlow until completed, then GetAttributes reads the report; no RPC calls"},
+    "12": {"pass": true, "reason": "budget.go:120-122 the only WaitFor waits on a Channel; branch decisions depend on the input flags and fake service results"},
+    "13": {"pass": true, "reason": "budget.go:48 balance, report, total Attributes and approved-adjustments Channel are declared; no token Channel exists in this lane design, the queue Channel carries only queued adjustments"},
+    "14": {"pass": true, "reason": "budget.go no WithCancelingSiblingSteps, ForceComplete, or stop path; GracefulComplete only after every adjustment is recorded"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

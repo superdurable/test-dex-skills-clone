@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C19-exam-sheet-marking/PROMPT.java.md",
+  "started_at": "2026-11-27T19:38:35Z",
+  "finished_at": "2026-11-27T20:06:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session app is built in Java on the Dex SDK (`io.superdurable:dex-sdk:1.45.2`), and I ran it against a local `dexcli dev`. I stopped that server afterwards by its PID (14991). I didn't touch any other process.\n\n**What I ran:**\n- **Demo (`Main`):** it started a session, sent a burst of sheets and graded all 35. A sheet sent after the end was refused with `SESSION_ENDED`. Looking up a grading and regrading it by its grading number both worked.\n- **Limits check (`LimitsCheck`):** the session held exactly 2,000 waiting sheets with 10 being graded. The next burst was partly accepted and the remainder was told to send again later. My first run showed 17–18 concurrent scoring calls. That was my test: sessions left over from an aborted run were being graded by the same worker. On a clean server the count was 10.\n- **Not finished:** I stopped the limits check before its 2,000-sheet session ended, so I never saw that large session end.\n- **Not tested:** I didn't try the race where a sheet is accepted at the exact moment a session would end. I rely on a lock that admission, taking a sheet and the end check all share, which should keep the session open for that sheet.\n- **Graph check:** `dexcli visualize` reports both flows as valid. Its warnings are about a lock shared with the sheet-admission call, which I judged harmless because those steps make no external calls.\n\n**How it works:**\n- **Session:** one long-lived session job per session, with 10 workers. The counters and the end check sit behind one lock, and the same lock covers admission of new sheets.\n- **Waiting sheets:** a sheet is counted as waiting until a worker takes it, and the move to being graded happens in one step.\n- **Grading job:** each sheet gets its own grading job, with the grading number as its ID. The scoring service is replaced by a fixed-result stub.\n- **Controller:** `MarkingController` has `startSession`, `submitSheets` and `regradeSheet` for actions. `getSessionCounts` and `getGrading` are the reads.\n\n**Assumptions:**\n- Sheet IDs are unique within a session. A sheet re-sent while still queued is queued twice.\n- A first batch over 2,000 is trimmed, and the overflow IDs come back to be re-sent. An empty first batch is refused.\n- A sheet whose scoring fails three times counts as `failed`, a fourth counter beside graded, being graded and waiting. It doesn't block the session from ending.\n- A regrade is a new run of the same grading job. It isn't counted in the session.\n- A session number can't be reused once started.\n- If an admission call finds the session briefly busy, the controller retries and then answers `TRY_LATER`.\n\nEverything is in `/private/tmp/dexskills-claude.x3NINo/run`. `README.md` has the design and the run commands, and `Main.java` is the entry point.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 111471,
+    "cache_read_input_tokens": 2700793,
+    "output_tokens": 39742,
+    "output_tokens_details": {
+      "thinking_tokens": 18268
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 111471,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 974,
+        "cache_read_input_tokens": 129423,
+        "cache_creation_input_tokens": 1260,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1260
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1134993000000004,
+  "num_turns": 30
+}

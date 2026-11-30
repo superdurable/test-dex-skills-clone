@@ -1,0 +1,20 @@
+{
+  "run_id": "a31993b3",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/print-order-flow.ts:100-108 DispatchPrintOrder.execute returns goToMany with one RenderPhoto StepMovement per input photo, so each photo is its own Step and retries alone."},
+    "2": {"pass": true, "reason": "src/print-order-flow.ts:171-173 PackPrintOrder.waitFor waits on renderOutcomes.forN(input.photoCount), the Channel ForN alternative; no branch completes the run (RenderPhoto/RecordRenderFailure return deadEnd)."},
+    "3": {"pass": true, "reason": "src/print-order-flow.ts:175-206 PackPrintOrder.execute builds {photo_count, render_results} from renderOutcomes.results and returns gracefulComplete(packingSummary), also setting orderState."},
+    "4": {"pass": true, "reason": "src/print-order-flow.ts:142-147,159 each branch publishes exactly one outcome in the same Execute that returns deadEnd (or in the failure Step); publications are saved only with the result, and :177-184 checks one outcome per line."},
+    "5": {"pass": true, "reason": "src/print-order-flow.ts:121-137 render call in Execute; executeRetry totalDurationMs 1h, executeMethodTimeoutMs and heartbeatTimeoutMs 320s (>5 min), context.cancellationSignal passed to fetch (src/render-service.ts:33) with a 310s client timeout; 503 rethrown for retry."},
+    "6": {"pass": true, "reason": "src/print-order-flow.ts:51,205 orderState Attribute holds rendering/ready plus packing_summary, and the run output is the summary; controller reads both via getAttributes/describeFlow (src/controller.ts:41-66)."},
+    "7": {"pass": true, "reason": "src/controller.ts:17-31 client.startFlow(flow, print-order-<sha256(order_number)>, order, ...) with the order as input; the Flow ID is derived from the order number."},
+    "8": {"pass": true, "reason": "src/controller.ts:44-59 reads the orderState Attribute (status and packing_summary) and describeFlow for the lifecycle; the Attribute-read alternative replaces waitForResult; no RPC calls."},
+    "9": {"pass": true, "reason": "src/print-order-flow.ts:37-41,102-106 each RenderInput carries only orderNumber (a service key field), lineNumber, and its own photo; PackPrintOrder gets only photoCount."},
+    "10": {"pass": true, "reason": "src/print-order-flow.ts:100-108 branch set derived only from order.photos; no clock or randomness in any Step; the retry budget is the retry policy plus ExecuteFailure.proceedTo(RecordRenderFailure)."},
+    "11": {"pass": true, "reason": "src/print-order-flow.ts:232-234 getPersistenceSchema declares renderOutcomes Channel and orderState Attribute; src/main.ts:23 Registry holds only PrintOrderFlow (getFlowType PrintOrderFlow)."}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

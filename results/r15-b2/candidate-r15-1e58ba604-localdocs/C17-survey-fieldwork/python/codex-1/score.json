@@ -1,0 +1,18 @@
+{
+  "run_id": "5464e070",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow, Flow ID derived only from the number (fieldwork.py:242), start in Execute with stable request ID f\"study-{run_id}\" (study.py:145), run-pinned identity check (claim_fieldwork fieldwork.py:279), reopen policy ALLOW_IF_NOT_RUNNING rejects an active run; but a rejected admission is recorded as a failed outcome (study.py:147-148 FieldworkResult(\"failed\", reason=\"identity_conflict\") -> publish_outcome status \"failed\", study.py:91-100) instead of its own state"},
+    "2": {"pass": true, "reason": "Same Registry (__main__.py:187); StartOnPanel starts panel with reference fieldwork:{run_id} (fieldwork.py:115), CheckPanel polls status with a durable Timer between lookups (fieldwork.py:133-151), completes with count; a panel failure completes with a failed result read by the study, an equivalent business outcome"},
+    "3": {"pass": true, "reason": "Every start sets timeout=30 days with FlowTimeoutPolicy.HANDLER (fieldwork.py:255-256); handle_timeout publishes a stop that moves the work Step to StopOnPanel (fieldwork.py:217-219, 142-144), no Timer Step"},
+    "4": {"pass": true, "reason": "Full study waits PANEL_OUTCOMES.for_n(n) (study.py:221, 226); each branch reconciles the claimed run through describe_flow/read_attempt (read_ended_attempt fieldwork.py:290-306), so failed, timed-out, canceled, or team-stopped runs are recorded as failed instead of failing the study"},
+    "5": {"pass": false, "reason": "Quick quorum for_n(ceil(n/2)) (study.py:32, 221) counts each branch once, but the identity_conflict outcome of a rejected admission (study.py:147-148) is published into PANEL_OUTCOMES and counts: n=4 with 1 rejected needs min(2,3)=2 admitted ended, the study closes after the rejection plus 1 ended"},
+    "6": {"pass": false, "reason": "Stop behavior is correct (STOP_BRANCH study.py:229-232 -> request_stop RPC by run ID study.py:193-197 -> StopOnPanel panel stop fieldwork.py:180, outcomes confirmed before close study.py:239-245), but the rubric requires the Client through the Flow constructor; it is set post-construction by StudyFlow.bind_client (study.py:258-260, __main__.py:189)"},
+    "7": {"pass": true, "reason": "REPORT Attribute set in save_report (study.py:112) and returned as completion output (study.py:226, 245); read via get_attributes (__main__.py:120)"},
+    "8": {"pass": true, "reason": "start-study uses Flow ID study_id(number) (study.py:74, __main__.py:104-114); study-report reads REPORT via get_attributes (__main__.py:119-123); fieldwork Flow ID is derived from the fieldwork number"},
+    "9": {"pass": true, "reason": "No WaitFor makes calls (fieldwork.py:133-137, study.py:174-180, 220-221, 240-241); the only lock is on the request_stop RPC (fieldwork.py:221), no Step or handler shares it; both schemas declare every Attribute/Channel/ChannelMap (fieldwork.py:215, study.py:269-271); Flow types unique"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "e426940f",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "agreement.go:104-111 begin 校验 n>0 否则 ForceFail；:121-122 schedule WaitFor AnyOf(Channel, Timer(6h))；:148 n<s.Total 截止调度"},
+    "2": {"pass": true, "reason": "agreement.go:147-157 同一决策 GoToMany(schedule(n+1), book(n))"},
+    "3": {"pass": true, "reason": "agreement.go:60-71 ExportNow/SkipNext 两个 RPC 向 scheduleAction 发布 run/skip（单 Channel 带值，等价于两个 Channel）；:137-153 skip 计 Done 并启动下一次等待，run 与 Timer 同路径"},
+    "4": {"pass": true, "reason": "agreement.go:148 末次不再启动 schedule；booked/resolve/schedule 仅在 Done==Total 时 GracefulComplete(:144,:195,:248)，未决失败使 Done<Total，不会提前完成"},
+    "5": {"pass": true, "reason": "agreement.go:172 book.Execute 中 ref = sha256(FlowID)-n，跨重试稳定"},
+    "6": {"pass": false, "reason": "agreement.go:165 MaximumAttempts=3、ExecuteFailure→failed(:208-216 记录 ErrorType+Detail)，但 RetryPolicy 未设 TotalDuration，默认 4 小时不够三次 2 小时尝试"},
+    "7": {"pass": true, "reason": "agreement.go:226-227 resolve Until(recoveryAction.ForOne(key(n)))，bool 值区分 retry/skip；:237-238 retry 回到 book(n) 同一 reference；:240-251 skip 计 Done 并 DeadEnd"},
+    "8": {"pass": true, "reason": "recoveryAction 是按导出编号 key 的 ChannelMap(:35)；DecideFailure(:72-83) 带 summary 锁（failures 的写者 failed 也持该锁），检查 failures[n] 存在、删除并发布，同一提交认领"},
+    "9": {"pass": true, "reason": "summary.Done 在 summary Execute 锁下更新(:183-198)；failures AttributeMap 含原因；ReadState RPC(:84-98) 返回两者"},
+    "10": {"pass": true, "reason": "controller.go:17-22 以协议 ID 为 Flow ID、导出数为输入启动；:24-35 通过 InvokeRPC 调用四个操作；:36-39 ReadState RPC 读状态"},
+    "11": {"pass": true, "reason": "WaitFor 只含 Channel 与 Timer(6*time.Hour)(:122)，无缩短"},
+    "12": {"pass": true, "reason": "agreement.go:57-58 声明 summary、failures、scheduleAction、recoveryAction 全部状态；AgreementFlow 为领域名（Step 名 begin/failed/resolve 偏泛但非违规）"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

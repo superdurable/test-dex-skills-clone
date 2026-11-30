@@ -1,0 +1,20 @@
+{
+  "run_id": "e7cf889e",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "DispatchPhotos.execute builds one branch per photo and returns StepDecision::go_to_many(PHOTO_RESULTS.fork(...)) (src/print_order.rs:171-193); each RenderPhoto branch retries on its own"},
+    "2": {"pass": true, "reason": "PackOrder.wait_for waits on PHOTO_RESULTS.for_all_branches(&round) (src/print_order.rs:306-308)"},
+    "3": {"pass": true, "reason": "PackOrder.execute builds PackingSummary{photo_count, photos} from branch_results and returns graceful_complete(packing_summary) (src/print_order.rs:310-336)"},
+    "4": {"pass": true, "reason": "Each branch reports once via report_branch_result followed by dead_end in the ending Execute (src/print_order.rs:263-271, 283-295), the same as Join::end_branch; staged publications are not duplicated by a retry"},
+    "5": {"pass": true, "reason": "Render call in RenderPhoto.execute with execute_retry total_duration 3600s, execute_method_timeout and heartbeat_timeout 310s covering the 305s client timeout (src/print_order.rs:16-18, 204-215, 244-255)"},
+    "6": {"pass": true, "reason": "ORDER_STATE Attribute holds Rendering/Ready{packing_summary}/Failed (src/print_order.rs:72-78, 330-335) and the run output is the summary; controller also describes the run (src/controller.rs:38-61)"},
+    "7": {"pass": true, "reason": "client.start_flow_with_options(&PrintOrder, flow_id, order, ...) with flow_id print-order-<sha256(order_number)> (src/controller.rs:16-30, 63-65)"},
+    "8": {"pass": true, "reason": "status() reads ORDER_STATE via get_attributes and describe_flow (src/controller.rs:38-61); the summary is read from the Attribute, which the rubric allows; no RPCs"},
+    "9": {"pass": true, "reason": "RenderJob carries only index, order_number, one Photo, and the JoinRound (src/print_order.rs:87-93)"},
+    "10": {"pass": false, "reason": "RenderPhoto sets the HTTP timeout to remaining.min(RENDER_TIMEOUT), where remaining = 3600s - (SystemTime::now() - first_attempt_at) (src/print_order.rs:219-222, 247): a late attempt is cut short, so a render the Dex retry budget allowed to finish (total_duration never ends a running attempt) is turned into a failure"},
+    "11": {"pass": true, "reason": "PersistenceSchema declares .join(&PHOTO_RESULTS) and .attribute(&ORDER_STATE) (src/print_order.rs:146-150); one Flow type PrintOrder in the Registry (src/main.rs:48)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

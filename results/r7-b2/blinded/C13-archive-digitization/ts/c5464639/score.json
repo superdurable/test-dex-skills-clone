@@ -1,0 +1,20 @@
+{
+  "run_id": "c5464639",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization-flow.ts:142-151 StartDigitization returns one goToMany(kindsFinished.fork(...)) with ProcessOcrBox{boxIndex:0} and ProcessColorBox{boxIndex:0} as separate movements (plus the join Step); each branch advances independently"},
+    "2": {"pass": true, "reason": "src/digitization-flow.ts:172-199,224 one box per ProcessOcrBox/ProcessColorBox Execute, then goTo PauseBeforeNext*Box -> goTo Process*Box with boxIndex+1; no loop over boxes"},
+    "3": {"pass": true, "reason": "src/digitization-flow.ts:212-214,302-304 durable Timer.byDuration(60_000) in the WaitFor of a dedicated pause Step before the next box (equivalent durable wait); no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization-flow.ts:426-436 @rpc requestDigitizationStop locks and sets stop-requested Attribute and publishes wake-ups; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "src/digitization-flow.ts:174-181,266-272 Execute checks stopRequested before the service call and ends the branch via endBranch with status stopped; running box is never canceled; pause Steps also check (217-223)"},
+    "6": {"pass": true, "reason": "src/digitization-flow.ts:366-376 CloseDigitization waits Wait.until(kindsFinished.forAllBranches(round)) then gracefulComplete; every exit path, including ExecuteFailure routes (237-243), calls endBranch"},
+    "7": {"pass": true, "reason": "src/digitization-flow.ts:182-184,273-275 box number travels in Step input, done count committed with the box; service reference `${flowId}:ocr|color:${boxIndex}` (services.ts:11-13); fake returns fixed results"},
+    "8": {"pass": true, "reason": "src/digitization-flow.ts:99-105 per-kind ocr-/color-boxes-done, -status, -stop-reason written only by that kind's Steps; read via client.getAttributes in controller.ts:87-120 (stoppedEarly)"},
+    "9": {"pass": true, "reason": "src/controller.ts:53-66 startFlow(collectionId,{collectionId,boxCount}); 72-81 invokeRPC(requestDigitizationStop); 84-121 getDigitizationState reads both kinds' progress"},
+    "10": {"pass": true, "reason": "src/digitization-flow.ts:212,302,366 WaitFors only Timer/Channel/Join conditions; all 9 Attributes and Channels/Join declared in getPersistenceSchema (414-423); domain names DigitizationFlow, ProcessOcrBox, ProcessColorBox"},
+    "11": {"pass": true, "reason": "src/digitization-flow.ts:113-124 executeMethodTimeoutMs 30 min, heartbeatTimeoutMs 31 min (> 20 min silent call), executeRetry maximumAttempts 3 plus totalDurationMs"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

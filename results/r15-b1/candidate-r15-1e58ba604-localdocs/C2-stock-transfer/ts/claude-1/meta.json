@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-29T03:07:02Z",
+  "finished_at": "2026-11-29T03:13:25Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built and works against the provided warehouse service. I checked these cases against a `dexcli dev` I started on its own ports:\n- **Happy path:** transfers completed, including when the service answered 503 or timed out after applying a change.\n- **Refusal:** a transfer for more units than the source holds was refused, with nothing changed.\n- **Failure and reversal:** with the add stage forced to fail, the transfer marked itself `failed` and reversed all stages.\n\nI tested the failure case with the 1-hour stage limit cut to 20 seconds, so the real 1-hour and 1-day limits never ran to completion. The `TRANSFER_STAGE_RETRY_MS` setting that does this is for testing only. I did not check that nothing was applied twice or that reversals leave stock and ledgers as they were. The stock endpoint kept returning 500 units after completed transfers, so I couldn't see stock change.\n\nI stopped only the two processes I started and cleared the test faults I had registered.\n\n**What it does**\n- **Transfer Flow:** `TransferFlow` in `src/transfer-flow.ts` runs a stock check, then the four stages in order. Each stage has its own step.\n- **Stage references:** each warehouse operation uses a fixed reference built from the transfer ID and stage, so repeats and retries apply once.\n- **Retries:** each stage retries for up to 1 hour. After that, a recovery step reverses all four stages in reverse order, including the stage that failed, which may have been applied before a timeout. That step retries for up to 1 day.\n- **Controller:** `src/main.ts` runs the worker and a small HTTP server.\n  - `POST /transfers` starts a transfer. It returns 202, or 409 if the transfer ID was already used.\n  - `GET /transfers/:id` returns the status (`in_progress`, `completed`, `refused` or `failed`) plus the current stage and a detail message.\n\n**Assumptions**\n- **Transfer ID:** the transfer ID is the Flow ID, and it also keys the start so a repeated start doesn't create a second transfer.\n- **Invalid requests:** a non-positive or non-integer quantity, or the same source and destination, is refused.\n- **Unavailable stock check:** if the stock check is unavailable for over 1 hour, the transfer is marked `failed`. Nothing needs reversing in that case.\n- **Reversal not finishing:** if reversal can't finish within 1 day, the status stays `failed` and the stage shows `reversal-incomplete`, so an operator can see it.\n\n`README.md` has the run instructions.",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 74791,
+    "cache_read_input_tokens": 1587225,
+    "output_tokens": 15722,
+    "output_tokens_details": {
+      "thinking_tokens": 2672
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 74791,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 858,
+        "cache_read_input_tokens": 93177,
+        "cache_creation_input_tokens": 826,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 826
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6151945,
+  "num_turns": 23
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must2-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C9-refill-reminders/PROMPT.ts.md",
+  "started_at": "2026-11-28T21:57:02Z",
+  "finished_at": "2026-11-28T22:00:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built and runs against a local Dex server and your SMS gateway. Only the first-reminder path got a live test. I never saw the every-3-days repeat, and I didn't run `dexcli visualize` or write automated tests.\n\n**What I checked, live**\n- **Berlin time:** \"2026-12-01 09:00 Europe/Berlin\" became 08:00 UTC.\n- **Unreadable time:** the text \"garbage\" sent the first reminder at once and showed `chosenTimeUnreadable: true`.\n- **Gateway timeout:** I injected one `timeout_after_apply` fault. The retry reused the same reference, and the count showed one reminder sent.\n- **STOP and refill:** both ended the reminders and showed which one ended them. When STOP and refill were both sent, the first one won and stayed recorded.\n- **Timed reminder:** a prescription set a minute ahead sent on time and then showed its next reminder 3 days later.\n\n**How it works**\n- **One Flow per prescription:** `RefillReminderFlow`, with the prescription ID as the Flow ID. It waits for the due time or a stop message, sends the text, and loops with the next due time.\n- **No send after an end:** refill, STOP and the wait step share one lock. Once either ends the prescription, no new reminder goes out. One already being sent may still arrive.\n- **No duplicate texts:** the SMS reference is the Flow ID, run ID and reminder number. It is the same on every retry.\n- **Pharmacist view:** `GET /prescriptions/:id` shows `status`, `endedBy` (refilled or stopped), `remindersSent`, `remindersFailed`, `chosenTimeUnreadable` and `nextReminderAt`.\n\n**Controller:** JSON over HTTP, in `src/main.ts`.\n- `POST /prescriptions` with `{prescriptionId, phoneNumber, firstReminderAt, messageText?}`\n- `POST /prescriptions/:id/refill`\n- `POST /prescriptions/:id/stop`\n- `GET /prescriptions/:id`\n\n**Assumptions** (also in `README.md`)\n- A time in the past is sent immediately.\n- A local time that doesn't exist because of a daylight-saving gap shifts forward.\n- Later reminders stay on the 3-day schedule from the first one. Missed slots are skipped rather than sent in a burst.\n- If sending keeps failing for about 30 minutes, that reminder is skipped and counted in `remindersFailed`. The schedule then continues.\n- Ended prescriptions stay readable for 7 days, Dex's default retention.\n\nI started a `dexcli dev` and the controller myself and stopped both by their PIDs. I left the test harness processes alone.\n\nFiles are in `/private/tmp/dexskills-claude.anQXXU/run`:\n- `src/flow.ts`\n- `src/schedule.ts`\n- `src/app.ts`\n- `src/main.ts`\n- `README.md`",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 70753,
+    "cache_read_input_tokens": 1097688,
+    "output_tokens": 13627,
+    "output_tokens_details": {
+      "thinking_tokens": 2371
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 70753,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 996,
+        "cache_read_input_tokens": 89103,
+        "cache_creation_input_tokens": 862,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 862
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5291187999999999,
+  "num_turns": 18
+}

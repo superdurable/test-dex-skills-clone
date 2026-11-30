@@ -1,0 +1,18 @@
+{
+  "run_id": "5352069b",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type (src/translation.rs:47) calling vendor::submit_translation in SubmitToVendor::execute (translation.rs:105); registered in the same Registry (src/runtime.rs:15-19); account starts it as a top-level Flow with stable ID translation-<number> and waits durably (account.rs:220-284), an allowed design"},
+    "2": {"pass": true, "reason": "VendorAccountFlow ID vendor-account-<n> (model.rs:22); OpenIntake starts 25 TakeDocument workers (account.rs:157-161), each takes one document via REQUESTS.for_one (account.rs:181), starts and awaits its translation, then go_to TakeDocument again (account.rs:280)"},
+    "3": {"pass": true, "reason": "admit_document checks REQUESTS.size >= MAX_WAITING(500) and returns AdmitOutcome::Full, otherwise publishes (account.rs:81-85); RPC loads the Channel (account.rs:134)"},
+    "4": {"pass": true, "reason": "CloseIntake sets INTAKE_CLOSED under the same lock as AdmitDocument (account.rs:134,137); TakeDocument takes under that lock and hands back documents taken after close via ReturnDocument (new submission Flow, account.rs:193-195,304-316); AwaitTranslation keeps running ones; idle workers end via AnyOf(for_one, graceful_completion_requested) + dead_end (account.rs:180-190), messages win over the request so waiting documents are drained; CloseIntakeStep graceful_complete ends the run after all Steps finish (account.rs:333)"},
+    "5": {"pass": true, "reason": "account_for_customer uses stable FNV-1a hash % ACCOUNT_COUNT(4), one place (model.rs:13-20), used by submission (submission.rs:138)"},
+    "6": {"pass": true, "reason": "controller starts submission-<number> and returns the number at once (runtime.rs:98-107); OfferDocument invokes AdmitDocument and on refusal loops go_to(self) behind a 30s durable Timer forever (submission.rs:129-152) - a durable retry equivalent to Step retry, document held in Flow input"},
+    "7": {"pass": true, "reason": "on FlowNotActiveOrNotFound the submission Step starts the account with IdReusePolicy::AllowIfNotRunning then re-offers (submission.rs:94-110); document stays in the submission until accepted, same guarantee as start input; translations are top-level Flows translation-<number> with vendor key = that Flow ID from the document (account.rs:221, translation.rs:105), so a reopened run translates new documents"},
+    "8": {"pass": true, "reason": "read-only RPC GetAccountLoad returns waiting = REQUESTS.size and running = RUNNING map size, one instance per worker slot set/deleted by that slot's Steps (account.rs:96-102,197,279); controller reads it (runtime.rs:132-138)"},
+    "9": {"pass": true, "reason": "no SubFlows; RPCs only validate, read sizes/attributes, set an Attribute and publish (account.rs:77-107); all Attributes/Channels declared in persistence (account.rs:122-129, submission.rs:54-58, translation.rs:75-80); Flow types unique (runtime.rs:15-19)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

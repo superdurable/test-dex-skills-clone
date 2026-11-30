@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-26T22:56:15Z",
+  "finished_at": "2026-11-26T22:57:49Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The order process is built and runs end to end on a local Dex server. In my run, a five-photo order went from rendering to ready. Its packing summary listed all five photos, once each.\n\n`tsc` passes. `dexcli visualize` reports a valid graph with no errors. The render service is a fixed-result fake, so the retry path, the one-hour limit and the failed-order path were not run.\n\n**How it works** (`src/flow.ts`)\n- `StartRendering` sets the order to \"rendering\" and starts one parallel `RenderPhoto` step per photo. All photos render at the same time.\n- Each `RenderPhoto` retries on its own, so a retry never re-renders the other photos. It uses a retry backoff that starts at 5 seconds and doubles, up to one hour in total. Each attempt can take up to 15 minutes. The render call carries a stable key (`flowId:photo-index`) so the service can ignore repeats.\n- `AssemblePackingSummary` waits until every photo is rendered. It then builds the summary (photo count plus each photo's result) from one stored entry per photo, and it finishes the order with that summary. The status becomes \"ready\".\n- Staff read the status and the summary through `readOrder` in `src/controller.ts`.\n\n**Controller** (`src/controller.ts`)\n- `boot` starts the worker and client.\n- `submitOrder` starts an order. Submitting the same order again attaches to the same run.\n- `readOrder` returns the status and the summary.\n- Running the file submits a demo order and prints both.\n\n**Assumptions**\n- If a photo still fails after an hour, the order is marked \"failed\" and the Flow fails. It is never reported as ready.\n- The order ID is the Flow ID.\n- Photos are tracked by their position in the order. If the same photo ID appears twice, it gets two entries.\n- Right after a submit, before the first step has run, the status reads \"rendering\".\n\n**Running it:** the commands are in `README.md`. The controller has no user actions beyond submitting an order and reading it, so it covers those two.\n\nI started one process, my own `dexcli dev` on port 18801 (PID 69082), and stopped it by PID. I did not touch any other process.",
+  "usage": {
+    "input_tokens": 40,
+    "cache_creation_input_tokens": 58100,
+    "cache_read_input_tokens": 1144076,
+    "output_tokens": 10970,
+    "output_tokens_details": {
+      "thinking_tokens": 2053
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 58100,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 717,
+        "cache_read_input_tokens": 76536,
+        "cache_creation_input_tokens": 776,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 776
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.45658760000000004,
+  "num_turns": 20
+}

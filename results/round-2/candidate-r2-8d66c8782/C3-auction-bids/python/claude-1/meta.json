@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-24T18:33:23Z",
+  "finished_at": "2026-11-24T18:38:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built and runs. I ran it against a local `dexcli dev` server with `demo.py`, and the demo's checks passed. I did not write a separate automated test suite.\n\n**Demo results**\n- **Invalid bids:** a bid with no bidder, a zero amount and a negative amount were each refused straight away with a reason.\n- **Concurrent bids:** 2,300 bids placed at once were all accepted, and none were refused for colliding with another bid.\n- **Bid retention:** paging back from the newest bid kept 2,050 bids over 41 pages of up to 50. That is slightly over the 2,000 you asked for, because whole chunks of 50 are kept.\n- **Seller close:** the seller closed the lot with a note, and the status read `ended` with outcome `closed_by_seller` and that note. A bid placed after that was refused as \"The auction has ended.\"\n- **Inactivity:** to test the 30-day rule I fired the timer early through the Dex Client, so the real 30 days stays in the code. The lot ended as `unsold` and its earlier bid was still readable.\n\n**How it works**\n- **Bidding:** each lot is one Dex Flow, and the lot ID is the Flow ID. Placing a bid only checks it and queues it, which is why concurrent bids never collide. A single waiting step then records the queued bids in the order they were accepted.\n- **Ending:** the same step waits on the seller's close and on a fresh 30-day timer, so every new bid restarts the 30 days. On either ending, bids still queued are recorded before the lot completes, so a bid you accepted is not lost.\n- **Reads:** pages come newest first, 50 per page, and you page back by passing the previous page's token.\n\n**Files** (all in the current directory)\n- `auction/flow.py`\n- `auction/app.py`\n- `auction/controller.py`\n- `demo.py`\n- `README.md`\n\nThe controller offers `open_lot`, `place_bid`, `close_lot`, `get_status` and `get_bids_page`. There are no external services, so nothing needed stubbing.\n\n**Things to know**\n- **Amounts:** bid amounts are stored as floats. Switch to cents or `Decimal` if you need exact money values.\n- **Checker warning:** `dexcli visualize` reports no errors. It gives one warning, that the bid storage has \"no direct access in the source file\", because the bids are written through a helper function.\n- **Setup:** the project uses `dex-python-sdk` 1.45.17, pinned by `uv`. I skipped the optional Dex Skills update check."
+}

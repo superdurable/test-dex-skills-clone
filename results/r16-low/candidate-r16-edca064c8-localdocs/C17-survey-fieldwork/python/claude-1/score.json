@@ -1,0 +1,18 @@
+{
+  "run_id": "1427c1bf",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number (fieldwork_client.py:48); Request ID is a hash of number|panel|questionnaire with ignore_already_started (fieldwork_client.py:27-46); on FlowAlreadyStartedError it claims only when the persisted REQUEST Attribute equals the request, else not admitted (fieldwork_client.py:50-56); not-admitted kept in its own report field, never tracked/stopped/counted (study_flow.py:61-70,96); results kept durably in REPORT via reconcile reads"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (controller.py:52); StartAtPanel uses reference flow_id:run_id, stable across Execute retries (fieldwork_flow.py:37-39); AwaitFieldwork polls status after a durable Timer and loops while running, ending with the count or a failed outcome (fieldwork_flow.py:49-62); a panel failure completes with outcome status failed rather than failing the Flow, which still meets 'ends with a response count or a failure'"},
+    "3": {"pass": true, "reason": "Every start sets StartFlowOptions(timeout=FIELDWORK_LIMIT=30 days) (fieldwork_client.py:41-42, models.py:8); handle_timeout stops the panel and force_completes (fieldwork_flow.py:95-100); no 30-day Timer Step"},
+    "4": {"pass": true, "reason": "MonitorFieldwork reconciles each admitted fieldwork on a Timer via describe_flow; any non-RUNNING run is recorded as ended, with a missing OUTCOME (team StopFlow, timeout failure) recorded as failed (fieldwork_client.py:86-98, study_flow.py:101-112); full target = len(admitted), closes only when all have ended (study_flow.py:120-130); not-admitted listed but not waited for"},
+    "5": {"pass": true, "reason": "target = min((n+1)//2, len(admitted)) with n = total panels (study_flow.py:117-119); 0 admitted closes on the first immediate pass; ended keyed by fieldwork number and only pending ones re-read, so each counts once (study_flow.py:97-115); every terminal state counts"},
+    "6": {"pass": true, "reason": "StopRemaining sends request_stop RPC to every admitted still-running fieldwork (study_flow.py:157-167, fieldwork_client.py:68-77); the child's StopAtPanel calls POST /panel/fieldwork/{n}/stop (fieldwork_flow.py:20-25,67-76, panel.py:44-48); stopped numbers recorded in stopped_fieldworks; a fieldwork already ended is recorded as ended; Client comes through the constructor holder; closes only after all stops"},
+    "7": {"pass": true, "reason": "REPORT Attribute holds the report and the study completes with it (study_flow.py:128-130,174-175); readable via client.get_attributes (controller.py:95-97)"},
+    "8": {"pass": true, "reason": "start_study uses Flow ID study-<study_number> (controller.py:87-92, models.py:69-70); get_report reads the REPORT Attribute (controller.py:95-97)"},
+    "9": {"pass": true, "reason": "WaitFor only waits on a Channel or Timer (fieldwork_flow.py:49-50, study_flow.py:82-85); every panel and Client call is in Execute; no locked RPC (request_stop only publishes, fieldwork_flow.py:102-105); all Attributes and the Channel declared (fieldwork_flow.py:92-93, study_flow.py:187-188); FieldworkFlow and StudyFlow are unique types"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

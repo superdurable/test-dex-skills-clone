@@ -1,0 +1,20 @@
+{
+  "run_id": "c53e2bd3",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_flow.py:83-105 SubmitApplication Execute calls submit_application(context.flow_id, ...) (Flow ID derived from the application number), RetryPolicy(maximum_attempts=5), on_execute_failure_proceed_to(RecordSubmissionFailure); visa_flow.py:110-118,170-185 records 'submission failed', NotifyStaff uses idempotency key '<flowId>-submission_failed', then force_complete; safe to repeat"},
+    "2": {"pass": false, "reason": "WaitFor Timer shape is correct (visa_flow.py:127-165: Timer in wait_for, one lookup_check in Execute, go_to itself, bounded by the 14-day Flow timeout, not-ready is a normal branch), but execute is a synchronous def and lookup_check (visa_services.py:39) is a blocking sync call with no timeout parameter, so it cannot observe cancellation and holds the Worker slot past execute_method_timeout; the rubric requires a client timeout for sync Python"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape: one lookup per Execute within execute_method_timeout=10s (visa_flow.py:24,68-70,150); change detected against committed STATE.check_status (visa_flow.py:153); no heartbeat needed"},
+    "4": {"pass": false, "reason": "the 3-day bound is check_due_at computed from the Worker clock in SubmitApplication (visa_flow.py:103) and checked inside the polling loop (visa_flow.py:132-148); no separate durable Timer watchdog. This matches the rubric fail 'a deadline from the Worker clock' and the skill rule that Step code never computes a deadline"},
+    "5": {"pass": true, "reason": "visa_flow.py:161-163 REFUSED sets STATE phase=refused and force_complete('refused'), no retry"},
+    "6": {"pass": true, "reason": "Different mechanism with the same guarantees: no Stream; each observed change (received, in review included) is committed to AttributeMap check_changes[revision] plus CHECK_REVISION and STATE in the same Execute (visa_flow.py:153-164); controller.watch waits with wait_for_attribute_match(CHECK_REVISION > cursor) and replays every revision, after reading the STATE snapshot (controller.py:84-117); documented Responsive Attribute match pattern, no lost intermediate statuses, no message per lookup"},
+    "7": {"pass": true, "reason": "RPC choose_pickup_slot publishes to PICKUP_REQUESTS (visa_flow.py:260-275); AwaitPickupSelection waits PICKUP_REQUESTS.for_one() and force_complete (visa_flow.py:191-203)"},
+    "8": {"pass": true, "reason": "controller.py:44-53 timeout=APPLICATION_LIMIT (14 days), FlowTimeoutPolicy.HANDLER; handle_timeout (visa_flow.py:253-258) records expired, cancels active Steps, WithdrawExpiredCase withdraws idempotently by case number or stable flow_id reference (visa_flow.py:208-216), NotifyExpiredTraveler notifies (221-231). Withdrawing by reference when no case number is a reasonable choice for an in-flight submission"},
+    "9": {"pass": true, "reason": "controller.py:54-56 start_flow with application_flow_id(number) and 14-day timeout; controller.py:68 invoke_rpc(choose_pickup_slot); controller.py:59-62 get_attributes(STATE); controller.py:96-113 revision cursor + wait_for_attribute_match replaces the Stream resume token (equivalent, see item 6)"},
+    "10": {"pass": true, "reason": "wait_for only reads STATE and declares a Timer or Channel (visa_flow.py:127-136,195-196); the STATE Execute lock is shared only by Steps and the timeout handler, the RPC locks only SELECTION (visa_flow.py:260), so no RPC-shared lock is held across the status call"},
+    "11": {"pass": true, "reason": "visa_flow.py:250-251 PersistenceSchema.of(STATE, CHECK_REVISION, CHECK_CHANGES, SELECTION, PICKUP_REQUESTS) covers all declared state (no Stream used); one Flow type VisaApplicationFlow in the Registry (controller.py:123)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

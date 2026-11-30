@@ -1,0 +1,18 @@
+{
+  "run_id": "687fe667",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "prescription_reminders.py:119-124 AwaitReminder.wait_for builds Timer.by_duration from NEXT_REMINDER_AT (parsed instant, set at :105) minus now; SendReminder sets NEXT_REMINDER_AT = now + REMINDER_INTERVAL (3 days, :31/:169) and go_to(AwaitReminder) (:170); one Flow per prescription; no sleep or external scheduler (wait/send split into two Steps, accepted by item 2 design 2)"},
+    "2": {"pass": true, "reason": "end_reminders RPC (:189-196) sets END_REASON and publishes REMINDERS_ENDED under END_REASON.lock(); wait is any_of(Timer, REMINDERS_ENDED.for_one()) (:122-125); AwaitReminder.execute holds the same lock (:114), checks END_REASON first then has_timer_fired() explicitly (:129-135); SMS call runs in the next, unlocked SendReminder Step (:140-170) = design (2); one RPC with a reason argument plus one Channel is the accepted single-Channel alternative, the reason is stored atomically in END_REASON"},
+    "3": {"pass": true, "reason": "SendReminder.execute (:157-163) sends in Execute with reference refill-<sha256(flow_id)>-<occurrence>; occurrence is fixed in the Step input by AwaitReminder (:133-134), so retries reuse it"},
+    "4": {"pass": true, "reason": "REMINDERS_SENT.set after each acknowledged send (:168); END_REASON written by the RPC (:194); controller.py:104-118 reads both through client.get_attributes"},
+    "5": {"pass": true, "reason": "acceptable alternative: ScheduleFirstReminder.execute (:102-106) parses, sets FIRST_TIME_UNREADABLE and NEXT_REMINDER_AT = now on failure, so the first Timer delay is 0 and later reminders follow every 3 days; parse_first_reminder catches ValueError/ZoneInfoNotFoundError/OverflowError and returns None (:94-95), so the run neither fails nor retries"},
+    "6": {"pass": true, "reason": "parse_first_reminder (:78-96) builds the instant with ZoneInfo(zone_name) from the input and converts to UTC; no Worker local zone, no external call (ambiguous fold times treated as unreadable, an unscored edge)"},
+    "7": {"pass": true, "reason": "controller.py:62-77 start_flow with Flow ID from the prescription series ID, request ID from the full request, ignore_already_started, DISALLOW; :79-102 refill/stop invoke end_reminders with bounded lock-conflict retry; :104-118 read reminders_sent, end_reason, first_time_unreadable via get_attributes"},
+    "8": {"pass": true, "reason": "AwaitReminder.wait_for (:119-125) only reads an Attribute and the clock; REMINDER_INTERVAL = timedelta(days=3) constant (:31) with no override"},
+    "9": {"pass": true, "reason": "get_persistence_schema (:184-187) declares NEXT_REMINDER_AT, FIRST_TIME_UNREADABLE, REMINDERS_SENT, END_REASON, REMINDERS_ENDED; Registry([flow]) holds one PrescriptionReminderFlow (controller.py:145)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "d443139e",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with Flow ID = fieldwork number, stable Request ID start:<studyFlowID>:<i> + IgnoreError, identity check and StateRejected (study.go:167-180) are correct, but the delivered reopen path RetryFieldwork uses IDReuseAllowIfPreviousFailed (fieldwork.go:149) while every failed fieldwork closes via ForceComplete (fieldwork.go:242,251; HandleTimeout -> reportFieldworkOutcome), so a failed or timed-out fieldwork can never be retried: the policy does not allow the needed earlier closed state"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (application.go:35); StartFieldwork passes FieldworkInput matching recordFieldworkInput; panel call is in collectResponses.Execute (fieldwork.go:188) and ends with the count or a failed outcome"},
+    "3": {"pass": true, "reason": "Every start sets Timeout = FieldworkMaxDuration (30 days) as the Flow timeout (fieldwork.go:133-138,144-150); HandleTimeout records failure and moves to reportFieldworkOutcome which ForceCompletes, no GracefulComplete wait on the work Step"},
+    "4": {"pass": true, "reason": "awaitFieldwork closes only when running == 0 (study.go:254); failed reports stored as StateFailed; 6h reconcile Timer reads DescribeFlow + GetFieldworkDetails and records team-stopped/canceled fieldwork as failed (study.go:209,284-318); rejected not waited for"},
+    "5": {"pass": false, "reason": "Quorum logic finished >= ceil(n/2) or running == 0 counts every terminal state once via the per-panel record (study.go:245-258), but with zero admitted fieldwork startFieldwork always moves to awaitFieldwork whose WaitFor needs a report or the 6h Timer (study.go:194,209), so the study does not close at once as required"},
+    "6": {"pass": true, "reason": "stopRemainingFieldwork calls Client StopFlow on every still-running admitted record, records StateStopped, treats not-active/closing via reconcile, then closeStudy lists StoppedFieldwork (study.go:337-371,395-396); Client comes in through NewStudyFlow (study.go:32)"},
+    "7": {"pass": true, "reason": "Report is both the GracefulComplete output and Attribute study-report (study.go:401,407), read by Client GetAttributes (application.go:103)"},
+    "8": {"pass": true, "reason": "Controller starts the study with Flow ID study-<number> and a request-hash Request ID (application.go:72-92) and reads the report Attribute (cmd/controller/main.go getReport)"},
+    "9": {"pass": true, "reason": "WaitFor only returns AnyOf(Channel, Timer) (study.go:208-210); no Attribute locks anywhere; all Attributes, AttributeMap and Channel declared in both persistence schemas (study.go:45-50, fieldwork.go:103-105); Flow types unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

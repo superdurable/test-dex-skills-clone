@@ -1,0 +1,18 @@
+{
+  "run_id": "cda353b0",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow (grading_flow.py:91) is its own Flow type in the same Registry (app.py:43); RunSession starts it per sheet through the Client with stable Flow ID grading_number + request ID (session_flow.py:78, gateway.py:34-46); ScoreSheet.execute calls the scorer (grading_flow.py:85); result returns durably via record_sheet_outcome RPC -> OUTCOMES Channel; the accepted top-level-Flow alternative, with the limit and ending rule holding (items 3, 5)."},
+    "2": {"pass": true, "reason": "One Flow per session, ID session-<n> (models.py:63, controller.py:44-53); OpenSession publishes the first batch to SHEETS and goes to RunSession (session_flow.py:34-45); the controller refuses an empty batch or one over 2,000 before the start (controller.py:39-42)."},
+    "3": {"pass": true, "reason": "RunSession.wait_for waits on SHEETS only while in_flight < 10 and consumes one sheet per iteration (session_flow.py:60-64; any_of consumes only the selected Channel), so at most 10 gradings run and every free slot takes a waiting sheet; a durable equivalent of the 10-worker pool with the same bound."},
+    "4": {"pass": true, "reason": "submit_sheet locks ACCEPTED, which OpenSession also locks (session_flow.py:31, 113), refuses with FULL at waiting >= 2000 and otherwise publishes (session_flow.py:118-125); waiting = accepted - dispatched, never below the Channel size, so the bound is conservative; the controller retries a lock conflict and then returns FULL, send again later (controller.py:73-77)."},
+    "5": {"pass": true, "reason": "Single sequential RunSession chain is the only writer of DISPATCHED/GRADED/FAILED (no lock needed, equivalent guarantee); at in_flight == 0 and waiting == 0 it returns force_complete_if_channels_empty on SHEETS and OUTCOMES with fallback RunSession (session_flow.py:87-95), so a sheet accepted at that moment keeps the session open."},
+    "6": {"pass": true, "reason": "controller.submit_sheet maps FlowNotActiveOrNotFoundError/FlowNotFoundError/FlowClosingError to ENDED (controller.py:75-76); no restart; start uses IdReusePolicy.DISALLOW (controller.py:51)."},
+    "7": {"pass": true, "reason": "GRADED, DISPATCHED, FAILED, ACCEPTED Attributes read with one Client get_attributes call (controller.py:79-94): grading = dispatched - graded - failed, waiting = accepted - dispatched; waiting is computed from single-writer counters instead of the Channel size, an equivalent read-only view."},
+    "8": {"pass": true, "reason": "Controller.open_session (controller.py:38), submit_sheet via the RPC (controller.py:57), get_counts (controller.py:79)."},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; RPCs only dedupe, check the count, bump the accepted counter and publish (session_flow.py:113-132, the reference also bumps sheetsAccepted); every Attribute/Channel is in the schemas (session_flow.py:109-111, grading_flow.py:107); domain type names; only RunSession consumes SHEETS."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}
