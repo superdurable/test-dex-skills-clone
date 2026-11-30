@@ -1,0 +1,76 @@
+{
+  "title": "Provided services: old catalog export and new catalog",
+  "services": [
+    {
+      "name": "old_catalog",
+      "title": "Old catalog system: export",
+      "description": "Exports a library branch's catalog records, page by page, in a fixed order.",
+      "behavior": [
+        "The export returns records in pages of 500. Each page names the cursor of the next page; the last page has `next_cursor: null`.",
+        "Fetching a page can take up to a minute.",
+        "Records come in export order. A record can refer to an earlier record (`refers_to_record_number`).",
+        "Test environment note: this test instance exports 1,200 records per branch; the real export holds up to 2 million."
+      ],
+      "endpoints": [
+        {
+          "name": "export_page",
+          "kind": "paged",
+          "method": "GET",
+          "path": "/old-catalog/branches/{branch_id}/export",
+          "description": "Returns one page of the branch's export. Without `cursor` it returns the first page; pass the previous page's `next_cursor` to get the next one.",
+          "path_params": {"branch_id": "the library branch"},
+          "request": {"cursor": "string, the `next_cursor` of the previous page; leave it out for the first page"},
+          "latency": "1s-1m",
+          "latency_text": "up to a minute.",
+          "key_fields": ["branch_id"],
+          "total_items": 1200,
+          "page_size": 500,
+          "items_field": "records",
+          "list_key": "{path.branch_id}",
+          "list_stride": 10000000,
+          "item": {
+            "record_number": "{index}",
+            "title": "{path.branch_id} catalog record {index}",
+            "refers_to_record_number": "{previous_index}"
+          },
+          "response": {"branch_id": "{path.branch_id}"},
+          "response_example": {"branch_id": "north", "next_cursor": "500", "records": [
+            {"record_number": 20000001, "title": "north catalog record 20000001", "refers_to_record_number": null},
+            {"record_number": 20000002, "title": "north catalog record 20000002", "refers_to_record_number": 20000001}
+          ]}
+        }
+      ]
+    },
+    {
+      "name": "new_catalog",
+      "title": "New catalog",
+      "description": "The new catalog system. It takes one record per call.",
+      "behavior": [
+        "It must receive the records in exactly the order the export returned them, because later records refer to earlier ones.",
+        "It accepts the record number as a reference and ignores a repeated write of the same record."
+      ],
+      "endpoints": [
+        {
+          "name": "write_record",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/new-catalog/records",
+          "description": "Writes one catalog record.",
+          "latency": "50ms-1s",
+          "latency_text": "under a second.",
+          "request": {
+            "record_number": "integer, the record number from the export; a repeated write of the same record number is ignored",
+            "branch_id": "string, the library branch",
+            "title": "string",
+            "refers_to_record_number": "integer or null, the earlier record this one refers to"
+          },
+          "required": ["record_number", "title"],
+          "reference_field": "record_number",
+          "key_fields": ["record_number"],
+          "response": {"catalog_id": "NC-{seq:07}", "record_number": "{request.record_number}"},
+          "response_example": {"catalog_id": "NC-0000042", "record_number": 7}
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "title": "Provided services: geocoding, stations, rostering, and dispatch",
+  "intro": "Three geocoding providers locate a caller's address. A station directory lists the stations nearest to a location, each station's rostering system offers a crew, and the dispatch service sends a crew out.",
+  "services": [
+    {
+      "name": "atlas_geo",
+      "title": "Geocoding provider: Atlas Geo",
+      "description": "Locates a free-text address.",
+      "behavior": [
+        "It answers within a few seconds to a few minutes.",
+        "It bills by the minute while a request is open. Closing the connection ends the request and its billing.",
+        "It sometimes fails, and it can keep failing for a while."
+      ],
+      "endpoints": [
+        {
+          "name": "locate",
+          "kind": "query",
+          "method": "POST",
+          "path": "/geocoding/atlas-geo/locate",
+          "description": "Locates one address and returns its coordinates.",
+          "latency": "2s-3m",
+          "latency_text": "One lookup call answers within 3 minutes.",
+          "request": {"address": "string, the caller's address as free text", "incident_number": "string, the incident this lookup is for"},
+          "required": ["address"],
+          "key_fields": ["incident_number"],
+          "response": {"provider": "atlas-geo", "latitude": 47.6062, "longitude": -122.3321, "formatted_address": "{request.address}"},
+          "response_example": {"provider": "atlas-geo", "latitude": 47.6062, "longitude": -122.3321, "formatted_address": "12 Harbor Street"},
+          "failure_modes": ["unavailable"]
+        }
+      ]
+    },
+    {
+      "name": "beacon_maps",
+      "title": "Geocoding provider: Beacon Maps",
+      "description": "Locates a free-text address.",
+      "behavior": [
+        "It answers within a few seconds to a few minutes.",
+        "It bills by the minute while a request is open. Closing the connection ends the request and its billing.",
+        "It sometimes fails, and it can keep failing for a while."
+      ],
+      "endpoints": [
+        {
+          "name": "locate",
+          "kind": "query",
+          "method": "POST",
+          "path": "/geocoding/beacon-maps/locate",
+          "description": "Locates one address and returns its coordinates.",
+          "latency": "2s-3m",
+          "latency_text": "One lookup call answers within 3 minutes.",
+          "request": {"address": "string, the caller's address as free text", "incident_number": "string, the incident this lookup is for"},
+          "required": ["address"],
+          "key_fields": ["incident_number"],
+          "response": {"provider": "beacon-maps", "latitude": 47.6063, "longitude": -122.3320, "formatted_address": "{request.address}"},
+          "response_example": {"provider": "beacon-maps", "latitude": 47.6063, "longitude": -122.332, "formatted_address": "12 Harbor Street"},
+          "failure_modes": ["unavailable"]
+        }
+      ]
+    },
+    {
+      "name": "compass_locate",
+      "title": "Geocoding provider: Compass Locate",
+      "description": "Locates a free-text address.",
+      "behavior": [
+        "It answers within a few seconds to a few minutes.",
+        "It bills by the minute while a request is open. Closing the connection ends the request and its billing.",
+        "It sometimes fails, and it can keep failing for a while."
+      ],
+      "endpoints": [
+        {
+          "name": "locate",
+          "kind": "query",
+          "method": "POST",
+          "path": "/geocoding/compass-locate/locate",
+          "description": "Locates one address and returns its coordinates.",
+          "latency": "2s-3m",
+          "latency_text": "One lookup call answers within 3 minutes.",
+          "request": {"address": "string, the caller's address as free text", "incident_number": "string, the incident this lookup is for"},
+          "required": ["address"],
+          "key_fields": ["incident_number"],
+          "response": {"provider": "compass-locate", "latitude": 47.6061, "longitude": -122.3322, "formatted_address": "{request.address}"},
+          "response_example": {"provider": "compass-locate", "latitude": 47.6061, "longitude": -122.3322, "formatted_address": "12 Harbor Street"},
+          "failure_modes": ["unavailable"]
+        }
+      ]
+    },
+    {
+      "name": "stations",
+      "title": "Station directory",
+      "description": "Knows where every ambulance station is.",
+      "endpoints": [
+        {
+          "name": "nearest",
+          "kind": "query",
+          "method": "GET",
+          "path": "/stations/nearest",
+          "description": "Returns the five ambulance stations nearest to a location, nearest first.",
+          "latency": "100ms-1s",
+          "latency_text": "under a second.",
+          "request": {"latitude": "number", "longitude": "number"},
+          "required": ["latitude", "longitude"],
+          "response": {"stations": [
+            {"station_id": "station-12", "distance_km": 1.4},
+            {"station_id": "station-07", "distance_km": 2.9},
+            {"station_id": "station-31", "distance_km": 3.6},
+            {"station_id": "station-04", "distance_km": 4.8},
+            {"station_id": "station-19", "distance_km": 6.1}
+          ]},
+          "response_example": {"stations": [
+            {"station_id": "station-12", "distance_km": 1.4},
+            {"station_id": "station-07", "distance_km": 2.9},
+            {"station_id": "station-31", "distance_km": 3.6},
+            {"station_id": "station-04", "distance_km": 4.8},
+            {"station_id": "station-19", "distance_km": 6.1}
+          ]}
+        }
+      ]
+    },
+    {
+      "name": "rostering",
+      "title": "Station rostering systems",
+      "description": "Each ambulance station's rostering system answers a request for a crew automatically.",
+      "behavior": [
+        "It answers within seconds to minutes with a crew and its arrival estimate; it never declines.",
+        "Closing the connection before it answers withdraws the request, so the crew stays free."
+      ],
+      "endpoints": [
+        {
+          "name": "request_crew",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/rostering/stations/{station_id}/crew-requests",
+          "description": "Asks one station for a crew for an incident and answers with the crew and its arrival estimate.",
+          "path_params": {"station_id": "the station's ID from the station directory"},
+          "latency": "2s-5m",
+          "latency_text": "One crew request call answers within 5 minutes.",
+          "request": {"incident_number": "string", "latitude": "number, the incident's location", "longitude": "number, the incident's location"},
+          "required": ["incident_number"],
+          "key_fields": ["incident_number", "station_id"],
+          "response": {"station_id": "{path.station_id}", "crew_id": "{path.station_id}-crew-{seq:04}", "arrival_estimate_minutes": 8},
+          "response_example": {"station_id": "station-12", "crew_id": "station-12-crew-0042", "arrival_estimate_minutes": 8}
+        }
+      ]
+    },
+    {
+      "name": "dispatch",
+      "title": "Dispatch service",
+      "description": "Sends a crew to an incident.",
+      "behavior": [
+        "It may time out after dispatching.",
+        "It accepts a reference chosen by the caller and drops repeats with the same reference."
+      ],
+      "endpoints": [
+        {
+          "name": "dispatch_crew",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/dispatch/crews",
+          "description": "Dispatches one crew to the incident's location.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller; repeats with the same reference are dropped",
+            "incident_number": "string",
+            "station_id": "string",
+            "crew_id": "string",
+            "latitude": "number",
+            "longitude": "number"
+          },
+          "required": ["reference", "incident_number", "station_id", "crew_id", "latitude", "longitude"],
+          "reference_field": "reference",
+          "key_fields": ["incident_number", "crew_id"],
+          "response": {"dispatch_number": "DSP-{seq:06}", "crew_id": "{request.crew_id}", "reference": "{request.reference}"},
+          "response_example": {"dispatch_number": "DSP-000042", "crew_id": "station-12-crew-0042", "reference": "your-reference"},
+          "failure_modes": ["timeout_after_apply"]
+        }
+      ]
+    }
+  ]
+}

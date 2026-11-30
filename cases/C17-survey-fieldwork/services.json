@@ -1,0 +1,88 @@
+{
+  "title": "Provided services: respondent panels",
+  "services": [
+    {
+      "name": "panel",
+      "title": "Panel service",
+      "description": "Runs the fieldwork of one questionnaire on one respondent panel and pays the respondents while it runs.",
+      "behavior": [
+        "The panel service starts fieldwork for a fieldwork number and accepts a reference chosen by the caller for that start, so a repeated start with the same reference starts it once; while the fieldwork is running, a start with another reference joins it, and after it has ended, a start with a new reference starts it again.",
+        "Asked for the fieldwork's status by its fieldwork number, it answers running until the fieldwork ends, then the response count or a failure.",
+        "Stopping running fieldwork there ends its payments, and its status is then stopped; a stop that arrives before the start stops that fieldwork as soon as the start arrives; stopping fieldwork that has already ended changes nothing.",
+        "Each of these calls answers within a few seconds."
+      ],
+      "endpoints": [
+        {
+          "name": "start_fieldwork",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/panel/fieldwork",
+          "description": "Starts fieldwork on one panel and answers with its status.",
+          "latency": "200ms-2s",
+          "latency_text": "Each of these calls answers within a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller for this start; a repeated start with the same reference starts it once",
+            "fieldwork_number": "string",
+            "panel_id": "string",
+            "questionnaire": "string"
+          },
+          "required": ["reference", "fieldwork_number", "panel_id", "questionnaire"],
+          "reference_field": "reference",
+          "record_id_field": "fieldwork_number",
+          "one_active_record": {"field": "status", "ended": ["completed", "failed", "stopped"]},
+          "key_fields": ["fieldwork_number"],
+          "response": {"fieldwork_number": "{request.fieldwork_number}", "panel_id": "{request.panel_id}", "status": "running"},
+          "response_example": {"fieldwork_number": "FW-1001-north", "panel_id": "north", "status": "running"},
+          "failure_modes": ["fieldwork_fails"],
+          "outcomes": {
+            "fieldwork_fails": {
+              "record_final": {"status": "failed"},
+              "apply": true,
+              "description": "Use it to try fieldwork that fails."
+            }
+          }
+        },
+        {
+          "name": "fieldwork_status",
+          "kind": "record_status",
+          "method": "GET",
+          "path": "/panel/fieldwork/{fieldwork_number}",
+          "description": "Returns the fieldwork's status: `running`, `completed` with `response_count`, `failed`, or `stopped`.",
+          "path_params": {"fieldwork_number": "the fieldwork number given at start"},
+          "latency": "200ms-2s",
+          "latency_text": "Each of these calls answers within a few seconds.",
+          "key_fields": ["fieldwork_number"],
+          "record": "panel.start_fieldwork",
+          "record_param": "fieldwork_number",
+          "timeline": [
+            {"after": "0s", "status": "running"},
+            {"after": "1d-3w", "status_choices": [
+              {"status": "completed", "weight": 0.9, "fields": {"response_count": 120}},
+              {"status": "failed", "weight": 0.1}
+            ]}
+          ],
+          "response": {"fieldwork_number": "{record.fieldwork_number}", "status": "{record.status}", "response_count": "{record.response_count}"},
+          "response_example": {"fieldwork_number": "FW-1001-north", "status": "completed", "response_count": 120}
+        },
+        {
+          "name": "stop_fieldwork",
+          "kind": "record_update",
+          "method": "POST",
+          "path": "/panel/fieldwork/{fieldwork_number}/stop",
+          "description": "Stops running fieldwork, which ends its payments, and answers with its status. A stop before the start arrives stops that start on arrival; fieldwork that already ended keeps its status.",
+          "path_params": {"fieldwork_number": "the fieldwork number given at start"},
+          "latency": "200ms-2s",
+          "latency_text": "Each of these calls answers within a few seconds.",
+          "key_fields": ["fieldwork_number"],
+          "record": "panel.start_fieldwork",
+          "record_param": "fieldwork_number",
+          "set": {"status": "stopped"},
+          "only_if": {"field": "status", "in": ["running"]},
+          "if_missing": "pending",
+          "response": {"fieldwork_number": "{record.fieldwork_number}", "status": "{record.status}"},
+          "response_example": {"fieldwork_number": "FW-1001-north", "status": "stopped"}
+        }
+      ]
+    }
+  ]
+}

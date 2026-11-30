@@ -1,0 +1,9 @@
+Our translation service translates customer documents all year round. Translating one document is already its own tracked job in our system: operators look it up, retry it, and stop it by its own translation number, and it can take hours. Write a simple version of the translation job as well; it calls the provided vendor service. One translation call to the vendor service answers within 6 hours. The vendor service accepts a reference chosen by the caller and treats repeats with the same reference as one translation.
+
+- We hold 4 vendor accounts. Each account allows at most 25 translations running at the same time and keeps at most 500 documents waiting. When its waiting list is full, an account refuses new documents instead of growing.
+- All documents of one customer always go to the same account, because glossaries are kept per account.
+- A customer gets a submission number at once. A submitted document must never be lost: if its account refuses it, it is offered to that account again later, automatically, even across restarts of our servers.
+- Operations can close an account's current intake, for example before a vendor contract change: no new translation starts on it, running ones finish, and then it shuts down. A document sent to the account after that opens it again.
+- Operators need to see, for each account, how many documents are waiting and how many are being translated.
+
+Build it with Dex, using the released Dex SDK packages. Use Python. Deliver the process code plus a minimal controller that starts it, triggers every user action, and reads its state. Our external services are provided for this task: call them at the base URL in the environment variable DEX_TEST_SERVICES_URL, as described in SERVICES.md in the current directory, and do not write your own stand-ins for them. Do not build a UI. Write everything under the current directory.

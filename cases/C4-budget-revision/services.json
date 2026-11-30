@@ -1,0 +1,104 @@
+{
+  "title": "Provided services: approval and spreadsheet",
+  "services": [
+    {
+      "name": "approvals",
+      "title": "Department approval service",
+      "description": "Checks one department's budget adjustment.",
+      "behavior": [
+        "A check can take hours."
+      ],
+      "endpoints": [
+        {
+          "name": "check_adjustment",
+          "kind": "query",
+          "method": "POST",
+          "path": "/approvals/checks",
+          "description": "Checks one department's adjustment and answers when the check is done.",
+          "latency": "1h-4h",
+          "latency_text": "One call to the approval service answers within 4 hours.",
+          "request": {
+            "department": "string",
+            "amount_usd": "number, the adjustment to the regional budget balance"
+          },
+          "required": ["department", "amount_usd"],
+          "key_fields": ["department"],
+          "response": {"department": "{request.department}", "result": "passed"},
+          "response_example": {"department": "Marketing", "result": "passed"}
+        }
+      ]
+    },
+    {
+      "name": "spreadsheet",
+      "title": "Spreadsheet service",
+      "description": "Keeps the shared regional budget sheet. Applying an adjustment takes three calls: open a revision draft, compute the revised figures, and save the revised sheet.",
+      "behavior": [
+        "Any of the three calls can fail.",
+        "Computing the revised figures is a slow call that can take minutes.",
+        "While computing, the service may report that the adjustment is obsolete."
+      ],
+      "endpoints": [
+        {
+          "name": "open_draft",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/spreadsheet/revision-drafts",
+          "description": "Opens a revision draft of the budget sheet for one department's adjustment.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "department": "string",
+            "amount_usd": "number, the adjustment to the regional budget balance"
+          },
+          "required": ["department", "amount_usd"],
+          "key_fields": ["department"],
+          "response": {"draft_number": "DRAFT-{seq:06}", "department": "{request.department}"},
+          "response_example": {"draft_number": "DRAFT-000042", "department": "Marketing"},
+          "failure_modes": ["unavailable"]
+        },
+        {
+          "name": "compute_figures",
+          "kind": "query",
+          "method": "POST",
+          "path": "/spreadsheet/revision-drafts/compute",
+          "description": "Computes the revised figures in the department's open draft.",
+          "latency": "1m-5m",
+          "latency_text": "One compute call to the spreadsheet service answers within 5 minutes.",
+          "request": {
+            "department": "string, the department whose draft is computed"
+          },
+          "required": ["department"],
+          "key_fields": ["department"],
+          "response": {"department": "{request.department}", "status": "computed"},
+          "response_example": {"department": "Marketing", "status": "computed"},
+          "failure_modes": ["unavailable", "obsolete"],
+          "outcomes": {
+            "obsolete": {
+              "status": 409,
+              "body": {"error": "the adjustment is obsolete", "outcome": "obsolete"},
+              "apply": false,
+              "description": "the adjustment is obsolete; nothing was computed."
+            }
+          }
+        },
+        {
+          "name": "save_sheet",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/spreadsheet/revision-drafts/save",
+          "description": "Saves the department's computed draft as the revised budget sheet.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "department": "string, the department whose draft is saved"
+          },
+          "required": ["department"],
+          "key_fields": ["department"],
+          "response": {"department": "{request.department}", "status": "saved", "sheet_version": "{seq}"},
+          "response_example": {"department": "Marketing", "status": "saved", "sheet_version": 42},
+          "failure_modes": ["unavailable"]
+        }
+      ]
+    }
+  ]
+}

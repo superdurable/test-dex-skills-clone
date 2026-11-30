@@ -1,0 +1,9 @@
+Our parking department sends the money collected by the city's parking meters to the city treasury ledger. One sync agreement covers a fixed number of exports, given when it starts (for example 360), with one export every 6 hours counted from the start.
+
+- An export sums the takings since the previous export and books them in the treasury ledger. An export can take up to 2 hours, but a slow export must never shift the 6-hour rhythm of the later ones. One booking call to the ledger answers within 2 hours.
+- An operator can ask for the next export to happen right now, for example before a council meeting, or to skip the next export, for example during treasury maintenance. Either one counts as that export, and the 6-hour rhythm restarts from that moment.
+- The ledger accepts a reference chosen by the caller and treats repeated bookings with the same reference as one. Each export must be booked exactly once.
+- When the ledger still rejects an export after 3 tries, the on-call operator must see which export failed and why. After fixing the problem, the operator either retries that export or skips it, and decides each failed export separately. Later exports go on as usual in the meantime.
+- The agreement ends after its last export, once every failed export has been booked or skipped. Operators need to see how many exports are done and which failed exports wait for their decision.
+
+Build it with Dex, using the released Dex SDK packages. Use Go. Deliver the process code plus a minimal controller that starts it, triggers every user action, and reads its state. Our external services are provided for this task: call them at the base URL in the environment variable DEX_TEST_SERVICES_URL, as described in SERVICES.md in the current directory, and do not write your own stand-ins for them. Do not build a UI. Write everything under the current directory.

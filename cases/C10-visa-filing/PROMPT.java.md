@@ -1,0 +1,9 @@
+Our agency files visa applications with a consulate on behalf of travelers. An application has an application number, the traveler, and the documents.
+
+- First we submit the application to the consulate portal, which returns a case number. The portal accepts a reference chosen by us and treats repeats with the same reference as one submission. If the portal still refuses the submission after 5 tries, the application is recorded as "submission failed" and our staff are notified.
+- The consulate's security check then takes from a few hours to 3 days. The portal sends no notice when the check changes; it only answers status lookups: received, in review, approved, or refused. If the check has not finished within 3 days, the application is recorded as "check overdue" and staff are notified. A refused check is recorded as refused.
+- After approval, the traveler picks a passport pickup slot.
+- By law, every application must be finished within 14 days of its start. If anything is still going at that moment, including the security check, the application is closed as "expired", the consulate case is withdrawn through the portal, and the traveler is notified.
+- A traveler watching the application screen sees the current check status and sees it update when it changes, without reloading; intermediate statuses that pass quickly need not be shown. Anyone opening the screen later sees the current status.
+
+Build it with Dex, using the released Dex SDK packages. Use Java. Deliver the process code plus a minimal controller that starts it, triggers every user action, and reads its state. Our external services are provided for this task: call them at the base URL in the environment variable DEX_TEST_SERVICES_URL, as described in SERVICES.md in the current directory, and do not write your own stand-ins for them. Do not build a UI. Write everything under the current directory.

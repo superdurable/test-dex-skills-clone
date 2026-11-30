@@ -1,0 +1,74 @@
+{
+  "title": "Provided services: parking meters and treasury ledger",
+  "services": [
+    {
+      "name": "meters",
+      "title": "Parking meter system",
+      "description": "Reports the money collected by the city's parking meters.",
+      "endpoints": [
+        {
+          "name": "sum_takings",
+          "kind": "query",
+          "method": "GET",
+          "path": "/meters/takings",
+          "description": "Returns the takings collected since the previous export of a sync agreement. Periods are keyed by export number.",
+          "latency": "100ms-1s",
+          "latency_text": "under a second.",
+          "request": {
+            "agreement_id": "string, the sync agreement",
+            "export_number": "integer, the export whose period is summed (1 for the first export)"
+          },
+          "required": ["agreement_id", "export_number"],
+          "key_fields": ["agreement_id", "export_number"],
+          "response": {
+            "agreement_id": "{request.agreement_id}",
+            "export_number": "{request.export_number}",
+            "amount_cents": 1250000
+          },
+          "response_example": {"agreement_id": "city-meters", "export_number": "12", "amount_cents": 1250000}
+        }
+      ]
+    },
+    {
+      "name": "ledger",
+      "title": "City treasury ledger",
+      "description": "Books parking takings in the city treasury ledger.",
+      "behavior": [
+        "An export can take up to 2 hours.",
+        "It accepts a reference chosen by the caller and treats repeated bookings with the same reference as one.",
+        "It can reject a booking until the problem is fixed."
+      ],
+      "endpoints": [
+        {
+          "name": "book_takings",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/ledger/bookings",
+          "description": "Books one export's takings and returns the ledger booking ID.",
+          "latency": "1m-2h",
+          "latency_text": "One booking call to the ledger answers within 2 hours.",
+          "request": {
+            "reference": "string chosen by the caller; repeated bookings with the same reference are one booking",
+            "agreement_id": "string",
+            "export_number": "integer",
+            "amount_cents": "integer"
+          },
+          "required": ["reference", "agreement_id", "export_number", "amount_cents"],
+          "reference_field": "reference",
+          "key_fields": ["agreement_id", "export_number"],
+          "response": {"booking_id": "LEDGER-{seq:06}", "reference": "{request.reference}"},
+          "response_example": {"booking_id": "LEDGER-000042", "reference": "your-reference"},
+          "outcomes": {
+            "rejected": {
+              "status": 422,
+              "body": {"error": "booking rejected: account period closed"},
+              "apply": false,
+              "description": "the ledger rejected the booking; nothing was booked. It keeps rejecting until the problem is fixed."
+            }
+          },
+          "failure_modes": ["rejected"]
+        }
+      ]
+    }
+  ]
+}

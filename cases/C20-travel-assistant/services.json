@@ -1,0 +1,204 @@
+{
+  "title": "Provided services: travel assistant",
+  "intro": "The language model is an OpenAI-compatible chat completions endpoint. Point an OpenAI-compatible client at the base URL `$DEX_TEST_SERVICES_URL/llm/v1`; no API key is checked.",
+  "services": [
+    {
+      "name": "model",
+      "title": "Language model",
+      "description": "A scripted test language model behind an OpenAI-compatible chat completions API. It answers in text and may ask to call one of the travel tools.",
+      "behavior": [
+        "Two models are available: `fast` and `careful`. Pass the name in `model`.",
+        "With `\"stream\": true` the answer arrives as server-sent events (`chat.completion.chunk` objects, then `data: [DONE]`), word by word.",
+        "The reply depends only on the last message. When the last message is a tool result (role `tool`), the model answers in text and asks for no tool.",
+        "Otherwise the first matching keyword in the last message, ignoring case, decides the reply: `summarize` returns a short summary text; `cancel` asks for `cancel_booking`; `book` asks for `book_flight`; `policy` asks for `read_travel_policy`; `flight` or `search` asks for `search_flights`. Any other message gets a short text answer.",
+        "Tool calls use these names and arguments: `search_flights` {`origin`, `destination`, `date`}; `read_travel_policy` {`topic`}; `book_flight` {`flight_number`, `date`}; `cancel_booking` {`booking_number`}."
+      ],
+      "endpoints": [
+        {
+          "name": "chat_completions",
+          "kind": "chat_completions",
+          "method": "POST",
+          "path": "/llm/v1/chat/completions",
+          "description": "Creates one chat completion (OpenAI chat completions format).",
+          "request": {
+            "model": "string, `fast` or `careful`",
+            "messages": "array of chat messages (`system`, `user`, `assistant` with optional `tool_calls`, `tool` with `tool_call_id`)",
+            "tools": "array of function tool definitions",
+            "stream": "boolean; true streams server-sent events"
+          },
+          "required": ["model", "messages"],
+          "response_example": {
+            "id": "chatcmpl-0123456789ab",
+            "object": "chat.completion",
+            "model": "fast",
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": null,
+                  "tool_calls": [
+                    {
+                      "id": "call_0123456789",
+                      "type": "function",
+                      "function": {"name": "book_flight", "arguments": "{\"flight_number\": \"DX100\", \"date\": \"2026-12-14\"}"}
+                    }
+                  ]
+                },
+                "finish_reason": "tool_calls"
+              }
+            ]
+          },
+          "token_interval": "50ms",
+          "default_reply": "I can search flights, check the travel policy, book a flight, or cancel a booking. How can I help with your trip?",
+          "after_tool_reply": "Done. Here is the result. Is there anything else I can help with for your trip?",
+          "script": [
+            {"if_contains": "summarize", "reply": "Summary: the employee asked about flights, the travel policy, and bookings."},
+            {"if_contains": "cancel", "tool_call": {"name": "cancel_booking", "arguments": {"booking_number": "BK-000001"}}},
+            {"if_contains": "book", "tool_call": {"name": "book_flight", "arguments": {"flight_number": "DX100", "date": "2026-12-14"}}},
+            {"if_contains": "policy", "tool_call": {"name": "read_travel_policy", "arguments": {"topic": "flights"}}},
+            {"if_contains": "flight", "tool_call": {"name": "search_flights", "arguments": {"origin": "SFO", "destination": "JFK", "date": "2026-12-14"}}},
+            {"if_contains": "search", "tool_call": {"name": "search_flights", "arguments": {"origin": "SFO", "destination": "JFK", "date": "2026-12-14"}}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "flights",
+      "title": "Flight search service",
+      "description": "Searches flights between two airports on one date.",
+      "endpoints": [
+        {
+          "name": "search_flights",
+          "kind": "query",
+          "method": "GET",
+          "path": "/flights/search",
+          "description": "Returns the flights that match.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "origin": "string, airport code",
+            "destination": "string, airport code",
+            "date": "string, YYYY-MM-DD"
+          },
+          "required": ["origin", "destination"],
+          "response": {
+            "flights": [
+              {"flight_number": "DX100", "origin": "{request.origin}", "destination": "{request.destination}", "departs": "09:00", "cabin": "economy", "price_usd": 420},
+              {"flight_number": "DX200", "origin": "{request.origin}", "destination": "{request.destination}", "departs": "13:00", "cabin": "economy", "price_usd": 510}
+            ]
+          },
+          "response_example": {
+            "flights": [
+              {"flight_number": "DX100", "origin": "SFO", "destination": "JFK", "departs": "09:00", "cabin": "economy", "price_usd": 420}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "policy",
+      "title": "Travel policy service",
+      "description": "Returns the company travel policy.",
+      "endpoints": [
+        {
+          "name": "read_travel_policy",
+          "kind": "query",
+          "method": "GET",
+          "path": "/travel-policy",
+          "description": "Returns the travel policy text for a topic.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "topic": "string, such as flights or hotels"
+          },
+          "response": {
+            "topic": "{request.topic}",
+            "policy": "Economy class only. Flights under $600 need no manager sign-off. Book at least 7 days ahead when possible."
+          },
+          "response_example": {
+            "topic": "flights",
+            "policy": "Economy class only. Flights under $600 need no manager sign-off. Book at least 7 days ahead when possible."
+          }
+        }
+      ]
+    },
+    {
+      "name": "booking",
+      "title": "Booking service",
+      "description": "Books flights and cancels bookings. Booking charges the company card; cancelling credits it.",
+      "behavior": [
+        "It may time out after booking.",
+        "It accepts a reference chosen by the caller and treats repeated calls with the same reference as one request."
+      ],
+      "endpoints": [
+        {
+          "name": "book_flight",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/booking/bookings",
+          "description": "Books one flight, charges the company card, and returns the booking number.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller; repeated calls with the same reference are one booking",
+            "request_id": "string, the ID of the approved tool request this booking carries out (shown in the company's card statement)",
+            "employee": "string, the employee who travels",
+            "flight_number": "string",
+            "date": "string, YYYY-MM-DD"
+          },
+          "required": ["reference", "flight_number"],
+          "reference_field": "reference",
+          "key_fields": ["request_id"],
+          "response": {
+            "booking_number": "BK-{seq:06}",
+            "reference": "{request.reference}",
+            "flight_number": "{request.flight_number}",
+            "charged_usd": 420,
+            "status": "booked"
+          },
+          "response_example": {
+            "booking_number": "BK-000042",
+            "reference": "your-reference",
+            "flight_number": "DX100",
+            "charged_usd": 420,
+            "status": "booked"
+          },
+          "failure_modes": ["timeout_after_apply"]
+        },
+        {
+          "name": "cancel_booking",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/booking/cancellations",
+          "description": "Cancels one booking, credits the company card, and returns the cancellation number.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller; repeated calls with the same reference are one cancellation",
+            "request_id": "string, the ID of the approved tool request this cancellation carries out (shown in the company's card statement)",
+            "employee": "string, the employee who travels",
+            "booking_number": "string"
+          },
+          "required": ["reference", "booking_number"],
+          "reference_field": "reference",
+          "key_fields": ["request_id"],
+          "response": {
+            "cancellation_number": "CX-{seq:06}",
+            "reference": "{request.reference}",
+            "booking_number": "{request.booking_number}",
+            "credited_usd": 420,
+            "status": "cancelled"
+          },
+          "response_example": {
+            "cancellation_number": "CX-000043",
+            "reference": "your-reference",
+            "booking_number": "BK-000042",
+            "credited_usd": 420,
+            "status": "cancelled"
+          }
+        }
+      ]
+    }
+  ]
+}

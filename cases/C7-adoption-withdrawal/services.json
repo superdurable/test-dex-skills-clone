@@ -1,0 +1,90 @@
+{
+  "title": "Provided services: home visits",
+  "services": [
+    {
+      "name": "visits",
+      "title": "Home visit service",
+      "description": "Books home visits for adoption applications, sends a visitor to the applicant's home, and reports whether the visit passed.",
+      "behavior": [
+        "A visit can take up to 3 weeks and ends with pass or fail.",
+        "The visit service books a visit for a visit number and accepts a reference chosen by the caller for that booking, so a repeated booking with the same reference books it once; while the visit is scheduled, a booking with another reference joins it, and after it is done or cancelled, a booking with a new reference books it again.",
+        "Asked for the visit's status by its visit number, it answers scheduled until the visit is done, then pass or fail.",
+        "Cancelling a scheduled visit there means no visitor is sent, and its status is then cancelled; a cancellation that arrives before the booking cancels that booking as soon as it arrives; cancelling a visit that is already done changes nothing.",
+        "Each of these calls answers within a few seconds."
+      ],
+      "endpoints": [
+        {
+          "name": "book_visit",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/visits/home-visits",
+          "description": "Books one home visit for an adoption application and answers with its status.",
+          "latency": "200ms-2s",
+          "latency_text": "Each of these calls answers within a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller for this booking; a repeated booking with the same reference books it once",
+            "visit_number": "string, the visit number",
+            "application_number": "string",
+            "applicant": "string",
+            "animal": "string"
+          },
+          "required": ["reference", "visit_number"],
+          "reference_field": "reference",
+          "record_id_field": "visit_number",
+          "one_active_record": {"field": "status", "ended": ["pass", "fail", "cancelled"]},
+          "key_fields": ["visit_number"],
+          "response": {"visit_number": "{request.visit_number}", "status": "scheduled"},
+          "response_example": {"visit_number": "your-visit-number", "status": "scheduled"},
+          "outcomes": {
+            "visit_fails": {
+              "record_final": {"status": "fail"},
+              "apply": true,
+              "description": "Use it to try a failed visit."
+            }
+          },
+          "failure_modes": ["visit_fails"]
+        },
+        {
+          "name": "visit_status",
+          "kind": "record_status",
+          "method": "GET",
+          "path": "/visits/home-visits/{visit_number}",
+          "description": "Looks up the status of a visit number's latest booking: `scheduled` until the visit is done, then `pass` or `fail`; `cancelled` after a cancellation.",
+          "latency": "200ms-2s",
+          "latency_text": "Each of these calls answers within a few seconds.",
+          "path_params": {"visit_number": "the visit number the visit was booked for"},
+          "record": "visits.book_visit",
+          "record_param": "visit_number",
+          "key_fields": ["visit_number"],
+          "timeline": [
+            {"after": "0s", "status": "scheduled"},
+            {"after": "1d-21d", "status_choices": [
+              {"status": "pass", "weight": 0.8},
+              {"status": "fail", "weight": 0.2}
+            ]}
+          ],
+          "response": {"visit_number": "{record.visit_number}", "status": "{record.status}"},
+          "response_example": {"visit_number": "your-visit-number", "status": "scheduled"}
+        },
+        {
+          "name": "cancel_visit",
+          "kind": "record_update",
+          "method": "POST",
+          "path": "/visits/home-visits/{visit_number}/cancellation",
+          "description": "Cancels the visit number's scheduled visit, so no visitor is sent, and answers with its status. A cancellation before the booking arrives cancels that booking on arrival; a visit that is already done keeps its status.",
+          "latency": "200ms-2s",
+          "latency_text": "Each of these calls answers within a few seconds.",
+          "path_params": {"visit_number": "the visit number the visit was booked for"},
+          "record": "visits.book_visit",
+          "record_param": "visit_number",
+          "key_fields": ["visit_number"],
+          "set": {"status": "cancelled"},
+          "only_if": {"field": "status", "in": ["scheduled"]},
+          "if_missing": "pending",
+          "response": {"visit_number": "{record.visit_number}", "status": "{record.status}"},
+          "response_example": {"visit_number": "your-visit-number", "status": "cancelled"}
+        }
+      ]
+    }
+  ]
+}

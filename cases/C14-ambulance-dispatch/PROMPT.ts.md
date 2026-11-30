@@ -1,0 +1,9 @@
+Our regional emergency center dispatches ambulances. An incident has an incident number and the caller's address as free text.
+
+- First the address is located. We use three geocoding providers. Each answers within a few seconds to a few minutes, and each bills by the minute while a request is open. The first location returned is used, and the other lookups must be ended right away. A provider that keeps failing is given up on; the others still count. One lookup call answers within 3 minutes.
+- Then the five ambulance stations nearest to that location are asked for a crew. A station directory service gives the five stations nearest to a location. Each station's rostering system answers automatically within seconds to minutes with a crew and its arrival estimate; it never declines. One crew request call answers within 5 minutes. A lookup or a crew request ends when the caller closes it.
+- As soon as two stations have answered, both of those crews are dispatched. The requests to the other stations must be withdrawn at once, so that their crews stay free. An answer that arrives after that is ignored.
+- The dispatch service may time out after dispatching. It accepts a reference chosen by the caller and drops repeats with the same reference. A crew must never be dispatched twice.
+- Dispatchers need to see the location used, which provider found it, and which crews were dispatched.
+
+Build it with Dex, using the released Dex SDK packages. Use TypeScript. Deliver the process code plus a minimal controller that starts it, triggers every user action, and reads its state. Our external services are provided for this task: call them at the base URL in the environment variable DEX_TEST_SERVICES_URL, as described in SERVICES.md in the current directory, and do not write your own stand-ins for them. Do not build a UI. Write everything under the current directory.

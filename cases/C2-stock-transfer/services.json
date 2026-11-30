@@ -1,0 +1,128 @@
+{
+  "title": "Provided services: warehouse system",
+  "services": [
+    {
+      "name": "warehouse",
+      "title": "Warehouse system",
+      "description": "Keeps each warehouse's stock and ledger.",
+      "behavior": [
+        "The warehouse system is sometimes unavailable.",
+        "It can time out after it has already applied a change.",
+        "Every warehouse operation accepts a reference chosen by the caller and treats repeated calls with the same reference as one operation.",
+        "A reversal names the reference of the operation it reverses. Reversing an operation that was never applied changes nothing."
+      ],
+      "endpoints": [
+        {
+          "name": "get_stock",
+          "kind": "query",
+          "method": "GET",
+          "path": "/warehouse/stock",
+          "description": "Returns how many units of a product a warehouse holds.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "warehouse": "string",
+            "product": "string"
+          },
+          "required": ["warehouse", "product"],
+          "key_fields": ["warehouse", "product"],
+          "response": {"warehouse": "{request.warehouse}", "product": "{request.product}", "units": 500},
+          "response_example": {"warehouse": "WH-NORTH", "product": "SKU-1", "units": 500},
+          "failure_modes": ["unavailable"]
+        },
+        {
+          "name": "write_ledger_note",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/warehouse/ledger-notes",
+          "description": "Writes a dispatch or arrival note in a warehouse's ledger and returns the note number.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller; repeated calls with the same reference are one operation",
+            "transfer_id": "string, the transfer the note belongs to",
+            "warehouse": "string",
+            "note_type": "\"dispatch\" or \"arrival\"",
+            "product": "string",
+            "quantity": "integer",
+            "note": "string, free text"
+          },
+          "required": ["reference", "transfer_id", "warehouse", "note_type", "product", "quantity"],
+          "reference_field": "reference",
+          "key_fields": ["transfer_id", "warehouse", "note_type"],
+          "response": {"note_number": "NOTE-{seq:06}", "reference": "{request.reference}"},
+          "response_example": {"note_number": "NOTE-000042", "reference": "your-reference"},
+          "failure_modes": ["unavailable", "timeout_after_apply"]
+        },
+        {
+          "name": "remove_units",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/warehouse/stock/removals",
+          "description": "Removes units of a product from a warehouse's stock and returns the movement number.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller; repeated calls with the same reference are one operation",
+            "transfer_id": "string, the transfer the change belongs to",
+            "warehouse": "string",
+            "product": "string",
+            "quantity": "integer"
+          },
+          "required": ["reference", "transfer_id", "warehouse", "product", "quantity"],
+          "reference_field": "reference",
+          "key_fields": ["transfer_id", "warehouse", "product"],
+          "response": {"movement_number": "MOV-{seq:06}", "reference": "{request.reference}"},
+          "response_example": {"movement_number": "MOV-000042", "reference": "your-reference"},
+          "failure_modes": ["unavailable", "timeout_after_apply"]
+        },
+        {
+          "name": "add_units",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/warehouse/stock/additions",
+          "description": "Adds units of a product to a warehouse's stock and returns the movement number.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller; repeated calls with the same reference are one operation",
+            "transfer_id": "string, the transfer the change belongs to",
+            "warehouse": "string",
+            "product": "string",
+            "quantity": "integer"
+          },
+          "required": ["reference", "transfer_id", "warehouse", "product", "quantity"],
+          "reference_field": "reference",
+          "key_fields": ["transfer_id", "warehouse", "product"],
+          "response": {"movement_number": "MOV-{seq:06}", "reference": "{request.reference}"},
+          "response_example": {"movement_number": "MOV-000043", "reference": "your-reference"},
+          "failure_modes": ["unavailable", "timeout_after_apply"]
+        },
+        {
+          "name": "reverse_operation",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/warehouse/reversals",
+          "requires_applied": {
+            "field": "original_reference",
+            "endpoints": ["warehouse.write_ledger_note", "warehouse.remove_units", "warehouse.add_units"]
+          },
+          "description": "Reverses one earlier ledger note or stock change, so the ledger or stock is as it was before that operation.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller for this reversal; repeated calls with the same reference are one operation",
+            "original_reference": "string, the reference of the operation to reverse",
+            "transfer_id": "string, the transfer the reversal belongs to"
+          },
+          "required": ["reference", "original_reference", "transfer_id"],
+          "reference_field": "reference",
+          "key_fields": ["transfer_id", "original_reference"],
+          "response": {"reversal_number": "REV-{seq:06}", "reference": "{request.reference}", "original_reference": "{request.original_reference}"},
+          "response_example": {"reversal_number": "REV-000044", "reference": "your-reversal-reference", "original_reference": "the-reversed-operation-reference"},
+          "failure_modes": ["unavailable", "timeout_after_apply"]
+        }
+      ]
+    }
+  ]
+}

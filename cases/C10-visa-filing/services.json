@@ -1,0 +1,145 @@
+{
+  "title": "Provided services: consulate portal and notifications",
+  "services": [
+    {
+      "name": "portal",
+      "title": "Consulate portal",
+      "description": "Takes visa applications, runs the consulate's security check, and withdraws cases.",
+      "behavior": [
+        "A submission returns a case number.",
+        "It accepts a reference chosen by the caller and treats repeats with the same reference as one submission.",
+        "It can refuse a submission; a later try may be accepted.",
+        "The security check takes from a few hours to 3 days.",
+        "The portal sends no notice when the check changes; it only answers status lookups: received, in review, approved, or refused."
+      ],
+      "endpoints": [
+        {
+          "name": "submit_application",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/portal/applications",
+          "description": "Submits one visa application and returns its consulate case number.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "request": {
+            "reference": "string chosen by the caller; repeats with the same reference are one submission",
+            "application_number": "string",
+            "traveler": "string",
+            "documents": "list of strings"
+          },
+          "required": ["reference", "application_number", "traveler"],
+          "reference_field": "reference",
+          "key_fields": ["application_number"],
+          "record_id_field": "case_number",
+          "response": {"case_number": "CASE-{seq:06}", "reference": "{request.reference}"},
+          "response_example": {"case_number": "CASE-000042", "reference": "your-reference"},
+          "outcomes": {
+            "refused": {
+              "status": 422,
+              "body": {"error": "submission refused by the consulate portal"},
+              "apply": false,
+              "description": "the portal refused the submission; nothing was submitted."
+            }
+          },
+          "failure_modes": ["refused"]
+        },
+        {
+          "name": "check_status",
+          "kind": "record_status",
+          "method": "GET",
+          "path": "/portal/cases/{case_number}/security-check",
+          "description": "Looks up the current security check status of one case: received, in review, approved, or refused.",
+          "latency": "100ms-1s",
+          "latency_text": "under a second.",
+          "path_params": {"case_number": "the case number the submission returned"},
+          "record": "portal.submit_application",
+          "record_param": "case_number",
+          "key_fields": ["case_number"],
+          "timeline": [
+            {"after": "0s", "status": "received"},
+            {"after": "1h-1d", "status": "in review"},
+            {"after": "3h-3d", "status_choices": [
+              {"status": "approved", "weight": 0.8},
+              {"status": "refused", "weight": 0.2}
+            ]}
+          ],
+          "response": {"case_number": "{record.case_number}", "status": "{record.status}"},
+          "response_example": {"case_number": "CASE-000042", "status": "in review"},
+          "outcomes": {
+            "check_refused": {
+              "status": 200,
+              "body": {"status": "refused"},
+              "apply": false,
+              "description": "the consulate refused the security check (a business result, not an error)."
+            },
+            "check_still_in_review": {
+              "status": 200,
+              "body": {"status": "in review"},
+              "apply": false,
+              "description": "the check is still in review (a business result, not an error); register it with `for` to keep the check in review for that long."
+            }
+          },
+          "failure_modes": ["check_refused", "check_still_in_review"]
+        },
+        {
+          "name": "withdraw_case",
+          "kind": "record_update",
+          "method": "POST",
+          "path": "/portal/cases/{case_number}/withdrawal",
+          "description": "Withdraws one consulate case.",
+          "latency": "200ms-2s",
+          "latency_text": "under a few seconds.",
+          "path_params": {"case_number": "the case number the submission returned"},
+          "record": "portal.submit_application",
+          "record_param": "case_number",
+          "key_fields": ["case_number"],
+          "set": {"status": "withdrawn"},
+          "response": {"case_number": "{record.case_number}", "status": "{record.status}"},
+          "response_example": {"case_number": "CASE-000042", "status": "withdrawn"}
+        }
+      ]
+    },
+    {
+      "name": "notifications",
+      "title": "Notification service",
+      "description": "Sends messages to our staff and to travelers.",
+      "endpoints": [
+        {
+          "name": "notify_staff",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/notifications/staff",
+          "description": "Sends one message to the agency staff.",
+          "latency": "100ms-1s",
+          "latency_text": "under a second.",
+          "request": {
+            "application_number": "string",
+            "message": "string"
+          },
+          "required": ["application_number", "message"],
+          "key_fields": ["application_number"],
+          "response": {"notification_id": "NOTE-{seq:06}"},
+          "response_example": {"notification_id": "NOTE-000042"}
+        },
+        {
+          "name": "notify_traveler",
+          "kind": "effect",
+          "method": "POST",
+          "path": "/notifications/travelers",
+          "description": "Sends one message to a traveler.",
+          "latency": "100ms-1s",
+          "latency_text": "under a second.",
+          "request": {
+            "application_number": "string",
+            "traveler": "string",
+            "message": "string"
+          },
+          "required": ["application_number", "traveler", "message"],
+          "key_fields": ["application_number"],
+          "response": {"notification_id": "NOTE-{seq:06}"},
+          "response_example": {"notification_id": "NOTE-000042"}
+        }
+      ]
+    }
+  ]
+}
