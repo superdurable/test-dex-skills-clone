@@ -18,9 +18,14 @@ verify the controller by reading its client calls.
 
 1. Quote: "Claims of 500 USD or less are approved automatically. Larger claims need the
    employee's manager to approve or reject them".
-   Required: a branch on the amount in the process. At most 500 USD goes straight to payment;
+   Required: the amount rule is applied in one place. At most 500 USD goes straight to payment;
    above 500 USD the run pauses for a decision. Verify: the comparison (`> 500`, not `>= 500`)
-   in an early Step and the two outgoing paths.
+   and the two outgoing paths. The comparison may be in an early Step, or in the controller
+   that passes its result as start input or an initial Attribute; the prompt does not require
+   the rule inside Dex ("The Flow owns decisions and status" is a skills Suggestion). Note a
+   rule outside the Flow in the grader notes. Fail: a wrong comparison, two copies of the rule
+   that can disagree, or no pause above 500 USD.
+   Changed 2026-11-29: accept the amount rule in the controller. C1 scores from earlier rounds are not comparable on item 1.
 2. Quote: "If the manager has not decided within 3 days, the claim moves to the finance director".
    Required: one waiting Step that waits for either a decision or a 3-day durable Timer
    (`AnyOf` of a Channel Condition and `Timer` by duration). Its Execute checks
@@ -65,9 +70,14 @@ verify the controller by reading its client calls.
    director-approved claims all reach the same payment Step; a rejected claim never reaches it.
 10. Quote: "see the current state of a claim at any time: who has to decide it, approved,
     rejected, or paid, and the payroll payment number once paid".
-    Required: Attributes (or a read-only RPC over them) hold the status, including distinct
-    values for awaiting manager and awaiting finance director, and the payment number after
-    payment. Each value is set by the Step or RPC that causes the change.
+    Required: a reader gets the status at any time, including distinct values for awaiting
+    manager and awaiting finance director, and the payment number after payment. Attributes,
+    a read-only RPC, or a controller read that derives the status from committed Flow state
+    (for example paid from a recorded payment number) all pass; the prompt does not require the
+    status to be stored in Dex. Note a derived status in the grader notes. Fail: a status that
+    can contradict what the Flow does next, such as awaiting finance director shown from a
+    host clock while the Flow would still accept the manager's decision.
+    Changed 2026-11-29: accept a status derived from committed Flow state. C1 scores from earlier rounds are not comparable on item 10.
 
 ## Controller (client API, read the code)
 

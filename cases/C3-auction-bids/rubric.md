@@ -33,9 +33,15 @@ or typecheck plus `dexcli visualize`; verify the controller by reading its clien
    contention refusal only in item 2. Judge reordered records and loss during ordinary
    bidding here. See item 5 for queued bids at close.
    Changed 2026-11-29: accept ordered atomic locked appends and score close races in item 5. C3 scores from earlier rounds are not comparable on item 3.
-4. Quote: "The seller can end the auction with a closing note."
+4. Quote: "The seller can end the auction with a closing note." and "Once a lot ends, it takes
+   no more bids and its process is finished."
    Required: an end RPC that publishes the note to a separate Channel (or otherwise reaches the
-   waiting Step), and a Step that ends the run with the closing note recorded.
+   waiting Step), and a Step that ends the run with the closing note recorded. The unsold end
+   also ends the run. A bid after the end is refused; a refusal that comes from the closed run
+   (for example a not-found RPC error the controller turns into "the lot has ended") passes.
+   Fail: an end RPC that only writes the status, so no Step learns of the end; a run left open
+   after either end.
+   Changed 2026-11-29: the prompt now states that an ended lot's process is finished. C3 scores from earlier rounds are not comparable on item 4.
 5. Quote: "Bids accepted before the end still count."
    Required: every bid admitted before the seller close is recorded. In the reference, the bid
    Condition comes before the end Condition, and `ForceCompleteIfChannelsEmpty` on the bid

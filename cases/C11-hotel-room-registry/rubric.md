@@ -74,19 +74,23 @@ was never exercised. The other items are unchanged.
    (Go `ctx`, TypeScript `AbortSignal`, Python async cancellation, or the SDK equivalent) to
    calls that support it. For a call that cannot observe cancellation (for example blocking
    I/O in Java, Rust, or synchronous Python), a client timeout is recommended, not scored; note
-   its absence in the grader notes. The default retry
-   policy passes; an explicit retry budget is not required. Fail: the default heartbeat timeout
+   its absence in the grader notes. Fail: the default heartbeat timeout
    on a silent minutes-long key-card call (it fails a healthy call); an explicit method timeout
-   shorter than the healthy call. Not required: a failure route
-   for exhausted key-card retries (the reference records the error and keeps the room open).
+   shorter than the healthy call.
+   Quote: "If key-card setup still fails after an hour of retrying, the room records that
+   key-card setup failed and stays open for changes." Required: a retry budget of about an hour
+   (a total duration or attempt limit; best effort, exactness not required), then a failure
+   route that records the key-card failure where room readers see it and keeps the room open,
+   as the reference does. Fail: the default 4-hour budget or another budget far from an hour,
+   no failure record, or a failure route that closes the room Flow.
+   Changed 2026-11-29: the prompt now states the one-hour limit and the failure record. C11 scores from earlier rounds are not comparable on item 5.
    Changed 2026-11-27: provided mock services.
    The key-card call runs up to 8 minutes without heartbeats (Quote: "One key-card setup call
    answers within 8 minutes."): the Step's heartbeat timeout is longer than 8 minutes (or the
    Step heartbeats during the call), and its method timeout covers 8 minutes too (the 2-hour
    default does; an explicit one is longer than 8 minutes). A longer method timeout alone
-   does not pass: the heartbeat deadline still cuts the call. The retry budget
-   is bounded: the default retry policy (4-hour total duration), explicit maximum attempts, or
-   a total duration pass. Fail an unlimited retry policy, or an Execute failure route that
+   does not pass: the heartbeat deadline still cuts the call. Fail an unlimited retry policy,
+   or an Execute failure route that
    re-enters the key-card Step directly or through other Steps, such as a Timer Step, without
    a durable limit. Each execution gets a fresh retry budget. A durable limit passes: a round
    counter in an Attribute or Step input, a Flow timeout, or a deadline Timer.
