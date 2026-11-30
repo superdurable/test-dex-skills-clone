@@ -1,0 +1,20 @@
+{
+  "run_id": "be0d6739",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "process.py:87-90 StartDigitization returns go_to_many of two AdmitBox movements, each with its own Box(service=OCR/COLOR_CORRECTION) input; progress (progress_for), reference (process.py:142) and stop wake-up channel (process.py:102-104) are kept per kind (one Step type with a kind input, allowed)"},
+    "2": {"pass": true, "reason": "process.py:142-166 ProcessBox handles one box per Execute and moves to AdmitBox(number+1), which then admits ProcessBox; a two-Step per-box loop, no in-Execute loop over boxes"},
+    "3": {"pass": true, "reason": "process.py:99-104 AdmitBox.wait_for uses Timer.by_duration(COOLDOWN=1 minute) for every box after the first; no sleep in Execute"},
+    "4": {"pass": true, "reason": "process.py:198-204 RPC request_stop sets the stop-requested Attribute under its lock and publishes ocr-stop/color-correction-stop Channels; no StopFlow or Step cancellation (controller.py:71)"},
+    "5": {"pass": true, "reason": "process.py:97,112-114 AdmitBox.execute holds the stop-requested lock shared with the RPC and, if set, records Progress(stopped_early=True) and graceful_complete before ProcessBox starts; the running ProcessBox is never canceled (stronger admission boundary than required)"},
+    "6": {"pass": true, "reason": "every branch end is graceful_complete (process.py:111,114,158,163,178); no force_complete, so the run ends only after both kinds end"},
+    "7": {"pass": true, "reason": "box number advances in committed Step input Box.number (process.py:166); reference f\"{context.flow_id}/{service}/{number}\" at process.py:142 sent to the provided services; services-summary.json shows no business key applied twice across the restart verification"},
+    "8": {"pass": true, "reason": "process.py:55-66 per-kind Attributes ocr-progress and color-correction-progress (boxes_done, stopped_early) written only by that kind's Steps via progress_for(input.service); controller.py:50-66 reads them with get_attributes"},
+    "9": {"pass": true, "reason": "controller.py:40-46 start with Collection(collection_id, box_count); controller.py:69-82 invokes request_stop RPC; controller.py:49-66 reads both kinds' progress"},
+    "10": {"pass": true, "reason": "AdmitBox.wait_for (process.py:99-104) only reads an Attribute and waits on Timer/Channel, no external call; all Attributes and Channels declared in PersistenceSchema (process.py:194-196); one Flow type Digitization in the Registry (controller.py:125,130)"},
+    "11": {"pass": true, "reason": "process.py:126-136 ProcessBox sets execute_method_timeout and heartbeat_timeout to 25 minutes (>20), retry maximum_attempts=8 and total_duration=4h; async httpx call observes cancellation; failure route RecordBoxFailure ends the branch with graceful_complete (process.py:171-178), no re-entry"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

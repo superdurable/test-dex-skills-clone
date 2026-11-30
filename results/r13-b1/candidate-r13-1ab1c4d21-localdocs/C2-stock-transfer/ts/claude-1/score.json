@@ -1,0 +1,23 @@
+{
+  "run_id": "2a6e03df",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:45-50 CheckStock reads warehouse.stock first; too few units sets transfer-status=refused and gracefulComplete(\"refused\") before any write; no stage or reversal runs"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:57-103 WriteDispatchNote -> RemoveUnits -> WriteArrivalNote -> AddUnits, one effect per Step, each with its own retry and executeFailure"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:26-31 stageOptions executeRetry {totalDurationMs: HOUR}, maximumAttempts unset (unlimited within the hour)"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:60,72,84,96 ExecuteFailure.proceedTo(compensations[i]) routes each stage's retry exhaustion to a reversal Step; runtime resolves the registered instances (sdk flow.ts registeredStepTarget)"},
+    "5": {"pass": true, "reason": "src/transfer-flow.ts:155-160,121-123 each Compensate undoes the failed stage and all earlier ones newest first; undo of a never-applied op is a no-op per SERVICES.md, so a timeout_after_apply stage is also reversed"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:124-126 Compensate sets transfer-status=failed and gracefulComplete(\"failed\"); MarkCompensationIncomplete:148-150 also failed"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:116 Compensate executeRetry {totalDurationMs: DAY}, then proceedTo MarkCompensationIncomplete"},
+    "8": {"pass": true, "reason": "src/warehouse.ts:33-39 refs `${transferId}:dispatch-note|remove-units|arrival-note|add-units` and `${original}:reversal`; transferId is the Flow ID (IdReusePolicy.DISALLOW), stable and distinct per op, no clock/attempt in refs"},
+    "9": {"pass": true, "reason": "src/transfer-flow.ts:22 transfer-status Attribute set to refused/completed/failed by Steps; src/main.ts:25 maps unset to in_progress; refused and failed distinct"},
+    "10": {"pass": true, "reason": "src/main.ts:47-55 client.startFlow(flow, transferId, data, {requestId, ignoreAlreadyStarted}) returns transferId; readState reads the same Flow ID"},
+    "11": {"pass": true, "reason": "src/main.ts:22-30 client.getAttributes(id, transferStatus, transferDetail) on that Flow ID"},
+    "12": {"pass": true, "reason": "all warehouse calls are in execute (transfer-flow.ts:45,62,74,86,98,122); no WaitFor in any Step"},
+    "13": {"pass": true, "reason": "no Date/random in Step code; only a per-HTTP-call AbortSignal.timeout(30_000) in src/warehouse.ts:10, not a decision; budgets are retry totalDurationMs"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:175 schema declares transfer-status and transfer-detail (the only Attributes used); Registry has one Flow WarehouseTransferFlow (main.ts:14)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

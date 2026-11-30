@@ -1,0 +1,18 @@
+{
+  "run_id": "1422f257",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.rs:13 flow_id); first wait is Timer::by_duration(wait_secs) computed in ScheduleFirstReminder Execute from the parsed instant (flow.rs:161-164, 239), later rounds use REMINDER_INTERVAL 3 days (flow.rs:27,63); each send go_to RemindPatient (flow.rs:261); no sleep or in-Execute loop. Uses Worker clock in Execute instead of first_attempt_at, acceptable since the result is committed in the Step input"},
+    "2": {"pass": true, "reason": "RPCs RecordPrescriptionRefilled/RecordPatientStopReply set ended-reason and publish end-signal (flow.rs:102-117, 139-149; one Channel with reason payload is an accepted alternative); wait is any_of(END_SIGNAL.for_one(), Timer) (flow.rs:237-240); Execute checks the persisted ending under the shared ended-reason lock before sending (flow.rs:221, 244-246), the stronger accepted design rather than treating no-Channel as Timer-fired"},
+    "3": {"pass": true, "reason": "SMS call is in Execute with reference format!(\"{}-reminder-{}\", flow_id, round) (flow.rs:248,257), stable across retries; timeout returns HandlerError for retry (flow.rs:263-265)"},
+    "4": {"pass": true, "reason": "SENT_COUNT reminders-sent incremented by RemindPatient after each send (flow.rs:259-260) plus ended-reason, both read via client.get_attributes (controller.rs:89-100)"},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder Execute parses; unreadable -> wait_secs 0 -> Wait::skip_immediately and immediate send (flow.rs:175-183, 234-235), first-reminder Attribute readable=false with problem (flow.rs:176-180,185), then 3-day rounds via next(); parse error never fails the run"},
+    "6": {"pass": true, "reason": "parse_first_reminder parses the IANA zone with chrono_tz::Tz and from_local_datetime to a UTC instant, rejects DST gaps, takes earlier on overlap (schedule.rs:11-25); deterministic, no external calls"},
+    "7": {"pass": true, "reason": "start_flow_with_options with flow_id(prescription_id), request ID, ignore_already_started, Disallow (controller.rs:41-49); invokes both RPCs (controller.rs:52-86); status reads reminders-sent, ended-reason, first-reminder readable flag via get_attributes (controller.rs:88-101)"},
+    "8": {"pass": true, "reason": "RemindPatient wait_for only builds Timer/Channel conditions, no external call (flow.rs:233-241); REMINDER_INTERVAL is a 3-day constant, tests skip Timers via the Client instead of shortening it (README.md)"},
+    "9": {"pass": true, "reason": "All five Attributes and end-signal Channel declared in persistence() (flow.rs:129-137); Flow and Step types PrescriptionReminderFlow, ScheduleFirstReminder, RemindPatient, RecordUndeliveredReminder are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "51c19fb6",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow 是顶层 Flow，ID 为 fieldwork 号，Request ID 绑定完整请求（study_flow.py:142,183-191），但 FlowAlreadyStartedError 被直接 pass（study_flow.py:193-196），不核对业务身份就照样由 ReconcileFieldwork（:234-252）追踪该号码的外来 run，违反“只追踪身份匹配的 run，否则为 rejected admission”"},
+    "2": {"pass": true, "reason": "两个 Flow 同在一个 Registry（app.py:34），起始输入 FieldworkRequest 与 study 传入一致（study_flow.py:181），panel 调用在 CheckPanel.execute（fieldwork_flow.py:124），以带 count 的 outcome 完成或以 failed outcome 结束（:144-150,165-171,222）"},
+    "3": {"pass": false, "reason": "启动时未设 Flow timeout（study_flow.py:187-191 的 StartFlowOptions 无 timeout），改用竞争的 30 天 Timer Step FieldworkDeadline（fieldwork_flow.py:176-192），正是 skill 禁止的“competing Timer Step”（self-check.md:44），无 Worker 时不能保证结束，且结束后 ReportOutcome 还可重试 6 小时（:202-210）"},
+    "4": {"pass": false, "reason": "失败、团队停止（reconcile 读 describe_flow，study_flow.py:243-252）均记为已结束，full 在全部结束才关（:276-279）；但 quorum 用全部 n 个面板（:125-128），被拒的 admission（外来 run）也被等待并计入，违反“rejected admission is listed but not waited for”"},
+    "5": {"pass": false, "reason": "quick 阈值为 ceil(n/2)（study_flow.py:128）而非 min(ceil(n/2), admitted)，且 ReconcileFieldwork 对所有面板号码读取（:234-238），外来 run 结束会计入 quorum，正是 Fail 条件“counting a rejected admission”；去重（AttributeMap 按 fieldwork ID）本身正确"},
+    "6": {"pass": false, "reason": "StopRemainingFieldwork 在关闭前对所有未记录的号码调用 client.stop_flow 并记录被停号码（study_flow.py:303-333），Client 经构造函数注入；但它会停掉属于其他请求的外来 run（未区分 admission），违反“a rejected admission is never stopped”"},
+    "7": {"pass": true, "reason": "CloseStudy 写 REPORT Attribute 并以 report 作为完成输出（study_flow.py:361-363），controller.get_study_report 通过 Client 读取（controller.py:161-164）"},
+    "8": {"pass": true, "reason": "start_study 用 study_flow_id(study_number)=study-<number> 作 Flow ID（controller.py:101, study_flow.py:102-103），get_study_report/wait_for_report 读 report Attribute（controller.py:161-194）"},
+    "9": {"pass": true, "reason": "所有 wait_for 只返回 Wait 条件（fieldwork_flow.py:114-117,180-181; study_flow.py:207-208）；全部 Attribute/AttributeMap/Channel 均在 PersistenceSchema 中声明（fieldwork_flow.py:244, study_flow.py:383-385），名称为领域名"}
+  },
+  "rubric_passed": 4,
+  "rubric_total": 9
+}

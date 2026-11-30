@@ -1,0 +1,20 @@
+{
+  "run_id": "2b033ffc",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SubmitApplication.execute (visa_flow.py:84-96) calls portal submit with reference=application_number (portal.py:23); RetryPolicy(maximum_attempts=5) and on_execute_failure_proceed_to(RecordSubmissionFailure) (visa_flow.py:81-82); RecordSubmissionFailure records 'submission failed' idempotently (visa_flow.py:108) then NotifySubmissionFailure calls the provided notify_staff (visa_flow.py:122)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurity.wait_for waits Timer.by_duration(30s) (visa_flow.py:149), Execute makes one lookup (visa_flow.py:159), lookup errors become a normal None branch (visa_flow.py:160-162), goes to RecordSecurityStatus and back (visa_flow.py:188); bounded by the 14-day Flow timeout; call bounded by asyncio.timeout(8) (portal.py:80) and execute_method_timeout 15s (visa_flow.py:136)"},
+    "3": {"pass": true, "reason": "Timer shape: one lookup (100ms-1s, 8s client cap) fits the 15s Execute method timeout (visa_flow.py:20,136); RecordSecurityStatus detects a change against the committed ApplicationState via record() equality (visa_flow.py:64-68,187)"},
+    "4": {"pass": true, "reason": "check_deadline=submission+3d stored durably in application-state (visa_flow.py:94); every round's Timer is clamped to the remaining time (visa_flow.py:143-149) so a durable Timer fires at 3 days; RecordSecurityStatus, the same STATE-locked Step that commits approved/refused, records 'check overdue' only when no result (visa_flow.py:177-185) and NotifyCheckOverdue notifies staff (visa_flow.py:204); lookup errors are a normal branch so no retrying round delays it. Equivalent separate durable deadline, not the watchdog"},
+    "5": {"pass": true, "reason": "RecordSecurityStatus: refused -> record status 'refused' and graceful_complete('refused') (visa_flow.py:180-182), no retry"},
+    "6": {"pass": true, "reason": "every observed status incl. received/in review is committed to application-state.check_status with application-revision bump (visa_flow.py:68,187); controller.watch waits wait_for_attribute_match(REVISION, greater_than) and re-reads the Attributes (controller.py:74-91); get reads current state (controller.py:69-72)"},
+    "7": {"pass": true, "reason": "RPC choose_pickup_slot publishes to Channel pickup-selected (visa_flow.py:312); AwaitPickup waits PICKUP_SELECTED.for_one() and completes the application (visa_flow.py:219-225)"},
+    "8": {"pass": true, "reason": "start_options sets timeout=14 days with FlowTimeoutPolicy.HANDLER (visa_flow.py:338) used by controller.start (controller.py:48); handle_timeout records 'expired', cancels running Steps, goes to WithdrawExpiredCase (visa_flow.py:324-331) which withdraws only when case_number is set (visa_flow.py:241-243), then NotifyTravelerExpired calls notify_traveler (visa_flow.py:269)"},
+    "9": {"pass": true, "reason": "controller: Flow ID visa-<application_number> (controller.py:30-31) started with the 14-day timeout options (controller.py:46-49); invoke_rpc choose_pickup_slot (controller.py:55); get_attributes reads status (controller.py:71); wait_for_attribute_match for changes (controller.py:79)"},
+    "10": {"pass": true, "reason": "CheckSecurity.wait_for only reads an Attribute and returns a Timer (visa_flow.py:138-149), AwaitPickup.wait_for waits a Channel; CheckSecurity takes no lock; the STATE lock held by SubmitApplication across submit is not taken by the RPC (RPC locks only selected-slot, visa_flow.py:298)"},
+    "11": {"pass": true, "reason": "PersistenceSchema.of(STATE, REVISION, TRAVELER, SELECTED_SLOT, PICKUP_SELECTED) declares every Attribute and Channel (visa_flow.py:296); one Flow type VisaApplicationFlow in the Registry (controller.py:150)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

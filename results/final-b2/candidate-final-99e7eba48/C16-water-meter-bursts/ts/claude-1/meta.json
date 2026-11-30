@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C16-water-meter-bursts/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:34:33Z",
+  "finished_at": "2026-11-25T02:39:15Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The meter process is built with Dex in TypeScript and runs end to end against a local `dexcli dev` server. The demo run ingests a 50-reading burst plus a resent reading, and ends with `{received: 50, handled: 50, failed: 0}`. I also checked that a reading arriving after a meter's run has closed starts a fresh run.\n\nNot covered: I did not run a test for the race where a reading arrives just as a run is closing, and I did not test the failure route (consumption or leak calls failing repeatedly).\n\n**Versions:** `@superdurable/dex` 1.45.16 and `dexcli` 1.48.0-dev. The project uses TypeScript because you didn't name a language.\n\n**How it works**\n- **One run per burst:** `MeterReadingsFlow` has one run per burst of one meter, with Flow ID `meter-<meterId>`. Meters are independent of each other.\n- **Handling in order:** each reading goes through two steps: `AddConsumption`, which sends the meter ID and sequence number as the reference, then `CheckLeak`. Readings are handled one at a time in arrival order.\n- **Nothing left running:** after each reading, the run closes only if no reading is queued (`forceCompleteIfChannelsEmpty`), so a reading that lands during that moment keeps it open. Once everything is handled, no timer or open run remains for the meter.\n- **Accepting every reading:** `ingestReading` in `controller.ts` queues the reading on the meter's open run. If no run is open, or it has just closed, it starts a new run that already holds that reading. It retries on a lock conflict and waits out a run that is closing.\n- **Repeats from the gateway:** the same reading is absorbed by its request ID, by a per-run set of sequence numbers, and by the consumption service's own handling of repeated references.\n- **Progress for operators:** `getProgress(meterId)` returns `received`, `handled` and `failed` for the current burst, read without a worker.\n- **Fake services:** `services.ts` returns fixed results.\n\n**Assumptions**\n- **Sequence numbers:** they are unique per meter, and a repeat is the same reading. The duplicate filter only lives as long as one run. A resend after a run has closed is treated as new, which is harmless because the consumption service ignores repeats. The leak check may run again for that reading.\n- **Failed readings:** if a service call keeps failing (8 attempts), the reading is counted as `failed` and the meter moves on rather than blocking, so a failed reading can be skipped out of order. An operator can see the count in the progress.\n- **Arrival order:** the controller preserves the order in which calls reach it per meter. The demo sends readings one after another to show this.\n- **Decorators:** the RPCs use `declareRPCMethod` instead of `@rpc`, so the code doesn't depend on decorator support.\n\n**FDG analyzer:** `dexcli visualize` reports the graph valid, with one warning. It says `RecordFailedReading` is unreachable, because it is reached only through a failure route. It needed a TypeScript 5.x compiler directory passed with `-typescript-compiler`, since the project's TypeScript 7 doesn't work with it.\n\n**Run it:** the commands are in `README.md`. The code is in `src/`: `meter-readings-flow.ts`, `controller.ts`, `services.ts` and `main.ts`."
+}

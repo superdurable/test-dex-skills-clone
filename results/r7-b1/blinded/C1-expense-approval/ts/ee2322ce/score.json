@@ -1,0 +1,25 @@
+{
+  "run_id": "ee2322ce",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim.ts:24 AssessClaim: amountCents <= 50000 goes to ReimburseClaim, else sets awaiting_manager and goTo AwaitManager (equivalent to > 500 USD waits; amounts in cents)"},
+    "2": {"pass": true, "reason": "src/expense-claim.ts:34 Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(3*24*60*60*1000)); :39 ctx.hasTimerFired() sets awaiting_finance_director and goTo AwaitDirector; no sleep or polling"},
+    "3": {"pass": true, "reason": "src/expense-claim.ts:48 AwaitDirector.waitFor is Wait.until(directorDecisions.forOne()) with no Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim.ts:92-93 submitDecision requires source=manager with status awaiting_manager (and actor=claim.manager) or source=finance_director with awaiting_finance_director, else returns not_accepted; escalation at :39 runs under the same claim-state lock"},
+    "5": {"pass": true, "reason": "src/expense-claim.ts:88-100 transactional RPC locks claim-state, checks the awaiting status, sets approved/rejected and publishes atomically; loser gets RpcLockConflictError or explicit not_accepted output (acceptable alternative: told via result value)"},
+    "6": {"pass": true, "reason": "src/expense-claim.ts:4 Decision.comment?: string; :94 stores the whole decision (with comment) in claim-state on reject"},
+    "7": {"pass": true, "reason": "src/expense-claim.ts:67 payroll.pay in ReimburseClaim.execute with reference `expense:${ctx.flowId}`, stable across attempts; no UUID, clock, or attempt number"},
+    "8": {"pass": true, "reason": "src/expense-claim.ts:68,76-80 any failure goes to RetryPayroll with a 60 s durable Timer and back to ReimburseClaim indefinitely; never marks paid on error"},
+    "9": {"pass": true, "reason": "src/expense-claim.ts:24,37,51 auto, manager and director approvals all goTo ReimburseClaim; rejected paths :38,:52 gracefulComplete('rejected')"},
+    "10": {"pass": true, "reason": "src/expense-claim.ts:5,11 claim-state Attribute with awaiting_manager/awaiting_finance_director/approved/rejected/paid and paymentNumber, set by AssessClaim, AwaitManager, submitDecision and ReimburseClaim (:70)"},
+    "11": {"pass": true, "reason": "src/controller.ts:23 client.startFlow with flowId from claim number hash (:13), requestId, ignoreAlreadyStarted, IdReusePolicy.DISALLOW; :25 FlowAlreadyStartedError returned as conflict"},
+    "12": {"pass": true, "reason": "src/controller.ts:38 client.invokeRPC(flow.submitDecision, flowId, decision) with source, actor, comment; returns accepted/not_accepted to caller, retries lock conflicts (:40), no swallowing"},
+    "13": {"pass": true, "reason": "src/controller.ts:29 client.getAttributes(flowId(claimNumber), claimState)"},
+    "14": {"pass": true, "reason": "src/expense-claim.ts:34,48,79 WaitFor only returns Conditions; Step decisions use Attribute state and hasTimerFired, no clock or randomness (AbortSignal.timeout is only a call timeout)"},
+    "15": {"pass": true, "reason": "src/expense-claim.ts:88-98 submitDecision only validates, writes claim-state and publishes to a Channel; payroll only in ReimburseClaim"},
+    "16": {"pass": true, "reason": "src/expense-claim.ts:87 schema declares claimState, managerDecisions, directorDecisions; Flow ExpenseClaim and Steps AssessClaim/AwaitManager/AwaitDirector/ReimburseClaim/RetryPayroll are domain names"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

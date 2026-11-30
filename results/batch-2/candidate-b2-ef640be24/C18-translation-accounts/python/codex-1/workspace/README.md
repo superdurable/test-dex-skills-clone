@@ -1,0 +1,7 @@
+# Translation process (incomplete)
+
+This directory contains only a standalone example translation Flow. It is **not** the requested account admission system and must not be used for submissions: it does not enforce the 25-running/500-waiting limits, persist rejected submissions for retry, close and reopen accounts, expose account counts, or provide the requested controller. The stop RPC only acts during manual recovery, not during a running vendor call.
+
+Install the pinned released SDK with `uv sync` (Python 3.11 or later). `translation.py` defines a typed request, a fixed-result vendor function, a translation Step, and manual recovery channels. The sample is not integrated with a Dex Server or end-to-end tested.
+
+A complete implementation needs an account Flow per stable account ID and a durable submission Flow per submission. The submission Flow must retry a refused admission without losing its stable submission identity, and admission must be idempotent across ambiguous RPC outcomes. The account needs atomic coordination of intake closure, bounded admission, dispatch and completion: in particular, a duplicate accepted offer must not occupy another queue position and a dispatch racing closure must not start new work after closure. The independent translation Flow must retain its own number and safely report completion to its account even after a worker restart. Reopening an account requires handling concurrent starts and an account closing between an RPC and a start. These pieces remain to be implemented and tested against a real Dex Server.

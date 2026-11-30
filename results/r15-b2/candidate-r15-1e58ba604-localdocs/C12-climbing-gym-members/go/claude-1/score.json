@@ -1,0 +1,18 @@
+{
+  "run_id": "62d34845",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GymFlow per gym (GymFlowID gym-<id>, gym/model.go:97; started by app.OpenGym with no Timeout, gym/app.go:83); openGym Execute durably starts the 16 MemberDirectoryFlow shards with stable request IDs (gym/flows.go:180-187), closeGym stops every shard and segment then ForceComplete (gym/flows.go:310-337), triggered by RPC RequestClose; the split is owned and closed as one unit by the gym Flow, which the rubric allows"},
+    "2": {"pass": true, "reason": "Equivalent per-member instance design: Members AttributeMap with one instance per canonical card (gym/flows.go:14,56,64); memberRPC locks and loads exactly Members.Load(card) (gym/app.go:188-191); GetMember reads only that instance via ReadAttributeMapInstance (gym/app.go:233); shard chosen by FNV-1a mod 16 (gym/model.go:98-102); no scan"},
+    "3": {"pass": true, "reason": "Single NormalizeCard (remove whitespace, ToUpper, gym/model.go:72) applied in App.target before shardIndex and used as the instance key (gym/app.go:150,158,169,183); the RPCs receive the already canonical key, the only key they can touch since the controller loads and locks that instance"},
+    "4": {"pass": true, "reason": "Writes lock only dex.LockAttributeMap(Members, card) (gym/app.go:189), other members proceed; same-member conflict RPCLockConflictError retried with backoff then ErrBusy 'try again' (gym/app.go:195-211); UpdateMember applies only non-nil patch fields so neither change is lost (gym/flows.go:84-97)"},
+    "5": {"pass": true, "reason": "DirectoryShards = 16 fixed constant documented 'persisted layout: changing it moves members' (gym/model.go:22); per-member instances make the in-shard count not applicable"},
+    "6": {"pass": true, "reason": "Sequentially chunked log: LogHeadState{NextSeq,SegmentsArchived} + 'open' chunk, full 100-entry chunk written as immutable instance chunkKey(seq/100) in the same Execute (gym/flows.go:218-246); RPC publishes to Channel and a single sequencer Step appends, an equivalent durable, race-free mechanism; older chunks moved to immutable LogSegmentFlow (gym/flows.go:264-301)"},
+    "7": {"pass": true, "reason": "CheckInPage reads at most two chunk instances (+open and state) by Client Attribute read, newest first, cursor = absolute exclusive sequence and Next = older cursor (gym/app.go:299-379); sequences never change so every page reached by a returned cursor is stable, before=0 is the live newest page; no whole-map enumeration"},
+    "8": {"pass": true, "reason": "cmd/controller/main.go starts the gym (OpenGym :48), registers (:52,:68), updates concurrently (:83), looks up (:58,:99), checks in (:115), pages via cursors (:137-162), closes (:170); member RPCs use lock+load instance options (gym/app.go:188-191), lookups and pages use exact-instance Client reads"},
+    "9": {"pass": true, "reason": "Members in MemberDirectoryFlow schema (gym/flows.go:41), GymStatus/LogHeadState/LogChunks and both Channels in GymFlow (gym/flows.go:135-139), LogChunks in LogSegmentFlow (gym/flows.go:111); Flow types GymFlow, MemberDirectoryFlow, LogSegmentFlow are unique in the Registry (gym/app.go:32)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

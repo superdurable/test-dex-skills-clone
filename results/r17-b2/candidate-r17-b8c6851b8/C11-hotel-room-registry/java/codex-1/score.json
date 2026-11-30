@@ -1,0 +1,19 @@
+{
+  "run_id": "d7c15ae0",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomModels.java:16-23 RoomId.flowId() = room-<hotel>.<room>, checkId allows only [A-Za-z0-9_-], so the '.' separator is unambiguous; changes go through RPC RoomFlow.changeRoom (RoomFlow.java:66-80) writing Attributes"},
+    "2": {"pass": true, "reason": "RoomFlow.java:33-41 status/rate_class/housekeeping_notes/last_cleaned_at/key_card_setup use syncToAttributeStore(); RoomController.java:106-108 selects the store via FlowConfig.attributeStoreNames (README sets DEX_ROOM_ATTRIBUTE_STORE=rooms); postgres/attribute-store.yaml maps rooms to public.room_states. Selection depends on an env var (default blank skips projection)"},
+    "3": {"pass": true, "reason": "No code reads room_states; RoomController.snapshot (RoomController.java:198-205) reads via client.getAttributes"},
+    "4": {"pass": true, "reason": "RequestRegistrationNumber (RoomFlow.java:84-102) calls PMS unlocked in Execute with reference pms:<flowId> (HotelServices.java:35); SaveRegistration (RoomFlow.java:106-127) writes the record, number, and revision=1 in one commit under the revision lock, then GoTo SetUpKeyCards; controller waits waitForAttributeMatch(revision > 0) (RoomController.java:122,207-209), a same-commit Attribute; no Step holds the lock across a call; RPC before save returns REGISTRATION_PENDING -> 409 try again"},
+    "5": {"pass": false, "reason": "SetUpKeyCards (RoomFlow.java:131-151) has 9-min method/heartbeat timeouts and reference key-cards:<flowId>, but onExecuteFailureProceedTo(RetryProvisioning) re-enters SetUpKeyCards after a 1-minute Timer (RoomFlow.java:174-187) with no durable limit (no counter, Flow timeout, or deadline), which the rubric explicitly fails"},
+    "6": {"pass": true, "reason": "RoomController.java:102-119 stable Flow ID, requestId = SHA-256 of the full Registration, ignoreAlreadyStarted, default reuse policy; FlowAlreadyStartedException is turned into a 409 refusal (after comparing the original_registration Attribute read from Dex)"},
+    "7": {"pass": true, "reason": "@RPC(lockAttributes = {\"revision\"}) on changeRoom (RoomFlow.java:66) plus expectedRevision check; RpcLockConflictException -> 409 'Refresh the room and try again', other DexServiceException -> 503 'Try again' (RoomController.java:64-70)"},
+    "8": {"pass": true, "reason": "revision is set by SaveRegistration (=1), incremented by changeRoom and SaveKeyCardSetup (RoomFlow.java:78,124,167), all under the revision lock; read?after= waits with waitForAttributeMatch greaterThan(after) and then re-reads (RoomController.java:147-154)"},
+    "9": {"pass": true, "reason": "changeRoom (RoomFlow.java:66-80) only validates, writes Attributes, and returns; no external call"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of (RoomFlow.java:62-63) declares all 8 Attributes; the Registry has only one Flow type, RoomFlow (RoomApplication.java:33)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

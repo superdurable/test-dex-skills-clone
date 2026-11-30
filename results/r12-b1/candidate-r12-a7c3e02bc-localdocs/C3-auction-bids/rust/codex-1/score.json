@@ -1,0 +1,25 @@
+{
+  "run_id": "882f25f4",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:137-139 queue_command calls Action::validate (flow.rs:41-50: MissingBidder / NonPositiveAmount) and returns Err(Rejection) before COMMANDS.publish"},
+    "2": {"pass": true, "reason": "src/flow.rs:132-149 RPC takes no lockAttributes, only reads SELLER/RECEIPTS and publishes to COMMANDS; no read-modify-write of bid history"},
+    "3": {"pass": true, "reason": "RunAuction is the only consumer of COMMANDS and only writer of CHUNKS (flow.rs:189-212), appends in Channel order with sequence from state, loops back via go_to_many(RunAuction) at flow.rs:234-238"},
+    "4": {"pass": true, "reason": "Action::Close goes through the same COMMANDS Channel (flow.rs:140-146) and RunAuction records End::Seller{note} in STATE then force_complete (flow.rs:214-219)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: one FIFO Channel orders bids and close; bids queued before the close are saved in the same commit (flow.rs:214-219 save_batch), bids queued after it are refused as Ended by controller.rs:106-113, so no admitted bid is dropped"},
+    "6": {"pass": false, "reason": "flow.rs:165-173 computes the Timer from stored last_bid_at minus SystemTime::now(), and flow.rs:181 ends unsold on a clock comparison accepted_at >= state.deadline() besides has_any_timer_fired; rubric explicitly fails a clock comparison deciding the unsold end"},
+    "7": {"pass": true, "reason": "CHUNKS AttributeMap of 50-bid chunks (flow.rs:21, 209-212); auction_options loads only the CURRENT instance (flow.rs:242-247), retention loads at most two oldest chunks (flow.rs:227-233)"},
+    "8": {"pass": true, "reason": "save_batch (flow.rs:261-283) trims records below first_retained(accepted_bid_count) and deletes emptied chunks plus their receipts; the floor is derived from STATE.accepted_bid_count"},
+    "9": {"pass": true, "reason": "controller.rs:133-187 reads STATE plus at most two chunks and CURRENT in one get_attributes snapshot, returns 50 newest-first with next_before cursor; dropped cursor returns empty page at controller.rs:139-144"},
+    "10": {"pass": true, "reason": "STATE.end Option<End> (flow.rs:85-95) with Seller{note}/UnsoldInactivity; controller.rs:123-131 lot() reports open and how it ended"},
+    "11": {"pass": true, "reason": "controller.rs:45-51 start_flow_with_options with Flow ID = lot_id and ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "controller.rs:61-70 invoke_rpc_with_options(lot_id, QUEUE_COMMAND) for bid and close; Ok(Err(reason)) is returned as ActionResult::Rejected and printed by main.rs:115-119"},
+    "13": {"pass": true, "reason": "controller.rs:118-131 and 133-166 read STATE, SELLER and CHUNKS instances via Client get_attributes, no local copy"},
+    "14": {"pass": true, "reason": "Retention keeps at most 2,000 bids in ~41 chunks and receipts deleted with expired bids (flow.rs:274-276); STATE and CURRENT chunk are small"},
+    "15": {"pass": true, "reason": "WaitFor calls no external system (flow.rs:164-175); sequence numbers come from STATE.accepted_bid_count (flow.rs:197-198)"},
+    "16": {"pass": true, "reason": "flow.rs:117-124 declares SELLER, STATE, CHUNKS, RECEIPTS and the single COMMANDS Channel"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

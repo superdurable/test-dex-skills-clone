@@ -1,0 +1,25 @@
+{
+  "run_id": "b2040917",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot-flow.ts:326-330 placeBid returns {accepted:false, reason} from validateBid (:82-92) before publishing"},
+    "2": {"pass": true, "reason": "src/lot-flow.ts:325,331 @rpc with no lock; it only publishes to pending-bids"},
+    "3": {"pass": false, "reason": "Two Steps consume pending-bids and write the history: AwaitBids (:251-253) and EndLot (:274-275); skill core/patterns.md:377 says keep the waiting Step the only consumer"},
+    "4": {"pass": true, "reason": "src/lot-flow.ts:337-343 endLotWithNote publishes to close-requests; EndLot records closingNote in lot-state and completes (:284-294)"},
+    "5": {"pass": true, "reason": "closeRequests is declared first (:239-243), but EndLot drains queued bids and completes with forceCompleteIfChannelsEmpty(pendingBids) (:270-294); skill patterns.md:373 allows a different order when pending bids are drained first"},
+    "6": {"pass": true, "reason": "src/lot-flow.ts:239-243 AnyOf(close, bids, Timer 30 days); goTo(AwaitBids) loop (:254); with no close and no bids the Timer won -> EndLot unsold (:256)"},
+    "7": {"pass": true, "reason": "recent-bids AttributeMap with one instance per bid (:183,:200); an append writes only new instances and loads none (partitioned layout, chunk size 1)"},
+    "8": {"pass": true, "reason": "src/lot-flow.ts:201-204 deletes the bid 2,000 places back on each append; last-bid-sequence (:181) determines the oldest kept"},
+    "9": {"pass": true, "reason": "src/controller.ts:119-146 Client getAttributes of exactly the <=50 instances of one page, newest first, with nextBefore; dropped range gives an empty page"},
+    "10": {"pass": true, "reason": "lot-state {status, endedHow closed-by-seller|unsold, closingNote} (:64-68,:284-288)"},
+    "11": {"pass": true, "reason": "src/controller.ts:24,54-65 Flow ID lot-<lotId>, ignoreAlreadyStarted, catches FlowAlreadyStartedError"},
+    "12": {"pass": true, "reason": "src/controller.ts:75,88 invokeRPC placeBid/endLotWithNote; the refusal reason is returned to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:97,122,137 client.getAttributes for status and pages"},
+    "14": {"pass": true, "reason": "At most 2,000 map instances (:201-204); lot-state and last-bid-sequence are small"},
+    "15": {"pass": true, "reason": "WaitFor (:236-244, :269-271) is pure; sequence from last-bid-sequence (:197-206), not the clock"},
+    "16": {"pass": true, "reason": "src/lot-flow.ts:314-318 declares lot-state, last-bid-sequence, recent-bids, and both Channels"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

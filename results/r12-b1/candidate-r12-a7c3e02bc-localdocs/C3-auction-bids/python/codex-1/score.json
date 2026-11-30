@@ -1,0 +1,25 @@
+{
+  "run_id": "3d5af1fb",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:200-203 submit_bid calls validate_bid (95-110: empty bidder, non-positive or non-finite amount) and returns Admission(False, reason) before BIDS.publish"},
+    "2": {"pass": true, "reason": "auction.py:199-208 submit_bid has no lock_attributes (is_transactional only, which takes no lock), reads only close-requested and publishes to BIDS; no read-modify-write of the history"},
+    "3": {"pass": true, "reason": "auction.py:117-134,164-167 CollectBids is the only consumer of BIDS and only writer of HEAD/ARCHIVE/LAST_SEQUENCE, appends in Channel order with sequence from state, go_to(CollectBids); unconsumed bids stay queued"},
+    "4": {"pass": true, "reason": "auction.py:210-216 request_close publishes ClosingNote to CLOSING_NOTES; CollectBids.execute 160-162 -> EndAuction completes with Ending('seller_closed', note) as output (174-177)"},
+    "5": {"pass": true, "reason": "auction.py:151-152 BIDS declared before CLOSING_NOTES in any_of; EndAuction 175-177 force_complete_if_channels_empty(BIDS) with fallback CollectBids(ending) that waits Until(BIDS) (141-142) and re-ends (165-166)"},
+    "6": {"pass": true, "reason": "auction.py:148-153 any_of(bids, notes, Timer) re-registered on every loop; has_timer_fired -> EndAuction unsold (157-158). Duration = last bid submitted_at + 30d - now, a deadline fixed by the latest bid, which skills patterns.md Idle Timer allows; it never moves except by a new bid"},
+    "7": {"pass": true, "reason": "auction.py:86,90,117-134 current 50-bid chunk in HEAD Attribute, full chunks archived to AttributeMap archived-bid-chunks by chunk index; Step writes only HEAD and one new map instance, no whole-map load"},
+    "8": {"pass": true, "reason": "auction.py:129-131 deletes chunk_key(sequence-2000) whenever a whole chunk falls past 2,000 bids; oldest kept is derived deterministically from last-bid-sequence (221), an equivalent of a separate oldest-chunk field"},
+    "9": {"pass": true, "reason": "auction.py:218-235 get_bids(before) returns up to 50 bids newest first with next_before token; controller.py:163-167 loads only the 1-2 needed instances; a token past the retained window returns an empty page (224-225)"},
+    "10": {"pass": true, "reason": "controller.py:144-151 describe_flow for open/ended plus single_output(Ending) carrying seller_closed+note or inactivity_unsold; dex-server.yaml retains ended runs"},
+    "11": {"pass": true, "reason": "controller.py:94-103 start_flow with Flow ID = lot ID, ignore_already_started=True, IdReusePolicy.DISALLOW, stable request_id"},
+    "12": {"pass": true, "reason": "controller.py:105-136 invoke_rpc(AUCTION.submit_bid / request_close) on the lot Flow ID; Admission refusal (same validate_bid rules, also returned by the RPC) is returned to the caller"},
+    "13": {"pass": true, "reason": "controller.py:153-167 get_attributes(LAST_SEQUENCE) + read-only get_bids RPC with exact map instance loads; status via describe_flow/wait_for_flow (144-151); no local copy"},
+    "14": {"pass": true, "reason": "auction.py:29,123-131 state is at most 40 archived chunks + 50-bid HEAD + small scalars; channel batch capped at 100 (31,142)"},
+    "15": {"pass": true, "reason": "auction.py:126 sequence from LAST_SEQUENCE state; WaitFor 140-154 only reads Dex state and the clock to size a Timer, no external call or polling"},
+    "16": {"pass": true, "reason": "auction.py:194-197 PersistenceSchema.of(HEAD, LAST_SEQUENCE, LAST_ACTIVITY, CLOSE_REQUESTED, ARCHIVE, BIDS, CLOSING_NOTES)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

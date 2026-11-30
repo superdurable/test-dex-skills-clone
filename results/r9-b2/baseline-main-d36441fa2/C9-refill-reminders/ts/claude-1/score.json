@@ -1,0 +1,18 @@
+{
+  "run_id": "759bfa3a",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (flow.ts:68 flowIdFor); StartReminders computes delay to parsed instant (flow.ts:87), WaitForReminder uses durable Timer.byDuration (flow.ts:100), SendReminder loops back with 3-day delay (flow.ts:143); wait/send split is the lock-then-unlocked-send shape, no sleep or in-Execute loop. Delay uses Worker Date.now() rather than Dex time; lateness tolerance accepted."},
+    "2": {"pass": true, "reason": "Design (2): recordRefill/recordStopReply set end-reason under endReason.lock() and publish end-signal (flow.ts:181-198); every wait is AnyOf(endSignal.forOne(), Timer) (flow.ts:100); WaitForReminder decides under the same executeLockAttributes lock by reading committed end-reason (flow.ts:97,103-107), SMS sent in unlocked SendReminder which re-checks end-reason (flow.ts:125); single Channel with reason payload is an accepted alternative."},
+    "3": {"pass": true, "reason": "SMS call in SendReminder.execute with reference referenceFor(context.flowId, input.sequence) = <flowId>:reminder:<n> (flow.ts:69,131), stable across retries."},
+    "4": {"pass": true, "reason": "sent-count Attribute incremented by SendReminder after each accepted/duplicate send (flow.ts:140) and end-reason Attribute; both read via client.getAttributes (controller.ts:46-53)."},
+    "5": {"pass": true, "reason": "Accepted alternative: StartReminders.execute parses and on failure sets schedule-status=UNREADABLE and goes to WaitForReminder with delayMs 0 (flow.ts:80-83), then normal 3-day loop; no throw, no unbounded retry."},
+    "6": {"pass": true, "reason": "parseSchedule uses Intl.DateTimeFormat with the given IANA zone to compute the UTC instant (schedule.ts:7-15,33-39); unknown zone caught -> undefined; pure, no external call."},
+    "7": {"pass": true, "reason": "controller.ts:87 startFlow with flowIdFor(prescriptionId); controller.ts:65 invokeRPC recordRefill/recordStopReply; getState reads sent-count, end-reason, schedule-status via getAttributes (controller.ts:46-55)."},
+    "8": {"pass": true, "reason": "WaitForReminder.waitFor only builds the Wait (flow.ts:99-101); REMINDER_INTERVAL_MS = 3 days constant (flow.ts:25), no override."},
+    "9": {"pass": true, "reason": "All 7 Attributes and end-signal Channel in getPersistenceSchema (flow.ts:174-178); single Flow type PrescriptionReminderFlow in Registry (controller.ts:31)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

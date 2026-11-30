@@ -1,0 +1,19 @@
+{
+  "run_id": "5ef9fa00",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StartIncident go_to_many 3x FindLocation (ambulance_dispatch.py:91-97), one provider per async Execute (:117-122); winner publishes to GEO_REPLIES and ChooseLocation (:139-150) cancels FindLocation/GeocoderExhausted with with_canceling_steps in the same decision that takes the first reply; equivalent first-win via Channel consumer; async await of services.geocode (services.py:136) receives asyncio cancellation"},
+    "2": {"pass": true, "reason": "FindLocation RetryPolicy(maximum_attempts=3) + on_execute_failure_proceed_to(GeocoderExhausted) (ambulance_dispatch.py:106-115); GeocoderExhausted publishes a failure reply and dead_end (:131-134); ChooseLocation counts failures and keeps waiting (:151-155)"},
+    "3": {"pass": true, "reason": "Only the first committed reply is recorded: ChooseLocation sets LOCATION (LocatedAddress with provider) in the same commit as the cancel (ambulance_dispatch.py:145-150); losers write nothing"},
+    "4": {"pass": true, "reason": "Result-equivalent Channel form: RequestCrews go_to_many 5x AskStation + ChooseCrews (ambulance_dispatch.py:173-176); AskStation publishes one Crew to STATION_REPLIES and dead_end (:188-193), publish is part of the single commit so cannot repeat"},
+    "5": {"pass": true, "reason": "ChooseCrews waits STATION_REPLIES.for_n(2) (ambulance_dispatch.py:199-200), reads both and moves to dispatch with .with_canceling_steps(AskStation) in the same decision (:203-212); AskStation awaits request_crew (services.py:151) so cancellation reaches it"},
+    "6": {"pass": true, "reason": "No Step waits on STATION_REPLIES after ChooseCrews; no reset; FinishIncident waits only DISPATCH_ACKS (ambulance_dispatch.py:257-258)"},
+    "7": {"pass": true, "reason": "DispatchCrew.execute calls services.dispatch with reference(flow_id, 'dispatch', station_id) (ambulance_dispatch.py:245-249), stable across the 8-attempt retry; fake dedups by reference (services.py:156-167)"},
+    "8": {"pass": true, "reason": "LOCATION holds location+provider, DISPATCHED AttributeMap holds crew receipts (ambulance_dispatch.py:74,77,147,249); controller read_state reads them via get_attributes (controller.py:98-119)"},
+    "9": {"pass": true, "reason": "flow_id = 'ambulance-' + sha256(incident_number) (controller.py:48-49), start_flow with request_id over incident+address (controller.py:86-95), get_attributes in read_state (controller.py:101); matches reference's incident-number Flow ID"},
+    "10": {"pass": true, "reason": "WaitFors only use Channel conditions (ambulance_dispatch.py:140-141,199-200,257-258); all Attributes/Channels in PersistenceSchema (:284-288); one Flow in Registry (controller.py:163); FindLocation/AskStation set execute_method_timeout and heartbeat_timeout 5 min (:82,106-108,185-186) and await async calls for cancellation"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

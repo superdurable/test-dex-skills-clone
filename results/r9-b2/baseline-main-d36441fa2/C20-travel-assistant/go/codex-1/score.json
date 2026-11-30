@@ -1,0 +1,19 @@
+{
+  "run_id": "83caa10b",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID 来自员工 travel/types.go:118 FlowID；StartFlow 无 Flow timeout（travel/controller.go:32）；GenerateAnswer 每次从 contextMemory 摘要+Recent+当前 Turn 重建模型输入（travel/flow.go:200-205），不依赖 provider 会话 ID"},
+    "2": {"pass": false, "reason": "完整 transcript 存在 Worker 本地 SQLite（travel/store.go:30-35,51 save；flow.go:434 ArchiveTurn），不在 Dex 中；违反 skill 'Dex is the default store'（可用分块 AttributeMap），且本地文件在多 Worker/多主机下不共享，History 会读到错误 DB（store.go:120 报不一致），保障弱于 Dex 状态；摘要区间 SummaryThrough（flow.go:464）本身正确"},
+    "3": {"pass": true, "reason": "模型选择存于 conversation.Model，由加锁 RPC SetModel 修改（flow.go:57,81-91）；BeginTurn 复制到 Turn.Model（flow.go:171），GenerateAnswer 使用 state.Turn.Model（flow.go:204）"},
+    "4": {"pass": true, "reason": "RecordModelReply 在任何执行前持久化带稳定 Reference 的调用与 pending_approval（flow.go:238-245）；ChannelMap decisions 按 Reference 键控（flow.go:17,281）；DecideApproval 校验 Reference 且只接受一次（flow.go:98-102）；只读工具直接 RunReadTool（flow.go:247-248）"},
+    "5": {"pass": true, "reason": "ApplyCardAction 独立 Step，reference=sha256(FlowID/RunID/StepExecutionID)（flow.go:239-240）跨会话唯一，作为 Step 输入在每次重试复用（flow.go:316-330）；先按 reference 查询（fakes.go:116）；重试耗尽后 ReconcileCardAction 查询，查不到记 unknown（flow.go:348-356）"},
+    "6": {"pass": true, "reason": "SendMessage 向 Channel inbox 持久 Publish（flow.go:71-78）；只有 AdvanceConversation 结束上一轮后才回到 BeginTurn 用 inbox.ForOne() FIFO 取一条（flow.go:158-160,473），不并发开第二轮"},
+    "7": {"pass": true, "reason": "StopAnswer 加 conversation 锁，不 StopFlow；Paying 时只置 Stopping 不取消 ApplyCardAction/ReconcileCardAction，RecordToolResult 保留结果并结束（flow.go:120-122,375-378）；其余取消模型/只读工具/审批等待并写 stopped 结果、清 pending approval、Turn.Stopped（flow.go:119-139）；各写 Step 共享同一锁并检查 Phase"},
+    "8": {"pass": false, "reason": "Stream liveAnswer 边生成边写（flow.go:205-209）且完成消息提交到 Attribute（flow.go:235），但重载快照（controller.go:70 State）不返回排队消息：没有读取 inbox PendingMessages 的只读 RPC，GetDexSummary/Display 为空（flow.go:63-69）"},
+    "9": {"pass": true, "reason": "Controller 有 Start、Send、Decide(approve/deny)、Stop、SetModel、History 分页、State 快照、ReadLive 带 resume token（travel/controller.go:21-97；cmd/travel/main.go:142-187）"},
+    "10": {"pass": true, "reason": "模型与工具只在 Execute 调用，WaitFor 只返回条件（flow.go:158,280）；两个 Attribute、两个 Channel、一个 Stream 都在 GetPersistenceSchema（flow.go:28-34）；Registry 只有一个 Flow 类型；无凭据来自 Flow 输入"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

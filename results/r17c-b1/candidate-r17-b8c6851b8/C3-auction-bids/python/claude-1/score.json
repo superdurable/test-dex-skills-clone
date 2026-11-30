@@ -1,0 +1,25 @@
+{
+  "run_id": "ce628e20",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/flow.py:185-187 place_bid calls validate_bid (blank bidder, non-positive or non-numeric amount) and returns BidReceipt(False, reason) before any publish"},
+    "2": {"pass": true, "reason": "auction/flow.py:183-198 place_bid declares no lock and only publishes to BIDS, so no lock conflict can refuse a valid bid; controller.py:81-91 retries RESOURCE_EXHAUSTED only 8 times (full-Channel case, noted)"},
+    "3": {"pass": true, "reason": "auction/flow.py:153-168 RecordBids is the only consumer of BIDS and the only writer of BID_CHUNKS/TOTAL_BIDS, appends BIDS.results in Channel order with seq from TOTAL_BIDS, then go_to(RecordBids)"},
+    "4": {"pass": false, "reason": "auction/flow.py:200-208 end_auction writes STATUS/END_NOTE directly under a STATUS lock that RecordBids execute also holds (flow.py:132), and no Step ever ends the run; the Flow loops in RecordBids forever (flow.py:141,168)"},
+    "5": {"pass": true, "reason": "auction/flow.py:141,154-168 after the seller close RecordBids keeps waiting on BIDS and records every published bid, so no bid admitted before (or racing) the close is dropped"},
+    "6": {"pass": true, "reason": "auction/flow.py:140 Wait.any_of(BIDS.for_range, Timer.by_duration(30 days)) is re-registered on every go_to(RecordBids); flow.py:145-150 has_timer_fired leads to the unsold end"},
+    "7": {"pass": false, "reason": "auction/flow.py:133 execute_load_attribute_maps=(BID_CHUNKS,) fully loads every chunk (about 41 chunks, 2,000+ bids) on each append, instead of only the current chunk via execute_load_attribute_map_instances"},
+    "8": {"pass": true, "reason": "auction/flow.py:164-167 deletes chunks with index below max(0,total-2000)//50; TOTAL_BIDS is the state field from which the oldest kept chunk is derived"},
+    "9": {"pass": true, "reason": "controller.py:115-131 get_bids reads TOTAL_BIDS then only the 1-2 needed BID_CHUNKS.instance(k) via client.get_attributes, newest first, returns next_before cursor; a dropped range gives an empty page (line 120-121)"},
+    "10": {"pass": true, "reason": "auction/flow.py:103-104,148-149,204-205 STATUS open/ended plus END_REASON ended_by_seller/unsold_no_bids_30_days; unsold is set only when BIDS is empty and place_bid refuses afterwards (flow.py:188)"},
+    "11": {"pass": true, "reason": "controller.py:68-73 client.start_flow with Flow ID = lot_id, ignore_already_started=True and request_id start-<lot>"},
+    "12": {"pass": true, "reason": "controller.py:83,98 client.invoke_rpc(place_bid / end_auction) on lot_id; the BidReceipt with accepted=False and reason is printed to the caller (controller.py:157,164)"},
+    "13": {"pass": true, "reason": "controller.py:105-113,117,123 status and pages come from client.get_attributes on Attributes and exact AttributeMap instances, not a local copy"},
+    "14": {"pass": true, "reason": "auction/flow.py:164-167 retention bounds BID_CHUNKS to about 41 chunks of 50; the other Attributes are small scalars and the Channel is bounded by its limit"},
+    "15": {"pass": true, "reason": "auction/flow.py:136-141 wait_for reads only STATUS and touches no external system; seq comes from TOTAL_BIDS (flow.py:153-159), not clock or randomness"},
+    "16": {"pass": true, "reason": "auction/flow.py:178-181 PersistenceSchema.of declares STATUS, END_REASON, END_NOTE, ENDED_AT, TOTAL_BIDS, BID_CHUNKS, BIDS, every resource used"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

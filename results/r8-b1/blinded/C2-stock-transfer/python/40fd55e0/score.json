@@ -1,0 +1,23 @@
+{
+  "run_id": "40fd55e0",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfer_flow.py:107-123 CheckStock reads available_stock before any write; too few units sets REFUSED and graceful_complete, no stage or reversal Step runs"},
+    "2": {"pass": true, "reason": "transfer_flow.py:131-195 four separate Steps WriteDispatchNote -> RemoveSourceStock -> WriteArrivalNote -> AddDestinationStock chained by go_to, one effect each"},
+    "3": {"pass": true, "reason": "transfer_flow.py:68 STAGE_RETRY = RetryPolicy(total_duration=1h, maximum_interval=30s), maximum_attempts unlimited within total_duration; used by every stage Step"},
+    "4": {"pass": true, "reason": "transfer_flow.py:138,155,172,189 each stage Step uses on_execute_failure_proceed_to(BeginReversal), which routes to ReverseTransfer"},
+    "5": {"pass": true, "reason": "transfer_flow.py:236-240 tracks the attempted stage in TRANSFER_STATE.stage and undoes it and earlier stages in reversed order; warehouse.py:24-29 undo is a no-op/cancel when the original was not applied"},
+    "6": {"pass": true, "reason": "transfer_flow.py:242-245 sets status FAILED (reversal COMPLETED) and force_fail; RecordIncompleteReversal also ends FAILED with force_fail (line 255-259)"},
+    "7": {"pass": true, "reason": "transfer_flow.py:69,229 REVERSAL_RETRY = RetryPolicy(total_duration=1 day) on ReverseTransfer"},
+    "8": {"pass": true, "reason": "transfer_flow.py:85-86 reference f\"{flow_id}/{mutation}\" per stage; line 239-240 undo reference f\"{original}/reverse\"; stable across retries and distinct per operation"},
+    "9": {"pass": true, "reason": "transfer_flow.py:42-46,63 TRANSFER_STATE Attribute with in_progress/completed/refused/failed set by Steps (lines 74,112,122,194,203,243,257); controller.py:52 initializes in_progress"},
+    "10": {"pass": true, "reason": "controller.py:44-54 client.start_flow(flow, flow_id(transfer_id), request, options) with derived Flow ID; status reads the same flow_id(transfer_id)"},
+    "11": {"pass": true, "reason": "controller.py:56-59 client.get_attributes(flow_id(transfer_id), TRANSFER_STATE)"},
+    "12": {"pass": true, "reason": "transfer_flow.py all warehouse calls are in execute (lines 116,93,240); no Step defines wait_for"},
+    "13": {"pass": true, "reason": "transfer_flow.py:75,81,217 datetime.now only computes a stored DEADLINE Attribute and compares the clock with it to fail an attempt, which the skill allows; routing comes from retry exhaustion; references use flow_id, not time"},
+    "14": {"pass": true, "reason": "transfer_flow.py:287 PersistenceSchema.of(TRANSFER_STATE, DEADLINE) declares both Attributes used; controller.py:85 Registry has one Flow WarehouseTransfer"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

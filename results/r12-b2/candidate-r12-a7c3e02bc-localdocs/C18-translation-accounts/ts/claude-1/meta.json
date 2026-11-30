@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C18-translation-accounts/PROMPT.ts.md",
+  "started_at": "2026-11-27T19:04:21Z",
+  "finished_at": "2026-11-27T19:31:31Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation job and the vendor account process are built in TypeScript on Dex SDK 1.45.16. They passed my end-to-end run against my own local Dex stack.\n\nThat run used a fake vendor:\n- One document translated normally.\n- One account was filled to 25 running and 5 waiting.\n- The account's intake was closed.\n- The account shut down.\n- A new submission opened it again.\n- All 30 documents finished, so none were lost.\n\nI stopped the one `dexcli dev` I started (PID 81941), and its ports are free again. I did not touch the harness processes. I did not try the lost-result injection check or a restart of the app during a run. Both Flows render as valid in `dexcli visualize`, with one warning that the start form's input type can't be resolved.\n\n**How it works**\n- **`TranslationJob`** is one Flow per document. Its Flow ID is the translation number, `translation-<customer>-<document>`, which is also the submission number returned at once. Operators look up, stop and retry by that number.\n- The job offers itself to its account. If the account refuses, the job waits on a durable timer and offers again, so nothing is lost across restarts.\n- **`VendorAccount`** is a long-lived Flow per account (`vendor-account-0` to `-3`), with 25 worker slots and a waiting list capped at 500. When the list is full the account answers \"full\".\n- A customer maps to an account by a stable hash, so glossaries stay per account.\n- **Closing an account** stops new starts, lets running translations finish, and hands the waiting documents back to their jobs. Once every slot has ended, the account shuts down.\n- **Operator counts:** `getAccountStatus` returns waiting and running for each account.\n- **The controller** (`src/controller.ts`) has `start`, `submitDocument`, `getTranslation`, `stopTranslation`, `retryTranslation`, `closeAccountIntake`, `getAccountStatus` and `stop`. `src/main.ts` serves these as a small JSON HTTP API. The vendor call is a fixed-result function in `src/vendor.ts`.\n- `README.md` has the run commands and `src/journey.ts` is the acceptance run.\n\n**Assumptions I made**\n- The translation number is built from customer ID plus document ID. Submitting the same pair twice is rejected unless the earlier run failed or was stopped, and then `retryTranslation` reuses the number.\n- A document handed back by a closed account waits until a new submission opens the account again. It checks every 30 seconds and rejoins then. It does not reopen the account itself, because that would undo the close.\n- Each running translation holds one Worker slot for the whole vendor call. I set the Worker to 192 slots, with 32 reserved for RPCs. With the default, the 25-running test stalled at 19. Check your Server's per-Worker cap.\n- The 4 accounts are fixed. Changing the count would move customers to different accounts and break their glossaries.\n- A job an operator stops frees its slot within about 60 seconds.\n- The demo HTTP API has no authentication.\n\nI pinned TypeScript to 5.9.3 because `dexcli visualize` crashed on TypeScript 7.",
+  "usage": {
+    "input_tokens": 138,
+    "cache_creation_input_tokens": 143502,
+    "cache_read_input_tokens": 8173687,
+    "output_tokens": 61065,
+    "output_tokens_details": {
+      "thinking_tokens": 22223
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 143502,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1047,
+        "cache_read_input_tokens": 161348,
+        "cache_creation_input_tokens": 2314,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 2314
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 2.0023027,
+  "num_turns": 70
+}

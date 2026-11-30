@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C13-archive-digitization/PROMPT.rust.md",
+  "started_at": "2026-11-26T22:09:37Z",
+  "finished_at": "2026-11-26T22:15:09Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization process and a small controller in Rust. It runs against a local Dex server on a port I picked, with stand-in services. Every scenario I ran behaved as expected on that server.\n\nI checked these:\n- **Independent kinds:** OCR and color correction run side by side and never wait on each other.\n- **Stop:** `stop` cut the 1-minute pause short. Both kinds ended as \"stopped early\" after 1 of 4 boxes. A stop during a box lets that box finish and starts no new one. I didn't test that case directly, because the stand-in services return instantly.\n- **Full run:** a 3-box collection completed on both kinds. I restarted the worker mid-run, and nothing was processed twice.\n- **Restart and repeats:** starting the same collection again attached to the existing run, and stopping a finished one reported \"already ended\".\n- **Flow graph:** `dexcli visualize` reports it valid.\n\nHow it works:\n- **Structure:** each collection is one durable Dex run, `digitization-<collection>`, with two independent chains, one per service.\n- **Per box:** each box is committed together with its progress counter, so a restart never reprocesses a finished box. The next box waits 1 minute, or less if a stop arrives.\n- **Controller commands:** the controller is the same binary: `worker`, `start <collection> <boxes>`, `stop <collection>`, `status <collection>`. Each takes `--server ADDR` or `DEX_SERVER`, and `status` prints JSON.\n- **Status fields:** for each kind, `status` shows `boxes_done`, `box_count`, `state` and `stopped_early`. It stays readable after the run closes.\n\nAssumptions I made:\n- The \"1 minute between two boxes from the same customer\" applies per service, between consecutive boxes.\n- A box that fails 3 times ends that kind as `Failed`, which counts as stopped early. The other kind keeps going.\n- Collections are limited to 2,000 boxes, and the controller rejects larger ones. The Dex SDK has no connector library for Rust, and none was needed because the services are stand-ins.\n\nI only used a local Dex server (PID 26375) and a worker I started, and I stopped both by PID. I didn't touch the other `dexcli` processes on the machine.\n\nEverything is in `/private/tmp/dexskills-claude.VReYpy/run`. The Flow is in `src/flow.rs`, the controller in `src/controller.rs`, and the fixed-result services in `src/services.rs`. `README.md` has the run commands.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 71920,
+    "cache_read_input_tokens": 1224996,
+    "output_tokens": 17926,
+    "output_tokens_details": {
+      "thinking_tokens": 5470
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 71920,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 838,
+        "cache_read_input_tokens": 90360,
+        "cache_creation_input_tokens": 772,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 772
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5895156,
+  "num_turns": 21
+}

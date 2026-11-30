@@ -1,0 +1,25 @@
+{
+  "run_id": "488c46ad",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.rs:107-120 place_bid checks empty bidder and parse_usd (>0, cents) and returns Admission::Refused before COMMANDS.publish at :125"},
+    "2": {"pass": true, "reason": "src/auction.rs:125 bid RPC publishes to a Channel with no lock; src/controller.rs:84-89 retries ResourceExhausted (full Channel) with the same request_id, so a bid is never refused for contention or duplicated"},
+    "3": {"pass": true, "reason": "src/auction.rs:213-262 RecordBids is the only consumer of auction-commands and only writer of recent-bids; appends in Channel order with sequence from TOTAL and goes back to itself at :278; unconsumed messages stay queued"},
+    "4": {"pass": true, "reason": "src/auction.rs:136-146 CloseLot publishes Command::Close into the same Channel; :245-249 records SELLER_NOTE and :264-269 completes with Ending::SellerClosed{note}"},
+    "5": {"pass": true, "reason": "src/auction.rs:264-269 force_complete_if_channels_empty on COMMANDS falls back to RecordBids, whose WaitFor (:191-192) drains remaining bids; Channel order keeps bids before Close; :121 refuses new bids only after the note is recorded"},
+    "6": {"pass": false, "reason": "src/auction.rs:195-203 WaitFor computes the Timer duration from stored LAST_BID (RPC SystemTime::now() at :130) minus the Worker's SystemTime::now(); a Timer duration from a stored timestamp and clock readings is an explicit fail criterion (the deadline moves with clock skew and WaitFor retries)"},
+    "7": {"pass": true, "reason": "src/auction.rs:18-19 AttributeMap<Vec<Bid>> buckets of 50 (bucket_key :286); :294-303 Step loads only the 1-2 buckets the next 50 bids can touch and writes only those (:254-257)"},
+    "8": {"pass": true, "reason": "src/auction.rs:286-292 ring of 40 buckets (key=(seq-1)%2000/50) overwrites the slot of bid seq-2000 in place, so the map never exceeds 2,000 bids; TOTAL tracks the oldest kept (controller.rs:154-157). Different mechanism than delete, same bound"},
+    "9": {"pass": true, "reason": "src/controller.rs:124-180 Client get_attributes reads TOTAL plus only the 1-2 needed bucket instances, returns 50 newest first with next_cursor; a cursor below the retained window yields an empty page (:158,:178); overwritten slots are filtered by sequence"},
+    "10": {"pass": true, "reason": "src/controller.rs:105-114 Open{seller_close_requested} while Running, else completion output Ending (SellerClosed{note}/InactivityUnsold) at :183-187; unsold appears only after completion, never during the fallback"},
+    "11": {"pass": true, "reason": "src/controller.rs:45-55 start_flow_with_options with flow_id auction-{lot} (:196-198) and ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:58-64 invoke_rpc_with_options for PLACE_BID and CLOSE_LOT on flow_id; main.rs:120 prints the Admission::Refused reason to the caller"},
+    "13": {"pass": true, "reason": "src/controller.rs:107-108,126,142-151 Client get_attributes / describe_flow / wait_for_flow; no local copy"},
+    "14": {"pass": true, "reason": "src/auction.rs:286-292 at most 40 buckets of 50 bids; TOTAL, LAST_BID small; SELLER_NOTE capped at 4096 bytes (:137)"},
+    "15": {"pass": true, "reason": "src/auction.rs:189-205 WaitFor only reads Flow Attributes (no external call or mutation); sequence comes from TOTAL (:220); clock use in WaitFor is scored in item 6"},
+    "16": {"pass": true, "reason": "src/auction.rs:89-96 PersistenceSchema declares accepted-count, recent-bids, seller-note, last-bid-at and auction-commands, all resources used"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "ebbabf25",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.ts:98 StartDigitization returns goToMany(AdmitOcrBox, AdmitColorBox); each kind has its own Step types, own progress Attribute (ocr-progress / color-progress, :26-27) and own reference kind segment (services.ts:33)"},
+    "2": {"pass": true, "reason": "One box per RecognizeBox/CorrectBox Execute (digitization.ts:157-175), then goTo(AdmitXBox) loops back; box number = committed boxesDone+1 (:69). Two-Step loop instead of self-move is an equivalent design"},
+    "3": {"pass": true, "reason": "Pause is Timer.byDuration in AdmitOcrBox/AdmitColorBox WaitFor (digitization.ts:113,133), remaining time from committed nextBoxAt (:81); no sleep in Execute"},
+    "4": {"pass": true, "reason": "RPC requestStop (digitization.ts:235-245) durably sets stop-requested Attribute and publishes wake channels; no StopFlow, no Step cancel"},
+    "5": {"pass": true, "reason": "Running box Execute is never canceled; admitBox (digitization.ts:52-60) checks stop-requested before each box under executeLockAttributes [progress.lock()] shared with the RPC's locks (:107,127,244), records status stopped and gracefulComplete (:117,137): the stronger admission-Step boundary"},
+    "6": {"pass": true, "reason": "Every branch end uses gracefulComplete (digitization.ts:117,137,158,173,192,202); no ForceComplete, so the run ends only after both kinds end"},
+    "7": {"pass": true, "reason": "Box number advances through ocr-progress/color-progress committed with each box (digitization.ts:74-82); reference digitizationId(collection):kind:box (services.ts:33), stable on retry; log shows aborted then applied with the same reference, no duplicates"},
+    "8": {"pass": true, "reason": "Per-kind JSON Attributes ocr-progress / color-progress with boxesDone and status stopped (digitization.ts:15-27), written only by that kind's Steps; controller reads via getAttributes (controller.ts:24-37)"},
+    "9": {"pass": true, "reason": "controller.ts:72-83 startFlow with collectionId+boxCount Attributes; :41-54 invokeRPC(flow.requestStop); :23-39 getAttributes reads both kinds' progress"},
+    "10": {"pass": true, "reason": "WaitFor methods (digitization.ts:110-114,130-134) only read Attributes and the clock; all 4 Attributes and 2 Channels are in getPersistenceSchema (:228-233); single DigitizationFlow in Registry (runtime.ts:11)"},
+    "11": {"pass": true, "reason": "boxOptions (digitization.ts:142-146): executeMethodTimeoutMs and heartbeatTimeoutMs 25 min (services.ts:4) > 20 min, executeRetry totalDurationMs 4h; context.cancellationSignal passed to undici request (digitization.ts:71, services.ts:37)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "c8629fa8",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_flow.py:120-134 SubmitApplication.execute calls submit with reference=application_number, RetryPolicy(maximum_attempts=5), on_execute_failure_proceed_to(RecordSubmissionFailed); visa_flow.py:105-111 sets 'submission failed', notifies staff with a stable key, force_complete (safe to repeat)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: visa_flow.py:149-156 PollCheck waits Timer(30 min) then one lookup in execute; ApplyCheckResult loops back (179); bounded by CheckDeadline and the 14-day Flow timeout; default Execute method timeout bounds the call; not ready is a normal branch (no client timeout on the sync call, recommended only)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup per Execute (visa_flow.py:155); change detected against committed CHECK_STATUS in ApplyCheckResult (visa_flow.py:169-170)"},
+    "4": {"pass": true, "reason": "visa_flow.py:137-140 starts CheckDeadline with PollCheck; 184-204 waits Timer(3 days), shares CHECK_CLOSED lock with ApplyCheckResult (164), records 'check overdue' only if not closed and notifies staff; canceled on approval via with_canceling_steps (174)"},
+    "5": {"pass": true, "reason": "visa_flow.py:175-178 refused sets CHECK_CLOSED, CHECK_STATUS='refused', APP_STATUS='refused' and force_complete, no retry"},
+    "6": {"pass": false, "reason": "No Stream anywhere (grep 'stream' finds nothing); controller.py:72-87 watch_check_status uses wait_for_attribute_match(not_equal_to(last_seen)), an Attribute watermark that can skip intermediate statuses (skills core/patterns.md:960) and needs an open run, so 'each change as it happens' is not guaranteed"},
+    "7": {"pass": true, "reason": "visa_flow.py:241-248 choose_pickup_slot RPC publishes SLOT_CHOICE after approval; SelectPickupSlot waits SLOT_CHOICE.for_one() and graceful_complete (209-215)"},
+    "8": {"pass": true, "reason": "controller.py:41-47 start with timeout=LEGAL_LIMIT (14 days) and FlowTimeoutPolicy.HANDLER; visa_flow.py:250-260 handle_timeout withdraws only when a case number exists (idempotent at portal), records 'expired', notifies traveler with a stable key"},
+    "9": {"pass": true, "reason": "controller.py:27-51 Flow ID 'visa-<application number>' with 14-day timeout; 54-59 invoke_rpc choose_pickup_slot; 62-70 get_attributes reads status Attributes; Stream absence scored in item 6 only"},
+    "10": {"pass": true, "reason": "WaitFors only wait on Timers or the Channel (visa_flow.py:149-152, 191-192, 210-211); status lookup is in PollCheck.execute with no lock; CHECK_CLOSED lock is shared only between Steps; RPC lock PICKUP_SLOT is not taken by any Execute"},
+    "11": {"pass": true, "reason": "visa_flow.py:235-239 PersistenceSchema declares all 7 Attributes and the SLOT_CHOICE Channel (no Stream used); app.py:33 Registry has one Flow type VisaApplicationFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

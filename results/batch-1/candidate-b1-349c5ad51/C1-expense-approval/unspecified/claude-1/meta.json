@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-24T19:21:04Z",
+  "finished_at": "2026-11-24T19:25:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built with Dex, in TypeScript with SDK `@superdurable/dex` 1.45.16. It type-checks, the Flow graph validates with no diagnostics, and five integration tests pass against a local `dexcli dev` server. I picked TypeScript because you didn't name a language, and I assumed local use rather than a Dex Cloud import.\n\n**What's in the code**\n- **Flow** (`src/expense-claim-flow.ts`): there is one Flow per claim, and the claim number is its ID.\n- **Controller** (`src/controller.ts`): it starts the Flow with `submitClaim`, triggers every action, and reads state with `getClaim`. The actions are `decideAsManager`, `decideAsFinanceDirector` and `requestPaymentRetry`. I added `requestPaymentRetry` so finance can ask for another payment attempt if payroll stays down past the retry budget.\n- **Payroll stand-in** (`src/services.ts`): this is the fixed-result payroll function you asked for. Worker and Client wiring is in `src/main.ts`, and `README.md` has the run commands.\n\n**How it behaves**\n- **Auto-approval:** claims of 500 USD or less are approved and paid straight away. Anything larger goes to the employee's manager.\n- **Escalation:** the manager has a real 3-day deadline. After it passes, the claim moves to the finance director, who has no deadline. From then on, only the finance director's decision counts.\n- **Decision records:** each decision is stored with its role (manager, finance director, or automatic) and the optional comment.\n- **Simultaneous decisions:** only the first accepted decision counts. Anyone else gets `accepted: false` with a reason such as `ALREADY_DECIDED` or `BUSY`. This includes a manager deciding at the instant the deadline fires. A test with six simultaneous decisions confirmed exactly one was accepted.\n- **Payment:** the payroll reference is `expense-claim-<claimNumber>`, and every retry reuses it. Retries back off for up to 2 days. After that, the claim waits for finance to request another attempt. The test where payroll times out after paying, then gets retried, produced one payment.\n- **State:** `getClaim` returns:\n  - the status (`AWAITING_MANAGER`, `AWAITING_FINANCE_DIRECTOR`, `APPROVED`, `REJECTED` or `PAID`) and who has to decide now;\n  - the accepted decision and the payroll payment number;\n  - any payment problem.\n\n  It also works after the claim has closed. The same fields show in Dex Web, and the decision and retry actions appear there with permissions.\n\n**Things to know**\n- **Identity checks:** the Flow checks that the manager's ID matches the claim and that the finance director's ID matches a configured value (`FINANCE_DIRECTOR_ID`, default `finance-director`). It trusts the caller-supplied approver ID, so authenticating users belongs in the layer in front of the controller.\n- **Amounts:** amounts are in dollars and must have at most two decimal places.\n- **Tests:** the tests skip the manager deadline timer rather than shortening it.\n- **Dev server:** I stopped the dev server after testing.\n- **Version-check step:** I skipped the Dex Skills version-check step, so I don't know if a newer release exists.\n- **TypeScript 5.9.3:** the Flow analyzer failed on TypeScript 7, so I pinned 5.9.3 as a dev dependency."
+}

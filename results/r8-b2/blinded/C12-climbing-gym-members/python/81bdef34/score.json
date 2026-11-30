@@ -1,0 +1,18 @@
+{
+  "run_id": "81bdef34",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<id> (controller.py:58-59, open_gym 84-96); no Flow timeout, GymOpen waits only on CLOSE (flow.py:120-126); close_gym RPC publishes CLOSE and the Step graceful_completes (flow.py:189-191, controller.py:98-104); members and check-ins are Flow AttributeMaps written by RPCs."},
+    "2": {"pass": true, "reason": "Equivalent alternative: one MEMBERS instance per canonical card (flow.py:6-9,105); controller locks+loads exactly MEMBERS.lock/load(key) (controller.py:115-119,127-131), lookup reads only MEMBERS.instance(key) via get_attributes (controller.py:136-143); no scan."},
+    "3": {"pass": true, "reason": "Single normalize_card (strip all whitespace, upper) in flow.py:30-35, used by controller _key (controller.py:177-182) and by both RPCs as the instance key (flow.py:145,156)."},
+    "4": {"pass": true, "reason": "register/update lock only the target member instance via RPCInvokeOptions (controller.py:116-118,128-130), read-modify-write under that lock (flow.py:148-151,159-169); RpcLockConflictError retried with bounded backoff then TryAgainError (controller.py:203-216)."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2 has no partition count (flow.py:105)."},
+    "6": {"pass": true, "reason": "record_check_in locks small CHECKIN_STATE (next_seq, archived_chunks), appends to checkin-chunks 'current', and archives a full 100-entry chunk under zero-padded first seq in the same call (flow.py:84-92,173-187)."},
+    "7": {"pass": true, "reason": "get_check_in_page reads state + exactly one chunk instance (current or archived token) in one committed get_attributes call, returns entries reversed and the next older token; archived chunks are immutable (controller.py:152-174, chunk_token flow.py:114-115). Client read instead of an RPC gives the same guarantee."},
+    "8": {"pass": true, "reason": "Controller starts the gym Flow (controller.py:84-96), invokes register/update with lock+load options and check-in with load of current (113-150), looks up and pages by exact-instance get_attributes (136-174), and closes the gym (98-104)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, CHECKIN_STATE, CHECKIN_CHUNKS, GYM_ID, CLOSE) declares every Attribute/Map/Channel (flow.py:136-139); Registry holds only GymFlow (controller.py:67)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

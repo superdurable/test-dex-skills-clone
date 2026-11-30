@@ -1,0 +1,17 @@
+{
+  "run_id": "3a24b66d",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "app.go:76 FlowID(meterID)=\"meter-\"+id (meterflow.go:64); one Channel `readings` consumed only by addConsumption.WaitFor ReadingChannel.ForOne() (meterflow.go:112-116); start input handled first"},
+    "2": {"pass": true, "reason": "checkLeak.Execute (meterflow.go:207) and duplicate path (meterflow.go:147) return ForceCompleteIfChannelsEmpty([ReadingChannel], MovementOf(addConsumption{}, StepInput{})); two-Step split is an allowed alternative, fallback returns to the consumer"},
+    "3": {"pass": true, "reason": "AddConsumption in addConsumption.Execute (meterflow.go:151) with reference meterID#seq (meterflow.go:211), then CheckLeak in checkLeak.Execute (meterflow.go:173); RPC makes no service call"},
+    "4": {"pass": true, "reason": "app.go:78-105 start-first variant exactly as the skill's Drain-an-external-Channel controller: StartFlow with RequestID \"start:\"+ref, IgnoreError, IDReuseAllowIfNotRunning; on FlowAlreadyStartedError invoke PublishMeterReading; on FlowNotActiveOrNotFoundError loop to start again; SDK options.go:535-537 confirms IgnoreError only matches the same RequestID, so no reading is silently dropped and a resend of the starting reading after completion is accepted"},
+    "5": {"pass": true, "reason": "consumption reference meterID#seq (meterflow.go:151,211) makes repeats harmless across runs; addConsumption also skips seqs in handled-seqs within a run (meterflow.go:134-149)"},
+    "6": {"pass": true, "reason": "DoneCount `readings-done` written by checkLeak (meterflow.go:177-183), read via client.GetAttributes in GetProgress (app.go:110-120) and called mid-burst in cmd/controller/main.go:63-66"},
+    "7": {"pass": true, "reason": "PublishMeterReading only publishes, writes no Attribute (meterflow.go:90-95); only addConsumption waits on/consumes ReadingChannel (meterflow.go:114,124)"},
+    "8": {"pass": true, "reason": "GetPersistenceSchema (meterflow.go:81-86) declares ReadingChannel and all 5 Attributes; names readings, readings-done, last-seq, leaks-found, duplicates-skipped, handled-seqs, MeterReadingFlow are domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

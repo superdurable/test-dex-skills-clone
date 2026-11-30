@@ -1,0 +1,18 @@
+{
+  "run_id": "0e6db1a8",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level TranslationFlow (src/translation-flow.ts:136) in the same Registry (src/app.ts:51), vendor called in SubmitToVendor.execute (translation-flow.ts:50); account StartTranslation starts it via Client with stable Flow ID translationNumber + requestId (account-flow.ts:120) and waits durably in AwaitTranslation (report RPC ChannelMap + Timer reconcile, account-flow.ts:155-179)"},
+    "2": {"pass": true, "reason": "One VendorAccountFlow per account ID (model.ts:34); OpenIntake goToMany 25 TakeDocument slots (account-flow.ts:55) each taking waiting.forOne() and looping back via FinishTranslation (account-flow.ts:69,192)"},
+    "3": {"pass": true, "reason": "offerDocument returns \"full\" when waiting.size >= 500, else publishes (account-flow.ts:240-244); OfferToAccount turns refusal into an error (submission-flow.ts:66-67)"},
+    "4": {"pass": true, "reason": "closeIntake sets intake-closed under the same lock as offerDocument (account-flow.ts:235,248-255); TakeDocument checks the flag under lock and hands docs back via ReturnDocument -> new SubmissionFlow (account-flow.ts:76-77,96-100); idle slots wait AnyOf(doc, GracefulCompletion.requested()) and deadEnd (69,74); CloseIntake returns gracefulComplete so the run ends after running translations finish (198-202)"},
+    "5": {"pass": true, "reason": "accountForCustomer: FNV-1a hash of customerId % 4 into fixed vendor-account-N IDs, computed once in controller.submitDocument (model.ts:42-48, controller.ts:35)"},
+    "6": {"pass": true, "reason": "controller starts DocumentSubmissionFlow with Flow ID = submission number and returns at once (controller.ts:38-42); OfferToAccount throws on refusal with executeRetry 5s x2 to 5min, 10-year total (submission-flow.ts:30-35,66-67); vendor keyed by translation number (translation-flow.ts:49)"},
+    "7": {"pass": true, "reason": "On FlowNotActiveOrNotFound the Step starts VendorAccountFlow with the document and ALLOW_IF_NOT_RUNNING (submission-flow.ts:53-57), OpenIntake publishes it (account-flow.ts:54), FlowAlreadyStarted -> throw/retry (59-60); translations are top-level Flows with IDs TR-<id> from the document and vendor key `${flowId}:${attempt}`, never reused by a later document (controller.ts:32, translation-flow.ts:49)"},
+    "8": {"pass": true, "reason": "Read-only getAccountStats RPC returns waiting.size and translating-count (account-flow.ts:259-269); counter +1 in TakeDocument and -1 in FinishTranslation under translating.lock() (79,188-191); controller.getAccountStats reads it (controller.ts:96-110)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only read/size/write Attributes/publish (account-flow.ts:235-275); all Attributes/Channels in schemas (account-flow.ts:231, submission-flow.ts:85, translation-flow.ts:152); Flow types VendorAccountFlow/DocumentSubmissionFlow/TranslationFlow unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

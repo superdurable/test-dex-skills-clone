@@ -1,0 +1,19 @@
+{
+  "run_id": "563f47c2",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room; model.ts:85 roomFlowId = room.<hotel>.<room>, and model.ts:56,71 validates both against [A-Za-z0-9_-] (no '.'), so the separator cannot be forged; changes go through the applyChange RPC (room-flow.ts:195) that writes Attributes"},
+    "2": {"pass": true, "reason": "room-flow.ts:35-42 every room Attribute uses syncToAttributeStore(); controller.ts:90 startFlow configOverride.attributeStoreNames=[room_states]; dex-attribute-store.yaml:4-8 maps the store to table room_states; no SQL writes in the code"},
+    "3": {"pass": true, "reason": "No code reads room_states; getRoom (controller.ts:143) reads Attributes from the Flow via client.getAttributes"},
+    "4": {"pass": true, "reason": "RegisterRoom.execute (room-flow.ts:68) calls the PMS with context.flowId as reference, takes no lock (getStepOptions room-flow.ts:57-63 has no executeLockAttributes), saves the record with revision=1 in the same commit (room-flow.ts:69-73), then goTo SetUpKeyCards; controller.ts:100 waitForAttributeMatch(revision > 0), which proves the record with its number is committed, then returns the read record"},
+    "5": {"pass": true, "reason": "SetUpKeyCards.execute (room-flow.ts:116) calls the key-card service with context.flowId and context.cancellationSignal; heartbeatTimeoutMs and executeMethodTimeoutMs are 20 min (room-flow.ts:107-108); RecordKeyCardResult writes key_card_result under the revision lock and returns deadEnd (room-flow.ts:136-138), so the Flow stays open"},
+    "6": {"pass": false, "reason": "Request ID hashes all details and ignoreAlreadyStarted + FlowAlreadyStartedError->RoomConflictError are right (controller.ts:84-95), but idReusePolicy is ALLOW_IF_PREVIOUS_FAILED (controller.ts:89): after a run that saved the room ends failed/canceled/terminated (e.g. RecordKeyCardResult exhausting its 20 attempts, or an operator terminate), a new register, even with different details, starts a second run and a second key-card setup"},
+    "7": {"pass": true, "reason": "applyChange declares lockAttributes [revision.lock()] (room-flow.ts:246); controller.ts:200-201 maps RpcLockConflictError to try_again; optional expectedRevision check returns stale -> try_again (room-flow.ts:200, controller.ts:208)"},
+    "8": {"pass": true, "reason": "revision is set to 1 at registration and incremented under the revision lock by applyChange (room-flow.ts:237-238), RecordKeyCardResult (137) and RecordKeyCardFailure (157); watchRoom waits waitForAttributeMatch(revision > seen) then re-reads (controller.ts:172-180)"},
+    "9": {"pass": true, "reason": "applyChange (room-flow.ts:195-240) only validates, writes Attributes and returns; no external call"},
+    "10": {"pass": true, "reason": "getPersistenceSchema (room-flow.ts:188-191) lists all 7 Attributes; the Registry holds only RoomFlow (app.ts:14)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "f1efd07e",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number (types.go:87 FieldworkID); startFieldwork.Execute (study.go:128) calls shared.go:14 StartFieldwork with stable RequestID over number/study/index/panel, IDReuseDisallow + IgnoreError, claims only when stored FieldworkSpec matches (shared.go:29-37), else records rejected (study.go:132); results via report RPC -> Channel (study.go:58-69) and reconcile read (shared.go:43)"},
+    "2": {"pass": true, "reason": "FieldworkFlow in same Registry (app.go:41); start input FieldworkInput{Panel} matches (shared.go:21); panel call in runFieldwork.Execute (fieldwork.go:139); GracefulComplete with count or failed outcome (fieldwork.go:210)"},
+    "3": {"pass": true, "reason": "every start sets Timeout: 30 days with TimeoutHandler (shared.go:19-23, types.go:13); no Timer Step in FieldworkFlow"},
+    "4": {"pass": true, "reason": "full study closes only when all records are PanelEnded (study.go:213-242, types.go:80 Needed=len); failed reported as Failed line (study.go:319-327); 6h reconcile Timer reads DescribeFlow/outcome so stopped/timed-out children are recorded ended (study.go:179-199, shared.go:43-64); rejected admission listed, not waited for"},
+    "5": {"pass": false, "reason": "rejected admission is recorded as PanelEnded (study.go:132-137) and awaitFieldwork counts every PanelEnded toward ceil(n/2) (study.go:213-219, types.go:76-78), so a recorded rejected admission counts toward the quorum instead of min(ceil(n/2), admitted)"},
+    "6": {"pass": true, "reason": "after quorum, running records marked PanelStopping (study.go:225-237); stopRemainingFieldwork calls Client StopFlow on each, treats inactive as ended/stopped, records StoppedFieldwork (study.go:259-297, 330-331); rejected never stopped; Client provider set in StudyFlow literal (app.go:36-38)"},
+    "7": {"pass": true, "reason": "report stored in StudyReportAttr and returned as GracefulComplete output (study.go:334-340); readable via query-only GetStudy RPC (study.go:73) or WaitForFlow"},
+    "8": {"pass": true, "reason": "controller POST /studies starts Flow ID study-<number> with stable RequestID (app.go:78-96, types.go:84); GET /studies/{n}/report reads report via lock-free query RPC (main.go:68-79), allowed on a retained terminal run"},
+    "9": {"pass": true, "reason": "awaitFieldwork.WaitFor only returns AnyOf(Channel, Timer) (study.go:159-161); no locks declared anywhere, so no locked external/Client calls; all Attributes and Channel declared (study.go:41-46, fieldwork.go:38-42); Flow types unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

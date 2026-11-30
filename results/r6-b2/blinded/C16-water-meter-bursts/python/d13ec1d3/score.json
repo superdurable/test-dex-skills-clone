@@ -1,0 +1,17 @@
+{
+  "run_id": "d13ec1d3",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:20 flow_id derived from meter_id (sha256); meter_flow.py:27 only RecordConsumption consumes READINGS via for_one(), and the two Steps run as one sequential path"},
+    "2": {"pass": true, "reason": "meter_flow.py:41 CheckLeak returns force_complete_if_channels_empty(None, StepMovement.of(RecordConsumption, None), READINGS); split into two sequential Steps (acceptable alternative), atomic empty check with fallback to the consumer"},
+    "3": {"pass": true, "reason": "meter_flow.py:31 record_consumption in RecordConsumption.execute, meter_flow.py:39 check_leak in CheckLeak.execute; the RPC (meter_flow.py:55) makes no call; the reading with meter_id+sequence is passed and the stub documents (meter_id, sequence) dedup (meter_flow.py:16)"},
+    "4": {"pass": true, "reason": "controller.py:26-40 start-first variant: start_flow with ALLOW_IF_NOT_RUNNING + request_id from reading + ignore_already_started=True; on FlowAlreadyStartedError invoke submit_reading; on FlowNotActiveOrNotFoundError loop back to start (bounded, 503 on exhaustion). Same guarantees as RPC-first; the skill pattern table also describes start-first"},
+    "5": {"pass": true, "reason": "meter_flow.py:15-16 consumption keyed by (meter_id, sequence); controller.py:28-36 stable start and RPC request IDs derived from the reading make resends harmless"},
+    "6": {"pass": true, "reason": "meter_flow.py:40 DONE incremented by CheckLeak in the consumer path; controller.py:79 client.get_attributes(fid, DONE) via GET /meters/<id>"},
+    "7": {"pass": true, "reason": "meter_flow.py:54-57 submit_reading only publishes to READINGS, writes no Attribute; only RecordConsumption waits on READINGS"},
+    "8": {"pass": true, "reason": "meter_flow.py:52 PersistenceSchema.of(READINGS, DONE); domain names MeterReadings, RecordConsumption, CheckLeak, Reading"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

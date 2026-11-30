@@ -1,0 +1,21 @@
+{
+  "run_id": "27f9f500",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "agreement.go:110-119 one Flow per agreement, ForceFail when Count<1; scheduleExports.WaitFor :131-136 durable dex.Timer to Anchor+6h only while Scheduled<Total (bounded)"},
+    "2": {"pass": true, "reason": "anchored schedule: Timer to Anchor+period (agreement.go:132); on fire appendSlot adds bookExport and the next scheduleExports in one GoToMany (:146-147, :203-204); export time never shifts Anchor"},
+    "3": {"pass": true, "reason": "equivalent mechanism: one operator-commands Channel in AnyOf(Timer, results, commands) (:136); now/skip appendSlot at FirstAttemptAt and reset Anchor (:175-178, :206-218); skip counts Done without booking; one SubmitCommand RPC instead of two, same durability"},
+    "4": {"pass": true, "reason": "no Timer after the last slot (:131-138); GracefulComplete only when Done==Total (:200-201), and failed exports are not counted Done until booked or waived"},
+    "5": {"pass": true, "reason": "agreement.go:239 reference fmt.Sprintf(\"%s/export/%d\", ctx.FlowID(), number) in bookExport.Execute"},
+    "6": {"pass": true, "reason": ":230 MaximumAttempts 3, TotalDuration 7h, method timeout 2h1m, ExecuteFailure -> reportFailure; :252-258 publishes RecoveryError ErrorType+Detail, coordinator stores status failed + Reason in Attribute agreement (:166-167)"},
+    "7": {"pass": true, "reason": "equivalent: the coordinator handles retry/waive for a failed export (:179-193); retry starts bookExport for the same Export (same reference), waive marks skipped and counts Done; agreement continues"},
+    "8": {"pass": true, "reason": "equivalent guarantee: commands carry the export number, the single serial coordinator (sole state writer) applies a decision only while that export's status is failed and flips it in the same commit (:180-193), so a second decision is consumed and ignored, never left over; schedule keeps running"},
+    "9": {"pass": true, "reason": "Attribute agreement (State.Done, Exports[].Status/Reason) :28-35; only the coordinator Step writes it after start, so no lock is needed"},
+    "10": {"pass": true, "reason": "main.go:104-106 StartFlow(id, Start{n}) with Flow ID = agreement ID; :123-143 InvokeRPCWithOptions SubmitCommand for now/skip/retry n/waive n; :116 GetAttributes"},
+    "11": {"pass": true, "reason": "WaitFor reads only the agreement Attribute and wall-clock time (:126-139), no external call; period const 6h :12"},
+    "12": {"pass": true, "reason": "agreement.go:73-75 schema declares agreement, operator-commands, booking-results; Flow ParkingAgreement and Steps openAgreement/scheduleExports/bookExport/reportFailure are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

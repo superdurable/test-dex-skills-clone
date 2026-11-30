@@ -1,0 +1,23 @@
+{
+  "run_id": "98d5af74",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Acceptable alternative: StartHomeVisit.execute starts HomeVisitFlow via client.start_flow with stable ID adoption-visit-<n> (adoption_application.py:134), then AwaitVisitResult waits durably on VISIT_CHANGED published by notify_visit_changed RPC plus a reconciliation Timer (adoption_application.py:151-155, 306-310)"},
+    "2": {"pass": true, "reason": "Registry([applications, visits]) in controller.py:53; HomeVisitRequest input matches (adoption_application.py:128-131); ask_visit_service in CheckHomeVisit.execute (home_visit.py:122); result committed in VISIT Attribute and Flow output force_complete(status) (home_visit.py:138), application reads it via read_home_visit -- equivalent durable read"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes WITHDRAWALS (adoption_application.py:291); AwaitVisitResult waits any_of(WITHDRAWALS, VISIT_CHANGED, Timer) (:151) and AwaitCounselor waits any_of(WITHDRAWALS, COUNSELOR_DECISIONS) (:201)"},
+    "4": {"pass": true, "reason": "Equivalent mechanism: ApplyVisitResult routes withdrawn to StopWithdrawnVisit, whose Execute invokes the visit's stop_visit RPC by visit number (adoption_application.py:228-231), which cancels CheckHomeVisit and force-completes the visit (home_visit.py:159-168) before RecordWithdrawal closes; closing/not-found treated as stopped (:232-238); Client provider injected via constructor (:262), the skills-recommended provider pattern"},
+    "5": {"pass": true, "reason": "Definition (b) and stronger: withdrawal Channel declared first in both waits, withdraw RPC sets status WITHDRAWN under APPLICATION lock in the same commit as publish, and every locked Execute checks WITHDRAWN first (adoption_application.py:158,178,205), so withdrawal wins every tie with a visit result or decision"},
+    "6": {"pass": true, "reason": "Withdrawal ends with graceful_complete of status withdrawn (RecordWithdrawal, adoption_application.py:249-258); after AwaitCounselor commits approved/declined the run completes (:213-215) and withdraw RPC returns current status unchanged (:293)"},
+    "7": {"pass": true, "reason": "decide RPC publishes COUNSELOR_DECISIONS (adoption_application.py:303); non-passed visit goes straight to declined graceful_complete in ApplyVisitResult (:189-191)"},
+    "8": {"pass": true, "reason": "visit_start_options sets timeout=21 days with FlowTimeoutPolicy.FAIL (home_visit.py:35,84-85), used for both application-started and partner starts (adoption_application.py:135, controller.py:125)"},
+    "9": {"pass": true, "reason": "APPLICATION Attribute (ApplicationState.status awaiting_visit/awaiting_counselor/approved/declined/withdrawn, stopped_visit_number) set initially via with_attribute (adoption_application.py:113) and updated at each stage; read via get_attributes (controller.py:100)"},
+    "10": {"pass": true, "reason": "client.start_flow(applications, application_flow_id(number), ...) in controller.py:92-97, ID application-<number> (adoption_application.py:99)"},
+    "11": {"pass": true, "reason": "invoke_rpc(applications.withdraw, ...) controller.py:105-107 and invoke_rpc(applications.decide, ...) controller.py:113-115 on application_flow_id(number)"},
+    "12": {"pass": true, "reason": "get_application reads APPLICATION (status, stopped_visit_number) via get_attributes (controller.py:99-101); withdrawal only via RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "wait_for methods only build Waits/read local Attribute (adoption_application.py:150,200; home_visit.py:112); service call and stop RPC are in Execute (home_visit.py:122; adoption_application.py:225-240)"},
+    "14": {"pass": true, "reason": "PersistenceSchema.of(APPLICATION, WITHDRAWALS, VISIT_CHANGED, COUNSELOR_DECISIONS) (adoption_application.py:277-279) and (VISIT, RECHECK) (home_visit.py:150); distinct Flow types AdoptionApplicationFlow/HomeVisitFlow; Step StartHomeVisit has no '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

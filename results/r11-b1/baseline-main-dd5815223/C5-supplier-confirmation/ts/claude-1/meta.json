@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C5-supplier-confirmation/PROMPT.ts.md",
+  "started_at": "2026-11-27T11:15:31Z",
+  "finished_at": "2026-11-27T11:17:43Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase-order process is built as a TypeScript Dex Flow, `PurchaseOrderFlow`, with a minimal controller that starts it and triggers every action. The five tests and the demo run in `src/main.ts` pass against my own `dexcli dev` (PID 71329, which I stopped by PID). `dexcli visualize` reports the Flow as valid. I didn't touch the harness's `dexcli dev` on ports 18801/18802.\n\n**How it works**\n- **Identity:** the PO number is the Flow ID.\n- **Waiting Step:** one Step, `AwaitSupplierAnswer`, waits on three channels and one 48-hour timer. The channels are supplier confirm, supplier decline and buyer cancel. The timer is named `supplier-answer-deadline`.\n- **Who decides:** only that Step writes the outcome, once, so nothing arriving later can change it.\n- **Priority:** if the timer has fired, the outcome is cancelled. Otherwise confirm wins over decline, which wins over buyer cancel.\n- **After the decision:** a confirmed PO goes to `HandOffToFulfilment`, which calls the fixed-result fulfilment function with an idempotency key of the Flow ID. A declined or cancelled PO goes to `CloseOrder`.\n- **Answer calls:** confirm, decline and cancel only publish a message. They return `pending`, or the final outcome if the PO is already decided.\n- **Reading the outcome:** `getState` reads the stored attributes, so it works after the Flow has closed. The status is `pending`, `confirmed`, `declined` or `cancelled`, plus the note and the fulfilment status.\n- **Controller actions:** `placePurchaseOrder`, `confirm`, `decline`, `cancel`, `getState` and `waitForFinalOutcome`.\n- **Tests:** they cover confirm, decline, buyer cancel and the 48-hour expiry (the timer is skipped, so the real duration stays in the code). They also check that a late answer changes nothing and that a repeated start attaches to the same run.\n\n**Assumptions**\n- \"Same moment\" means the confirmation and decline are both ready when the Step wakes. That case is not tested, because I couldn't make two answers land together. If an answer is committed before the order's outcome is written, it is accepted as if it arrived first. That includes one that lands in the instant before the deadline is processed. If the timer has already fired, the answer is ignored.\n- A buyer cancel that races a confirm or decline is ranked below both. The brief didn't say how to rank it.\n- If the fulfilment hand-over fails after 5 retries, the PO stays confirmed and its fulfilment status is recorded as `failed`.\n- A second start with the same PO number but different details is rejected. An identical retry attaches to the existing run.\n- `typescript@5` is pinned because the visualize analyzer breaks with TypeScript 7.\n\nTo run it, start `dexcli dev`, set `DEX_FLOW_SERVICE_ADDRESS` to the server address it prints, then use `npm start` or `npm test`. The README has the details.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 54322,
+    "cache_read_input_tokens": 1274685,
+    "output_tokens": 15608,
+    "output_tokens_details": {
+      "thinking_tokens": 2731
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 54322,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1043,
+        "cache_read_input_tokens": 72875,
+        "cache_creation_input_tokens": 659,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 659
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5009285000000001,
+  "num_turns": 23
+}

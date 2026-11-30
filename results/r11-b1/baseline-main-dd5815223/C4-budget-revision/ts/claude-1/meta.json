@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C4-budget-revision/PROMPT.ts.md",
+  "started_at": "2026-11-27T11:09:23Z",
+  "finished_at": "2026-11-27T11:13:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the revision round as a Dex Flow in TypeScript, and it works against a local Dex server on my own isolated stack. The three tests I wrote pass (mixed outcomes, an empty round, duplicate departments), and `dexcli visualize` reports `valid: true` with no diagnostics. All services are fixed-result fakes and there is no UI.\n\n**How it works.** One Flow runs each round, with the Flow ID `budget-revision-<roundId>`.\n- **Approval checks:** every department's check starts at once, with up to 6 hours allowed per check, and an approved adjustment moves on immediately.\n- **Exclusion:** a single turn token in a Channel covers draft open, compute and save, so two adjustments are never in that window together.\n- **Failures:** every exit returns the token in the same commit that records the outcome, so a failed or withdrawn adjustment never holds up the others.\n- **Retries:** each stage is its own Step with 2 attempts. A failed save retries only the save, and compute is not run again.\n- **Withdrawal:** an \"obsolete\" report from compute records the department as withdrawn, and nothing is saved.\n- **Report:** when every department has an outcome, the Flow builds the report and ends. It lists each department's outcome and its start and finish times in UTC, as structured entries plus a plain-text rendering for finance staff.\n- **Mutual-exclusion test:** the test with failures and a withdrawal checks from the fake's call log that no two departments' draft-to-save windows overlap.\n\n**The controller.** It has `startRound`, `getRoundState` and `waitForReport`. The only user action in a round is starting it. `npm start` runs a demo round.\n\n**Assumptions**\n- Department names must be unique within a round. Starting the same round again with identical input is a no-op, and different input for an existing round ID is rejected.\n- An approval that rejects, or whose check fails twice, records the department as failed with no start time.\n- Beyond your three flags, I added a `rejectApproval` flag to the fake so the approval-rejection path can be tested.\n- \"Started\" means the moment the department takes its turn, just before the draft is opened. \"Finished\" is when its outcome is recorded.\n- A withdrawn adjustment leaves its draft open, because your description has no discard call.\n- Right after a round starts, `getRoundState` can briefly report status `unknown`.\n- The approval check uses the same 2-attempt limit as the other stages.\n\n**Environment**\n- **Versions:** `@superdurable/dex` 1.45.16, pinned to TypeScript 5.9.3. TypeScript 7 crashes the `dexcli visualize` analyzer.\n- **Dev server:** I started one `dexcli dev` (PID 68104, ports 62627 and 62628, state in `.local/`) and stopped it by that PID. I did not touch any other process.\n\nThe README in the project root has the model, run commands and assumptions. The Flow is in `src/revision-round-flow.ts`.",
+  "usage": {
+    "input_tokens": 62,
+    "cache_creation_input_tokens": 89603,
+    "cache_read_input_tokens": 2404670,
+    "output_tokens": 28738,
+    "output_tokens_details": {
+      "thinking_tokens": 7568
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 89603,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 984,
+        "cache_read_input_tokens": 107400,
+        "cache_creation_input_tokens": 1415,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1415
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8863830000000001,
+  "num_turns": 31
+}

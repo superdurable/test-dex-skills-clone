@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must3-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-28T22:34:17Z",
+  "finished_at": "2026-11-28T22:38:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the lot auction as a single Dex Flow in Python with a minimal controller. I ran it against my own `dexcli dev` server on port 18801, and both the demo and `scenarios.py` passed.\n\nWhat the run covered:\n- **Concurrency:** 2,600 simultaneous valid bids were all accepted.\n- **Retention and paging:** the lot kept the newest 2,000 of those 2,600 bids. They paged newest first, 50 per page, across 40 pages.\n- **Ending:** a seller end recorded the closing note, and a second end was refused. A late bid after the end was refused with \"the auction has ended\".\n- **Idle expiry:** I ran it with a 3-second idle limit in place of 30 days. A bid restarted the clock, and the lot then ended as unsold with 1 bid recorded.\n- **Invalid bids:** a bid with no bidder and a bid with amount 0 were each refused immediately with a reason.\n- **Graph:** `dexcli visualize` reports the Flow valid, with no errors.\n\nThe pieces:\n- **Flow:** `auction/lot_flow.py` holds `LotAuctionFlow`, one run per lot with the lot id as the Flow ID.\n- **Controller:** `controller.py` starts the Worker and Client, then runs open lot, place bid, end auction, read lot status and read a bids page. `python controller.py --address HOST:PORT demo` runs it end to end.\n- **Checks and setup:** `scenarios.py` holds the scenario checks. `README.md` has the design and assumptions, and `requirements.txt` pins `dex-python-sdk==1.45.17`.\n\nHow it works, briefly:\n- **No locks on bids:** bids only publish to one ordered queue and never take a lock, so simultaneous bidders can't block each other.\n- **Recording:** one Step records them in order and restarts the 30-day timer each time.\n- **Ending:** the seller's end goes through the same queue, so every bid accepted before it still counts. The lot closes only once the queue is empty.\n- **Retention:** the newest 2,000 to 2,049 bids are kept in 50-bid chunks, and reads serve exactly the newest 2,000.\n\nAssumptions you may want to change:\n- **Amounts:** they are decimal US dollars stored unrounded.\n- **How a lot ends:** `ended_by_seller` with a note, or `unsold_no_bids_30_days`.\n- **Queue limit:** the queue holds 1,000 pending messages. If a burst fills it, the server answers resource-exhausted, and the controller retries with a stable request ID for up to 120 seconds. The bid is neither lost nor refused, but a very large burst can make a bidder wait.\n- **Bids racing the end:** a bid that passed the \"has it ended\" check just before the end committed is still recorded. Bids checked after that are refused.\n- **Idle limit:** `idle_seconds` on `open_lot` defaults to 30 days and exists so tests can shorten it.\n- **Readable after close:** a closed lot stays readable for the server's retention period, 7 days by default.\n\nI started one process, `dexcli dev` with PID 2986, and stopped it by that PID. I didn't touch any other process.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 79910,
+    "cache_read_input_tokens": 1503469,
+    "output_tokens": 22906,
+    "output_tokens_details": {
+      "thinking_tokens": 7907
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79910,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1071,
+        "cache_read_input_tokens": 98886,
+        "cache_creation_input_tokens": 1189,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1189
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6991309000000002,
+  "num_turns": 21
+}

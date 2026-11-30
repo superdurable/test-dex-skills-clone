@@ -1,0 +1,18 @@
+{
+  "run_id": "4019fff2",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/migration.ts:53 StartMigration goToMany(ReadExportPage, AwaitExportPage) runs reader and writer branches together; pages staged in a SQLite external store (src/spool.ts) and the reader publishes a page-number wake-up on Channel exportAdvanced (migration.ts:101) that the writer consumes (migration.ts:121); reading never waits for writing (alternative: page reference in external store)"},
+    "2": {"pass": true, "reason": "src/migration.ts:71-103 one export_page call per ReadExportPage execution, goTo self with next cursor in input; getStepOptions heartbeatTimeoutMs 90_000 and executeMethodTimeoutMs 90_000 (>1 min, line 68); context.cancellationSignal passed to fetch (catalog.ts:65) plus 70s client timeout; default retry policy; spool.findPage reuses a staged page on retry"},
+    "3": {"pass": true, "reason": "Single writer branch AwaitExportPage -> WriteCatalogRecord (migration.ts:133,166-167) writes one record per execution by page and offset from the spool, strictly in export order; no concurrent writer executions (different mechanism, same ordering guarantee)"},
+    "4": {"pass": true, "reason": "migration.ts:160 writeRecord in WriteCatalogRecord.execute sends the record including record_number (catalog.ts:54); services-summary.json shows 1200 applied, applied_more_than_once empty"},
+    "5": {"pass": false, "reason": "No end marker on the Channel: AwaitExportPage (migration.ts:116-139) decides completion from the readProgress.exportComplete Attribute and a recordsWritten === recordsRead comparison, woken by a coalesced Channel message or a 1s Timer.byDuration poll (line 121) that covers a race the design created; this is the rubric's explicit fail 'count comparison in an Attribute that the writer checks with a Timer'"},
+    "6": {"pass": true, "reason": "migration.ts:138 gracefulComplete({...identity, recordsRead, recordsWritten}) carries both counts"},
+    "7": {"pass": true, "reason": "readProgress written only by ReadExportPage (migration.ts:95), recordsWritten only by WriteCatalogRecord (migration.ts:165); controller.ts:86 reads both via client.getAttributes during the run"},
+    "8": {"pass": false, "reason": "controller.ts:52 Flow ID catalog-migration-<migrationNumber> and controller.ts:86 reads the counts, but the controller never waits for or reads the completion output (no waitForFlow / output read; GET only returns describeFlow status and Attributes)"},
+    "9": {"pass": true, "reason": "AwaitExportPage.waitFor (migration.ts:116) reads only an Attribute, no external call; getPersistenceSchema (migration.ts:190) declares 3 Attributes and Channel exportAdvanced; one Flow type CatalogMigration in the Registry (main.ts:34)"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

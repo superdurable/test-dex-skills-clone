@@ -1,0 +1,20 @@
+{
+  "run_id": "af9888d0",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:76-79 BeginDigitization returns go_to_many to two distinct Step types ReserveOcr and ReserveColor, each with its own Work input; the branches then advance independently"},
+    "2": {"pass": true, "reason": "src/flow.rs:117-139 RecognizeBox (and CorrectBox :189-211) handles one box per Execute and loops via PauseOcr/ReserveOcr with box_number+1; the loop goes through Reserve and Pause instead of a self-GoTo, which is equivalent"},
+    "3": {"pass": true, "reason": "src/flow.rs:147-149 and :219-221 PauseOcr/PauseColor use a durable 60s Timer in WaitFor; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/flow.rs:56-62 RequestStop RPC sets the declared STOP Attribute under STOP.lock(); no StopFlow or cancellation"},
+    "5": {"pass": true, "reason": "src/flow.rs:89-106 ReserveOcr (and ReserveColor :161-178) is an admission Step with execute_lock(STOP.lock()) shared with the RPC; checks STOP before the box, records stopped_early and returns graceful_complete; the running box is never canceled (the stronger boundary the rubric accepts)"},
+    "6": {"pass": true, "reason": "src/flow.rs:102,129,174,201 every branch end is graceful_complete, so the run completes only after both branches end; no ForceComplete"},
+    "7": {"pass": true, "reason": "src/flow.rs:118,190 box_number comes from Step input, and the service key is flow_id:ocr|color:box_number; progress is committed with the box result, so a retry reuses the same reference"},
+    "8": {"pass": true, "reason": "src/flow.rs:24-25,120-127,192-199 per-kind Progress Attributes ocr/color (done, stopped_early) are written only by their own branch; src/main.rs:66 reads them through the Client"},
+    "9": {"pass": true, "reason": "src/main.rs:44-60 start ID BOXES; :61-64 invoke_rpc_without_input RequestStop; :65-73 get_attributes reads OCR, COLOR, STOP"},
+    "10": {"pass": true, "reason": "src/flow.rs:114-116,147-149 every WaitFor is only a Timer; :49-54 STOP/OCR/COLOR are declared in PersistenceSchema; Step and Flow types have domain names (RecognizeBox, CorrectBox, Digitization)"},
+    "11": {"pass": false, "reason": "src/flow.rs:110-140,182-212 RecognizeBox/CorrectBox set no StepOptions: no heartbeat timeout, no method timeout over 20 min, no explicit retry budget (README: 'Handler retries use SDK defaults'); the 5-20 min service work is modeled as a 300s WaitFor Timer (:115,:187), so a real silent call put back in Execute would hit the default heartbeat timeout"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

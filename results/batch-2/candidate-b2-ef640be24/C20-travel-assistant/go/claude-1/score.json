@@ -1,0 +1,19 @@
+{
+  "run_id": "9a7cc2a2",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "travel/flow.go:41 ConversationFlowID = travel-<employeeId>; controller/controller.go:44 StartFlow with RequestID, IDReuseDisallow, no Flow timeout; CallModel (flow.go:448-458) rebuilds input from meta.Summary + recentMessages every call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "travel/history.go:57-87 chunked AttributeMap (50/chunk, immutable tokens, never deleted); GetHistoryPage loads one chunk via HistoryPageLoad (flow.go:243); CommitSummary stores Summary + SummaryThrough range (flow.go:868-879); model gets summary + messages after SummaryThrough (history.go:91)"},
+    "3": {"pass": true, "reason": "ModelPreference Attribute set by typed SetModelPreference RPC (flow.go:186); AwaitMessage copies it into Turn.Model at turn start (flow.go:399-410); CallModel uses turn.Model"},
+    "4": {"pass": true, "reason": "CommitModelOutput assigns stable call IDs and stores the call before running (flow.go:496-522); NextTool stores PendingApproval in Turn (flow.go:560); AwaitApproval waits on ChannelMap ApprovalDecisions[callID] (flow.go:605); DecideApproval checks callID + digest, explicit Approved bool; read tools skip approval (flow.go:557)"},
+    "5": {"pass": true, "reason": "ExecuteEffect is its own Step, reference flowID/callID (flow.go:672-675) identical on all 5 retries; exhausted retries go to RecordEffectUnknown recording status unknown with the reference (flow.go:787-810)"},
+    "6": {"pass": true, "reason": "SendMessage only publishes to UserMessages Channel (flow.go:113-127); AwaitMessage consumes ForOne only after the previous turn closes, FIFO (flow.go:386-417)"},
+    "7": {"pass": true, "reason": "StopAnswer locks TurnAttr (flow.go:89-92), records StopRequested, cancels only CallModel/RunReadTool/AwaitApproval and schedules ResolveStoppedTurn; Turn.Effect set by StartEffect keeps a started card call uncanceled and CommitToolResult keeps its result then closes; closeTurn writes canceled results, clears approval, marks stopped (flow.go:303-323); all turn writers lock TurnAttr"},
+    "8": {"pass": true, "reason": "CallModel writes deltas via NewBufferedTextStream(AnswerText) (flow.go:452-463); assistant message committed in CommitModelOutput; GetSnapshot returns latest page, Turn with approval, queued messages (flow.go:198-229)"},
+    "9": {"pass": true, "reason": "controller/controller.go: StartConversation, SendMessage, Decide, Stop, SetModel, HistoryPage, Snapshot, ReadAnswer/ReadEvents with resume token"},
+    "10": {"pass": true, "reason": "model/tools called only in Execute (CallModel, RunReadTool, ExecuteEffect, CompactHistory); WaitFor only returns Channel conditions; all Attributes/Map/Channels/Streams in GetPersistenceSchema (flow.go:78-84); services injected by constructor, no credentials in input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "ffce25d4",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization.py:138-142 StartDigitization returns go_to_many(AdmitOcrBox(box1), AdmitColorBox(box1), FinishDigitization); each kind has its own Step types, progress Attribute (OCR_PROGRESS/COLOR_PROGRESS) and stop/finished Channels"},
+    "2": {"pass": true, "reason": "digitization.py:168-178/204-214 one box per RecognizeBox/CorrectBox execution, then go_to(AdmitXBox, number+1); loop is Admit->Box->Admit, no all-boxes loop in Execute"},
+    "3": {"pass": true, "reason": "digitization.py:154-157/190-193 WaitFor of the next box's AdmitXBox uses Timer.by_duration(BOX_PAUSE=1 min) (any_of with stop Channel); the asyncio.sleep in the fake simulates box work, not the pause"},
+    "4": {"pass": true, "reason": "digitization.py:248-256 transactional RPC request_stop sets STOP_REQUESTED Attribute and publishes OCR_STOP/COLOR_STOP Channels; no StopFlow, no Step cancel"},
+    "5": {"pass": true, "reason": "digitization.py:94-110 admit_box checks STOP_REQUESTED under execute lock shared with the stop RPC (lines 151-152, 248) before the box Step, records Phase.STOPPED and dead_end; running box Step is never canceled (stronger boundary than required)"},
+    "6": {"pass": true, "reason": "digitization.py:219-225 FinishDigitization waits Wait.all_of(OCR_FINISHED, COLOR_FINISHED) then graceful_complete; branches end with dead_end, no ForceComplete"},
+    "7": {"pass": false, "reason": "box number advances via committed Step input and Progress (digitization.py:176-178), but recognize_text/correct_color (digitization.py:84-91) take no reference built from Flow ID, kind and box number; README only says a real integration would need one"},
+    "8": {"pass": true, "reason": "digitization.py:67-77 per-kind Progress(boxes_done, phase) Attributes written only by that kind's Steps; controller.py:70-86 reads them via get_attributes and derives stopped_early from phase"},
+    "9": {"pass": true, "reason": "controller.py:51-67 start(collection_id, box_count), controller.py:89-104 stop invokes flow.request_stop, controller.py:74-86 status reads both kinds' progress"},
+    "10": {"pass": true, "reason": "WaitFor methods only return Timer/Channel conditions (digitization.py:154-157,190-193,220-221); all Attributes and Channels in PersistenceSchema (digitization.py:242-246); single Flow type Digitization in Registry (controller.py:142)"},
+    "11": {"pass": true, "reason": "digitization.py:35-39 box Steps set heartbeat_timeout 21 min and execute_method_timeout 22 min (>20 min), retry bounded by total_duration 2 days; async Execute with awaitable calls observes cancellation"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

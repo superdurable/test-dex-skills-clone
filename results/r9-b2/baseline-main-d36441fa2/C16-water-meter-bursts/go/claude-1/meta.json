@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C16-water-meter-bursts/PROMPT.go.md",
+  "started_at": "2026-11-26T22:13:49Z",
+  "finished_at": "2026-11-26T22:16:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The Dex process and a minimal controller are built and ran against a local `dexcli dev`. The controller sent a 50-reading burst for one meter, with every 10th reading resent, plus one reading for a second meter. The burst meter ended with 50 done, so the resends were not double-counted. After both meters went quiet, a late reading started a fresh run.\n\nI did not run any failure-injection or restart tests. `dexcli visualize meterflow/flow.go` reports the Flow as valid.\n\n**How it works**\n- **One Flow per meter:** The Flow ID is `meter-<id>`. The code is in `meterflow/flow.go`.\n- **Per-reading steps:** The Flow's two steps add the reading to the consumption record (by meter and sequence number), then check it for leaks. After the leak check it ends the run only if no readings are queued; otherwise it takes the next one. The Flow handles one reading at a time, in arrival order, and different meters run as separate Flows.\n- **Quiet meters:** Once all of a meter's readings are handled, its run closes and nothing keeps running until its next reading.\n- **Readings during close:** A reading that arrives while the last one is finishing is either queued before the close and handled, or starts a new run.\n- **Accepting readings:** `Application.Accept` in `meterflow/app.go` starts a run if none is open. Otherwise it queues the reading on the open run, and if that run has just closed it tries again. Each reading's request IDs come from its meter and sequence number, so a resend from the gateway is not queued twice. After 8 tries it returns `ErrUnconfirmed`, and the gateway resends.\n- **Progress:** `Application.GetProgress` returns the number of readings done, the last sequence number handled and the number of leaks flagged. Dex Web shows the same fields.\n- **Controller:** `cmd/controller/main.go` starts the application and sends the readings. It also reads progress until every meter's run has closed and sends the late reading. The consumption and leak services are fixed-result stand-ins in that file. Every 25th reading is flagged as a leak.\n\n**Run it**\n```\ndexcli dev            # note the printed Dex address\ngo run ./cmd/controller -dex 127.0.0.1:8801\n```\n`README.md` has the model and these steps.\n\n**Assumptions**\n- \"Arrival order\" means the order readings reach the controller. The demo sends them concurrently, so its sequence numbers interleave.\n- The done count belongs to the current run. It resets when a quiet meter starts a new run, as the late reading showed. Lifetime totals would have to come from the consumption service.\n- A resend is only ignored while its run is still the meter's latest. A resend long after a later run started is handled again. The consumption service ignores the repeat, but the leak check may run twice.\n- There is no authentication or TLS, since this is local development only.\n\nMy own `dexcli dev` ran on ports 28811 and 28812 with its own state directory. I stopped it by its PID (32004), and I did not touch the harness's processes. The first port I tried (18801) was already in use, so I picked others.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 70925,
+    "cache_read_input_tokens": 1581320,
+    "output_tokens": 16084,
+    "output_tokens_details": {
+      "thinking_tokens": 2895
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 70925,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1019,
+        "cache_read_input_tokens": 88954,
+        "cache_creation_input_tokens": 1183,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1183
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6027760000000001,
+  "num_turns": 27
+}

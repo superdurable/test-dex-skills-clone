@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-29T02:01:30Z",
+  "finished_at": "2026-11-29T02:05:19Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room process is built and passes an end-to-end run against a real Dex server and the provided test services. I could not test the PostgreSQL `room_states` projection, because no PostgreSQL is provided here.\n\nWhat the end-to-end run (`test_e2e.py`) covered:\n- **Register:** registering a room returned its record with the PMS registration number, and key-card setup finished afterwards and was added to the room.\n- **Same details again:** the same details returned the existing room, with no second registration or key-card setup.\n- **Different details:** registering an existing room with different details was refused.\n- **Concurrent changes:** six people changed the same room at once, and all six notes were kept.\n- **Front-desk watch:** the watcher followed the room from its first version through the key-card result.\n\nI did not test the \"told to try again\" refusal under real contention. The six concurrent changes all succeeded within the controller's three short internal retries.\n\nHow it works:\n- **One Flow per room (`hotel/flow.py`):** the Flow ID is `room~<hotel>~<room>`.\n- **Registration steps:** a step asks the PMS for the number, using the Flow ID as the reference. The next step saves the record and number, and the register call returns at that point. Key-card setup runs in its own steps with a 10-minute timeout and heartbeat, and its reference is also the Flow ID.\n- **Repeat registration:** the start request ID is a hash of the details. The same details therefore don't restart the Flow, so key cards are set up once. Different details are refused.\n- **Changes:** each change takes a lock on the room, so two writers can't overwrite each other. The controller retries a few times, then tells the person to try again. A change can also carry `expected_version`, so a stale change is refused rather than overwriting a newer one.\n- **Front-desk watch:** the screen waits for the room's version to pass the last one it showed, then reads the room. It can skip states that were replaced quickly, but it never stays on an old one.\n- **Analysts:** every change goes through the room's own record. The SQL projection into `room_states` is Dex's built-in Attribute Store sync. It is read-only for analysts and a few seconds behind.\n\nAssumptions and gaps:\n- **Projection not exercised:** `db/room_states.sql` and `db/attribute-store.yaml` are untested. Rooms are started with the store name `room_states` by default, so the Dex server needs a store of that name configured. Set `ROOM_ATTRIBUTE_STORES=` (empty) to turn the projection off. I ran my test that way.\n- **Codes:** hotel codes and room numbers must not contain `~`.\n- **\"Details\" for the same-room check:** this means hotel, room, rate class, initial status and notes as originally registered. Later edits don't count as different details.\n- **Before registration finishes:** changes to a room that isn't registered yet are refused.\n- **Room lifetime:** rooms are never deleted.\n\nThe controller is `python -m hotel.controller` with `register`, `change`, `show`, `watch` and `serve` commands. By default it connects to a Dex server at `127.0.0.1:8801`, or the address in `DEX_SERVER_ADDRESS`. Setup and design notes are in `README.md`.\n\nI started one `dexcli dev` (PID 40941, port 18801) for testing and stopped it by that PID. Its child server (PID 40945) exited with it. I left the other Dex processes on the machine alone.",
+  "usage": {
+    "input_tokens": 40,
+    "cache_creation_input_tokens": 89761,
+    "cache_read_input_tokens": 1566611,
+    "output_tokens": 18970,
+    "output_tokens_details": {
+      "thinking_tokens": 4591
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 89761,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1127,
+        "cache_read_input_tokens": 107986,
+        "cache_creation_input_tokens": 987,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 987
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7054851000000001,
+  "num_turns": 21
+}

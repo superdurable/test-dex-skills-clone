@@ -1,0 +1,18 @@
+{
+  "run_id": "23f7ca69",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type registered with the account Flow (main.rs:74-79), vendor call in SendToVendor Execute (translation.rs:117); a top-level Flow with stable ID translation_number started via Client by DeliveryFlow (not the account) with request_id, waited on durably by polling terminal state (delivery.rs:263-284, 338-377)"},
+    "2": {"pass": true, "reason": "One VendorAccountFlow per account (account.rs:16); offer RPC grants under ACCOUNT lock only while running.len() < 25 (account.rs:86-88), release atomically promotes the oldest waiter (account.rs:113-117): a durable FIFO semaphore with a hard bound, equivalent to the worker pool, though deliveries discover grants by Timer polling"},
+    "3": {"pass": false, "reason": "Waiting list is Attribute<VecDeque<String>> WAITING (account.rs:37), not a Channel, rewritten under lock by offer/release/drain RPCs that other Flows call (account.rs:91-97, 114-117, 137); matches the 'limit kept in an Attribute that the workers update' fail case and SKILL.md:277; tickets of failed or stopped DeliveryFlows stay and occupy the 500 (drift)"},
+    "4": {"pass": true, "reason": "CloseIntake shares ACCOUNT lock with OfferDocument (account.rs:72-74), sets Draining so offers are refused (account.rs:84-85), drops WAITING whose tickets stay owned by their DeliveryFlows which re-offer (account.rs:135-137, delivery.rs:224-247), granted tickets finish, run force-completes when running is empty (account.rs:119-120, 140-141, 159-165)"},
+    "5": {"pass": true, "reason": "Account = Sha256(customer)[0] % 4 + 1, computed once in controller::submit (controller.rs:35) and carried on Document.account"},
+    "6": {"pass": true, "reason": "Controller starts DeliveryFlow with Flow ID = submission number and returns at once (controller.rs:36-49, 172-191); refusals loop durably via WaitFor Timer and GoTo self (delivery.rs:149-154, 180-191), a durable not-ready loop endorsed by SKILL.md:256 instead of the retry policy, unlimited, survives restarts"},
+    "7": {"pass": true, "reason": "On FlowNotActiveOrNotFound the offer Step starts VendorAccountFlow with AllowIfNotRunning plus ignore_already_started and then re-offers in the same Execute, the document staying owned by the delivery (delivery.rs:113-139); translations are top-level Flows keyed by document (tr-<uuid>) with vendor key = submission number (delivery.rs:300-303, translation.rs:118-121), so a reopened run translates new documents"},
+    "8": {"pass": true, "reason": "controller::accounts reads ACCOUNT and WAITING via Client get_attributes per account: waiting = WAITING.len(), translating = running.len() maintained under the ACCOUNT lock (controller.rs:59-80)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate and write Attributes or move to ShutDownAccount via StepMovement (account.rs:79-144, translation.rs:73-82); all Attributes and Channels declared (account.rs:60-64, translation.rs:59-65, delivery.rs:79-83); Flow types unique (main.rs:74-79)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

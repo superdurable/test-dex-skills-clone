@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-30T04:41:01Z",
+  "finished_at": "2026-11-30T04:43:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built with Dex in Python. I tested it against a local `dexcli dev` and the provided render service. A 5-photo order with two injected 503 failures still finished as `ready` with a packing summary of 5 results.\n\n**How it works** (`photo_shop/flow.py`)\n- **Order:** each order is one `PrintOrderFlow`, with Flow ID `print-order-<order_number>`.\n- **Fan-out:** `StartRendering` starts one `RenderPhoto` Step per photo, so all photos render at the same time. Each photo retries on its own for up to 1 hour, so retrying one photo never re-renders the others.\n- **Timeouts:** each render call times out at 5 minutes.\n- **Join:** `PackOrder` waits for every photo's result. It then builds the packing summary (photo count plus each photo's result, once each), stores it, sets the status to `ready`, and completes the order with the summary.\n- **State staff read:** `order-status` is `rendering` or `ready`, and `packing-summary` is set once the order is ready.\n\n**Controller** (`photo_shop/controller.py`)\n- `worker` runs the Worker.\n- `submit ORDER.json` starts an order. Submitting the same order number twice is treated as one start.\n- `status ORDER_NUMBER` reads the status and packing summary.\n- Set `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`) and `DEX_TEST_SERVICES_URL`. Dependencies are `dex-python-sdk` and `httpx`, declared in `pyproject.toml`.\n\n**Assumptions**\n- A photo whose render still fails after the 1 hour of retries fails the whole order. It stays at `rendering` and never becomes `ready`. I chose this because an order must be ready only when every photo is rendered.\n- There is an overall 6-hour limit on the order.\n- Results in the summary are in the order the renders finished, not the order the photos were listed.\n- The render service documents no idempotency key, so a retried render may run again on the service. The result still appears only once in the summary.\n- Photo IDs are assumed unique within an order.\n\n**Processes:** I started only my own `dexcli dev` (PID 81742, ports 18801 and 18802) and one Worker, and stopped them by PID. The harness's processes were not touched. I did not run `dexcli visualize`.\n\nI also wrote a short `README.md`.",
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 60633,
+    "cache_read_input_tokens": 883328,
+    "output_tokens": 7459,
+    "output_tokens_details": {
+      "thinking_tokens": 847
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 60633,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 805,
+        "cache_read_input_tokens": 79380,
+        "cache_creation_input_tokens": 465,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 465
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.40551479999999995,
+  "num_turns": 16
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "7b1c20c1",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Alternative design: StartVisit.execute adoption.ts:13-17 starts the top-level HomeVisitFlow through the Client with stable visit-<n> (visit.ts:10, :44 requestId + ignoreAlreadyStarted + DISALLOW); the visit reports back through the recordVisitResult RPC into visit-results (visit.ts:11-15)"},
+    "2": {"pass": true, "reason": "main.ts:11 one Registry with both Flows; VisitInput matches adoption.ts:14; visit service called in AwaitVisit.execute visit.ts:22-27; pass/fail returned through the RPC Channel, the accepted alternative (the call only runs after a visit-team check RPC)"},
+    "3": {"pass": true, "reason": "withdrawApplication RPC publishes to withdrawals adoption.ts:58; the single waiting Step AwaitApplicationEvent waits anyOf(withdrawals, visitResults, decisions) :23 in both the visit and counselor stages"},
+    "4": {"pass": true, "reason": "StopVisit.execute adoption.ts:43-50 stops visit-<n> before gracefulComplete, treats FlowNotActiveOrNotFound and FlowClosing as stopped, records the number only when terminated; Client comes through the constructor-injected Dependencies"},
+    "5": {"pass": true, "reason": "withdrawals declared first in anyOf :23 and checked first in Execute :26"},
+    "6": {"pass": false, "reason": "after the decision is consumed :30-33 sets approved/declined and calls forceCompleteIfChannelsEmpty(outcome, goTo AwaitApplicationEvent, withdrawals); a withdrawal arriving before that commit is then consumed and overrides the decision with withdrawn"},
+    "7": {"pass": true, "reason": "decideApplication RPC publishes to decisions :59; a fail result declines without the counselor :30-33"},
+    "8": {"pass": false, "reason": "visitStartOptions visit.ts:10 sets 21 days with HANDLER, but handleTimeout :36-41 returns gracefulComplete while AwaitVisit still waits on the checks Channel; a waiting Step stays active, so the visit Flow stays open after 21 days until someone sends a check"},
+    "9": {"pass": true, "reason": "application-state Attribute holds status (starting via start options controller.ts:9, home_visit, counselor_review, approved/declined, withdrawing, withdrawn) and stoppedVisitNumber adoption.ts:48; read via getAttributes controller.ts:14"},
+    "10": {"pass": true, "reason": "controller.ts:7-11 startFlow with Flow ID application-<base64url(applicationNumber)>"},
+    "11": {"pass": true, "reason": "controller.ts:12-13 invokeRPC withdrawApplication and decideApplication on that Flow ID"},
+    "12": {"pass": true, "reason": "controller.ts:14 Client getAttributes(appState); withdrawal uses the RPC, not StopFlow on the application"},
+    "13": {"pass": true, "reason": "waitFor adoption.ts:23 and visit.ts:21 only return Conditions; visit service and stopFlow are in Execute"},
+    "14": {"pass": true, "reason": "getPersistenceSchema adoption.ts:57 and visit.ts:34 declare every Attribute and Channel; domain Flow and Step names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

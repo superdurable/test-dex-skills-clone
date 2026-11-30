@@ -1,0 +1,18 @@
+{
+  "run_id": "9c4121bd",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One RPC-only GymFlow per gym, Flow ID gym-<id> (service.go:82-88), started by OpenGym with no timeout (service.go:96), closed as one unit by StopFlow ForceCompleteFlow (service.go:109); members and check-ins are Attributes of that run (flow.go:57-63)."},
+    "2": {"pass": true, "reason": "MemberPartitions AttributeMap of map[card]Member (flow.go:35-38,59); PartitionName = FNV-1a 32 % 1000 (flow.go:89-94); controller loads only that instance via RPCInvokeOptions.LoadAttributeMapInstances (service.go:168-172) and GetMember reads one instance with ReadAttributeMapInstance (service.go:220); RPCs Get only that name (flow.go:178,203)."},
+    "3": {"pass": true, "reason": "Single CanonicalCard (trim all whitespace, ToUpper) at flow.go:75-87, used by the Service before hashing (service.go:163,212) and by the RPCs as the dictionary key (flow.go:167,194)."},
+    "4": {"pass": true, "reason": "Register/Update lock only the target partition via RPCInvokeOptions.LockAttributeMapInstances (service.go:169); RPCLockConflictError is retried with backoff up to 8 times, then ErrTryAgain (service.go:153-181); read-modify-write happens under that lock (flow.go:203-225)."},
+    "5": {"pass": true, "reason": "const PartitionCount = 1000 with a PERSISTED LAYOUT comment that changing it moves cards (flow.go:16-18)."},
+    "6": {"pass": true, "reason": "LogStateAttr{NextSeq} plus CheckInChunks named by seq/100 (flow.go:47-63,97); RecordCheckIn locks the state (flow.go:140-142), the client locks/loads the cursor chunk and the ExpectedSeq guard rejects a stale chunk (flow.go:244-246, service.go:246-258); a full chunk is never written again, so it stays immutable."},
+    "7": {"pass": true, "reason": "ListCheckIns (service.go:280-327) reads only the chunk instances covering [N-100,N) with ReadAttributeMapInstance (at most two), returns newest first and token before-<from>; entries below a fixed sequence never change, so older pages are stable (Client Attribute read instead of a page RPC, same guarantees)."},
+    "8": {"pass": true, "reason": "cmd/controller/main.go:43-123 opens the gym, registers (with duplicate), looks up with mixed case/spaces, runs concurrent registrations and same-member updates, records check-ins from 5 desks, pages to the end, re-reads before-150, and closes the gym; instance load/lock options are in service.go:168-171,254-257,220,309."},
+    "9": {"pass": true, "reason": "GetPersistenceSchema declares MemberPartitions, CheckInChunks, LogStateAttr (flow.go:128-132); the Registry holds one Flow type GymFlow (service.go:44-45)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

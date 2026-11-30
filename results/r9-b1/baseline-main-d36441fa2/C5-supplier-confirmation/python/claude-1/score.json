@@ -1,0 +1,22 @@
+{
+  "run_id": "5d488831",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "flow.py:145-155 _decide: confirm/decline RPCs write the final OUTCOME, OUTCOME_REASON and the note into Attributes the waiting Step reads (flow.py:97,102); the note is not published to a Channel and DECIDED (flow.py:48) is a data-free wake-up. The rubric fails an RPC that writes the final outcome; skills (a) says the RPC changes only the window flag and Execute records the outcome."},
+    "2": {"pass": true, "reason": "flow.py:91-92 one waiting Step, AnyOf(DECIDED.for_one(), Timer.by_duration(48h)); cancel also publishes DECIDED so it wakes the wait. Execute (flow.py:94-105) does not call HasTimerFired but reads OUTCOME under the shared OUTCOME lock (flow.py:86), so an empty OUTCOME can only mean the Timer won: a different mechanism with the same guarantees, no polling or clock check."},
+    "3": {"pass": true, "reason": "flow.py:146-148 later RPCs get accepted=False 'already decided'; Execute writes OUTCOME only when empty (flow.py:98-101); no later Step waits on any Channel or changes the outcome."},
+    "4": {"pass": true, "reason": "Definition (a): every answer RPC is transactional with lock OUTCOME (flow.py:178-188), checks and sets OUTCOME and publishes DECIDED in one commit; the first committed answer wins, later ones are refused; docstring flow.py:13-19 states commit order."},
+    "5": {"pass": true, "reason": "flow.py:121-125 HandOffToFulfilment.execute calls fulfilment.hand_off(purchase_order_id, ...) only on the confirmed branch (flow.py:103-104); stable reference FUL-<po id> (services.py:13-14); not in an RPC."},
+    "6": {"pass": true, "reason": "Completion output PurchaseOrderResult(outcome) on every branch (flow.py:125,133,140-142) plus OUTCOME Attribute read via client.get_attributes (controller.py:73-88), which also reads the latest closed run."},
+    "7": {"pass": true, "reason": "flow.py:98-101 Timer path sets CANCELLED/timeout, then ClosePurchaseOrder graceful_complete with outcome cancelled (flow.py:138-142), not a failure."},
+    "8": {"pass": true, "reason": "controller.py:37-46 client.start_flow(flow, flow_id_for(po id), ...) with flow_id_for = purchase-order-<id> (controller.py:28-29)."},
+    "9": {"pass": true, "reason": "controller.py:50-71 client.invoke_rpc(confirm/decline method, flow_id, note); FlowNotActiveOrNotFoundError is caught and reported as 'already closed' with the final outcome; lock conflicts retried with bounded backoff."},
+    "10": {"pass": true, "reason": "controller.py:73-92 state() reads the OUTCOME Attribute and wait_until_closed uses client.wait_for_flow; demo.py:27-28 waits for close then reads state, not the RPC receipt."},
+    "11": {"pass": false, "reason": "flow.py:186-188 cancel_purchase_order publishes DECIDED (member of the AnyOf, flow.py:92) but itself writes OUTCOME=cancelled via _decide (flow.py:151); Execute only routes on what the RPC decided. Item 12 assigns the outcome-writing-RPC penalty to items 1 and 11."},
+    "12": {"pass": true, "reason": "wait_for (flow.py:91-92) is pure; Execute reads only the locked OUTCOME Attribute, which plays the reply-window role (outcome-writing RPC scored in 1 and 11 only); no external call in a locked Execute."},
+    "13": {"pass": true, "reason": "flow.py:172-176 PersistenceSchema declares OUTCOME, OUTCOME_REASON, OUTCOME_NOTE, FULFILMENT_STATUS, FULFILMENT_REFERENCE and Channel DECIDED; one Flow PurchaseOrderFlow in Registry (app.py:21)."}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

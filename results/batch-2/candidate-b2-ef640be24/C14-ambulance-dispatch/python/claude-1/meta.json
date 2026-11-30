@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C14-ambulance-dispatch/PROMPT.python.md",
+  "started_at": "2026-11-24T22:18:24Z",
+  "finished_at": "2026-11-24T22:23:23Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The Dex process is built and ran end to end against a local `dexcli dev` server. The one incident I ran came out as intended, but I haven't exercised the failure paths or the cancellations.\n\nOn that run, geocoding returned a location, the five stations were asked, and the first two crews that answered (stations 2 and 3) were dispatched. The other three station requests were withdrawn. `get_incident` showed the location, the provider that found it (geo-alpha) and both crews. `dexcli visualize` reports the graph valid with no diagnostics.\n\n**How it works**\n- **Geocoding:** the three providers are queried in parallel and the first location returned is kept. Each provider's open request is closed as soon as it is cancelled, so billing stops. A provider that fails three times is given up on. The incident fails only if all three are given up on.\n- **Crews:** the five nearest stations are asked in parallel. When the second answer arrives, the pending requests are cancelled and withdrawn. A late answer is left unused.\n- **No double dispatch:** each dispatch uses the reference `<incident>:<crew>`, which is the same on every retry. My fake dispatch service times out after dispatching the first time. The retry then reused the reference, and each crew was dispatched once.\n- **Dispatcher view:** status, location with the provider that found it, and dispatched crews are shown in Dex Web (Summary and Display). `get_incident` in the controller returns the same data.\n- **Controller:** it starts the Worker and Client. `report_incident` is the only user action, and repeating it for the same incident is harmless. `get_incident` and `wait_until_finished` read the state.\n\n**Limits**\n- **Failure paths:** I ran only the happy path plus the dispatch timeout. The fake geocoder's third provider always fails, so a failing provider gets retried, but I didn't confirm it gets given up on. I also didn't confirm that cancelled lookups or station requests close and withdraw correctly.\n- **No overall timeout:** there is no deadline for the whole incident. It waits for the stations to answer, which you described as always happening.\n- **Which provider wins:** in my run the slowest fake provider (geo-alpha) won, so the winner depends on Worker scheduling rather than the fake delays.\n- **Tests:** there is no automated test suite. `run_demo.py` is a manual end-to-end run.\n\nTo run it, start `dexcli dev`, then run `.venv/bin/python run_demo.py <host:port>`. The SDK is pinned to `dex-python-sdk==1.45.17`. I stopped the dev server afterwards.\n\nFiles are in `/private/tmp/dexskills-claude.LFPT9Z/run`:\n- `dispatch_app/flow.py`\n- `dispatch_app/services.py`\n- `dispatch_app/controller.py`\n- `run_demo.py`\n- `pyproject.toml`\n- `README.md`"
+}

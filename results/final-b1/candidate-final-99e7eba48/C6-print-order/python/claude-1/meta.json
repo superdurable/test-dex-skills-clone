@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-25T03:01:54Z",
+  "finished_at": "2026-11-25T03:03:23Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The Dex process is built in Python and works end to end against a local `dexcli dev`. A 5-photo order and a 200-photo order both reached `ready`, and the 200-photo summary had 200 distinct entries. `dexcli visualize` reports no errors or warnings. I didn't write automated tests, and I never forced a render failure, so the retry and give-up path has not run.\n\n- **Parallel rendering:** `ReceivePrintOrder` starts one `RenderPhoto` branch per photo, all at once. Each branch has its own retries, so retrying one photo never re-renders the others.\n- **Ready only when all are rendered:** `PackOrder` waits for every branch to report. It then writes the packing summary and finishes the order with it.\n- **Summary:** it holds the photo count and one result per photo, each reported once, in order position. Submitting the same order twice was safe in the 200-photo run.\n- **Retries:** each photo is retried with backoff for up to 1 hour, with a 10-minute limit per attempt.\n- **Staff view:** the controller's `get_order_state` returns `rendering`, `ready` or `failed`, plus the packing summary once ready.\n- **Controller:** `PrintShopController` has `submit_order`, `get_order_state` and `wait_until_finished`. Submitting an order is the only user action. Running `python -m photo_print.controller` starts a 5-photo order and prints the result.\n- **Render service:** `render_service.py` returns a fixed result. Nothing calls a real service.\n\nAssumptions I made:\n- **Identity:** a photo is identified by its position in the order, so a repeated photo ID counts as a separate photo.\n- **Failure:** a photo still failing after the hour of retries sets the order to `failed` and fails it. It never reads as `ready`. This also stops the other photos' renders. I added `failed` as a status staff will see, beyond the two you named.\n- **Order size:** the first step rejects orders outside 1–200 photos.\n\nI used the released `dex-python-sdk` 1.45.17.\n\nEverything is in `/private/tmp/dexskills-claude.cOfYA5/run`. Start with `photo_print/print_order_flow.py`; `README.md` has the run steps."
+}

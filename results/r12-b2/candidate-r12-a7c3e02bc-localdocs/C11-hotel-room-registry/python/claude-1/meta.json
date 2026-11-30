@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-27T20:58:10Z",
+  "finished_at": "2026-11-27T21:01:05Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built and works in Python, using Dex SDK 1.45.17. I ran `run_demo.py` against my own `dexcli dev` and Postgres, and every action below behaved as expected. The Flow graph passes `dexcli visualize`.\n\n- **Register:** it returned the room with its registration number before key cards were done, and the key-card result was added a few seconds later. Registering the same details again returned the same room, and key cards were set up only once. Registering the same room with a different rate class was refused with `RoomConflictError`.\n- **Concurrent changes:** a change that hits a lock conflict is retried three times (about 0.2 s, then 0.4 s). Then the person gets `TryAgainError`. A change can also carry the revision it was based on. If the room has moved on, it is refused with `TryAgainError`. I did not run a truly simultaneous two-writer test; the demo exercised the stale-revision refusal and one early lock conflict.\n- **Front-desk screen:** `watch_room(seen_revision)` blocks until the room is newer than that revision, then returns the latest state. Quickly replaced states can be skipped, but it never stays on an old one. The demo's watcher saw the change as it happened.\n- **SQL for analysts:** after a few seconds `room_states` held the latest row for the room. Nothing writes to the table except Dex's projection. `schema.sql` also creates a read-only `analyst` role, which I did not test.\n\n**Assumptions I made**\n- A new room starts as \"needs cleaning\" unless the details say otherwise.\n- Rooms are never decommissioned, so the room's record stays open with no timeout.\n- The Flow ID is `room-{hotel}-{number}`, and that value is the row key (`flow_id`) in `room_states`.\n- The PMS and key-card systems are fakes in `rooms/services.py` that return fixed results.\n- Postgres projection settings (the connection string, port 55433) are placeholders in `attribute-store.yaml`; edit them for your database.\n\n**Cleanup:** I stopped only the processes I started, by PID: my `dexcli dev` (63039) and my Postgres (62888). I did not touch the harness's processes.\n\nEverything is in `/private/tmp/dexskills-claude.1CiFzo/run`. Start with `README.md`, which covers setup and design. `rooms/flow.py` is the process, `rooms/controller.py` the controller, and `run_demo.py` runs every action.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 77773,
+    "cache_read_input_tokens": 1809912,
+    "output_tokens": 18005,
+    "output_tokens_details": {
+      "thinking_tokens": 4207
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 77773,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 811,
+        "cache_read_input_tokens": 96737,
+        "cache_creation_input_tokens": 248,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 248
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6722411999999999,
+  "num_turns": 27
+}

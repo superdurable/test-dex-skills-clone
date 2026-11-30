@@ -1,0 +1,20 @@
+{
+  "run_id": "9ba7faf3",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:161-180 OpenCollection forks via LANES_FINISHED.fork into go_to_many with two AdmitBox movements, one per Lane, each with its own BoxWork input; progress (Lane::progress), reference (services.rs:58) and stop channel (Lane::stop_signal) are kept per kind; one Step type with a kind input is an allowed form"},
+    "2": {"pass": true, "reason": "src/flow.rs:255-271 DigitizeBox processes exactly one box per Execute and moves through AdmitBox with box_number+1 (AdmitBox->DigitizeBox loop is equivalent to moving to itself); no loop over all boxes"},
+    "3": {"pass": true, "reason": "src/flow.rs:196-205 AdmitBox WaitFor waits a durable Timer::by_duration(cooldown_seconds, default 60 in main.rs:104) before every box after the first, any_of the lane stop Channel; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/flow.rs:108-122,149 RPC RequestStop under STOP_REQUESTED lock sets the stop-requested Attribute and publishes stop-ocr/stop-color Channels; no StopFlow and no Step cancellation"},
+    "5": {"pass": true, "reason": "src/flow.rs:192-224 the running DigitizeBox is never canceled; AdmitBox Execute (sharing execute_lock STOP_REQUESTED with the RPC, a stronger admission boundary) checks stop-requested before admitting the next box, sets stopped_early and ends the branch via LANES_FINISHED.end_branch (DeadEnd)"},
+    "6": {"pass": true, "reason": "src/flow.rs:317-333 CloseCollection waits for LANES_FINISHED.for_all_branches, so the run completes (graceful_complete) only after both lanes ended; no ForceComplete on the first lane"},
+    "7": {"pass": true, "reason": "box number travels in committed BoxWork input and per-lane Progress is set with each box (flow.rs:260-271, execute_durability Sync); reference city-archive/<kind path>/<collection_id>/<box> (services.rs:58-61) is stable per kind and box, the fixed Flow ID being replaced by the collection ID as the run key; log shows an aborted_by_client retry re-sent with the same reference"},
+    "8": {"pass": true, "reason": "src/flow.rs:16-19,65-72 per-kind Attributes ocr-progress and color-progress carry boxes_done and stopped_early, each written only by its own lane; main.rs:115-127 reads them with get_attributes"},
+    "9": {"pass": true, "reason": "src/main.rs:39-50,134-189 controller has start (collection_id, box_count), stop (invokes RequestStop RPC) and status (reads both kinds' progress)"},
+    "10": {"pass": true, "reason": "WaitFors (flow.rs:196-206, 317-319) only read Attributes and wait on Timer/Channel/Join; all Attributes, Channels and the Join are declared in persistence() flow.rs:136-146; one Flow type Digitization per Registry (main.rs:82,192)"},
+    "11": {"pass": true, "reason": "src/flow.rs:238-245 DigitizeBox sets execute_method_timeout and heartbeat_timeout to 23 minutes (> 20) and a bounded retry total_duration of 4h; reqwest client timeout 22 minutes (services.rs:42)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

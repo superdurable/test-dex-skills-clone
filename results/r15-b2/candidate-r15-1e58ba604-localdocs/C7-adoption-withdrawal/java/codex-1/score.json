@@ -1,0 +1,68 @@
+{
+  "run_id": "93ea9b83",
+  "case": "C7-adoption-withdrawal",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "HomeVisitFlow is its own Flow type; AdoptionApplicationFlow.LaunchVisit.execute (AdoptionApplicationFlow.java:110) starts it via Client with stable Flow ID home-visit-<visitNumber> and Request ID per run (VisitRuns.java:29-42), claims by identity, then ObserveVisit (:137-158) durably polls the claimed run by run ID with a Timer: accepted Client-start alternative"
+    },
+    "2": {
+      "pass": true,
+      "reason": "Both Flows in one Registry (ShelterController.java:59); BookVisit books with reference home-visit-<runId>, stable across Execute retries (HomeVisitFlow.java:135); PollVisit Timer(pollInterval) + status lookup loops until PASS/FAIL, forceComplete(next) (:150-176); application reads it via readVisit snapshot RPC (VisitRuns.java:49-73)"
+    },
+    "3": {
+      "pass": true,
+      "reason": "withdraw RPC (AdoptionApplicationFlow.java:77-95) under the state lock records WITHDRAWN and returns StepMovement to WithdrawVisit withCancelingSteps(ObserveVisit, AwaitCounselor, SettleDecision...), so it wakes every waiting Step durably; different mechanism (RPC canceling steps, not Channel+AnyOf) with the same guarantee; early withdrawal during LaunchVisit is caught by locked RouteAfterLaunch (:124-127)"
+    },
+    "4": {
+      "pass": true,
+      "reason": "WithdrawVisit/RequestVisitCancellation (:217-251) invoke the visit run's stopVisit RPC by run ID, which moves the visit Flow to CancelVisit calling POST .../cancellation in Execute, including while BOOKING, plus ConfirmCancellation after booking settles (HomeVisitFlow.java:64-75,212-248); application closes only after AwaitVisitCancellation sees the run closed; not-active/closing treated as stopped (VisitRuns.java:58); Client Supplier injected through constructor (VisitRuns.java:20). Alternative to StopFlow with the same guarantee"
+    },
+    "5": {
+      "pass": true,
+      "reason": "withdraw and decide RPCs share lock application-state with RecordVisitOutcome/SettleDecision Execute (:58,77,97,164,197); a withdrawal committed before the final decision always wins and a decision is refused after WITHDRAWN (:63); README states the commit-order definition, so withdrawal wins every same-moment tie"
+    },
+    "6": {
+      "pass": false,
+      "reason": "After AwaitCounselor consumed the decision, SettleDecision waits a 2s Timer (AdoptionApplicationFlow.java:199-201) and a withdraw RPC in that window still overwrites DECISION_PENDING and cancels SettleDecision (:81-94), so a withdrawal after the counselor's accepted decision changes the outcome; required: after the decision is consumed the run completes with it"
+    },
+    "7": {
+      "pass": true,
+      "reason": "decide RPC publishes to counselor-decisions Channel (AdoptionApplicationFlow.java:71); a non-PASS visit goes to DECISION_PENDING DECLINE then SettleDecision -> DECLINED without the counselor (:174-175,208-211)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "HomeVisitFlow.startOptions sets timeout(Duration.ofDays(21)) with a HANDLER that cancels at the provider (HomeVisitFlow.java:52-54,79-86); used by both the application start and the partner start (VisitRuns.java:30, ShelterController.java:234)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "application-state Attribute holds phase HOME_VISIT (start option, :55), COUNSELOR_REVIEW, DECISION_PENDING, APPROVED/DECLINED, WITHDRAWN plus stoppedVisitNumber (:16-17,299-305); read with client.getAttributes (ShelterController.java:262)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "client.startFlow(applications, \"adoption-\"+applicationNumber, ...) (ShelterController.java:171, :303-306)"
+    },
+    "11": {
+      "pass": true,
+      "reason": "invokeRPC(stub::withdraw) and invokeRPC(stub::decide, decision) on the adoption-<number> stub (ShelterController.java:181-189)"
+    },
+    "12": {
+      "pass": true,
+      "reason": "state and stoppedVisitNumber read via client.getAttributes (ShelterController.java:261-267); withdrawal only through the withdraw RPC, no StopFlow on the application"
+    },
+    "13": {
+      "pass": true,
+      "reason": "All WaitFor methods return Timers, a Channel, or skipImmediately from an Attribute (AdoptionApplicationFlow.java:140,184,199,259; HomeVisitFlow.java:150,237-242); book, cancel, startFlow and stopVisit RPC calls are in Execute"
+    },
+    "14": {
+      "pass": true,
+      "reason": "PersistenceSchema.of(application, state, visit, decisions) (AdoptionApplicationFlow.java:42) and of(identity, state, bookingSettled, bookingFinished) (HomeVisitFlow.java:40); two distinct Flow types; no SubFlow, Step types are Java class names without '-'"
+    }
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

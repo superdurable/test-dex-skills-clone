@@ -1,0 +1,25 @@
+{
+  "run_id": "f5fbfe5e",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:111 ReviewClaim 用 cents <= 50000 自动批准并 goTo(ReimburseClaim)，否则 goTo(AwaitManagerDecision)（等价于 > 500 才等待）"},
+    "2": {"pass": true, "reason": "src/expense-claim-flow.ts:139 Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(MANAGER_DEADLINE_MS))，:26 为 3 天；:143 hasTimerFired 转 AwaitDirectorDecision，无 sleep/轮询"},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:187 AwaitDirectorDecision 只有 Wait.until(directorDecisions.forOne())，无 Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:343-345 submitDecision 按 role 比较 decision-stage（manager-open/director-open），升级后的 manager 决定与升级前的 director 决定都返回 accepted=false 及原因"},
+    "5": {"pass": true, "reason": "src/expense-claim-flow.ts:340-356 RPC 锁 stage、检查 open、设 *-closed 并 publish，原子提交；后到者得到 accepted=false/decision-already-recorded 或锁冲突（controller.ts:111 重试后同样被拒），调用方被告知"},
+    "6": {"pass": true, "reason": "src/expense-claim-flow.ts:43 Decision.comment 可选；:213-217 RecordDecision 把 comment 写入 decision-record Attribute，拒绝路径同样保留"},
+    "7": {"pass": true, "reason": "src/expense-claim-flow.ts:255-256 payroll.pay 在 ReimburseClaim.execute 中，reference 为 expense-claim-${claimNumber}，不含 UUID/时钟/attempt"},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:243-249 executeRetry totalDurationMs 6 小时，失败后 proceedTo PayrollUnavailable -> RetryPaymentLater(1 小时 Timer) -> 再次 ReimburseClaim，无限覆盖长时间宕机且不标记已付"},
+    "9": {"pass": true, "reason": "src/expense-claim-flow.ts:116 与 :221 自动、经理、总监批准都 goTo(ReimburseClaim)；:224 拒绝 gracefulComplete，不进支付"},
+    "10": {"pass": true, "reason": "src/expense-claim-flow.ts:64,78-82 claim-status 含 pending-manager/pending-finance-director/approved/rejected/paid，pending-decider 与 payment-number(:259) 由引起变化的 Step 写入"},
+    "11": {"pass": true, "reason": "src/controller.ts:83-92 startFlow(flow, expense-claim-${claimNumber}, claim, {requestId: 内容指纹, ignoreAlreadyStarted: true})，同号不同内容捕获 FlowAlreadyStartedError 返回 claim-number-in-use"},
+    "12": {"pass": true, "reason": "src/controller.ts:106 invokeRPC(this.flow.submitDecision, flowId, decision) 携带 role/comment，返回 DecisionOutcome 给调用方，未吞掉拒绝"},
+    "13": {"pass": true, "reason": "src/controller.ts:123-130 client.getAttributes 读取 claim-status、pending-decider、decision-record、payment-number"},
+    "14": {"pass": true, "reason": "src/expense-claim-flow.ts:138,167,186,290 WaitFor 只返回 Condition，不调用外部系统；Step 代码无时钟或随机决策"},
+    "15": {"pass": true, "reason": "src/expense-claim-flow.ts:341-357 submitDecision 只读 Attribute、校验、publish 和写 stage，无 payroll 调用"},
+    "16": {"pass": true, "reason": "src/expense-claim-flow.ts:329-333 persistence schema 声明全部 7 个 Attribute 与 2 个 Channel；Flow 类型 ExpenseClaimFlow 唯一"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

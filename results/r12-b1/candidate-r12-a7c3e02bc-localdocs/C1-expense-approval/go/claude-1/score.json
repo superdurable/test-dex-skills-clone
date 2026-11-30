@@ -1,0 +1,25 @@
+{
+  "run_id": "5c1dd635",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/flow.go:297 recordClaim: AmountCents <= 50000 goes to payReimbursement (l.309), otherwise awaitManagerDecision (l.320); > 500 USD pauses"},
+    "2": {"pass": true, "reason": "claims/flow.go:339-342 AnyOf(ManagerDecisions.ForOne(), dex.Timer(72h)); Execute l.346 checks HasTimerFired and escalates (l.358-367); ManagerDeadline = 72h (l.45), no sleep or polling"},
+    "3": {"pass": true, "reason": "claims/flow.go:394-396 awaitFinanceDirectorDecision WaitFor is Until(FinanceDirectorDecisions.ForOne()) with no Timer"},
+    "4": {"pass": true, "reason": "claims/flow.go:171-176 SubmitDecision compares decision.Role with DecisionWindow and refuses a mismatch; escalation sets the window to finance_director under the same lock (l.331, l.359)"},
+    "5": {"pass": true, "reason": "claims/flow.go:146-149 transactional RPC locks DecisionWindow, checks it, sets closed and publishes atomically (l.188-199); the loser gets Accepted=false with a reason (or a lock conflict retried in app.go:160), surfaced as HTTP 409 (main.go:72)"},
+    "6": {"pass": true, "reason": "claims/flow.go:65 Decision.Comment omitempty; SubmitDecision stores the decision with its comment in the Decisions Attribute (l.197), also for rejections"},
+    "7": {"pass": true, "reason": "claims/flow.go:450-459 payroll call in payReimbursement.Execute with Reference PayrollReference(claim.ClaimNumber) (l.93); no UUID, clock or attempt number"},
+    "8": {"pass": true, "reason": "claims/flow.go:440-446 ExecuteRetry TotalDuration 24h, MaximumInterval 15m, plus ExecuteFailure route to recordPaymentStalled and a manual RetryPayment loop; errors are not swallowed (l.460)"},
+    "9": {"pass": true, "reason": "auto approval (flow.go:309), manager and director decisions via routeDecision (l.415-422) all GoTo payReimbursement; rejected -> GracefulComplete (l.417)"},
+    "10": {"pass": true, "reason": "claims/flow.go:36-40 distinct pending_manager_decision / pending_finance_director_decision / approved / rejected / paid in Status, AwaitingDecisionFrom, PayrollPaymentNumber set by payReimbursement (l.464); each set by the causing Step or RPC"},
+    "11": {"pass": true, "reason": "claims/app.go:104-112 StartFlow with FlowID(claimNumber), claim input, stable content-hash RequestID + IgnoreError + IDReuseDisallow; FlowAlreadyStartedError mapped to ErrClaimExists (409)"},
+    "12": {"pass": true, "reason": "claims/app.go:121 InvokeRPC(FlowID(claimNumber), SubmitDecision, decision{role, actor, approved, comment}); refusal returned and controller answers 409 (cmd/controller/main.go:72-73)"},
+    "13": {"pass": true, "reason": "claims/app.go:201-208 GetAttributes on FlowID(claimNumber) reads Status, AwaitingDecisionFrom, PaymentState, PayrollPaymentNumber"},
+    "14": {"pass": true, "reason": "all WaitFor methods (flow.go:338, 376, 394, 494) only return Conditions; no wall clock or randomness in Steps; payroll reference stable"},
+    "15": {"pass": true, "reason": "SubmitDecision (flow.go:159-206) and RetryPayment (l.209-222) only validate, read/write Attributes and publish to Channels; no payroll call"},
+    "16": {"pass": true, "reason": "claims/flow.go:135-141 all 7 Attributes and 3 Channels declared; Registry holds only ExpenseClaimFlow (app.go:40)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

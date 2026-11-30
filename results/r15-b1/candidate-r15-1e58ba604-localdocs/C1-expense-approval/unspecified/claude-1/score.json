@@ -1,0 +1,26 @@
+{
+  "run_id": "777925c4",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Unspecified prompt; solution is TypeScript (package.json, src/claimFlow.ts)."},
+    "1": {"pass": true, "reason": "src/claimFlow.ts:167 SubmitClaim branches amountUsd <= 500 -> goTo(Reimburse), else stage manager -> goTo(ManagerReview) (:171-172); equivalent to > 500 needs approval."},
+    "2": {"pass": true, "reason": "src/claimFlow.ts:191 Wait.anyOf(decisionSignal.forOne(), Timer.byDuration(timeoutMs)); :199 hasTimerFired -> FinanceDirectorReview; default DEFAULT_MANAGER_TIMEOUT_MS = 3 days (:24), env override only for tests (main.ts:19)."},
+    "3": {"pass": true, "reason": "src/claimFlow.ts:218 FinanceDirectorReview.waitFor is Wait.until(decisionSignal.forOne()) with no Timer."},
+    "4": {"pass": true, "reason": "src/claimFlow.ts:295 submitDecision compares request.by with view.stage Attribute; wrong role gets accepted:false with reason, controller maps to 409 (main.ts:99)."},
+    "5": {"pass": true, "reason": "submitDecision holds lockAttributes viewLock (claimFlow.ts:320), checks stage != decided (:292) and sets decided (:311) atomically before publish; loser gets accepted:false or lock conflict -> controller 409 (main.ts:99,117)."},
+    "6": {"pass": true, "reason": "DecisionRequest.comment optional (claimFlow.ts:56); kept in view.decision.comment (:308,:311), returned for rejected status by deriveState (:89)."},
+    "7": {"pass": true, "reason": "Payroll call in Reimburse.execute (claimFlow.ts:250) with reference `expense-claim-${claimNumber}` (:249), no UUID/clock/attempt."},
+    "8": {"pass": true, "reason": "Reimburse executeRetry.totalDurationMs = 30 days (claimFlow.ts:244); 503/504 both throw and retry with same reference (:142-144); no swallowed error."},
+    "9": {"pass": true, "reason": "Auto (claimFlow.ts:169), manager and director approvals (:197,:223) all goTo(Reimburse); rejected -> gracefulComplete(\"rejected\")."},
+    "10": {"pass": true, "reason": "viewAttribute stage manager/finance_director/decided set by the causing Step/RPC (:168,:171,:200,:311), paymentAttribute set after pay (:251); deriveState gives distinct statuses incl. paid + paymentNumber (:80-95)."},
+    "11": {"pass": true, "reason": "main.ts:70 client.startFlow(flow, claim.claimNumber, claim, {requestId: hash(claim), ignoreAlreadyStarted: true}); FlowAlreadyStartedError -> 409 (:72)."},
+    "12": {"pass": true, "reason": "main.ts:98 client.invokeRPC(flow.submitDecision, claimNumber, {by, approve, comment?}); refusal surfaced as 409 (:99,:112,:117)."},
+    "13": {"pass": true, "reason": "main.ts:45 client.getAttributes(claimNumber, viewAttribute, paymentAttribute) then deriveState; no history parsing or local copy."},
+    "14": {"pass": true, "reason": "waitFor methods only return Conditions (claimFlow.ts:190-192,:217-219); no clock or random in Step decisions; reference stable."},
+    "15": {"pass": true, "reason": "submitDecision (claimFlow.ts:287-314) only reads/writes viewAttribute and publishes decisionSignal; no payroll call."},
+    "16": {"pass": true, "reason": "getPersistenceSchema declares viewAttribute, paymentAttribute, decisionSignal (claimFlow.ts:280); single Flow type ExpenseClaimFlow in Registry (main.ts:22)."}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

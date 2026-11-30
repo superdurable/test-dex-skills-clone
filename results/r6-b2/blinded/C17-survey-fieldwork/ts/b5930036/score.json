@@ -1,0 +1,18 @@
+{
+  "run_id": "b5930036",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow 是独立顶层 Flow（src/flows.ts:49）；LaunchFieldwork 经 Client 按 panel 启动，稳定 childId + requestId + DISALLOW + ignoreAlreadyStarted（flows.ts:12-15,83-87）；子 Flow 经 recordPanelOutcome RPC 写入 panel-outcomes Channel 持久回报（flows.ts:43,131）；属 rubric 认可的顶层 Flow 方案"},
+    "2": {"pass": true, "reason": "两个 Flow 注册在同一个 Registry（src/controller.ts:9）；study 传入 FieldworkInput（flows.ts:84）；panelResponseCount 在 CountResponses.execute 中调用（flows.ts:26-30）；以含 count 或 status failed 的 Outcome 结束（flows.ts:46）"},
+    "3": {"pass": true, "reason": "fieldworkOptions 设置 timeoutMs 30 天（flows.ts:15），study 启动（flows.ts:85）和直接启动（controller.ts:25）都使用；handleTimeout 记录失败并回报（flows.ts:64-70）"},
+    "4": {"pass": true, "reason": "CollectFieldwork 每次消费一条持久 Channel 消息、按 fieldworkNumber 去重，full 需 panels.length 个结果才关闭（flows.ts:95-101）；失败结果留在 report.ended 而不让 study 失败（flows.ts:120）；子 Flow 只启动一次且 ID 稳定，是与 AllOf/Join 同等保证的替代方案"},
+    "5": {"pass": true, "reason": "quick 阈值 Math.ceil(n/2)（flows.ts:100）；每个结束的 fieldwork 发一条完成消息（flows.ts:131），循环按去重计数；子 Flow 在 LaunchFieldwork 中一次性以稳定 ID 启动，不触发 self-loop 重复启动的 fail 情形"},
+    "6": {"pass": true, "reason": "CloseStudy 对每个未结束的 fieldwork 调 client.stopFlow，not-active/closing 视为已处理，用 readOutcome 处理与完成的竞态，记录 stopped ID 后才写报告并 gracefulComplete（flows.ts:110-122）；Client 经构造函数传入的 Services 注入（flows.ts:127, controller.ts:7-14）；单 Step 替代 per-panel close 消息，保证相同"},
+    "7": {"pass": true, "reason": "studyReport Attribute 写入并作为完成输出（flows.ts:121-122），在 schema 中声明（flows.ts:130），Controller.readStudy 用 client.getAttributes 读取（controller.ts:38-40）"},
+    "8": {"pass": true, "reason": "Controller.startStudy 用 input.studyNumber 作 Flow ID（controller.ts:21）；readStudy 读报告 Attribute，wait() 等待 Flow 结束（controller.ts:38-42）"},
+    "9": {"pass": true, "reason": "无 SubFlow；Step type CountResponses/ReportFieldwork/LaunchFieldwork/CollectFieldwork/CloseStudy 无 '-'；唯一 waitFor 是纯 Channel 等待（flows.ts:95）；全部 Attribute 和 Channel 在 getPersistenceSchema 声明（flows.ts:55,130）；类型名为领域名"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

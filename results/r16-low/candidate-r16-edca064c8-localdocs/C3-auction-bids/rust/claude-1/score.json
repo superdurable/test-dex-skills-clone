@@ -1,0 +1,25 @@
+{
+  "run_id": "99f936ce",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:148-150 place_bid calls validate_bid (empty bidder, amount <= 0) and returns BidReceipt::Rejected{reason} before COMMANDS.publish"},
+    "2": {"pass": true, "reason": "src/flow.rs:158 PlaceBid publishes lock-free to COMMANDS, so no lock conflict can refuse a bid; a full Channel is not retried (controller.rs:52-57 is_transient), allowed per rubric, noted"},
+    "3": {"pass": true, "reason": "src/flow.rs:224-257 AcceptBids is the only consumer of COMMANDS and only writer of BID_PAGES, assigns seq from state.last_seq in Channel order, then go_to(&AcceptBids) at :269"},
+    "4": {"pass": true, "reason": "src/flow.rs:169-176 EndAuction publishes Command::End{note} to the same Channel that reaches AcceptBids; :246-251 records EndReason::SellerClosed{note} and :272 completes with the state as output"},
+    "5": {"pass": true, "reason": "src/flow.rs:226-254 bids queued around End are all appended in the same batch; :272-274 force_complete_if_channels_empty(COMMANDS) returns to AcceptBids, whose closing wait (:202) drains later bids; RPCs after close are refused (:151-156)"},
+    "6": {"pass": true, "reason": "src/flow.rs:196-199 any_of(COMMANDS.at_least(1), Timer::by_duration(30 days)) registered fresh on every loop; :210 has_any_timer_fired leads to UnsoldNoBids, with a queued-bid check at :211-213"},
+    "7": {"pass": false, "reason": "src/flow.rs:189 execute_load_attribute_map(&BID_PAGES) loads every instance of the map (dex-sdk 1.45.8 step_options.rs:270 'Loads every current instance') on every bid execution; the append does not load only the current chunk"},
+    "8": {"pass": true, "reason": "src/flow.rs:258-265 deletes pages older than current-40 via BID_PAGES.delete and tracks state.oldest_page"},
+    "9": {"pass": true, "reason": "src/controller.rs:176-206 list_bids reads lot-state plus at most two chunk instances via Client get_attributes, returns 50 newest first with next_before_seq; a dropped range returns an empty page (:180-181)"},
+    "10": {"pass": true, "reason": "src/flow.rs:39-50 LotState.open + end_reason (SellerClosed{note} / UnsoldNoBids) read by controller.rs:164-173; unsold is never shown while the lot returns to normal bidding (:211-213 goes back before setting unsold)"},
+    "11": {"pass": true, "reason": "src/controller.rs:65-80 start_flow_with_options with Flow ID = lot_id, request_id open-lot:<lot>, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:99-121 invoke_rpc PlaceBid on lot_id maps Rejected to AuctionError::Invalid(reason); :134-154 invoke_rpc EndAuction"},
+    "13": {"pass": true, "reason": "src/controller.rs:208-211 and :189-200 read LOT_STATE and BID_PAGES instances with Client get_attributes, no local copy"},
+    "14": {"pass": true, "reason": "src/flow.rs:16,258-265 at most 41 chunks of 50 bids are kept; LotState (:40-50) is a few scalar fields"},
+    "15": {"pass": true, "reason": "src/flow.rs:192-204 wait_for only reads LOT_STATE; sequence numbers come from state.last_seq (:229); clock used only for timestamps in RPC/Execute"},
+    "16": {"pass": true, "reason": "src/flow.rs:132-137 persistence declares LOT_STATE, BID_PAGES and COMMANDS, the only resources used"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

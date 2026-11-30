@@ -1,0 +1,19 @@
+{
+  "run_id": "92c9dfcd",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room, roomFlowId = room_<hotel>_<room> (room-flow.ts:34); validateRegistration allows only [A-Za-z0-9-], so '_' cannot appear in either part (controller.ts:173-174); changes go through the changeRoom RPC writing Attributes (room-flow.ts:187-208)"},
+    "2": {"pass": true, "reason": "status/rateClass/housekeepingNotes/lastCleanedAt/registrationNumber/keyCardResult all syncToAttributeStore (room-flow.ts:41-48); startFlow sets configOverride.attributeStoreNames ['room_states'] (controller.ts:89); attribute-store.yaml maps it to public.room_states with columnNaming snake_case; no SQL written by the Flow"},
+    "3": {"pass": true, "reason": "No Step or RPC reads room_states; reads come from client.getAttributes (controller.ts:139) and the RPC reads its own Attributes"},
+    "4": {"pass": true, "reason": "First Step ReserveRegistrationNumber calls pms.requestRegistrationNumber(context.flowId) in Execute (room-flow.ts:73-76); RecordRegistrationNumber saves it under the version lock (room-flow.ts:87-90) on top of the record committed with StartFlow, then goes to the separate SetUpKeyCards; controller waits waitForAttributeMatch(registrationNumber, notEqualTo('')) (controller.ts:98), and SDK 1.45.16 says a missing Attribute never matches, then returns getRoom. Two-Step split of the first Step is a correct alternative with the same guarantee"},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls keyCards.setUpKeyCards(context.flowId, ...) in Execute with executeMethodTimeoutMs and heartbeatTimeoutMs 30 min and explicit retry (5 attempts, 3 h) (room-flow.ts:101-111); RecordKeyCardResult writes keyCardResult (room-flow.ts:121-124); HoldRoom keeps the Flow open (room-flow.ts:144-147)"},
+    "6": {"pass": true, "reason": "Request ID = sha256 of all normalized details, ignoreAlreadyStarted + IdReusePolicy.DISALLOW (controller.ts:82-89); FlowAlreadyStartedError becomes outcome 'refused' (controller.ts:92-93); same details attach and still wait for the registration number"},
+    "7": {"pass": true, "reason": "changeRoom RPC declares lockAttributes [version.lock()] with an expectedVersion check (room-flow.ts:187-191); controller catches RpcLockConflictError, retries briefly (safe: nothing applied, stale check refuses lost updates), then returns try_again (controller.ts:125-133)"},
+    "8": {"pass": true, "reason": "int64 version bumped under version.lock() by RecordRegistrationNumber, RecordKeyCardResult, RecordKeyCardFailure and changeRoom (room-flow.ts:51-55, 86-89, 120-123, 133-136, 207); watchRoom waits AttributeMatch.greaterThan(BigInt(shownVersion)) then reads (controller.ts:161-167)"},
+    "9": {"pass": true, "reason": "changeRoom only validates, writes Attributes, and returns (room-flow.ts:188-208); the wall-clock read for lastCleanedAt records a timestamp, which the skill allows"},
+    "10": {"pass": true, "reason": "All seven Attributes and the retireRoom Channel are in getPersistenceSchema (room-flow.ts:169-173); RoomFlow and Step types (ReserveRegistrationNumber, SetUpKeyCards, RecordKeyCardResult, HoldRoom...) are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

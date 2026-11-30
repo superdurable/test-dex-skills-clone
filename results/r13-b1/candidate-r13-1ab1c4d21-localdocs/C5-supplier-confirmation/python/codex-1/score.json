@@ -1,0 +1,64 @@
+{
+  "run_id": "0514c216",
+  "case": "C5-supplier-confirmation",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "purchase_order.py:260-295 confirm/decline_order take a note and, under DECISION.lock() shared with AwaitSupplier/SettleDecline execute_lock_attributes (L120,L153), check action_window and record the note in DECISION/pending-decline in the same handler that publishes DECISION_CHANGED (payload None, L271/L283); refuse once status != waiting; no external call - item 1 variant of (a)"
+    },
+    "2": {
+      "pass": true,
+      "reason": "purchase_order.py:110-135 AwaitSupplier.wait_for returns Wait.any_of(DECISION_CHANGED.for_one(), 48h Timer); Execute routes by the locked recorded outcome/admitted decline, and takes the timeout branch only after context.has_timer_fired(), else raises; one wake Channel carries confirm, decline and cancel"
+    },
+    "3": {
+      "pass": true,
+      "reason": "purchase_order.py:134,163,254-257 DECISION is set once (RPC or locked Execute) and every later action is refused by action_window; SettleDecline (L140-164) only takes a confirmation the RPC window admitted in the decline's 100 ms interval before the decline was settled"
+    },
+    "4": {
+      "pass": true,
+      "reason": "purchase_order.py:254-284 neither (a) nor (b) exactly: across 100 ms Worker-clock buckets commit order decides as in (a) (a committed confirmation closes the window; a later-bucket confirm is refused at L267), within one bucket the confirmation wins over an earlier decline; confirmation priority is never dropped, so pass under the 'fail only a design that drops the priority' clause"
+    },
+    "5": {
+      "pass": true,
+      "reason": "purchase_order.py:196-215 HandOffToFulfilment.execute POSTs /fulfilment/purchase-orders with the purchase order number, reached only from the confirmed branches (L127,L159); retry 4h plus on_execute_failure_proceed_to(ArchiveOrder); not in an RPC"
+    },
+    "6": {
+      "pass": true,
+      "reason": "purchase_order.py:232-235 ArchiveOrder completes with graceful_complete(order_view) carrying status confirmed/declined/cancelled; DECISION Attribute readable via controller.py:103 get_attributes, plus SQLite archive after purge"
+    },
+    "7": {
+      "pass": true,
+      "reason": "purchase_order.py:132-135 Timer branch sets Decision('cancelled', reason='supplier_timeout') and goes to ArchiveOrder, which graceful_complete()s (L235), not a failure"
+    },
+    "8": {
+      "pass": true,
+      "reason": "controller.py:56-82 start_flow with flow_id = 'purchase-order-' + sha256(purchase order number), IdReusePolicy.DISALLOW, ignore_already_started"
+    },
+    "9": {
+      "pass": true,
+      "reason": "controller.py:85-130 invoke_rpc(confirm_order/decline_order, flow_id, SupplierReply(note)); FlowClosingError/FlowNotActiveOrNotFoundError mapped to an ActionReceipt with the final status, other DexServiceError reported as JSON (L222)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "controller.py:100-109 status reads DECISION/FULFILMENT via get_attributes (archive fallback on FlowNotFoundError); decline receipt says to read status for the outcome (purchase_order.py:284)"
+    },
+    "11": {
+      "pass": true,
+      "reason": "purchase_order.py:286-295 cancel_order under DECISION.lock() records cancelled only while the window is open and no decline is pending, publishes DECISION_CHANGED which is in the waiting AnyOf (L113-116); controller.py:97-98 invokes it via invoke_rpc; no StopFlow"
+    },
+    "12": {
+      "pass": true,
+      "reason": "purchase_order.py:111-116 Timer duration = flow_started_at+48h minus Worker datetime.now() (Dex-stamped anchor, result-equivalent only under synchronized clocks, noted); SettleDecline.wait_for (L143) reads time_ns only to choose skip vs 1 s wait, outcome decided in the locked Execute; no external call in WaitFor"
+    },
+    "13": {
+      "pass": true,
+      "reason": "purchase_order.py:250-251 PersistenceSchema.of(DECISION, DECLINE, FULFILMENT, DECISION_CHANGED); single PurchaseOrderFlow in Registry (controller.py:177)"
+    }
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

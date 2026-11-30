@@ -1,0 +1,18 @@
+{
+  "run_id": "4b0bca13",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow, ID fieldwork_id(number) derived only from the fieldwork number (models.py:72); StartPanel.execute starts it via Client with sha256 request_id of the full attempt, DISALLOW + ignore_already_started (models.py:89-96, fieldwork.py:70), catches FlowAlreadyStartedError and claims only when stored ATTEMPT matches, else run_id=None listed as rejected (study.py:132-137, 273-275); results durable via RESULTS Channel RPC + ENDED Attribute + reconcile read (study.py:67-69, 310-312)"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (controller.py:29), input FieldworkAttempt matches what StartPanel passes, ask_panel_for_count is called in CollectPanelCount.execute and ends with graceful_complete or force_fail (fieldwork.py:26-34, 43-55)"},
+    "3": {"pass": true, "reason": "start_fieldwork sets timeout=FIELDWORK_LIMIT (30 days) on every start, study and direct (fieldwork.py:14, 73-76); no 30-day Timer Step"},
+    "4": {"pass": false, "reason": "read_panel_end raises ValueError when describe_flow's latest run differs from the claimed run (study.py:91-92), and reported results wait_for_flow on the latest run (study.py:196-198); after the team replaces a run under the same number, the reconcile Execute fails on every attempt and the study never closes (the same defect makes StopPanel raise at study.py:237-238, so PublishReport waits forever on CLEANUP); also any rejected admission aborts the whole study and terminates admitted fieldwork (study.py:151-152)"},
+    "5": {"pass": false, "reason": "Counting is distinct and covers all terminal states (ENDED keyed by number, study.py:182, 201, 208-209), but with any rejected admission JoinAdmissions jumps to BeginClosing at once (study.py:151-152) instead of waiting for min(ceil(n/2), admitted) ended fieldwork, stopping admitted fieldwork and failing the study (study.py:287-288)"},
+    "6": {"pass": true, "reason": "BeginClosing fans out StopPanel for each claimed un-ended fieldwork (study.py:216-223), StopPanel calls client.stop_flow TERMINATE and treats closing/not-found as stopped (study.py:241-247), PublishReport waits CLEANUP.for_n before recording stopped_fieldwork_numbers (study.py:260-285); Client comes via the Flow constructor (study.py:292-298); replaced-run error noted under item 4"},
+    "7": {"pass": true, "reason": "REPORT Attribute set in PublishReport (study.py:286) and read through Client get_attributes in controller.study_report (controller.py:60-61)"},
+    "8": {"pass": true, "reason": "Controller.start_study uses Flow ID study_id(number) (controller.py:40-45, models.py:68-69) and study_report/study_state read the REPORT Attribute (controller.py:47-61)"},
+    "9": {"pass": true, "reason": "Only WaitFor bodies are Timer/Channel conditions (fieldwork.py:23-24, study.py:144-145, 162-167, 260-263); no locks declared, so no Client call under an RPC-shared lock; all Attributes and Channels are in both persistence schemas (fieldwork.py:66-67, study.py:307-308); Flow types StudyFlow and FieldworkFlow are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

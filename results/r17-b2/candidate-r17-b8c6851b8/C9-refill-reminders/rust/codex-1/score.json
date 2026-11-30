@@ -1,0 +1,18 @@
+{
+  "run_id": "0f2d934d",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (main.rs:175 prescription-fill-{fill_id}); ScheduleReminder.wait_for builds a durable Timer::by_duration whose delay reaches next_reminder_at (first = parsed instant, later = send time + REMINDER_INTERVAL 72h) (reminder.rs:146-161, 205); loop is ScheduleReminder -> SendReminder -> ScheduleReminder via GoTo, no sleep; delay is computed from the Worker clock rather than first_attempt_at, which the rubric does not require"},
+    "2": {"pass": true, "reason": "Different mechanism with the same guarantees: one RPC EndReminders(reason) under the reminder-status lock records end_reason and cancel_step's all three Steps (reminder.rs:91-107, 123-129); ScheduleReminder and SendReminder Execute take the same lock and recheck end_reason before sending (reminder.rs:143,165,187,195), so no new send after the end and the reason is readable; the send holds the RPC lock across the SMS call (visualize locked_method_external_call), but the hold is bounded (5s HTTP timeout sms.rs:7, 12s execute timeout, 1 attempt, unlocked RetryReminder) below lock_wait 20s, and the controller retries RpcLockConflict/timeouts with the same request ID for 30s on an idempotent RPC (main.rs:133-169), meeting the rubric's recovery clause"},
+    "3": {"pass": true, "reason": "SendReminder.execute sends with reference refill-{sha256(flow_id)}-{reminders_sent+1} (reminder.rs:198-201); reminders_sent is committed only with a confirmed send, so retries via RetryReminder reuse the reference; services-summary shows no key applied more than once"},
+    "4": {"pass": true, "reason": "SendReminder writes STATUS.reminders_sent after each send (reminder.rs:203-206), RPC writes end_reason (reminder.rs:100); controller reads them with client.get_attributes (main.rs:125-127)"},
+    "5": {"pass": true, "reason": "Alternative design: controller parses before start and sets chosen_time_unreadable via initial_attribute (main.rs:112, reminder.rs:45-55); next_reminder_at None gives zero delay -> Wait::skip_immediately -> immediate send (reminder.rs:148-154), then 72h Timers; no parse error can fail the run"},
+    "6": {"pass": true, "reason": "parse_chosen_time parses the IANA zone with chrono_tz::Tz and converts with and_local_timezone(zone).single() to UTC (reminder.rs:58-73); deterministic, no external call, no Worker local zone (ambiguous DST times are treated as unreadable, an unscored edge)"},
+    "7": {"pass": true, "reason": "Controller starts with Flow ID prescription-fill-{fill_id} and ignore_already_started (main.rs:98-119), invokes EndReminders for refill and stop (main.rs:121-124, 133-157), and reads reminders_sent, end_reason, chosen_time_unreadable via get_attributes (main.rs:125-127)"},
+    "8": {"pass": true, "reason": "ScheduleReminder.wait_for reads only the Attribute and clock, RetryReminder.wait_for only returns a Timer (reminder.rs:146-161, 223-227); REMINDER_INTERVAL is a constant 72h = 3 days (reminder.rs:14)"},
+    "9": {"pass": true, "reason": "persistence() declares STATUS, the only Attribute; no Channels (reminder.rs:119-121); one Flow type PrescriptionReminderFlow in the Registry (main.rs:66)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C7-adoption-withdrawal/PROMPT.java.md",
+  "started_at": "2026-11-26T21:13:47Z",
+  "finished_at": "2026-11-26T21:18:39Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption application process and the home-visit job are built in Java on the released Dex SDK `io.superdurable:dex-sdk:1.45.2`. They compile, and I ran them against a local `dexcli dev` server I started myself. I checked a pass then approval, a failed visit, and a withdrawal while a visit was running. I did not test the 21-day timeout, the daily visit check-up, or the visit-team retry route.\n\n**What I ran:**\n- **Pass then approve:** a passing visit moved the application to waiting for the counselor, and an approval closed it as approved. A withdrawal after that returned no change.\n- **Failed visit:** the application closed as declined, and a later withdrawal changed nothing.\n- **Withdrawal during a visit:** the application closed as withdrawn, the visit was stopped, and the state showed `stoppedVisitNumber=visit-B1`.\n- **Partner visit:** a visit started directly could be read, stopped by its number, and a retry started a new run.\n\n**Flows and files:**\n- **Application:** `AdoptionApplicationFlow` has the Flow ID `application-<number>`. It starts the home visit, then waits for the visit result, then for the counselor, with the three states you described.\n- **Home visit:** `HomeVisitFlow` is its own job with a visit number as its ID. The application starts it as `visit-<application number>`, and partner shelters start it directly. It asks the visit service, polls every 12 hours while the result is pending, and reports back to its application if it has one.\n- **Controller:** `AdoptionController` starts applications, withdraws, records the counselor decision, and reads application and visit state. It also starts, retries and stops visits by number.\n- **HTTP wrapper:** `Main` is a small HTTP wrapper over the controller, with its routes listed in the file. There is no UI.\n- **Visit service stand-in:** it returns a fixed result. The default is PASSED. Setting `ADOPTION_VISIT_RESULT` to `PENDING` or `FAILED` changes it.\n\n**How the rules are met:**\n- **Withdrawal priority:** the waiting steps check withdrawal first, then the visit result, then the counselor decision. If a withdrawal and a decision are both waiting, the withdrawal wins. I took \"the same moment\" to mean both arrived before the application's next step ran.\n- **Withdrawal after a decision:** the decision closes the application in the same step, so a later withdrawal is a no-op.\n- **Stopping the visit:** a withdrawal during the visit stops it and records its number in `stoppedVisitNumber`. If a withdrawal arrives before the visit is started, no visit is started at all.\n- **21-day limit:** every starter, including the controller's partner route, uses `HomeVisitFlow.startOptions()`, which sets the 21-day timeout. When it expires the visit records `TIMED_OUT` and reports that.\n- **Status:** read it with `getApplication`, which also shows the stopped visit number after a withdrawal.\n\n**Assumptions I made:**\n- A visit that times out, or ends without a result, counts as failed, so the application is declined. The application checks the visit job once a day for this.\n- A failed visit declines the application, and a withdrawal after that changes nothing.\n- If the derived visit number is already used by another visit, the application is declined with a reason.\n- The counselor has no deadline.\n- The visit-team retry starts a new visit run under the same number. The application picks up its result at the next daily check, not instantly.\n\n**Housekeeping:** the visualizer reports only warnings (start-input types defined in another file). The README has the run steps, and the model is in the class comments. The pom pins the SDK exactly. Port 18801 was already taken by another process, so I used 28801/28802/28080 and stopped only the two PIDs I had started. I left the other processes alone.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 84745,
+    "cache_read_input_tokens": 1331669,
+    "output_tokens": 29422,
+    "output_tokens_details": {
+      "thinking_tokens": 9802
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 84745,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1273,
+        "cache_read_input_tokens": 102989,
+        "cache_creation_input_tokens": 968,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 968
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7664429,
+  "num_turns": 20
+}

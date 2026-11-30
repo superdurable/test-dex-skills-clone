@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C19-exam-sheet-marking/PROMPT.java.md",
+  "started_at": "2026-11-27T02:20:50Z",
+  "finished_at": "2026-11-27T02:25:29Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session app is built in Java on Dex and runs end to end. I ran `Main` against a local `dexcli dev` with 25 first-batch sheets and one late sheet. The session ended on its own with 26 graded. A sheet sent afterwards was refused as session ended, a grading was looked up by its number, and a regrade started. I did not test the 2,000 limit, the 10-at-once cap or a sheet arriving at the moment the session ends. `dexcli visualize` reports both Flows valid.\n\nI started one `dexcli dev` (PID 13269, port 48801) and stopped it by that PID. The other `dexcli dev` processes were left alone.\n\n**How it works**\n- **Session:** one long-lived `MarkingSessionFlow` per session number (Flow ID `marking-session-<n>`). It holds the waiting sheets and the counts.\n- **10 at once:** the session runs 10 worker loops, and each takes one sheet at a time, so at most 10 are graded together.\n- **2,000 waiting:** a sheet sent to a full session gets `SEND_AGAIN_LATER`. The check and the count change are locked together, so the limit is hard.\n- **Grading job:** `GradeSheetFlow` is its own top-level Flow, and its Flow ID is the grading number (`grading-<session>-<sheetId>`). It calls `ScoringService`, which here is a stub that always returns 72. It reports back to the session. If it never reports, the session checks on it every 5 minutes so a worker can't hang.\n- **Session end:** the last finishing worker ends the session only if nothing is waiting or being graded. The end is atomic with the waiting channel, so a sheet accepted at that moment is graded instead of lost. A sheet sent after the end gets `SESSION_ENDED`.\n- **Counts for marking leads:** `SessionController.getSession` returns waiting, grading and graded, plus failed and rejected. It still works after the session has ended.\n- **Controller:** `SessionController` has `startSession`, `submitSheet`, `getSession`, `getGrading` and `regrade`. `Main` runs the whole scenario.\n- **Versions and run:** Dex SDK 1.45.2, Java 21 target, built with Maven. `mvn exec:java -Dexec.args=\"host:port\"` runs the demo against a running Dex server.\n\n**Assumptions**\n- Sheets are identified by a `sheetId` supplied by the station. A sheet sent twice, or a regrade of a job that is still running, is counted as `rejected`.\n- The first batch must be between 1 and 2,000 sheets, otherwise `startSession` returns `REJECTED_BATCH`.\n- A regrade while the session is open goes through the session, so it counts toward the 10-at-once limit and the waiting list. After the session has ended, the grading job is restarted on its own, and the 10-at-once limit is not applied to these.\n- A sheet whose scoring fails after 3 attempts is counted as `failed`, not graded.\n- Under heavy bursts, `submitSheet` retries a lock conflict a few times. If it still conflicts, it returns `SEND_AGAIN_LATER` and nothing is accepted.\n- Scoring is allowed 75 minutes per attempt. The whole grading job times out after 8 hours.\n- No tests were added beyond the demo run.\n\nEverything is under `/private/tmp/dexskills-claude.VEMzOV/run`. The code is in `src/main/java/io/exam/marking/`, and `.dev/` holds my local server's state, which you can delete.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 94824,
+    "cache_read_input_tokens": 1532283,
+    "output_tokens": 35435,
+    "output_tokens_details": {
+      "thinking_tokens": 16835
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 94824,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1189,
+        "cache_read_input_tokens": 113085,
+        "cache_creation_input_tokens": 951,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 951
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8869583000000001,
+  "num_turns": 21
+}

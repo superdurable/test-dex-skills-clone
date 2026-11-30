@@ -1,0 +1,18 @@
+{
+  "run_id": "98e7c488",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow 是独立 Flow 类型，与 account Flow 同一 Registry 注册 (main.rs:41-44)，vendor 调用在 SubmitToVendor::execute (translation.rs:54-56)；LaunchTranslation 用稳定 ID translation-<number> 和 request ID 经 Client 启动顶层 Flow (account.rs:256-267)，ReconcileTranslation 用持久 Timer 循环读子 Flow 终态 (account.rs:304-319)，属于 skill 认可的 reconcile 等待"},
+    "2": {"pass": true, "reason": "每个账户一个 Flow account-N (account.rs:26-28)；DispatchTranslations 在 ACCOUNT_STATE 锁下只预留 25-active 个槽位 (account.rs:208-229)，ReleaseSlot 释放后若有等待文档就唤醒 dispatch (account.rs:335-345)；由 wake Channel 驱动而非 Timer 重试计数，是等价的持久有界机制"},
+    "3": {"pass": true, "reason": "offer_document 在 waiting.len() >= MAX_WAITING(500) 时返回 Admission::Full，否则入队 (account.rs:124-130)；等待队列本身存于 ACCOUNT_STATE 并在同一锁下由 RPC 与 dispatch 修改，不是会漂移的旁路计数"},
+    "4": {"pass": true, "reason": "close_intake 与 offer_document 共用 ACCOUNT_STATE 锁，置 Draining 后 offer 拒绝 (account.rs:121-123,140-156,178-181)；已预留的文档仍启动，运行中翻译不被取消；单一 dispatcher 在 Draining 且 active 为空时 force_complete (account.rs:210-214)；被清空的等待文档由各 SubmissionFlow 的 ConfirmLaunch 在旧 run 结束后重新提交 (submission.rs:216-232)"},
+    "5": {"pass": true, "reason": "customer_account 用 FNV-1a 稳定哈希 mod 4 (account.rs:30-36)，submission 与 controller 都调用这一处"},
+    "6": {"pass": true, "reason": "controller 每个文档启动 SubmissionFlow，Flow ID 即提交号并立即返回 (controller.rs:164-196)；被拒时 OfferTranslation 以持久 Timer GoTo 自身无限重试 (submission.rs:110-118,150-177)，跨重启有效，满足同等保证；但为固定 2-4 秒间隔，无退避"},
+    "7": {"pass": true, "reason": "账户未运行时用 AllowIfNotRunning 启动新 run，already-started 也转为下一轮重试 (submission.rs:154-169)；文档不作为 start input，但由 submission 保留并在下一轮 offer，不会丢失；翻译为以文档编号为 ID 的顶层 Flow，默认 reuse=Disallow，vendor key 为 cx.flow_id()=translation-<number> (translation.rs:56)，重开的 run 能正常翻译新文档"},
+    "8": {"pass": true, "reason": "ACCOUNT_STATE Attribute 含 waiting 队列和 active 集合，由 dispatch/ReleaseSlot 在同一锁下更新 (account.rs:201,332)；controller 用 client.get_attributes 读出 waiting 与 translating 计数 (controller.rs:199-207, account.rs:62-70)"},
+    "9": {"pass": true, "reason": "未使用 SubFlow；RPC 只读写 Attribute 与 publish (account.rs:115-156, submission.rs:65-67)；所有 Attribute/Channel 均在 persistence 中声明 (account.rs:169-173, submission.rs:76-81, translation.rs:39-43)；三个 Flow 类型唯一 (main.rs:41-44)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.ts.md",
+  "started_at": "2026-11-24T18:48:45Z",
+  "finished_at": "2026-11-24T18:51:22Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built with Dex in TypeScript, in the current directory. It type-checks. I ran the demo script against a local `dexcli dev` server, and the checks below passed. The 3-day escalation was not run: I didn't wait three days or use `skipTimer`. No other tests exist.\n\n**What the demo run showed**\n- A 120 USD claim was approved automatically and paid, with payment number `PAY-expense-claim-C-small`.\n- A 900 USD claim waited for its manager. Two decisions arrived at the same moment, one approve and one reject. One was accepted and the other got `accepted:false, reason:\"claim-already-decided\"`.\n\n**How it works**\n- **One Flow per claim:** the Flow ID is `expense-claim-<claimNumber>`. Submitting the same claim twice does nothing, and reusing a claim number with different content is told the number is in use.\n- **Approval:** claims of 500 USD or less go straight to payment. Larger claims wait for the manager for 3 days, then move to the finance director, who has no deadline.\n- **One decision counts:** the claim status is a single locked value. The decision handler and the escalation both take that lock, so they can't both win. After escalation, a manager's decision is refused.\n- **Each decision records who made it:** automatic, manager or finance director, with the actor and optional comment.\n- **Payment:** the reference is `expense-claim-<claimNumber>`, so a retry after a timeout or outage is one payment. Each attempt times out after 30 seconds, and retries back off up to 10 minutes. When a 7-day retry budget runs out, it starts a fresh one. A stored payment number marks the claim as paid.\n- **Controller:** `src/controller.ts` has `submitClaim`, `decideClaim` and `getClaimState`. The state shows who has to decide (manager or finance director), approved, rejected or paid, the decision history and the payment number.\n- **Fake services:** payroll is a function in `src/payroll.ts` that returns a fixed payment number. Nothing real is called.\n\n**Things to know**\n- The controller does no authentication. Your caller must confirm that a decision comes from the claim's manager or the finance director. The Flow only checks that a manager decision names the claim's manager.\n- Amounts are US dollars as a number with at most two decimals. The 500 USD limit is compared in cents.\n- Node 26 is installed here, but the SDK declares Node 22 or 24. It worked, but use one of those in production.\n- The Dex skill said to use Go, with no TypeScript option. I followed your explicit request for TypeScript with the released SDK, so there is no Dex Web management metadata.\n\nTo rerun the demo: start `dexcli dev`, then run `npm run build && node dist/smoke.js localhost:8801`. The design notes are in `README.md`, and the code is in `src/`:\n- `expense-claim-flow.ts`\n- `registry.ts`\n- `controller.ts`\n- `payroll.ts`\n- `smoke.ts`"
+}

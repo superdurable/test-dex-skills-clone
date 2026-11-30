@@ -1,0 +1,19 @@
+{
+  "run_id": "3fd70f8c",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "incident_dispatch.py:151-156 GoToMany starts three LocateAddress (one provider each) plus SelectLocation; winner publishes to LOCATIONS, SelectLocation (:199-212) waits for_one and cancels LocateAddress in its decision: a Channel collector instead of the winner's sibling cancel, equivalent Dex design (durable, losers canceled by Dex); async httpx call is canceled with the coroutine (:106-118), log shows aborted_by_client for losing lookups"},
+    "2": {"pass": true, "reason": "incident_dispatch.py:165-168 maximum_attempts=3 with on_execute_failure_proceed_to(RecordLookupFailure); RecordLookupFailure (:191-194) publishes and dead_end, so only that branch ends"},
+    "3": {"pass": true, "reason": "incident_dispatch.py:208-212 SelectLocation writes LOCATION (Location carries provider) from the first committed location in the same commit as the cancel; lookups only publish, so only one location is recorded (equivalent to the winner writing it)"},
+    "4": {"pass": true, "reason": "incident_dispatch.py:237-238 one round of five RequestCrew Steps (station IDs from /stations/nearest) plus SelectCrews; RequestCrew publishes once to OFFERS and dead_end (:277-278): the result-equivalent Channel form the rubric names"},
+    "5": {"pass": true, "reason": "incident_dispatch.py:292-296 SelectCrews waits OFFERS.for_n(2); Execute (:298-316) reads the two offers and in the same decision starts dispatch and with_canceling_steps(RequestCrew, RecordRosterFailure); async cancellation closes the rostering call (log: aborted_by_client)"},
+    "6": {"pass": true, "reason": "No Step waits on OFFERS after SelectCrews; no reset; FinishDispatch waits only DISPATCH_RESULTS (incident_dispatch.py:369-370)"},
+    "7": {"pass": true, "reason": "incident_dispatch.py:304-309 reference ambulance-sha256(incident_number, crew_id) fixed in the DispatchOrder input; DispatchCrew (:330-344) calls dispatch in Execute with it on every retry; log shows duplicate after timeout_after_apply"},
+    "8": {"pass": true, "reason": "Attributes LOCATION (with provider), ORDERS, OUTCOMES map (incident_dispatch.py:123-125); controller.py:64-93 reads them through AsyncClient.get_attributes"},
+    "9": {"pass": true, "reason": "controller.py:47-61 Flow ID incident-<sha256(incident_number)>, request_id from incident number and address; read_incident reads the Attributes (:64-93)"},
+    "10": {"pass": true, "reason": "WaitFors use only Channel conditions; all Attributes, AttributeMap, Channels declared (incident_dispatch.py:403-407); attempt_options gives lookup 195s and station 315s method and heartbeat timeouts (> 3 and 5 min), station retry 2 attempts; asyncio cancellation plus asyncio.timeout on calls (:109)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

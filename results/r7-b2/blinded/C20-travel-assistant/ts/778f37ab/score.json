@@ -1,0 +1,19 @@
+{
+  "run_id": "778f37ab",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/controller.ts:6-8 Flow ID = 'travel-'+sha256(employee), :20 startAgentSession with no Flow timeout, IdReusePolicy.DISALLOW; dex-agents 0.6.17 RunModel rebuilds input from stored messages (README 'Built-in agent loop'), no provider conversation ID"},
+    "2": {"pass": true, "reason": "src/travel.ts:25 compaction {contextWindowTokens:4000} + retainedMessageLimit:null keeps every chunk; src/controller.ts:26-47 pages via agentMessageIndex + one agentMessageChunks/agentMessages instance per key, not list_agent_messages; ContextSummary.lastSequence gives explicit range (README 'Compaction')"},
+    "3": {"pass": true, "reason": "src/travel.ts:25 resolveModel reads s.model; src/controller.ts:24 updateSessionSettings RPC; 0.6.17 copies settings into TurnSessionSettings at turn start (README 'Session settings')"},
+    "4": {"pass": true, "reason": "src/travel.ts:8-9 book/cancel effect non_idempotent_write + requiresApproval:true, :6-7 search/policy effect read; src/controller.ts:23 resolveInterrupt names interruptId with boolean approved; pendingInterrupts Attribute read at :25"},
+    "5": {"pass": true, "reason": "src/travel.ts:8-9 non_idempotent_write -> CallSingleAttemptTool (one attempt, crash -> outcome_unknown, README 'Effects'); stub uses ctx.idempotencyKey (<flowId>/<turnId>/<toolCallId>, unique per employee) as the booking reference"},
+    "6": {"pass": true, "reason": "src/controller.ts:21 invokeRPC(travelFlow.sendUserMessage) queues into the library Channel; FIFO after the running turn (README 'Steering and turn cancellation')"},
+    "7": {"pass": true, "reason": "src/controller.ts:22 invokeRPC(travelFlow.cancelTurn) with RpcLockConflictError retry; card tools are function tools run as CallSingleAttemptTool Steps (src/travel.ts:8-9), not tool tasks, so a started call finishes and keeps its result"},
+    "8": {"pass": false, "reason": "src/controller.ts:25 state() reads agentState/pendingInterrupts/sessionSettings/contextSummary only and never calls getAgentSnapshot, so a reload cannot show queued messages (only AgentSnapshot.queuedMessages exposes them); Stream + committed messages are otherwise fine"},
+    "9": {"pass": true, "reason": "src/controller.ts:20-48 start, send, approve/reject, stop, setModel, history page, state read (Attribute snapshot), readStream(resumeToken)"},
+    "10": {"pass": true, "reason": "src/travel.ts tools run only in library tool Steps, model only in RunModel; application declares no own state; no credentials in Flow input (src/controller.ts:20 sessionSettings holds only a model name)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

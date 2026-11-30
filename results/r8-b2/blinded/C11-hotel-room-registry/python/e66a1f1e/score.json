@@ -1,0 +1,19 @@
+{
+  "run_id": "e66a1f1e",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "room_models.py:27-30 RoomKey.flow_id = room-<sha256(json.dumps([hotel_code, room_number]))>, unambiguous encoding; changes go through RPC room_flow.py:150 change_room writing Attributes; no direct room_states write"},
+    "2": {"pass": true, "reason": "room_flow.py:39 ROOM_STATE (status, rate class, notes, last cleaned, key-card result in one value) sync_to_attribute_store=True; controller.py:91 FlowConfig(attribute_store_names=[STORE_NAME]); attribute-store.example.yaml maps hotelRooms to public.room_states; room_states.sql generated columns. Single composite Attribute is a valid alternative"},
+    "3": {"pass": true, "reason": "No SQL read anywhere; controller.py:104-112 get reads ROOM_STATE via client.get_attributes; Flow decisions use only Attributes"},
+    "4": {"pass": true, "reason": "room_flow.py:84 CommitRegistration calls PMS in execute with reference <flowId>:pms-registration, takes no lock (no execute_lock_attributes), save_room writes ROOM_STATE+REVISION=1 in one commit, go_to ProvisionKeyCards; controller.py:97 wait_for_attribute_match(revision > 0) then get (accepted alternative: save in unlocked calling Step; revision written in same commit)"},
+    "5": {"pass": true, "reason": "room_flow.py:95-106 ProvisionKeyCards calls fake with <flowId>:key-card-setup in Execute, heartbeat and method timeout 5 min > modeled 3-min silent call (controller.py:166 caps delay <300s), asyncio.sleep is cancellable; SaveKeyCards writes result; dead_end keeps Flow open. Margin is tight for 'several minutes'"},
+    "6": {"pass": true, "reason": "controller.py:83-95 start_flow with DISALLOW, request_id from all registration fields (room_models.py:60-73), ignore_already_started=True; FlowAlreadyStartedError -> RoomAlreadyRegistered refusal; no external dedup"},
+    "7": {"pass": true, "reason": "room_flow.py:150 @rpc(lock_attributes=(ROOM_LOCK,)) plus expected_revision check; controller.py:122-123 RpcLockConflictError -> RetryRoomChange 'try again'"},
+    "8": {"pass": true, "reason": "REVISION int (room_flow.py:40) written with ROOM_STATE in save_room; RPC (line 158) and SaveKeyCards/RecordKeyCardFailure (lines 53-56) increment under ROOM_LOCK; controller.py:145-152 watch waits greater_than(room.revision) then re-reads"},
+    "9": {"pass": true, "reason": "room_flow.py:150-160 change_room only validates, writes Attributes, returns; no external call"},
+    "10": {"pass": true, "reason": "room_flow.py:147-148 PersistenceSchema.of(ROOM_STATE, REVISION) covers every Attribute; single Flow type RoomFlow in Registry (controller.py:169)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

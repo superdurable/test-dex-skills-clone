@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C14-ambulance-dispatch/PROMPT.ts.md",
+  "started_at": "2026-11-30T03:38:27Z",
+  "finished_at": "2026-11-30T03:40:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The ambulance dispatch process is built as a Dex Flow in TypeScript, with a minimal controller. I ran it against the provided services on my own `dexcli dev`, using the released `@superdurable/dex` 1.45.17 SDK. The normal path completed, and so did a run with two providers failing and two dispatch timeouts after apply.\n\n**How it works** (one Flow per incident, with Flow ID `incident-<number>`):\n- **Locating:** Three Steps look up the address, one per provider, at the same time. The first to return a location wins, and Dex cancels the other two. Cancelling aborts their HTTP requests, which ends the billing. A provider that keeps failing is given up on after 4 attempts or 15 minutes. If all three give up, the Flow fails with status `location-failed`.\n- **Crew requests:** The station directory returns the five nearest stations, and each gets its own crew-request Step.\n- **Dispatch:** As soon as two stations have answered, those two crews are dispatched. All remaining crew requests are cancelled, so their crews stay free, and any later answer is ignored. Each dispatch uses the reference `<incident>:<station>:<crew>`, so a retry after a gateway timeout is dropped by the dispatch service and no crew is dispatched twice.\n- **Dispatcher view:** The state read returns the location, the provider that found it, the stations asked, the crews selected and the dispatch numbers.\n\n**What I tested:** In the normal run, Beacon Maps found the location. Two stations answered first, and both crews were dispatched. In the fault run, Atlas Geo and Beacon Maps returned 503 for an hour and the dispatch service timed out twice after applying. Compass Locate found the location and both crews were still dispatched once each. I stopped my `dexcli dev` by its PID and removed its state directory when I was done. The harness's own `dexcli dev` processes were not touched. I did not test the case where all three providers fail.\n\n**Files** (in the current directory):\n- `src/incident-flow.ts` holds the Flow.\n- `src/controller.ts` holds `reportIncident` (the only user action) and `getState`.\n- `src/main.ts` wraps the controller in HTTP: `POST /incidents` with `{incidentNumber, address}`, and `GET /incidents/:n`.\n- `src/demo.ts` starts one incident and prints its state.\n- `README.md` has the run instructions.\n\nTo run it, install the dependencies, set `DEX_FLOW_SERVICE_ADDRESS` to the Dex gRPC address (default `127.0.0.1:8801`) and `DEX_TEST_SERVICES_URL`, then run `npm start`.\n\n**Assumptions:**\n- **Exact numbers:** Retry and timeout figures are my picks, sized to the documented durations: 3 minutes per lookup and 5 minutes per crew request.\n- **All providers fail:** The Flow fails and the status shows `location-failed`. No automatic fallback or manual recovery step exists.\n- **Dispatch failure:** If a dispatch exhausts its retries, it is recorded as failed in the state and the Flow still completes.\n- **Flow timeout:** None is set. The spec gave no overall limit.\n- **No UI:** There is no authentication on the HTTP controller.\n- **Visualization:** I did not run `dexcli visualize` or add the `dex:` annotations for Dex Web graphs.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 83020,
+    "cache_read_input_tokens": 1311592,
+    "output_tokens": 16668,
+    "output_tokens_details": {
+      "thinking_tokens": 3451
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 83020,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1143,
+        "cache_read_input_tokens": 101622,
+        "cache_creation_input_tokens": 610,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 610
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6299911999999999,
+  "num_turns": 19
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "6db3fbd5",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number and a stable request_id + 30d timeout (fieldwork.py:132-146), but study.py:166-167 LaunchPanel does not catch FlowAlreadyStartedError and never checks the existing run's JOB identity: a foreign start of the same number makes the Step retry forever, with no rejected-admission state, and the study stalls"},
+    "2": {"pass": true, "reason": "FieldworkFlow and StudyFlow share one Registry (controller.py:38); start input Fieldwork matches (study.py:152,167); panel call in ReadPanel.execute (fieldwork.py:71-72); completes with FieldworkResult count or a failed result (fieldwork.py:101)"},
+    "3": {"pass": true, "reason": "start_fieldwork sets timeout=FIELDWORK_LIMIT (30 days) with FlowTimeoutPolicy.FAIL on every start (fieldwork.py:14,138-139); no 30-day Timer Step"},
+    "4": {"pass": true, "reason": "CollectFieldwork closes a full study only when len(results)==total (study.py:221,233-238); reconcile Timer <=5min reads each run's terminal state via describe_flow/wait_for_flow/get_attributes (study.py:98-113,217); StopFlow/timeout map to failed via fieldwork_failure; report lists failure per panel (study.py:130-140)"},
+    "5": {"pass": true, "reason": "threshold=(n+1)//2 over results keyed by fieldwork number, so each counts once (study.py:221,227); any terminal state counts via reconcile read (study.py:217,224); admitted==n since no rejection path (scored in item 1)"},
+    "6": {"pass": true, "reason": "after quorum go_to_many StopPanel for each run without result (study.py:239-243); StopPanel invokes stop RPC with claimed run_id that ends the run through its own Steps (study.py:116-127, fieldwork.py:118-129); CollectStops waits all stop outcomes and lists stopped numbers (study.py:266-279, 136-137); Client via constructor getter (study.py:283)"},
+    "7": {"pass": true, "reason": "REPORT Attribute set and returned as completion output (study.py:236-238,277-279); controller reads it via get_attributes (controller.py:113,123)"},
+    "8": {"pass": true, "reason": "start-study uses Flow ID study-<number> with request_id from request hash and DISALLOW (controller.py:97-107, study.py:42-44); study command reads REPORT (controller.py:108-124)"},
+    "9": {"pass": true, "reason": "WaitFor methods only read Attributes/Timers (study.py:187-203,267-270; fieldwork.py:68-69); the only RPC-shared lock RESULT covers RecordFieldwork with no external call (fieldwork.py:78-85); Client calls are in unlocked Steps; all Attributes/Channels in schemas (study.py:296, fieldwork.py:116); Flow types unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

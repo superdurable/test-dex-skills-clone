@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-27T22:05:21Z",
+  "finished_at": "2026-11-27T22:08:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction is built with Dex in TypeScript, using SDK 1.45.16. I ran 3 integration tests against a `dexcli dev` stack of my own, and all 3 passed. `dexcli visualize` reports the Flow as valid with no diagnostics.\n\n**What's in the directory**\n- `src/lot-auction-flow.ts` is the Flow. There is one Flow per lot, with ID `lot-<lotId>`.\n- `src/controller.ts` is the controller. Its methods are `start`, `openLot`, `placeBid`, `endAuction`, `getStatus`, `getBids` and `stop`.\n- `test/auction.test.ts` holds the tests, and `README.md` has the model and run steps.\n\n**How it meets the requirements**\n- **Invalid bids:** `placeBid` refuses a missing bidder, a non-positive amount, or a bid on an ended lot. It returns the reason immediately.\n- **Concurrent bids:** a valid bid only goes into a queue, with no locks. In the test, 200 simultaneous bids were all accepted.\n- **Recording:** a single Step takes queued bids in the order they were accepted and stores them. It then waits again on a fresh 30-day timer, so every bid restarts the 30 days.\n- **Ending:** `endAuction` takes the closing note. The Step records every bid already accepted before it completes. If the timer fires while a bid is still queued, the Step records that bid instead of ending as unsold.\n- **Retention:** bids are stored in 50-bid chunks, and the oldest chunks are deleted, so 2,000 to 2,049 recent bids are kept. The test pushed 2,400 bids and confirmed this.\n- **Reading:** `getBids` returns newest first, 50 per page, and each page gives a cursor for the next older one. `getStatus` returns open or ended, and how it ended: by the seller (with the note) or unsold. Reads still work after the lot closes.\n- **Unsold:** the test shortens the quiet period to 4 seconds. It confirms that a bid restarts the timer, and that the lot then ends as unsold and refuses further bids.\n\n**Assumptions**\n- Amounts are dollars as plain numbers, with no minimum raise or \"must beat the highest bid\" rule, since none was specified.\n- A lot closed by the seller reports \"ended by seller\" even if it also had no bids for 30 days.\n- A bid that is accepted at nearly the same moment the seller ends the auction is counted if it was accepted first.\n- Dex allows at most 1,000 bids waiting in the queue at once. The writer takes up to 500 per round, so a sudden burst beyond that could be refused.\n- There are no external services, so there was nothing to replace with fixed-result functions.\n- TypeScript is pinned to 5.9.3 because `dexcli visualize` fails on TypeScript 7.\n\nPort 58801 was already taken, so I ran my own `dexcli dev` on 48801. I stopped it by its PID (12887) and left the other processes alone.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 67927,
+    "cache_read_input_tokens": 1676884,
+    "output_tokens": 22658,
+    "output_tokens_details": {
+      "thinking_tokens": 9101
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 67927,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1007,
+        "cache_read_input_tokens": 86181,
+        "cache_creation_input_tokens": 958,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 958
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6660804000000001,
+  "num_turns": 26
+}

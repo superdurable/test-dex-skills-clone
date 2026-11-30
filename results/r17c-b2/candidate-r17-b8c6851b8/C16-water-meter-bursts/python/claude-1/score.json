@@ -1,0 +1,17 @@
+{
+  "run_id": "4968668a",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:52,60 Flow ID = meter_id; flow.py:34,56 one Channel READINGS consumed only by TakeReading with READINGS.for_one(); start input handled first (flow.py:54), then TakeReading->AddConsumption->CheckLeak strictly in sequence"},
+    "2": {"pass": true, "reason": "flow.py:101-103 CheckLeak (last Step of the single consumer chain) returns force_complete_if_channels_empty(None, StepMovement.of(TakeReading, None), READINGS); fallback goes back to the consumer, same atomic guarantee as returning it from the consumer"},
+    "3": {"pass": true, "reason": "flow.py:67-78 consumption call in AddConsumption.execute with reference f\"{meter_id}:{sequence}\"; flow.py:85-95 leak check in CheckLeak.execute; RPC submit_reading (flow.py:119) makes no service call"},
+    "4": {"pass": true, "reason": "controller.py:49-65 start-first (the skill's documented drain pattern, python/patterns.md:27) with ALLOW_IF_NOT_RUNNING, request_id start:<meter>:<seq>, ignore_already_started=True; on FlowAlreadyStartedError publishes via RPC; on FlowNotActiveOrNotFoundError/FlowClosingError loops to start again (bounded 5); same acceptance guarantee as publish-first"},
+    "5": {"pass": true, "reason": "flow.py:72 consumption reference meter_id:sequence makes a resend harmless; RPC also carries request_id publish:<key> (controller.py:61); services-summary.json shows applied_more_than_once empty"},
+    "6": {"pass": true, "reason": "flow.py:35,96 Attribute handled-count written by CheckLeak in Execute; readable through the Client via read-only RPC get_progress (flow.py:123-130, controller.py:67-72)"},
+    "7": {"pass": true, "reason": "flow.py:118-121 submit_reading only publishes to READINGS and writes no Attribute; only TakeReading consumes READINGS (get_progress only reads pending_messages)"},
+    "8": {"pass": true, "reason": "flow.py:116 PersistenceSchema.of(READINGS, HANDLED, LEAKS, LAST_SEQ) declares every Channel and Attribute; one Flow type MeterReadingFlow in the Registry (controller.py:24)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

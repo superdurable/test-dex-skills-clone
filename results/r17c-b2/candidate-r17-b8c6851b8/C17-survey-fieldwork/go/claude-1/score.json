@@ -1,0 +1,18 @@
+{
+  "run_id": "66646f6d",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level FieldworkFlow with Flow ID = fieldwork number (study.go:201,212); stable Request ID study-start:<study flow>:<run>:<fwNo> + IgnoreError + IDReuseAllowIfNotRunning (study.go:208-219); on FlowAlreadyStartedError it reads the running run's persisted FieldworkRequestAttr and claims only on same panel+questionnaire, else records PanelNotAdmitted (study.go:225-245); state kept durably in PanelsAttr + Reports Channel"},
+    "2": {"pass": true, "reason": "Same Registry (registry.go:36); startFieldwork calls panel start with reference start:<FlowID>:<RunID>, stable across retries (fieldwork.go:131-132); awaitFieldwork loops on a durable 10s Timer and polls status in Execute until completed/failed/stopped, completing with the count or a recorded failed outcome (fieldwork.go:148-191)"},
+    "3": {"pass": false, "reason": "30-day Flow timeout with TimeoutHandler is set (study.go:215-217, main.go:179), but HandleTimeout GoTo reportOutcome, which returns GracefulComplete while awaitFieldwork is still active (fieldwork.go:98,222), so completion waits for the work Step and a Worker; plus an in-Flow remaining() deadline duplicates the timeout (fieldwork.go:144-176)"},
+    "4": {"pass": true, "reason": "monitorFieldwork closes only when ended == admitted for full (study.go:302-323); reports plus a 30s reconcile via DescribeFlowRun/GetFlowRunAttributes by claimed run ID records failed, timed-out, and team-StopFlow runs (no outcome -> failed) as ended (study.go:290-296,376-401); not-admitted panels are listed but not counted"},
+    "5": {"pass": true, "reason": "target = min((n+1)/2, admitted) (study.go:311-316); each panel moves from running to ended once and reports are applied only for a running panel with matching RunID (study.go:282-288); reconcile covers stops and failures; not-admitted never counted"},
+    "6": {"pass": true, "reason": "stopRemainingFieldwork invokes the child StopFieldwork RPC for every still-running admitted panel with a stable Request ID, records StoppedByStudy, then closes (study.go:428-467); the child's awaitFieldwork consumes the stop and calls panel POST /stop (fieldwork.go:168-169); report lists ended, stoppedFieldworks, notAdmitted (study.go:88-105); Client via constructor provider (registry.go:26-28)"},
+    "7": {"pass": true, "reason": "Report is the GracefulComplete output and FinalReportAttr, plus GetStudyReport RPC (study.go:326-335,140-148); controller reads it via Client.GetAttributes (main.go:142-163)"},
+    "8": {"pass": true, "reason": "Controller starts the study with Flow ID study-<number> (main.go:126-129, study.go:85) and reads the report through Attributes (main.go:142-163)"},
+    "9": {"pass": true, "reason": "Both WaitFors only return Channel/Timer conditions with no external or Flow calls (fieldwork.go:148-158, study.go:257-259); no locks are declared, so no RPC is refused under contention; all Attributes and Channels are declared in each Flow's schema (fieldwork.go:66-71, study.go:121-126); Flow types StudyFlow/FieldworkFlow unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,22 @@
+{
+  "run_id": "96b34497",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:76-138 confirm/decline RPCs (@RPC lockAttributes order, shared with AwaitSupplier addExecuteLock(order) at :177) record the outcome or a staged decline only while status==WAITING and publish decisionChanged in the same handler; no external call; item 1 variant"},
+    "2": {"pass": true, "reason": "AwaitSupplier.waitFor :165-172 returns Wait.anyOf(decisionChanged.forOne(), Timer 'supplier-deadline'); Execute :182-203 routes by the locked recorded status and detects expiry with context.hasTimerFired() at :199; Timer duration from clock is judged in item 12"},
+    "3": {"pass": true, "reason": "admit :103 refuses every action once status!=WAITING; SendToFulfilment :230 only updates handoff fields, never the status"},
+    "4": {"pass": true, "reason": "definition (a) kept: confirm closes the window under the order lock (:134-136) so every later decline is refused; a decline is staged (:128-131) and a confirm in the same Worker-clock millisecond overrides it (:115-116), which only strengthens confirmation priority"},
+    "5": {"pass": true, "reason": "SendToFulfilment.execute :229 calls FulfilmentService.submit(number) with the purchase order number (FulfilmentService.java:38-40) only after goTo from the CONFIRMED branch :184; not in an RPC"},
+    "6": {"pass": true, "reason": "Attribute order (:49) holds status CONFIRMED/DECLINED/CANCELLED, written by the window-admitted RPCs and the Timer branch :200; controller reads it via client.getAttributes (PurchaseOrderController.java:157)"},
+    "7": {"pass": true, "reason": "Timer branch :199-201 sets CANCELLED/DEADLINE_EXPIRED and returns StepDecision.gracefulComplete()"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:123 client.startFlow(flow, flowId(number), ...) with flowId 'purchase-order-'+number (:226-228)"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:136-146 invokeRPC(stub::confirm/decline, note) on newRpcStub(flowId); FlowClosingException|FlowNotActiveOrNotFoundException mapped to 409 at :148-150"},
+    "10": {"pass": true, "reason": "GET reads the status Attribute (:106,:156-157); decline returns 202 and tells the caller to read the order; RPC results are the outcome recorded under the window lock"},
+    "11": {"pass": true, "reason": "cancel RPC :88-91 records CANCELLED under the order lock only while WAITING and publishes decisionChanged, whose forOne is in the same AnyOf; controller calls invokeRPC(stub::cancel) at :140; no StopFlow"},
+    "12": {"pass": false, "reason": "AwaitSupplier.execute :192 decides from the Worker clock (clock.millis() <= decline.receivedAt(), receivedAt is another Worker's clock reading) and loops on 1s Timers until its clock passes; Execute decisions are not limited to Timer/Channel/window results"},
+    "13": {"pass": true, "reason": "getPersistenceSchema :68 declares order, pending-decline, decision-changed; Registry has one Flow type (Application.java:32)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

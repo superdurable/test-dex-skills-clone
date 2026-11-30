@@ -1,0 +1,25 @@
+{
+  "run_id": "5c144e4a",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "the amount comparison amountCents <= 50000 is in src/controller.ts:17-18 and passed in via InitialAttribute; StartClaim (src/claim.ts:17-21) only reads the controller-written status, so the process itself does not branch on the amount"},
+    "2": {"pass": false, "reason": "src/claim.ts:29 EscalateClaim waits on a Timer only, with duration from Date.now() in WaitFor; decisions bypass the wait via RPC cancelingSteps (:75), and escalation is also decided by wall clock in the RPC (:67) and controller (controller.ts:46): not one durable decision-or-Timer wait"},
+    "3": {"pass": true, "reason": "after escalation EscalateClaim deadEnds (src/claim.ts:33) and the open Flow accepts the director's decideClaim RPC with no Timer (:71-75); RPC-driven movement is an equivalent no-deadline wait"},
+    "4": {"pass": true, "reason": "src/claim.ts:71 decideClaim refuses when state.status !== decision.source; status becomes finance_director on escalation (:32, :68); decision records source (:73)"},
+    "5": {"pass": true, "reason": "src/claim.ts:78 decideClaim locks claimState; :71 checks the awaiting role, :74 sets the decided status atomically; loser gets accepted:false or RpcLockConflictError"},
+    "6": {"pass": true, "reason": "src/claim.ts:6 Decision.comment optional; :73 kept in claimState.decision.comment for approve and reject"},
+    "7": {"pass": true, "reason": "src/claim.ts:44 payroll called in PayClaim.execute with reference expense:${ctx.flowId}; flowId is a hash of the claim number (controller.ts:11)"},
+    "8": {"pass": true, "reason": "src/claim.ts:41 executeRetry totalDurationMs 24h then ExecuteFailure.proceedTo(RetryPayment), which loops back to PayClaim (:54)"},
+    "9": {"pass": true, "reason": "auto approval goTo(PayClaim) (src/claim.ts:19); manager and director approvals add nextSteps PayClaim (:75); rejection schedules no payment"},
+    "10": {"pass": false, "reason": "the initial status (approved or manager) is written by the controller (controller.ts:18-21 InitialAttribute), and getClaim reports finance_director from a wall-clock check (controller.ts:44-46) while the Attribute may still say manager: the status is not set only by the Step or RPC that causes it"},
+    "11": {"pass": true, "reason": "src/controller.ts:21 startFlow with flowId from the claim number, requestId content hash, ignoreAlreadyStarted, IdReusePolicy.DISALLOW; FlowAlreadyStartedError -> accepted:false (:23)"},
+    "12": {"pass": true, "reason": "src/controller.ts:28 client.invokeRPC(flow.decideClaim, flowId, decision) with source, actor, outcome, comment; returns accepted:false with reason, throws after 20 lock conflicts (:38)"},
+    "13": {"pass": true, "reason": "src/controller.ts:43 client.getAttributes(id, claimState) on the claim's Flow ID (the wall-clock rewrite is scored under item 10)"},
+    "14": {"pass": false, "reason": "src/claim.ts:29 WaitFor computes the Timer from Date.now(), and the RPC escalates on Date.now() (:67): wall-clock decisions in Flow code"},
+    "15": {"pass": true, "reason": "src/claim.ts:65-76 decideClaim only validates, writes claimState, and moves Steps; no payroll call"},
+    "16": {"pass": true, "reason": "src/claim.ts:64 schema declares claimState (no Channels used); Flow type ExpenseClaim and Step types StartClaim, EscalateClaim, PayClaim, RetryPayment are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 16
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "b61f1035",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow is a top-level Flow per sheet with stable Flow ID grading_number() (marking/flows.py:51,194), registered in the same Registry (marking/app.py:25); GradeSheet.execute starts it via Client with request_id + ignore_already_started and waits durably with a heartbeated wait_for_flow loop (flows.py:280-309), an accepted long-running polling Execute shape; ScoreSheet.execute calls scoring (flows.py:154-191)"},
+    "2": {"pass": false, "reason": "Flow ID = session number (controller.py:59-61) and OpenSession publishes the batch and starts 10 slots (flows.py:231-248); the empty batch is safe via the OPENED intake gate (flows.py:243,361), but the 2,000 limit is not checked before the start: start_session does no size check (marking/controller.py:54-74) and OpenSession silently drops sheets beyond capacity into a REFUSED_AT_START count (flows.py:236-242) while the controller returns True, so the station is never told those sheets were refused"},
+    "3": {"pass": true, "reason": "OpenSession go_to_many of 10 TakeSheet slots (flows.py:248, MAX_PARALLEL_GRADING=10); each TakeSheet takes one sheet via Wait.any_of(INTAKE_A.for_one(), INTAKE_B.for_one()) (only the winning alternative consumes) and RecordResult returns the slot to TakeSheet (flows.py:255,326-328)"},
+    "4": {"pass": true, "reason": "send_sheets checks both Channel sizes against 1000 each and publishes (flows.py:364-374); the RPC takes no lock, but the bound is enforced atomically by the Server's per-Channel pending-message limit (1000): an overrunning publication fails as a whole with RESOURCE_EXHAUSTED, which the controller retries then reports as full (marking/controller.py:88-98), so two Channels give a hard 2,000 bound on the default limit (equivalent mechanism; depends on limits.maxChannelMessages staying 1000)"},
+    "5": {"pass": true, "reason": "Tally.grading +1 in TakeSheet and -1 in RecordResult, both with execute_lock_attributes=(TALLY.lock(),) (flows.py:257-264,315-325); at zero RecordResult returns force_complete_if_channels_empty on INTAKE_A and INTAKE_B with fallback TakeSheet (flows.py:331-336)"},
+    "6": {"pass": true, "reason": "MarkingController.send_sheets maps FlowNotActiveOrNotFoundError/FlowClosingError to session_ended and FlowNotFoundError to unknown_session (marking/controller.py:84-87); the send path never starts a session"},
+    "7": {"pass": true, "reason": "TALLY Attribute holds graded/failed/grading (flows.py:91-94,209); get_counts is a lock-free, non-transactional snapshot RPC returning the counts plus waiting = INTAKE_A.size + INTAKE_B.size (flows.py:376-380), read by session_state (marking/controller.py:100-106)"},
+    "8": {"pass": true, "reason": "MarkingController.start_session, send_sheets, session_state plus CLI start-session/send/status (marking/controller.py:54-106,117-141)"},
+    "9": {"pass": true, "reason": "No SubFlows and Step types are plain class names; send_sheets only reads OPENED and sizes and publishes, get_counts only reads (flows.py:354-380); every Attribute and Channel is in PersistenceSchema.of (flows.py:202,352); Flow types GradingFlow and SessionFlow are unique; only TakeSheet consumes the intake Channels (flows.py:255)"},
+    "10": {"pass": true, "reason": "ScoreSheet sets execute_method_timeout=2h and heartbeat_timeout=2m and heartbeats every 30s while the scoring call runs as a background task (flows.py:147-179); default retry policy; checks context.is_cancellation_requested() and cancels the httpx task; httpx timeout 75 min (flows.py:160,176-178)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

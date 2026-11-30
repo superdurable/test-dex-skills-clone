@@ -1,0 +1,18 @@
+{
+  "run_id": "e73d5055",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: controller.ts:17 startFlow with the gym ID as Flow ID, request ID, no Flow timeout; closeGym RPC (gym.ts:80) queues a close command and ProcessCheckIns completes with forceCompleteIfChannelsEmpty (gym.ts:46)."},
+    "2": {"pass": true, "reason": "partition() (gym.ts:21-23) is SHA-256 first 32 bits % 1024 (acceptable stable hash); instance holds Record canonical card -> Member; memberOptions loads (and for writes locks) only that partition (controller.ts:11-20); getMember RPC reads only it (gym.ts:72-74)."},
+    "3": {"pass": true, "reason": "canonicalCard (gym.ts:16-20, trim + upper) is applied inside partition() used by the controller (controller.ts:12-13) and by the RPCs for the dictionary key (gym.ts:56,64,73)."},
+    "4": {"pass": true, "reason": "register/update lock only the partition (controller.ts:11-19); a lock conflict reaches the caller as RpcLockConflictError (README: retry), updateMember patches only given fields, so no change is lost."},
+    "5": {"pass": false, "reason": "gym.ts:10 `const bucketCount = 1024;` has no comment saying the count is fixed persisted layout; only README.md says so. The rubric requires it documented in code."},
+    "6": {"pass": true, "reason": "addCheckIn queues a command (gym.ts:75-79); ProcessCheckIns appends to chunks['current'], writes the full chunk to page-<index> and empties current in the same Execute, and advances logState.count (gym.ts:33-45); close drains with forceCompleteIfChannelsEmpty."},
+    "7": {"pass": true, "reason": "getLogPage (gym.ts:82-95) takes an end token anchored to the count snapshot, reads at most two chunks plus current, newest first, nextToken = start; controller loads only those instances (controller.ts:24-30); fixed immutable ranges make pages stable."},
+    "8": {"pass": true, "reason": "startApplication (controller.ts:15-31) exposes openGym, registerMember, updateMember, getMember, addCheckIn, getLogPage, closeGym with partition/chunk load options; demo (controller.ts:36-50) calls every action."},
+    "9": {"pass": true, "reason": "getPersistenceSchema (gym.ts:54) declares members, chunks, logState and the commands Channel; domain names GymFlow, ProcessCheckIns."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C17-survey-fieldwork/PROMPT.ts.md",
+  "started_at": "2026-11-26T20:37:15Z",
+  "finished_at": "2026-11-26T20:44:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork process is built with Dex in TypeScript, and all 5 end-to-end tests pass against a real local Dex server. One thing is not tested: the 30-day timeout handler.\n\n**What's there**\n- **`FieldworkFlow`** is one panel. Its Flow ID is the fieldwork number, so the fieldwork team can look it up, retry it, and stop it by that number.\n  - It asks the panel service for the count with a short call. While the panel is still running, it waits 15 minutes and asks again, so days-long fieldwork holds no Worker slot.\n  - It ends with a response count or a failure and reports to its study.\n  - Start it only through `startFieldwork()`. That sets the 30-day Flow timeout. A timeout handler records a failure and reports it.\n- **`StudyFlow`** has the Flow ID `study-<studyNumber>`.\n  - It starts one fieldwork per panel when it starts.\n  - It collects the reports and also checks hourly on fieldwork that never reported, such as one stopped by another team.\n  - A full study closes when every panel has ended.\n  - A quick study closes at half the panels, rounded up. It stops every fieldwork still going and lists the stopped fieldwork numbers.\n  - Researchers read the report with `GET /studies/:n/report`, or `controller.getReport()`.\n- **Controller:** `src/controller.ts` has every action and read, and `src/http.ts` wraps it in a small HTTP server.\n  - Routes: `POST /studies`, `GET /studies/:n`, `GET /studies/:n/report`, `POST /fieldwork`, `GET /fieldwork/:n`, `POST /fieldwork/:n/stop`.\n- **Fake panel service:** it returns fixed results. A panel finishes with `100 + name length` responses. A name starting with `slow` stays running. A name ending in `-fail` fails.\n\n**What I checked**\n- The tests cover a full study with a failed panel, a quick study stopping the slow panels, and a 500-panel quick study. They also cover direct fieldwork start, read and stop, and the hourly reconcile after another team stops a fieldwork.\n- `dexcli visualize` is valid on both Flows. It leaves only warnings about types defined in another file.\n- I ran my own `dexcli dev` on ports 18801/18802 and stopped it by its PID (64589).\n\n**Assumptions**\n- A failed fieldwork counts as \"ended\" toward closing a study.\n- A fieldwork number already used by another request counts as a failed panel for that study.\n- Fieldwork stopped by someone else is recorded as failed (\"terminated without a result\"), found by the hourly check.\n- A fieldwork started outside `startFieldwork()` gets no 30-day limit, because the limit is set at start. Other teams need to start fieldwork through it.\n- Panels can repeat in a study's list, since fieldwork numbers are by position. Study numbers can't contain spaces or slashes, so they work as Flow IDs.\n- I pinned TypeScript to 5.9.3 because the `dexcli visualize` analyzer fails on TypeScript 7.\n\nTo run it, start `dexcli dev` and use the Dex address it prints. The README has the run steps.",
+  "usage": {
+    "input_tokens": 96,
+    "cache_creation_input_tokens": 113752,
+    "cache_read_input_tokens": 4582090,
+    "output_tokens": 46838,
+    "output_tokens_details": {
+      "thinking_tokens": 16204
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 113752,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1080,
+        "cache_read_input_tokens": 131965,
+        "cache_creation_input_tokens": 999,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 999
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.3817890000000004,
+  "num_turns": 48
+}

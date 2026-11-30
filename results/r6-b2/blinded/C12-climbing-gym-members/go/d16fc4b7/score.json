@@ -1,0 +1,18 @@
+{
+  "run_id": "d16fc4b7",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "One gym is split into many top-level Flows: GymFlow gym-<id> plus 16 MemberShardFlow gym-<id>-dir-NN plus one CheckInDayFlow per UTC day (gym/model.go:3-10, README.md:8-15). Members live in shard runs and check-ins in day runs, outside the gym's run, and CloseGym closes them with a non-atomic sequence of StopFlow calls in the API (gym/service.go:160-198) that grows with the day count. That is not one Flow closed as one unit."},
+    "2": {"pass": true, "reason": "FNV-1a 32 of the canonical card picks shard and bucket with fixed counts (gym/model.go:98-110); bucketOptions loads only MemberBuckets.Load(PartitionName(card)) (gym/service.go:243-252), and RegisterMember/UpdateMember/GetMember read only that instance (gym/member_shard_flow.go:59-72); value is map canonical card -> Member."},
+    "3": {"pass": true, "reason": "One CanonicalCard (remove whitespace, upper-case, gym/model.go:83-96) is applied in shardFor before hashing (gym/service.go:233-241) and the canonical value is the dictionary key in the RPCs; the RPCs trust canonical input rather than re-canonicalize, but a non-canonical card would select an unloaded instance, not a wrong member."},
+    "4": {"pass": true, "reason": "Writes lock only the target bucket via RPCInvokeOptions.LockAttributeMapInstances plus the same load (gym/service.go:247-250) on IsTransactional RPCs; withLockRetry retries RPCLockConflictError with the same request ID and then returns ErrTryAgain (gym/service.go:96-115); UpdateMember applies a field patch so both concurrent changes survive (gym/member_shard_flow.go:93-123)."},
+    "5": {"pass": true, "reason": "ShardCount=16 and PartitionsPerShard=16 are constants documented as persisted layout that must not change with data present (gym/model.go:22-35)."},
+    "6": {"pass": true, "reason": "CheckInDayFlow keeps a DayState Attribute (next seq) and a current chunk in AttributeMap log-chunks; AppendCheckIn under the DayCursor lock (shared by every writer) appends, and at 100 entries archives to chunkKey(fixed-width index) and deletes current in the same RPC (gym/checkin_day_flow.go:78-107)."},
+    "7": {"pass": true, "reason": "GetCheckInPage pages newest first by PageSize=100 with an immutable day:seq 'older than' cursor (gym/service.go:401-448); readDay loads only current plus the at most 2 archived chunks covering the range (gym/service.go:469-475); pages reached by a cursor contain only immutable older entries, so a repeated read is stable; the empty-cursor page is the live head."},
+    "8": {"pass": true, "reason": "cmd/controller/main.go runs OpenGym, RegisterMember, concurrent registers, GetMember, two concurrent UpdateMember, CheckIn, GetCheckInPage paging and a page-2 re-read, then CloseGym; the Service calls pass the bucket and chunk load/lock options (gym/service.go:243-252, 469-475)."},
+    "9": {"pass": true, "reason": "LogDays, MemberBuckets, DayCursor (day-state) and LogChunks are each declared in their Flow's GetPersistenceSchema (gym/gym_flow.go:20-22, gym/member_shard_flow.go:24-26, gym/checkin_day_flow.go:32-34); Flow and Attribute names are domain names."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

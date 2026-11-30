@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C4-budget-revision/PROMPT.python.md",
+  "started_at": "2026-11-26T22:43:39Z",
+  "finished_at": "2026-11-26T22:49:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The revision round is built as one Dex Flow, `RevisionRoundFlow`, and a demo round gave the expected result against a real local Dex server.\n\nThe demo covered one adjustment per outcome: two saved, one with the draft failing to open, one withdrawn as obsolete, one with the save failing, and one rejected at approval. Each adjustment's start and finish times are in the report. The fake spreadsheet's call log showed the open→save windows never overlapped. A failed save retried only the save, not the compute. I did not test the hours-long timeouts or Worker-crash recovery. The Flow passes `dexcli visualize` with one warning, \"outcomes has no direct access in the source file\".\n\n- **Approval checks:** `OpenRound` starts one `CheckApproval` per department, all in parallel.\n- **One draft at a time:** an approved adjustment waits for a single token before it opens a draft. The token goes back on every exit: saved, withdrawn, failed, or the failure path of any stage. So one failed adjustment never holds up the rest.\n- **Stages:** open the draft, compute (15-minute limit) and save are separate Steps. Each gets 2 attempts and then records the adjustment as failed. An obsolete report during compute records it as withdrawn and saves nothing.\n- **Report:** when every department has an outcome, the report lists each outcome with its start and finish times in UTC, plus totals. It is stored as plain text and also returned as the round's result.\n- **Controller:** `controller.py` runs the Worker, starts a round with a retry-safe round ID, reads the status and the live per-department outcomes, and waits for the report.\n\nAssumptions (also in `README.md`):\n- \"Started applying\" is when a department gets the draft token, and \"finished\" is when its outcome is recorded.\n- You didn't say what happens when approval is denied. I record it as REJECTED, with no start or finish times. If the approval check itself fails twice, it is recorded as FAILED. The fake approval service has an extra `reject_approval` flag so you can test this.\n- Department names must be unique and non-empty within a round, or the round fails at start.\n- An empty round ends at once with an empty report.\n- I did not add Dex Web Summary or Display views, since you asked for no UI.\n\nI started one process, my own `dexcli dev` (PID 57459, ports 58754 and 58755), and stopped it by that PID. I left the other processes on the machine alone. The test flows I stopped were all mine. To rerun, start `dexcli dev` again (the README has the command), then run `python controller.py --server 127.0.0.1:<port>` from the `.venv` environment.\n\nFiles are in `/private/tmp/dexskills-claude.APSsrI/run`:\n- `budget_round/flow.py`\n- `budget_round/services.py`\n- `controller.py`\n- `README.md`",
+  "usage": {
+    "input_tokens": 66,
+    "cache_creation_input_tokens": 76983,
+    "cache_read_input_tokens": 2355399,
+    "output_tokens": 22828,
+    "output_tokens_details": {
+      "thinking_tokens": 5451
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 76983,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 935,
+        "cache_read_input_tokens": 94737,
+        "cache_creation_input_tokens": 1458,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1458
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7718838999999997,
+  "num_turns": 36
+}

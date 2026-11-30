@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-app-builder-12e8a4256",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-24T07:29:00Z",
+  "finished_at": "2026-11-24T07:32:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process in TypeScript on Dex (SDK 1.45.16, dexcli 1.47.20). I ran it against a local `dexcli dev` server, and the demo behaved as specified in three scenarios.\n\n- **Small claim:** a claim of 120 USD was approved automatically and paid, with the payroll payment number stored.\n- **Large claim:**\n  - A decision from someone who isn't the employee's manager was refused.\n  - Two decisions fired at the same moment: one was accepted and the other was told it wasn't.\n  - The claim followed the accepted decision (here, rejected).\n- **Slow manager:** after the deadline the claim moved to the finance director. A late manager decision was refused, and the finance director's decision counted.\n\nI did not test the payroll timeout-after-paying case. The demo's payroll stub always succeeds.\n\n**How it works**\n- **One Flow per claim:** `ExpenseClaimFlow` in `src/expense-claim-flow.ts`, with Flow ID `expense-claim-<number>`.\n- **One decision counts:** a single decision RPC checks and changes the claim status under a lock. The loser gets `accepted: false` with a reason. The 3-day escalation takes the same lock, so a late decision and the escalation can't both win.\n- **Each decision records who made it:** every decision says whether it came from the manager, the finance director, or the automatic approval.\n- **Payment happens once:** the payroll reference is always `expense-claim-<number>`, so a retry after a timeout can't pay twice. Payment retries back off up to 10 minutes apart for up to 30 days. If payroll is still down after that, the Flow records a payment problem and closes with the claim left as approved, for manual follow-up.\n- **Reading state:** `getClaimState` returns the status (awaiting manager, awaiting finance director, approved, rejected, or paid), who has to decide, the decision, and the payroll payment number. It works for closed claims too.\n\n**Controller:** `src/controller.ts` starts the Worker and Client, then offers `submitClaim`, `decideAsManager`, `decideAsFinanceDirector` and `getClaimState`. Resubmitting an identical claim is harmless. Reusing a claim number for a different claim is refused. The payroll stub in `src/payroll.ts` returns a fixed result.\n\n**Things to know**\n- Amounts are integer USD cents, and the auto-approval limit is 50,000 cents.\n- The controller checks the finance director's identity against a configured name, and the Flow checks the employee's manager. In a real system, tie these to your authentication.\n- I added Dex Web summary and detail views but no Dex Web Actions. Decisions go through the controller.\n- The FDG analyzer needs TypeScript 5.9.x (pinned in the project), not the newer 7.x. The SDK also warns that Node 26 is unsupported, so I ran everything on Node 24.\n- I assumed a local-only deployment (no Dex Cloud import) and did not run the version-update check. A newer dexcli (1.48.0) exists, and I didn't upgrade it.\n\nTo run it, execute `dexcli dev` in one terminal and `npm run demo` in another. The README has the other commands."
+}

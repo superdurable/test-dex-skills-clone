@@ -1,0 +1,18 @@
+{
+  "run_id": "86dcb8b6",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "reminder.py:61 AwaitReminder.wait_for uses Timer.by_duration(due - now) to reach the parsed instant; SendReminder:83 sets next due = send + 3 days; loop AwaitReminder->SendReminder->AwaitReminder (wait and send split into two Steps, same durability and guarantees); no sleep or external scheduler"},
+    "2": {"pass": true, "reason": "reminder.py:99-115 record_refill/record_stop set end-reason and publish WAKE; :62 AnyOf(Timer, WAKE.for_one()) (one Channel with reason payload is an accepted alternative); :65 checks has_timer_fired explicitly, else completes; SendReminder:77 re-checks end-reason under the shared lock; reason 'refilled'/'stop' readable"},
+    "3": {"pass": true, "reason": "reminder.py:79 reference = sha256(flow_id:sequence), stable across retries; send_sms called only in SendReminder.execute"},
+    "4": {"pass": true, "reason": "reminder.py:82 COUNT ('sent-count') set after each send; END ('end-reason') set by RPCs; controller.py:51 reads both via get_attributes"},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute (reminder.py:52-54) parses, sets 'time-unreadable', uses due=now so AwaitReminder Timer is 0s, then normal 3-day loop; parse_time returns None instead of raising, so no failure or endless retry"},
+    "6": {"pass": true, "reason": "reminder.py:26-40 parse_time uses ZoneInfo(zone) from the input to get a UTC instant; deterministic, no external call (ambiguous DST hour treated as unreadable, a minor edge)"},
+    "7": {"pass": true, "reason": "controller.py:48 start_flow with Flow ID = prescription id, ignore_already_started + DISALLOW; :54-57 invoke_rpc record_refill/record_stop; :51 get_attributes END, COUNT, WARNING"},
+    "8": {"pass": true, "reason": "reminder.py:60-62 WaitFor only builds the Timer and Channel wait (reads worker clock, no external system); 3-day interval is a fixed timedelta(days=3) at :83, not shortened"},
+    "9": {"pass": true, "reason": "reminder.py:97 PersistenceSchema.of(END, COUNT, WARNING, WAKE) declares all; names end-reason, sent-count, time-unreadable, termination, PrescriptionReminders, SendReminder are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "b9cda47c",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow (src/grading-flow.ts:92) is a top-level Flow registered in the same Registry (src/app.ts:18); DispatchSheets.execute starts it via Client with stable Flow ID grading-<n>, requestId, DISALLOW, ignoreAlreadyStarted (src/session-flow.ts:88-98) and receives its result durably via reportSheetGraded RPC -> grading-reports Channel (src/grading-flow.ts:79, src/session-flow.ts:158); ScoreSheet.execute calls the scoring service (src/grading-flow.ts:35); limit and ending rule hold (items 3, 5)"},
+    "2": {"pass": true, "reason": "Flow ID session-<sessionNumber> (src/types.ts:67); first Step QueueFirstBatch publishes the batch to arrivals and goes to the dispatcher (src/session-flow.ts:37-41); controller refuses empty and >2000 first batches before start (src/controller.ts:28-31)"},
+    "3": {"pass": true, "reason": "Equivalent durable bound: single dispatcher consumes at most 10 - inFlight.length arrivals (src/session-flow.ts:65-67, 83-85) and refills a slot on every report, so at most 10 gradings run and all 10 are used while sheets wait"},
+    "4": {"pass": true, "reason": "submitSheet RPC locks session-state (src/session-flow.ts:165), refuses with full at waiting >= 2000 (src/session-flow.ts:149) using a counter that equals the queued count under the same lock, so concurrent sends cannot overrun; controller maps full / persistent lock conflict to send again later (src/controller.ts:66-70, src/main.ts:43)"},
+    "5": {"pass": true, "reason": "Equivalent atomic mechanism: inFlight and waiting live in session-state, changed only by DispatchSheets under executeLockAttributes (src/session-flow.ts:57) and by submitSheet under the same lock; completion sets open=false in the same commit as gracefulComplete (src/session-flow.ts:115-118), so a send is either counted first (keeps the session open and is graded) or sees open=false and is refused; no unlocked Channel check, no silence Timer"},
+    "6": {"pass": true, "reason": "submitSheet returns ended when open=false (src/session-flow.ts:148); controller maps FlowNotActiveOrNotFound/FlowClosing to ended after describeFlow (src/controller.ts:57-65); start uses IdReusePolicy.DISALLOW so no new run under the same session number (src/controller.ts:37)"},
+    "7": {"pass": true, "reason": "graded, inFlight (being graded) and waiting are in the session-state Attribute (src/types.ts:21-29), read through client.getAttributes (src/controller.ts:79-87); waiting is a lock-maintained counter equal to the queued sheets instead of a Channel-size RPC, which also stays readable after the session ends"},
+    "8": {"pass": true, "reason": "SessionController.startSession / submitSheet / getSessionCounts (src/controller.ts:27, 51, 77), plus getGrading and an HTTP surface in src/main.ts"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types ScoreSheet, RecordGradingFailure, ReportToSession, QueueFirstBatch, DispatchSheets have no '-'; RPCs only validate, read the counter, publish and bump it (src/session-flow.ts:146-160); session-state, arrivals, grading-reports, grading-result all in schemas (src/session-flow.ts:142, src/grading-flow.ts:111); only DispatchSheets consumes arrivals"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

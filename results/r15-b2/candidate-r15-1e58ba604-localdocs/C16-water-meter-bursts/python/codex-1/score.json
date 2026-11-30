@@ -1,0 +1,17 @@
+{
+  "run_id": "b0653775",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter_flow.py:46 meter_flow_id derives the Flow ID from meter_id (sha256); start reading is the start input (StepList.start_step(record_consumption), :140), later readings go to READINGS consumed only by TakeNextReading with READINGS.for_one() (:105)."},
+    "2": {"pass": true, "reason": "meter_flow.py:96 CheckForLeak, the last Step of the per-reading chain, returns force_complete_if_channels_empty(completed, StepMovement.of(TakeNextReading, None), READINGS); split chain with fallback to the single consumer gives the same atomic check, no inactivity Timer (RetryConsumption/RetryLeakCheck Timers run only on the failure route)."},
+    "3": {"pass": true, "reason": "Both calls are in Execute in sequence: RecordConsumption.execute POST /consumption/readings with reference f\"{meter_id}:{sequence}\" (meter_flow.py:72-76), then CheckForLeak.execute POST /leak-detection/checks (:91); the RPC enqueue_reading (:148) makes no service call."},
+    "4": {"pass": true, "reason": "controller.py:94-102 invoke_rpc first; on FlowNotActiveOrNotFoundError/FlowNotFoundError start_flow with the reading as input, IdReusePolicy.ALLOW_IF_NOT_RUNNING, request_id start:{sequence} and ignore_already_started=True (:79-84); FlowAlreadyStartedError/FlowClosingError loop back to the RPC (:102-104)."},
+    "5": {"pass": true, "reason": "Consumption reference meter_id:sequence (meter_flow.py:73) makes a resend harmless; also RPC request_id enqueue:{sequence} (controller.py:78) and skipping the start reading's sequence via FIRST_SEQUENCE (meter_flow.py:152); services-summary applied_more_than_once is empty."},
+    "6": {"pass": true, "reason": "COMPLETED Attribute 'completed-readings' written by CheckForLeak per handled reading (meter_flow.py:94-95), read through client.get_attributes in MeterController.progress (controller.py:122)."},
+    "7": {"pass": true, "reason": "enqueue_reading (meter_flow.py:147-154) validates, reads FIRST_SEQUENCE (set only at start via with_attribute), and publishes; it writes no Attribute; TakeNextReading is the only Step that waits on READINGS."},
+    "8": {"pass": true, "reason": "meter_flow.py:145 PersistenceSchema.of(FIRST_SEQUENCE, COMPLETED, READINGS) declares every Attribute and Channel; Registry([flow]) holds one Flow type MeterReadingsFlow (controller.py:162)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

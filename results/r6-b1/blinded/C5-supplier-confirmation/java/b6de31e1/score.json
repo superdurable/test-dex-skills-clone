@@ -1,0 +1,22 @@
+{
+  "run_id": "b6de31e1",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:26-27 confirmPurchaseOrder/declinePurchaseOrder only publish Answer(note) to confirmations/declines; no Attribute write, no external call"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:37-38 one Step waits anyOf(confirmations.forOne(), declines.forOne(), cancellations.forOne(), Timer); Execute :41-56 routes on Channel results and context.hasTimerFired(); Timer checked after Channels, which is correct because only the winning Condition consumes; the Instant.now() in WaitFor only computes the Timer duration (skill allows computing a schedule), it is not an expiry comparison"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:64-69 HandToFulfilment consumes no Channel; the decision is made once in AwaitSupplierAnswer.execute and the other branches gracefulComplete"},
+    "4": {"pass": true, "reason": "PurchaseOrderFlow.java:37 confirmations.forOne() declared before declines.forOne() in Wait.anyOf"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:67 FixedServices.handToFulfilment(context.getFlowId(), order) in HandToFulfilment.execute, reached only from the confirmed branch :45; not in an RPC"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:44,49-50,54-55,58-59,68 outcome Attribute set on every branch and the Outcome is the completion output; PurchaseOrderController.java:35 reads it with client.getAttributes"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:52-55 Timer branch sets Outcome(\"CANCELLED\") and returns StepDecision.gracefulComplete(result)"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:18,24 client.startFlow(flow, \"purchase-order-\"+hex(orderId), order, ...) with IdReusePolicy.DISALLOW"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:32-33 client.invokeRPC(newRpcStub(PurchaseOrderFlow.class, flowId(id))::confirmPurchaseOrder / ::declinePurchaseOrder, answer(note)); FlowNotActiveOrNotFoundException is a RuntimeException caught and printed in Main.java:42"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:35 read() returns the outcome Attribute; Main.java:35-37 prints only \"submitted\" after an RPC and README says submit is not selection"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:28 cancelPurchaseOrder publishes to cancellations, :37 its forOne() is the fourth member of the same anyOf, :57-59 moves to CANCELLED; PurchaseOrderController.java:34 triggers it via RPC; no StopFlow; a late cancel has no consumer"},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:34-39 WaitFor calls no external system (only a clock read to size the durable Timer, allowed by the skill); Execute :40-60 decides only from getConditionResults and hasTimerFired"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:24 PersistenceSchema.of(outcome, confirmations, declines, cancellations) declares every Channel; Flow/Step types PurchaseOrderFlow, AwaitSupplierAnswer, HandToFulfilment are domain names"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

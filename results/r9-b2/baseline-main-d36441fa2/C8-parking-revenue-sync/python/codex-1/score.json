@@ -1,0 +1,21 @@
+{
+  "run_id": "4db712fa",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreementFlow per agreement; StartParkingAgreement validates export_count >= 1 (parking_flow.py:193); AwaitNextExport.wait_for uses a durable Timer anchored on next_due_at = start + RHYTHM(6h) (parking_flow.py:199,210-217); issued < export_count bounds the schedule (parking_flow.py:240)."},
+    "2": {"pass": true, "reason": "On wake, AwaitNextExport.execute returns go_to_many(AwaitNextExport, SumMeterTakings) in the same decision (parking_flow.py:249-252); anchored next_due_at = cutoff + RHYTHM, so export time never shifts the rhythm."},
+    "3": {"pass": true, "reason": "Equivalent mechanism: one locked transactional RPC change_next_export records override(action, now) and publishes SCHEDULE_WAKE[n] which the wait sees as AnyOf(Timer, wake) (parking_flow.py:214-217,350-366); skip goes to SettleExport as skipped plus the next wait, run-now exports; next_due_at = override.at + 6h (parking_flow.py:228-247)."},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (parking_flow.py:240-243); SettleExport returns graceful_complete only when booked+skipped == export_count, so pending failed exports keep the run open (parking_flow.py:324-326)."},
+    "5": {"pass": true, "reason": "Reference f\"{context.flow_id}:{number}\" fixed in ExportWindow (parking_flow.py:230) and booked in BookTreasuryLedger.execute (parking_flow.py:280); reused unchanged on operator retry (parking_flow.py:306)."},
+    "6": {"pass": true, "reason": "RetryPolicy(maximum_attempts=3, total_duration=3*2h+5min), execute timeout 2h, on_execute_failure_proceed_to(RecordExportFailure) (parking_flow.py:266-275); RecordExportFailure stores number and recovery_error.detail in FAILURES (parking_flow.py:291-293)."},
+    "7": {"pass": true, "reason": "AwaitExportDecision waits on RECOVERY_DECISIONS[number-round] carrying retry|skip (equivalent to AnyOf); retry -> BookTreasuryLedger same window/reference, skip -> SettleExport skipped then dead_end (parking_flow.py:300-307,326)."},
+    "8": {"pass": true, "reason": "Decisions keyed by export number and round (parking_flow.py:99-100,376); resolve_failed_export checks FAILURES[n] and deletes it in one transactional commit under AGREEMENT.lock(), which RecordExportFailure also takes, so the shared lock gives the same at-most-one guarantee as an instance lock (parking_flow.py:288,368-378); schedule branch keeps running."},
+    "9": {"pass": true, "reason": "Read-only get_status returns done/booked/skipped and FAILURES entries with reasons (parking_flow.py:380-389); counts updated in SettleExport under execute lock AGREEMENT.lock() (parking_flow.py:313-323)."},
+    "10": {"pass": true, "reason": "controller.py: start_flow with export_count and flow ID parking-agreement-<id> (controller.py:50-71); run-now/skip-next/retry-failed/skip-failed via client.invoke_rpc (controller.py:92-107,152-157); state via invoke_rpc(get_status) with get_attributes fallback (controller.py:80-89)."},
+    "11": {"pass": true, "reason": "WaitFor calls no external system, only reads AGREEMENT and the clock (parking_flow.py:210-217); production RHYTHM = timedelta(hours=6) (parking_flow.py:34)."},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(AGREEMENT, FAILURES, OUTCOMES, SCHEDULE_WAKE, RECOVERY_DECISIONS) declares every Attribute and ChannelMap (parking_flow.py:345-348); Registry([FLOW]) holds one Flow type (controller.py:161)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

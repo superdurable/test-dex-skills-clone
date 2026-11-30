@@ -1,0 +1,19 @@
+{
+  "run_id": "4455339d",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/ambulance-dispatch-flow.ts:51-56, 60-64 lookups publish to the plain Channel 'locations' and AwaitLocation waits locations.forOne() then cancels the lookups by Step type (ts:147-163); the three parallel lookups are joined through a plain Channel instead of a Join (or a winner sibling cancel), contrary to core/channel.md:5 'To join parallel branches, use a Join'"},
+    "2": {"pass": true, "reason": "ts:73-78 executeRetry maximumAttempts 3 + ExecuteFailure.proceedTo(GiveUpProvider), which deadEnds unless all providers gave up (ts:130-138)"},
+    "3": {"pass": true, "reason": "ts:149-163 only AwaitLocation writes usedLocation and locationProvider from the first consumed message, in the same commit as the cancel of the lookups"},
+    "4": {"pass": false, "reason": "ts:155-159 starts five RequestCrew + AwaitCrews by plain goToMany and RequestCrew publishes to Channel crewAnswers (ts:181-183); no Join fork / endBranch, contrary to core/channel.md:5"},
+    "5": {"pass": true, "reason": "ts:204 crewAnswers.forN(2) consumes exactly two; ts:206-219 moves to DispatchCrews and WithdrawOtherRequests withCancelingSteps(RequestCrew) in the same decision; RequestCrew passes context.cancellationSignal (ts:181)"},
+    "6": {"pass": true, "reason": "no Step waits on crewAnswers after AwaitCrews (ts:208 comment, no later wait)"},
+    "7": {"pass": true, "reason": "ts:238-241 dispatch in Execute with reference <flowId>:dispatch:<stationId>, stable across retries"},
+    "8": {"pass": true, "reason": "Attributes used-location, location-provider, dispatched-crews (ts:31-33) read via client.getAttributes in src/controller.ts:66-79"},
+    "9": {"pass": true, "reason": "controller.ts:21, 49-56 Flow ID incident-<number>, startFlow with requestId; getIncident reads Attributes"},
+    "10": {"pass": false, "reason": "geocode and RequestCrew Steps set only executeMethodTimeoutMs (ts:74-77, 174-178) and keep the one-minute default heartbeat timeout without heartbeats, so a provider or station that answers after 60 s fails every attempt and can never win (core/step.md:165)"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 10
+}

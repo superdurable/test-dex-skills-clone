@@ -1,0 +1,18 @@
+{
+  "run_id": "11284f79",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Translation is its own Flow type (app.py:249) in the same Registry as Account (app.py:282); vendor_translate called in TranslateDocument.execute (app.py:191-194); the account starts it through the Client with stable ID translation-<number> (app.py:126-128) and is told of its end by finish_translation."},
+    "2": {"pass": true, "reason": "One Account Flow per account (account-<n>, app.py:48); DispatchTranslations starts one translation per WAKE while len(running) < 25 under the ACCOUNT lock and re-wakes itself (app.py:122-132); finish_translation frees the slot and wakes it (app.py:176-181). A durable locked dispatcher, not a timer-polled counter."},
+    "3": {"pass": true, "reason": "offer_document returns False when len(state.waiting) >= 500 under the ACCOUNT lock (app.py:161-164); the waiting list is the queue itself."},
+    "4": {"pass": false, "reason": "close_intake only sets intake_open=False (app.py:170-173); offer_document never refuses a closed account and instead sets intake_open=True again (app.py:162,165), so any new or retried document undoes the close and new translations start; the Account run never shuts down (no completing decision anywhere in Account)."},
+    "5": {"pass": true, "reason": "sha256(customer) % 4 computed in one place in the controller submit action (app.py:306)."},
+    "6": {"pass": true, "reason": "Controller starts a Submission Flow per document (submission-<number>) and returns at once (app.py:308-311); a refusal goes to WaitForCapacity's 30 s durable Timer and offers again forever, and errors proceed to the same wait (app.py:71-95)."},
+    "7": {"pass": false, "reason": "The Account Flow is started with IdReusePolicy.DISALLOW (app.py:76-78, 316-318), so a new run can never open; 'reopen' is only offer_document flipping intake_open back to True on a run that never ended (app.py:160-165)."},
+    "8": {"pass": true, "reason": "Controller reads the ACCOUNT Attribute through the Client and reports len(waiting) and len(running) (app.py:321-323)."},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs write Attributes, publish, or move Steps (stop_translation, app.py:269-274); all Attributes and Channels declared (app.py:107,155,262); domain type names."}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C14-ambulance-dispatch/PROMPT.ts.md",
+  "started_at": "2026-11-25T01:57:03Z",
+  "finished_at": "2026-11-25T02:01:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the ambulance dispatch process as one Dex Flow in TypeScript, and the scenario test passes against a local `dexcli dev` server. `tsc` is clean, and `dexcli visualize` reports the Flow graph valid with no diagnostics. I stopped the dev server afterwards.\n\n**Process**\n- **Geocoding:** the three providers are asked in parallel. The first location returned wins, and the other two requests are aborted so they stop billing. Two results arriving at once are handled: only the first is kept. A provider that fails three attempts is given up on, and the incident fails only if all three do.\n- **Stations:** the five nearest stations are each asked for a crew. When two have answered, both crews are dispatched and the other three requests are withdrawn. Late answers are ignored.\n- **No double dispatch:** each crew is sent with the reference `<flowId>:dispatch:<crewId>`, so a retry after a timeout is dropped by the dispatch service.\n- **Dispatcher view:** `getIncident` returns the location used, the provider that found it, the status and the dispatched crews. Dex Web shows the same fields.\n\n**Verification**\n- Scenario 1: bravo answers first, so alpha and charlie are aborted. Stations S2 and S4 answer first, so S1, S3 and S5 are withdrawn. The dispatch service times out once after dispatching, and the retry reuses the same references. The service still sees only two distinct dispatches.\n- Scenario 2: one provider fails, and a different one supplies the location.\n\n**Files**\n- `src/emergency-dispatch-flow.ts` is the process.\n- `src/controller.ts` is the controller. `reportIncident` is the only user action, alongside `getIncident` and `waitForOutcome`. Reporting the same incident twice attaches to the same run.\n- `src/services.ts` holds the external services as fixed-result functions.\n- `test/scenarios.ts` is the test described above.\n- `README.md` has the commands.\n\n**Versions:** SDK `@superdurable/dex` 1.45.16 (pinned), `dexcli` 1.48.0-dev. The Flow-graph check needs TypeScript 5, because version 7 has no JavaScript entry point for it.\n\n**Assumptions (no one could be asked)**\n- Each provider or station call times out after 10 minutes, with 3 attempts.\n- A station that fails every attempt is reported as an answer without a crew, and it counts toward the two. If it is one of the first two, only one crew is dispatched, and if neither has a crew the incident fails. Stations are specified never to decline, so I treated this as rare.\n- Dispatch is retried up to 10 times. After that the incident ends as `dispatch-failed` for manual handling.\n- There is no overall Flow timeout, since none was specified."
+}

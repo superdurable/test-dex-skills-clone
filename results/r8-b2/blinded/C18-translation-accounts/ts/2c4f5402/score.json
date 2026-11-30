@@ -1,0 +1,18 @@
+{
+  "run_id": "2c4f5402",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level TranslationFlow (translation.ts:58) in the same Registry (application.ts:16) calls the vendor in Execute (translation.ts:52); LaunchTranslation starts it via Client with stable ID translation-<number>-<attempt> + requestId (account.ts:107) and WatchTranslation waits durably by Timer polling (account.ts:136-143), an allowed top-level design."},
+    "2": {"pass": false, "reason": "One VendorAccount Flow per account (model.ts:13) and the 25 bound holds (account.ts:74), but the single dispatcher re-wakes only when documents.size > 1 after delete (account.ts:82; SDK delete decrements size) and wakeDispatcher skips while a wake is pending (account.ts:32), so two offers before the wake is consumed leave one document waiting with free slots until another offer or a ReleaseSlot, possibly hours; duplicate reoffer returns accepted without waking (account.ts:204-206)."},
+    "3": {"pass": true, "reason": "offerDocument under accountState lock returns status full when documents.size >= 500 (account.ts:208), else publishes (account.ts:210); no separate counter."},
+    "4": {"pass": true, "reason": "closeIntake takes the same accountState lock as offerDocument and sets draining (account.ts:221-227); offers then return closed (account.ts:203); dispatcher reserves nothing unless open (account.ts:74), running ones finish and ReleaseSlot wakes it; with running 0 it deletes leftover documents and gracefulCompletes (account.ts:65-71); those documents are kept by their Submission Flow (currentSubmission), which reoffers when TrackAdmission sees the account run ended (submission.ts:119-123), opening a new run (different mechanism, same guarantees)."},
+    "5": {"pass": true, "reason": "customerAccount uses sha256(customerId) mod 4 over fixed accounts [1..4] in one place (model.ts:38-41), used by ReceiveSubmission and controller."},
+    "6": {"pass": true, "reason": "Controller starts Submission Flow submission-<uuid> and returns at once (controller.ts:91-100); OfferDocument invokes offerDocument and on full/closed/race loops through a durable WaitFor Timer (submission.ts:60-62,85-92), other errors go ExecuteFailure.proceedTo(RecoverOffer) (submission.ts:57,129-136): never gives up, survives restarts (durable loop instead of retry error, same guarantee)."},
+    "7": {"pass": true, "reason": "OfferDocument starts the account with ALLOW_IF_NOT_RUNNING when not running, then invokes the RPC in the same Execute while the Submission keeps the document (submission.ts:72-84); FlowAlreadyStartedError is retried via isOfferRace (model.ts:48-51); translation IDs and vendor key come from the document number+attempt (model.ts:15, translation.ts:52), never reused by a later account run."},
+    "8": {"pass": true, "reason": "Read-only RPC getLoad returns waiting = documents.size and running = locked accountState.running.length updated by DispatchDocument/ReleaseSlot under one lock (account.ts:215-219); controller reads it via Client (controller.ts:165)."},
+    "9": {"pass": true, "reason": "No SubFlows; all Step types are dash-free CamelCase; RPCs only validate, read sizes, write Attributes and publish (account.ts:200-228, submission.ts:179-191); all Attributes/Channels declared (account.ts:197, submission.ts:176, translation.ts:67); Flow types Translation/VendorAccount/Submission unique."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

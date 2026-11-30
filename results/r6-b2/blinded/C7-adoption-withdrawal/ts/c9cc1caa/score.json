@@ -1,0 +1,23 @@
+{
+  "run_id": "c9cc1caa",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type; StartVisit starts it via Client with stable Flow ID visitId(...) (src/flows.ts:34) and AwaitVisit waits durably on visit-reports Channel fed by reportVisitResult RPC (flows.ts:42,63,80) - the listed acceptable alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (src/main.ts:6); start input VisitInput matches (flows.ts:33); visitService called in AwaitVisitCheck.execute (flows.ts:73); pass/fail returned as Flow output gracefulComplete(i.outcome) and sent back to the application via RPC->Channel (flows.ts:80), consistent with item 1 alternative"},
+    "3": {"pass": true, "reason": "withdrawApplication publishes to withdrawal Channel (flows.ts:61); AwaitVisit waits anyOf(withdrawal, visitReports) (flows.ts:42); AwaitDecision waits anyOf(withdrawal, decisions) (flows.ts:49)"},
+    "4": {"pass": true, "reason": "StopVisit.execute calls client.stopFlow(visitId(...)) before gracefulComplete, treating FlowNotActiveOrNotFound/FlowClosing/FlowNotFound as stopped (flows.ts:56); Client comes through the constructor-injected Dependencies holder filled at bootstrap (main.ts:5,10), as the TS skill allows"},
+    "5": {"pass": true, "reason": "withdrawal Channel declared before visitReports and decisions (flows.ts:42,49); both Executes check withdrawal (and the withdrawal_pending status) first (flows.ts:43,50)"},
+    "6": {"pass": true, "reason": "Withdrawal ends with status withdrawn and gracefulComplete('withdrawn') (flows.ts:56); decision path completes with approved/declined and no later Step waits (flows.ts:50); late withdraw returns false on terminal state (flows.ts:61)"},
+    "7": {"pass": true, "reason": "submitCounselorDecision publishes to counselor-decisions Channel (flows.ts:62); failed visit goes straight to declined gracefulComplete without counselor wait (flows.ts:43)"},
+    "8": {"pass": true, "reason": "Visit Flow started with timeoutMs: DAYS_21 from the application (flows.ts:34) and from the partner start (main.ts:20), plus a 21-day Timer in AwaitVisitCheck (flows.ts:72) and handleTimeout (flows.ts:85)"},
+    "9": {"pass": true, "reason": "application-state Attribute carries status starting/visiting/awaiting_counselor/approved/declined/withdrawn and stoppedVisitNumber (flows.ts:6,35,43,50,56), read via client.getAttributes (main.ts:21)"},
+    "10": {"pass": true, "reason": "client.startFlow(deps.application, applicationId(applicationNumber), ...) (main.ts:19)"},
+    "11": {"pass": true, "reason": "invokeRPC(withdrawApplication, id) and invokeRPC(submitCounselorDecision, id, decision) (main.ts:21)"},
+    "12": {"pass": true, "reason": "GET /applications/:n reads getAttributes(id, applicationState) incl. status and stoppedVisitNumber (main.ts:21); withdrawal only through the RPC, stopFlow is used only on visit Flows (main.ts:22)"},
+    "13": {"pass": true, "reason": "waitFor methods only return Wait conditions (flows.ts:42,49,72); visitService and stopFlow run in Execute (flows.ts:56,73)"},
+    "14": {"pass": true, "reason": "All Attributes/Channels declared in schemas (flows.ts:60,83); Flow types ApplicationFlow/HomeVisitFlow and Step types StartVisit/AwaitVisit/AwaitDecision/StopVisit/AwaitVisitCheck/ReportVisit are domain names without '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C15-catalog-migration/PROMPT.java.md",
+  "started_at": "2026-11-24T22:23:29Z",
+  "finished_at": "2026-11-24T22:24:38Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration is built as one Dex Flow in Java. It compiles against `io.superdurable:dex-sdk:1.45.2`, and `dexcli visualize` reports no diagnostics. I did not run it against a Dex Server, so the reading, writing and progress behavior is untested.\n\n**How the Flow works** (`CatalogMigrationFlow`)\n- **Start:** `StartMigration` sets both counters to 0 and starts the reader and the writer in parallel.\n- **Reader:** `ReadExportPage` fetches one export page of 500 records and queues it on a durable Channel, which is first-in, first-out. It sets `records-read` and loops straight to the next page. It never waits for the writer, so reading finishes as early as possible. A page fetch gets a 3-minute timeout, covering the stated one-minute maximum, and up to 10 attempts.\n- **Writer:** `WriteExportPage` takes one queued page at a time, so records are written in export order. It makes one call per record, with the record number as the reference. A heartbeat checkpoint lets a retry resume mid-page, and a repeated write is harmless anyway.\n- **Finish:** after the last page it sets `records-written` and completes with a report. The report gives the migration number, records read and records written.\n- **Counters:** both counters are set to absolute values rather than incremented, so a retry can't double count.\n\n**Controller** (`MigrationController`)\n- **`startMigration(number, branch)`:** uses the Flow ID `catalog-migration-<n>` and a stable request ID. Repeating the call for the same migration number is harmless.\n- **`getProgress(number)`:** returns records read and written, read from the Flow's committed counters.\n- **`waitForReport(number, timeout)`:** returns the final report.\n\n**Stand-ins and wiring**\n- `OldCatalog` and `NewCatalog` are interfaces. `FixedCatalogs` returns fixed results: 1,200 records, in 3 pages. `Main` wires the Worker and Client and runs one migration.\n- To run it, start `dexcli dev`, then `mvn compile exec:java -Dexec.mainClass=library.migration.Main`. The default server address is `localhost:7233`, and I didn't confirm that's what `dexcli dev` uses, so pass the real address as the first argument if it differs.\n\n**Limits you should know about**\n- The written count updates once per page, not per record, so librarians see it move in steps of 500.\n- There is no manual-recovery step. If a fetch or write still fails after 10 attempts, the Flow fails and shows in Dex Web.\n- Reading has no backpressure, so a slow writer lets queued pages pile up. Nothing in the references I read gave a limit on how many pages can sit in the Channel, so I didn't check whether 4,000 queued pages (2 million records) is a problem.\n\nEverything is under `/private/tmp/dexskills-claude.tIuxRP/run`: `pom.xml` and the code in `src/main/java/library/migration/`."
+}

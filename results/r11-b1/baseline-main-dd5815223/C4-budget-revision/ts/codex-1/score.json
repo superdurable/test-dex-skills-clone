@@ -1,0 +1,23 @@
+{
+  "run_id": "e62224b7",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/budget-round.ts:87-91 StartBudgetRound 用 goToMany 为每个 adjustment 开一个 CheckDepartmentApproval 分支，并行检查"},
+    "2": {"pass": true, "reason": "替代机制：src/budget-round.ts:88,300 只有一条消费链 TakeCheckedAdjustment->Open->Compute->Save->RecordAdjustment->Take，结构上同一时刻只有一个 adjustment 在 open 与 save 之间；无 Attribute lock/flag，保证与单 token 等价"},
+    "3": {"pass": true, "reason": "src/budget-round.ts:182/207/233 Open、Compute、Save 是独立 Step，各自 executeRetry=twoAttempts(maximumAttempts:2, :55)；SaveWork 携带已算出的 balanceCents，save 重试不再 compute"},
+    "4": {"pass": true, "reason": "src/budget-round.ts:193,220,244 三个 section Step 都 ExecuteFailure.proceedTo(RecordApplicationFailure)->RecordAdjustment 记 failed 后 goTo(TakeCheckedAdjustment)(:300) 继续下一个；handoff 只在不可能的不变量破坏时抛错"},
+    "5": {"pass": true, "reason": "替代机制：src/budget-round.ts:226 obsolete 时直接 goTo(RecordAdjustment, withdrawn)，跳过 SaveRevision；RecordAdjustment 是无外部调用的本地 Step，记录后放行下一个，保证等价"},
+    "6": {"pass": true, "reason": "src/budget-round.ts:147 Wait.until(approvalResults.forOne()) 按检查完成顺序取下一个，无部门间固定链"},
+    "7": {"pass": true, "reason": "src/budget-round.ts:294-297 所有行都终态时 gracefulComplete(state)；单一写者，每个检查分支恰好发布一次(:116,:129)；startedAt 在进入 section 时(:168)，finishedAt 在离开 section 时(:291)"},
+    "8": {"pass": true, "reason": "src/budget-round.ts:297 报告作为 completion output，同时存于 Attribute BudgetRoundState(:53)，controller.ts:28,37 可读"},
+    "9": {"pass": true, "reason": "src/budget-round.ts:146-177 handoff 的 WaitFor 只等 Channel，Execute 只写 startedAt 并 goTo(OpenRevisionDraft)，无外部调用"},
+    "10": {"pass": true, "reason": "src/controller.ts:17-23 client.startFlow(flow, budget-round-<roundId>, input 含 adjustments 列表)，每轮一个 Flow ID"},
+    "11": {"pass": true, "reason": "src/controller.ts:33-37 waitForFlow + singleOutput(roundStateCodec)；:28 getAttributes(roundState)；无 RPC"},
+    "12": {"pass": true, "reason": "唯一 WaitFor(src/budget-round.ts:147) 只等 Channel，不访问外部；分支决策只依赖输入与服务结果"},
+    "13": {"pass": true, "reason": "src/budget-round.ts:333-335 声明 Attribute roundState 与 Channel approvalResults；无 token Channel(替代设计)，结果 Channel 只承载检查结果"},
+    "14": {"pass": true, "reason": "全文无 withCancelingSiblingSteps 或取消 section Step 的路径(src/budget-round.ts)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

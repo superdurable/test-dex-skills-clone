@@ -1,0 +1,23 @@
+{
+  "run_id": "6eab7002",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Separate HomeVisitFlow (src/home-visit.ts:163) started by StartApplicationVisit via client.startFlow with stable Flow ID home-visit-<visitNumber> (src/home-visit.ts:222, src/adoption.ts:89), then waited for durably by Timer polling the read RPC (src/adoption.ts:139-147): the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (src/main.ts:27); BookVisit posts with per-run reference home-visit:<runId> stable across Execute retries (src/home-visit.ts:36-53); PollVisit uses a durable Timer then GET status until pass/fail (src/home-visit.ts:66-89); output read by the application through readRun (src/adoption.ts:56)"},
+    "3": {"pass": true, "reason": "No Channel, but an equivalent mechanism: the withdraw RPC under applicationLock records withdrawing and in the same commit cancels CheckApplicationVisit/ResolveApplication and starts RequestVisitStop (src/adoption.ts:289-300,315), so a waiting Step is woken at any stage; during startup Link/StartApplicationVisit route the recorded withdrawal (src/adoption.ts:82,121)"},
+    "4": {"pass": true, "reason": "Equivalent mechanism to StopFlow: RequestVisitStop invokes the visit's stop RPC on the claimed run, treating not-active/closing as stopped (src/adoption.ts:190-203); stop moves the visit to CancelVisit, which cancels unconditionally, settles the in-flight booking, and cancels again (src/home-visit.ts:119-129,199-208); the application closes only after AwaitVisitStop sees the visit terminal (src/adoption.ts:218-224); Client injected via constructor provider (src/main.ts:26)"},
+    "5": {"pass": false, "reason": "Neither definition: decide RPC records decision_pending and replies accepted (src/adoption.ts:280-286), then a 1s Timer window (PRIORITY_WINDOW_MS, src/adoption.ts:40,156) lets a later withdraw overwrite that recorded decision and cancel ResolveApplication (src/adoption.ts:293-297), a window admitting two requests"},
+    "6": {"pass": true, "reason": "Withdrawal ends with FinishWithdrawal forceComplete status withdrawn (src/adoption.ts:233-243); once ResolveApplication commits the decision the run completes approved/declined and withdraw is refused for closed status (src/adoption.ts:175-180,292)"},
+    "7": {"pass": true, "reason": "decide RPC under the lock starts ResolveApplication with the decision (equivalent to a decision Channel, src/adoption.ts:274-286); a fail visit goes straight to declined and forceComplete without the counselor (src/adoption.ts:165,173)"},
+    "8": {"pass": true, "reason": "startVisit sets timeoutMs VISIT_LIMIT_MS = 21 days for both application and partner starts (src/home-visit.ts:8,226; src/controller.ts:148), and handleTimeout cancels at the visit service (src/home-visit.ts:188-193)"},
+    "9": {"pass": true, "reason": "adoptionApplication Attribute status set at each stage (starting_visit, home_visit, awaiting_counselor, approved, declined, withdrawing, withdrawn) and stoppedVisitNumber set on confirmed cancellation (src/adoption.ts:18-28,125,165,238), readable through getAttributes (src/adoption.ts:329-331)"},
+    "10": {"pass": true, "reason": "startAdoption calls client.startFlow with Flow ID adoption-<applicationNumber> (src/adoption.ts:317-326; src/controller.ts:102)"},
+    "11": {"pass": true, "reason": "Controller invokes client.invokeRPC(adoption.withdraw, flowId) and client.invokeRPC(adoption.decide, flowId, {decision}) (src/controller.ts:113,128)"},
+    "12": {"pass": true, "reason": "Controller reads state through client.getAttributes (src/adoption.ts:330, src/controller.ts:109); withdrawal only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "Every waitFor is a Timer only (src/home-visit.ts:66-68; src/adoption.ts:139,156,216); book, cancel, startFlow and the stop RPC are all in Execute"},
+    "14": {"pass": true, "reason": "Attributes declared in getPersistenceSchema (src/home-visit.ts:179; src/adoption.ts:266), no Channels used; Flow types HomeVisit and AdoptionApplication are unique; no SubFlow Step type with '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "a6b36c70",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:250-255 publish 前校验 bidder 与 parse_amount_cents（flow.py:126-140），返回 BidReceipt(False, 原因)"},
+    "2": {"pass": true, "reason": "flow.py:248-259 place_bid 无锁，只读 STATUS（不改写）后 BIDS.publish"},
+    "3": {"pass": true, "reason": "flow.py:171-211 AcceptBids 是 BIDS 唯一消费者与 bid-chunks 唯一写者，flow.py:213-223 按 Channel 顺序追加后 go_to(self)"},
+    "4": {"pass": true, "reason": "flow.py:261-266 end_auction publish 到独立的 CLOSE Channel；flow.py:185-187 写 STATUS(ENDED, note)，flow.py:204-211 以含 note 的输出完成"},
+    "5": {"pass": true, "reason": "flow.py:165-169 BIDS 在 AnyOf 中先于 CLOSE 声明且先追加；flow.py:161-163,207-211 用 force_complete_if_channels_empty(BIDS) 回流并以 at_most 排空"},
+    "6": {"pass": true, "reason": "flow.py:165-169 AnyOf(bids, close, Timer 30d)，每轮新 execution 新建 Timer；flow.py:188-193 has_timer_fired 走 UNSOLD"},
+    "7": {"pass": false, "reason": "flow.py:156 execute_load_attribute_maps=(BID_CHUNKS,) 每次加载整张 map，flow.py:226 还枚举全部 key 来删除，不是只加载并写当前 chunk"},
+    "8": {"pass": true, "reason": "flow.py:224-228 删除完全落在最新 2000 条之外的整块；最老保留位置由 NEXT_SEQUENCE 推导（flow.py:273），总量有界"},
+    "9": {"pass": false, "reason": "flow.py:268 get_bids_page 用 load_attribute_maps=(BID_CHUNKS,) 每页加载整张 map，而非只读所需 chunk；过期游标返回空页（flow.py:273-278）这点正确"},
+    "10": {"pass": true, "reason": "flow.py:90-93 STATUS（open/ended/unsold 与 closing_note）；controller.py:54-56 用 get_attributes 读取"},
+    "11": {"pass": true, "reason": "controller.py:22-30 Flow ID 为 auction-lot-<lotId>，ignore_already_started=True、DISALLOW"},
+    "12": {"pass": true, "reason": "controller.py:32-47 invoke_rpc 调 place_bid/end_auction，返回 RPC 的拒绝原因"},
+    "13": {"pass": true, "reason": "controller.py:49-56 分页走只读 RPC get_bids_page，状态走 get_attributes"},
+    "14": {"pass": true, "reason": "flow.py:224-228 map 约 2000+50 条有界；STATUS 与 NEXT_SEQUENCE 很小"},
+    "15": {"pass": true, "reason": "flow.py:160-169 WaitFor 不调外部系统；序号来自 NEXT_SEQUENCE（flow.py:177-182）"},
+    "16": {"pass": true, "reason": "flow.py:243-244 PersistenceSchema.of(STATUS, NEXT_SEQUENCE, BID_CHUNKS, BIDS, CLOSE)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

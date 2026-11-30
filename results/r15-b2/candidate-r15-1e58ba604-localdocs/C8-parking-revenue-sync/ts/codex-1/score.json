@@ -1,0 +1,22 @@
+{
+  "run_id": "b7fbfaae",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "objective_notes": "job.json visualize=error because the harness found no typescript package (no node_modules); grader re-ran dexcli v1.48.0 visualize on a scratch copy of src/agreement.ts with --typescript-compiler: valid=true, no diagnostics.",
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per agreement (Flow ID = agreementId, controller.ts:21); ScheduleExport.waitFor waits a durable Timer to an anchored dueAtMs (agreement.ts:120-129); count from InitialAttribute, bounded by consumeSlot (agreement.ts:94-99), positive check only in controller.ts:18 (Flow itself does not validate)."},
+    "2": {"pass": true, "reason": "ScheduleExport.execute returns goToMany(ScheduleExport, CollectTakings(job)) (agreement.ts:139-141); next due = slot.dueAtMs + 6h (anchored schedule), so export time never shifts the rhythm."},
+    "3": {"pass": true, "reason": "Alternative mechanism: RPC adjustNext (agreement.ts:318-356) under the agreementState lock checks the slot, counts it (run or skip), cancels the waiting ScheduleExport and starts the export and/or a new wait anchored at action time; atomic with the timer path via the same lock, no lost or doubled export."},
+    "4": {"pass": true, "reason": "Last slot starts no next wait (agreement.ts:142, 344); FinishAgreement runs only when booked+skipped === exportCount (allResolved, agreement.ts:101-103, 253, 271), so forceComplete never cancels a pending failure (explicit open-export count)."},
+    "5": {"pass": true, "reason": "BookExport.execute books via services.book with bookingReference(flowId, exportNumber) = parking-takings:<flowId>:<n> (services.ts:10-12, 53; agreement.ts:185-188); stable across retries and operator rounds; services-summary shows no key applied twice or with several references."},
+    "6": {"pass": true, "reason": "Three ledger rejections counted durably in Step input via goTo(BookExport) loop then recorded with number and ledger reason (agreement.ts:192-199, 249); technical errors use executeRetry maximumAttempts 3 + ExecuteFailure to RecordUncertainBooking with recoveryError.detail (agreement.ts:180-181, 105-106); method and heartbeat timeout 2h + 30 seconds, totalDurationMs 3x that + 60s, cancellationSignal passed (agreement.ts:10, 178-187)."},
+    "7": {"pass": true, "reason": "Alternative mechanism: resolveFailure RPC (agreement.ts:358-388) retry restarts BookExport/CollectTakings for the same export (same reference) with round+1; skip records skipped and starts nothing; neither ends the agreement unless all exports are resolved."},
+    "8": {"pass": true, "reason": "resolveFailure takes exportNumber and round, checks state.failures[n] and round and deletes it in the same commit under lockAttributes agreementState (agreement.ts:358-378), so at most one decision per failure; schedule branch is independent (deadEnd on failure, agreement.ts:254)."},
+    "9": {"pass": true, "reason": "agreement-state Attribute holds booked, skipped, and failures with reasons (agreement.ts:35-45); every writer locks it (agreement.ts:117, 235, 266, 318, 358); describeAgreement exposes done and failedExports (agreement.ts:58-86)."},
+    "10": {"pass": true, "reason": "controller.ts:21-26 startFlow with agreementId and InitialAttribute exportCount; adjustNext run/skip and resolveFailure retry/skip via client.invokeRPCWithOptions (controller.ts:36-48); state via client.getAttributes (controller.ts:30-34)."},
+    "11": {"pass": true, "reason": "Only WaitFor is ScheduleExport.waitFor, which reads the Attribute and returns a Timer (agreement.ts:120-129); EXPORT_INTERVAL_MS = 6h (agreement.ts:9)."},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares agreementState, the only Attribute; no Channels (agreement.ts:314-316); one Flow type ParkingTreasuryAgreement in the Registry (main.ts:41)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

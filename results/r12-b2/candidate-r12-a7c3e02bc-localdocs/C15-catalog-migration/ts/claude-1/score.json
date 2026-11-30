@@ -1,0 +1,18 @@
+{
+  "run_id": "6c646710",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "goToMany(ReadPage, WriteNext) at src/migration-flow.ts:105 runs both, but the reader never publishes what it read to the Channel: pagesAvailable carries only a coalesced wake-up signal (migration-flow.ts:141-143). Pages go to PageStaging, whose delivered implementation is an in-process Map (services.ts:55,76-82), not a durable store every Worker can reach. The writer finds pages by reading the reader's pagesRead Attribute (migration-flow.ts:168). After a Worker restart or with a second Worker, getPage throws (services.ts:79), so records already read are never written."},
+    "2": {"pass": true, "reason": "ReadPage fetches one page per Execute and goTo(ReadPage, pageNumber+1) with the cursor in its input (migration-flow.ts:129,145). heartbeatTimeoutMs and executeMethodTimeoutMs are both 180_000 (migration-flow.ts:122-123), so the timeouts bound each attempt. fetchPage takes no signal parameter (services.ts:19), so there is no cancellation to pass."},
+    "3": {"pass": true, "reason": "A different but valid mechanism: one writer branch (WriteNext) handles pages strictly by pageNumber and writes each page's records sequentially (migration-flow.ts:188-199). Only AwaitPages consumes the Channel, with forOne (migration-flow.ts:211). No parallel consumers, so export order holds."},
+    "4": {"pass": true, "reason": "newCatalog.writeRecord(migrationNumber, record.reference, ...) is called in WriteNext.execute, and reference = '<migration>:<ordinal>' (migration-flow.ts:132,194). A retried write is ignored by the catalog."},
+    "5": {"pass": false, "reason": "There is no end marker on the Channel. WriteNext decides to complete by reading the reader-written Attributes pagesRead and readingDone (migration-flow.ts:168-183), woken by the signal or by a 10 s Timer recheck (migration-flow.ts:94,211). This is the rubric's explicit fail case: an Attribute checked with a Timer instead of a FIFO marker."},
+    "6": {"pass": true, "reason": "gracefulComplete({recordsRead, recordsWritten}) at migration-flow.ts:173-182, decoded by reportCodec in controller.ts:89."},
+    "7": {"pass": true, "reason": "records-read is set only in ReadPage (migration-flow.ts:137) and records-written only in WriteNext (migration-flow.ts:197). controller.getProgress reads both with client.getAttributes during the run (controller.ts:58-64)."},
+    "8": {"pass": true, "reason": "startFlow uses flowIdFor = 'migration-<number>' (controller.ts:26,41-46). getAttributes reads the two counts (controller.ts:58). waitForFlow + singleOutput(reportCodec) waits for the report (controller.ts:85-89)."},
+    "9": {"pass": true, "reason": "The only WaitFor, AwaitPages.waitFor, waits on Channel+Timer and makes no external call (migration-flow.ts:210-212). All 6 Attributes and the Channel are declared in getPersistenceSchema (migration-flow.ts:257-261). The Registry holds the single MigrationFlow (app.ts:8)."}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

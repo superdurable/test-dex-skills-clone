@@ -1,0 +1,19 @@
+{
+  "run_id": "ef116c00",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.ts:64 roomFlowId = room~<hotel>~<room>; controller.ts:58-63 text() rejects '~' and '/' in hotelCode/roomNumber, so the separator cannot collide; changes go through RPC changeRoom (flow.ts:239) writing Attributes"},
+    "2": {"pass": true, "reason": "flow.ts:70-77 all room Attributes .syncToAttributeStore(); controller.ts:129 configOverride.attributeStoreNames ['rooms']; attribute-store.yaml maps rooms -> public.room_states; no SQL writes in Flow/RPC"},
+    "3": {"pass": true, "reason": "No code reads room_states; controller.ts:83-99 read() uses client.getAttributes on the room Flow"},
+    "4": {"pass": true, "reason": "flow.ts:108-111 unlocked RequestRegistrationNumber calls PMS in Execute with context.flowId as reference; flow.ts:121-131 StoreRegistration under version lock saves number + record + version=1 in one commit, then SetupKeyCards; controller.ts:140 waitForAttributeMatch(version >= 1), written in the same commit as the number"},
+    "5": {"pass": true, "reason": "flow.ts:143-154 SetupKeyCards calls setupKeyCards(context.flowId, cancellationSignal) in Execute, 20-min method and heartbeat timeout; StoreKeyCards (flow.ts:167-170) writes keyCardResult then AwaitRetirement (flow.ts:198) keeps the Flow open"},
+    "6": {"pass": true, "reason": "controller.ts:118-130 Flow ID from room, requestId = sha256 of all five details, ignoreAlreadyStarted + IdReusePolicy.DISALLOW; controller.ts:132-133 FlowAlreadyStartedError -> refused; no outside dedup store"},
+    "7": {"pass": true, "reason": "flow.ts:239 changeRoom lockAttributes [version.lock()] plus expectedVersion check; controller.ts:158-160 RpcLockConflictError -> try-again, stale-version -> try-again (controller.ts:165-166)"},
+    "8": {"pass": true, "reason": "int64 version bumped under version lock in StoreRegistration, StoreKeyCards, RecordKeyCardFailure, changeRoom (flow.ts:80-84 bump); controller.ts:186 waitForAttributeMatch(version > seen) then read()"},
+    "9": {"pass": true, "reason": "flow.ts:240-254 changeRoom only validates, sets Attributes, bumps version, returns; no external call"},
+    "10": {"pass": true, "reason": "flow.ts:228-233 schema declares all 7 Attributes and Channel retire; controller.ts:70 Registry holds only RoomFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

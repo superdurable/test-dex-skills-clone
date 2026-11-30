@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-25T02:43:22Z",
+  "finished_at": "2026-11-25T02:47:24Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built with Dex in TypeScript. The integration tests pass: 5 of 5, against a local `dexcli dev` server. `dexcli visualize` reports no diagnostics. I ran the demo once and it behaved as expected. I stopped my dev server afterwards.\n\n**What it does**\n- **Auto-approval:** a claim of 500 USD or less is approved and paid straight away. The process works in cents, so exactly 500.00 counts as 500 USD or less.\n- **Manager decision:** a larger claim waits for the claim's manager to approve or reject it. The manager has 3 days. If they don't decide, the claim moves to the finance director. The director has no deadline. After that move, a manager decision is refused.\n- **One decision counts:** each decision is recorded as coming from the manager or the finance director. If two arrive at once, one is accepted and the other is told it was not accepted. The reason is `ALREADY_DECIDED` or `CLAIM_CLOSED`, depending on whether the claim had already finished.\n- **Late decisions:** a manager decision that is accepted just as the deadline passes still counts.\n- **Payment:** payroll is called once per claim, with a reference derived from the claim number. A timeout after payroll has already paid is retried with the same reference, so there is still one payment.\n- **State:** `getClaimState` shows who has to decide, approved, rejected or paid, and the payroll payment number once paid. A claim that has just been submitted shows `RECEIVED` until it is evaluated.\n\n**Files**\n- **Process:** `src/expense-claim-flow.ts`.\n- **Payroll stand-in:** `src/payroll.ts`. It returns a fixed `PAY-<reference>` number.\n- **Controller:** `src/controller.ts`. It has one method each for submitting a claim, a manager decision, a finance director decision, a payment retry, and reading state.\n- **Wiring and demo:** `src/application.ts`, `src/registry.ts` and `src/main.ts`.\n- **Tests:** `test/expense-claims.integ.test.ts` covers the following.\n  - The exactly-500 case.\n  - Duplicate claim numbers.\n  - Two simultaneous decisions.\n  - The 3-day escalation, tested by skipping the real 3-day timer.\n  - A payroll timeout after paying.\n- **Commands:** the README lists `npm run build`, `visualize`, `demo` and `test:integ`.\n\n**Assumptions**\n- **Amounts:** amounts are whole US cents (`amountCents`).\n- **Claim numbers:** the claim number is the claim's identity. Resubmitting the identical claim is accepted as a repeat. A different claim with the same number gets `claim-number-conflict`.\n- **Who may decide:** a manager decision must come from the claim's named manager. Any finance director name is accepted. The controller trusts the caller's role and name, so real authentication has to sit in front of it.\n- **Payroll outages:** payroll is retried with growing delays (up to 10 minutes apart) for 7 days. After that, the claim waits for a finance retry request through `retryStalledReimbursement`, and `paymentNote` explains why. I added this recovery step myself. You didn't ask for it. During an outage the claim shows `APPROVED`, not `PAID`.\n- **Dex Web:** I did not add Dex Web buttons or Summary and Display views, since you asked for a controller and no UI."
+}

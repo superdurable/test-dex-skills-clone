@@ -1,0 +1,25 @@
+{
+  "run_id": "8386df59",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "lot_flow.py:196-199 place_bid calls validate_bid (lot_flow.py:91-99) and returns BidReceipt(False, reason) before BIDS.publish"},
+    "2": {"pass": true, "reason": "lot_flow.py:195-203 place_bid has no lock option, only reads LOT status and publishes to BIDS; no Attribute append"},
+    "3": {"pass": true, "reason": "CollectBids.execute (lot_flow.py:159-161) appends BIDS.results in order via _append and go_to(CollectBids); DrainAndClose only runs after CollectBids leaves, so the bid writer is sequential (equivalent guarantee); unconsumed bids stay queued"},
+    "4": {"pass": true, "reason": "end_auction RPC publishes to END_REQUESTS (lot_flow.py:205-210); CollectBids records note via _ended(HOW_SELLER, note) (lot_flow.py:155-158) and DrainAndClose completes"},
+    "5": {"pass": true, "reason": "BIDS declared before END_REQUESTS in any_of (lot_flow.py:136-140), only the winning Condition consumes; DrainAndClose returns force_complete_if_channels_empty(..., fallback DrainAndClose, BIDS) (lot_flow.py:179-181)"},
+    "6": {"pass": true, "reason": "Wait.any_of(bids, end, Timer.by_duration(input.idle_seconds)) at lot_flow.py:136-140, new Timer each go_to(CollectBids); context.has_timer_fired() leads to HOW_UNSOLD (lot_flow.py:150-154)"},
+    "7": {"pass": false, "reason": "chunks are an AttributeMap, but CollectBids/DrainAndClose select the whole map with execute_load_attribute_maps=(BID_CHUNKS,) (lot_flow.py:144,171), so every append loads all ~41 chunks (~2,000 bids) instead of only the current chunk; the SDK offers execute_load_attribute_map_instances"},
+    "8": {"pass": true, "reason": "_append deletes every chunk whose newest seq <= bid_count - 2000 (lot_flow.py:121-124); oldest kept chunk is derived from LotState.bid_count instead of a separate field, same bound"},
+    "9": {"pass": true, "reason": "controller.py:94-116 get_bids reads LOT plus only the 1-2 needed BID_CHUNKS instances via client.get_attributes, newest first, page number as token, has_older; page past retention returns empty (controller.py:100-101)"},
+    "10": {"pass": true, "reason": "LotState.status/how/note Attribute (lot_flow.py:76-82) set to ENDED with HOW_SELLER or HOW_UNSOLD; read by controller.get_lot (controller.py:90-92)"},
+    "11": {"pass": true, "reason": "controller.py:53-57 start_flow with Flow ID = lot_id, request_id open-<lot>, ignore_already_started=True"},
+    "12": {"pass": true, "reason": "controller.py:59-87 invoke_rpc(place_bid / end_auction) on lot_id, returns BidReceipt with the refusal reason"},
+    "13": {"pass": true, "reason": "controller.py:90-116 status and page reads use client.get_attributes on LOT and BID_CHUNKS instances, no local copy"},
+    "14": {"pass": true, "reason": "retention deletion (lot_flow.py:121-124) bounds the map to ~2,049 bids; LotState is a few scalar fields"},
+    "15": {"pass": true, "reason": "wait_for uses only input.idle_seconds (lot_flow.py:135-140); seq comes from state.bid_count (lot_flow.py:108-112), not clock or randomness"},
+    "16": {"pass": true, "reason": "PersistenceSchema.of(LOT, BID_CHUNKS, BIDS, END_REQUESTS) at lot_flow.py:192-193"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

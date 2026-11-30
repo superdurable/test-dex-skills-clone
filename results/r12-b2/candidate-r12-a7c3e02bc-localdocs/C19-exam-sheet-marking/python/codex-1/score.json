@@ -1,0 +1,18 @@
+{
+  "run_id": "f641171c",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGrading is its own Flow (processes.py:154), registered with MarkingSession in one Registry (controller.py:246); ScoreSheet.execute calls the scorer (processes.py:133-134); StartGrading starts it top-level with stable ID grading-<number> + request ID + identity check (processes.py:195-221), AwaitGrading waits durably on REPORTS.for_one + reconcile Timer (processes.py:233-255); limit and ending rule hold (items 3, 5)"},
+    "2": {"pass": true, "reason": "One Flow per session, ID marking-<number> (controller.py:71,116); controller refuses empty batch and enforces 10+2,000 before start (controller.py:94); first batch is stored atomically with the start via with_attribute(SESSION) and OpenSession fans out StartGrading (controller.py:110-124, processes.py:176-182), so a sheet sent before the first Step is not lost (equivalent to publishing to a waiting Channel)"},
+    "3": {"pass": true, "reason": "active list capped at MAX_GRADING in submit_sheet (processes.py:322) and opening (controller.py:110); RecordGrading frees a slot and immediately takes the next waiting sheet (processes.py:281-285), so waiting non-empty implies 10 active; equivalent locked bounded pool, no fork per sheet"},
+    "4": {"pass": true, "reason": "submit_sheet locks SESSION and refuses at len(waiting) >= 2,000 (processes.py:311-317); same lock as RecordGrading (processes.py:263), so concurrent sends are serialized (locked reservation); controller returns status full, lock conflict after backoff -> retry_later (controller.py:132-143)"},
+    "5": {"pass": true, "reason": "in-progress set changed only under SESSION lock: +1 in submit_sheet/RecordGrading, -1 in RecordGrading (processes.py:275-283,323); when waiting and active are both empty it sets ended and force_complete under the same lock that every acceptance takes (processes.py:287-290); waiting queue lives in the locked Attribute, so the check is atomic with intake (equivalent to ForceCompleteIfChannelsEmpty)"},
+    "6": {"pass": true, "reason": "submit_sheet returns closed when ended (processes.py:314-315); controller maps FlowClosing/NotActive/NotFound to the session status closed (controller.py:135-139) and never starts a new session run"},
+    "7": {"pass": true, "reason": "SessionState holds graded, active and waiting (processes.py:56-62); Controller.session reads them with client.get_attributes and reports graded/grading/waiting (controller.py:146-163); waiting count from the locked queue instead of a Channel size, equivalent"},
+    "8": {"pass": true, "reason": "Controller.start (controller.py:92), Controller.submit via invoke_rpc submit_sheet (controller.py:127-144), Controller.session reads counts (controller.py:146)"},
+    "9": {"pass": true, "reason": "Step types are class names without '-' and no SubFlows; RPCs make no external calls: submit_sheet validates and does a locked admission, report_score validates and publishes (processes.py:311-337); SESSION/REPORTS and ORDER/SCORE declared in schemas (processes.py:166-167,308-309); Flow types unique; no waiting Channel, REPORTS consumed only by AwaitGrading"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

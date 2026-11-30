@@ -1,0 +1,23 @@
+{
+  "run_id": "5171db41",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer.ts:42-50 CheckStock is the start Step and reads get_stock before any write; too few units sets status refused and gracefulComplete, no stage runs"},
+    "2": {"pass": true, "reason": "src/transfer.ts:70-170 WriteDispatch -> RemoveStock -> WriteArrival -> AddStock, one effect per Step with its own retry and failure route"},
+    "3": {"pass": true, "reason": "src/transfer.ts:22 forwardRetry totalDurationMs 60*60_000, used by every stage Step (lines 80,106,132,158)"},
+    "4": {"pass": true, "reason": "src/transfer.ts:81,107,133,159 ExecuteFailure.proceedTo(BeginRollback) routes retry exhaustion to the reversal path"},
+    "5": {"pass": true, "reason": "src/transfer.ts:211-221 undoes stages through the failed one (tracked in transfer-state) in reverse order; failed stage undo is a service no-op if never applied"},
+    "6": {"pass": true, "reason": "src/transfer.ts:225-226 sets status failed (rollback completed) and forceFail; FailRollback:242-248 also ends failed"},
+    "7": {"pass": true, "reason": "src/transfer.ts:23,201 ReverseTransfer executeRetry totalDurationMs 24h, exhaustion -> FailRollback"},
+    "8": {"pass": true, "reason": "src/warehouse.ts:4-6,70-71 references stock-transfer:<transferId>:<stage> and :reverse:<stage>, transferId derived from flowId; stable and distinct per operation"},
+    "9": {"pass": true, "reason": "src/transfer.ts:19 transfer-state Attribute with in_progress/completed/refused/failed (src/model.ts:39-50), set by the Steps; refused and failed distinct"},
+    "10": {"pass": true, "reason": "src/controller.ts:13-21 client.startFlow(flow, warehouse-transfer-<id>, transfer, ...) ; status reads the same transferFlowId"},
+    "11": {"pass": true, "reason": "src/controller.ts:27 client.getAttributes(transferFlowId(transferId), transferState)"},
+    "12": {"pass": true, "reason": "src/transfer.ts all warehouse calls are in execute; no waitFor methods exist"},
+    "13": {"pass": true, "reason": "no clock or random decisions in Step code; AbortSignal.timeout(10_000) in src/warehouse.ts:86 only bounds one HTTP request"},
+    "14": {"pass": true, "reason": "src/transfer.ts:281-283 schema declares transferState, the only Attribute; one Flow type WarehouseTransfer in the Registry (src/main.ts:27)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

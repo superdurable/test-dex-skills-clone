@@ -1,0 +1,25 @@
+{
+  "run_id": "9a4b3f61",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:71-75 placeBid returns {accepted:false, reason} for missing bidder or non-positive/non-finite amount before publishing"},
+    "2": {"pass": true, "reason": "auction.ts:71-76,83 placeBid declared with no lock options and only publishes a bid command to the commands Channel"},
+    "3": {"pass": true, "reason": "auction.ts:23-41 AwaitAuction is the only consumer of commands and only writer of state/chunks; one command per execution (forOne, acceptable) in FIFO order, goTo(AwaitAuction)"},
+    "4": {"pass": true, "reason": "auction.ts:77-80 endAuction publishes a close command carrying the note to the shared FIFO, which reaches the waiting Step; CloseAuction (47-51) records state.end {seller, note} and completes"},
+    "5": {"pass": true, "reason": "One FIFO commands Channel replaces two declared Channels: bids accepted before the close are consumed first by FIFO order (stronger than declaration order); CloseAuction:51 forceCompleteIfChannelsEmpty(commands) falls back to AwaitAuction(pending), which records bids and returns to CloseAuction (27,40) -- equivalent under rule 2"},
+    "6": {"pass": true, "reason": "auction.ts:21 anyOf(commands.forOne(), Timer.byDuration(30 * DAY)) re-registered each loop; hasTimerFired -> CloseInactive (24); constant duration"},
+    "7": {"pass": true, "reason": "auction.ts:19 loads only 'current'; full 50-bid chunk archived under zero-padded first sequence (31-36)"},
+    "8": {"pass": true, "reason": "auction.ts:35 deletes chunk first-2000 (40 chunks back); oldest kept derived from state.nextSequence (controller.ts:40-45), equivalent to a stored field under rule 2"},
+    "9": {"pass": true, "reason": "controller.ts:36-56 Client getAttributes reads state then the page chunk and its predecessor only, newest first, 50 per page, nextPageToken; an expired token throws 'Page expired; restart pagination'"},
+    "10": {"pass": true, "reason": "controller.ts:31-35 describeFlow status (open/ended) plus state.end {seller note | inactivity} when completed"},
+    "11": {"pass": true, "reason": "controller.ts:7-11 Flow ID = lotId, requestId = hash(lotId), ignoreAlreadyStarted, DISALLOW"},
+    "12": {"pass": true, "reason": "controller.ts:12-30 invokeRPCWithOptions placeBid / endAuction on lotId; main.ts:24 prints the refusal"},
+    "13": {"pass": true, "reason": "controller.ts:32-33,37,49-50 status and pages via describeFlow and Client getAttributes"},
+    "14": {"pass": true, "reason": "At most 40 archived chunks + current; state is a counter plus end"},
+    "15": {"pass": true, "reason": "auction.ts:20-22 WaitFor builds Conditions only; sequence from state.nextSequence (28-29)"},
+    "16": {"pass": true, "reason": "auction.ts:70 schema declares state, chunks and the only Channel, commands"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

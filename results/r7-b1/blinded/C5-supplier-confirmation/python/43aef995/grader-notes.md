@@ -1,0 +1,7 @@
+# 43aef995 / C5-supplier-confirmation 评分说明
+
+- 总体质量：结构清楚，编译和 `dexcli visualize` 均通过（3 个 `lock_requirement_not_declared` warning）。一个等待 Step `AwaitSupplierAnswer` 用 `Wait.any_of` 竞争 confirm、decline、buyer cancel 唤醒 Channel 和 48h Timer，confirm 先声明；fulfilment 在独立 Step 中以 Flow ID 为幂等标识；输出和 `outcome` Attribute 都可读；controller 覆盖 start、三个 RPC、等待输出、读状态、`skip_timer` 测试钩子，并处理 Flow 已关闭的情况。
+- 最严重的 Dex 规则问题：buyer cancel 由 RPC 直接决定结果（`flow.py:169-186` 写 `OUTCOME=cancelled`），等待 Step 的 Execute 先读这个 Attribute（`flow.py:107-114`），而不是按 wait 选中的 Condition 决定。按 skills（`core/channel.md`：wait 在 Execute 前就消费消息；`core/patterns.md`：等待锁的 Execute 不阻塞 RPC），confirmation 被 wait 消费后、Execute 拿到 `outcome` 锁前，后到的 cancel RPC 看到 `pending_messages` 为空、`OUTCOME` 为空，于是写入 cancelled；Execute 随后按 cancelled 结束，先到的 confirmation 被覆盖，违反“后到的事件不改变结果”。Timer 已触发时同理，cancel 原因会从 timeout 变成 buyer。
+- rubric 的遗漏：rubric 不要求 reply-window 锁，所以没有扣下面这点：Timer 赢了之后 confirm RPC 仍返回 `accepted=True`，README 还声称 “Dex has no clock-free way to close this window”，这与 skills 的 “Close a reply window with an Attribute lock” 模式相矛盾。confirm/decline 不关闭窗口，两个答复可能都被接受。好的一面：RPC 拿 `outcome` 锁并对已定结果返回 `accepted=False`；controller 对锁冲突做了有界退避重试。
+- 能避免失败的 skill 指引：`dex-app-builder/SKILL.md`“Deadlines race in one waiting Step”和 `core/step.md`（在 Execute 里先看哪个 Condition 赢了）；`core/patterns.md`“Decision with Deadline”和“Close a reply window with an Attribute lock”：cancel RPC 应只 publish（或和 confirm/decline 一样在同一把锁下关闭窗口），由等待 Step 根据胜出的 Condition 决定；“Never decide between ranked events in an RPC by lock order”。
+- rubric_passed/rubric_total: 11/13

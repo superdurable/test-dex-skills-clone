@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C13-archive-digitization/PROMPT.rust.md",
+  "started_at": "2026-11-30T04:08:24Z",
+  "finished_at": "2026-11-30T04:15:49Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The digitization process and its controller are built in Rust on the released `dex-sdk` 1.45.9. I tested start, stop and a worker restart against the provided services. I didn't run it at the documented 5–20 minute box durations.\n\n**How it works**\n- **One Flow per collection:** `digitization-<collection>` runs text recognition and color correction as two independent loops. Each starts at the same time, and neither waits for the other.\n- **Per-box commit:** each loop handles one box per Step. The \"boxes done\" count is saved together with the move to the next box, so a restart never processes a finished box again.\n- **Repeat protection:** each service call carries the reference `<flow-id>-<kind>-box-<n>`. A box interrupted mid-call and repeated is ignored by the service, which returns the original result.\n- **Pause and stop:** before every box after the first, a 1-minute timer runs, raced against the stop signal. A stop never interrupts a box in progress: that box finishes and no other starts.\n- **State for archivists:** per kind, boxes done, a status (`running`, `completed`, `stopped` or `failed`) and `stopped_early`.\n- **Controller:** the `archive` binary has four commands: `worker`, `start <collection> <boxes>`, `stop <collection>` and `status <collection>`. Status is read without a worker.\n- **Dependencies:** the SDK and everything else are declared in `Cargo.toml`.\n\n**What I tested**\n- **Start:** starting the same collection twice was harmless, and two collections ran side by side.\n- **Stop:** `stop` made both kinds end as `stopped` with 1 of 4 boxes done.\n- **Restart:** restarting the worker mid-run lost no progress.\n- **Completion:** the other collection finished 3 of 3 boxes for both kinds.\n- **Graph check:** the `dexcli visualize` check on the Flow source passes.\n\nMy own `dexcli dev` died once when the tool shell ended. I restarted it on the same state and it picked up where it left off. I stopped only the processes I started, by PID.\n\n**Assumptions**\n- Boxes are numbered 1 to N, and N is given when starting.\n- The 1-minute pause is kept per collection and per kind. Two collections digitized at the same time are not coordinated with each other, so the services' per-customer pause could be broken across collections. Is \"customer\" the whole archive or each collection? That decides whether a shared gate across collections is needed.\n- A failed service call, such as an exhausted quota, is repeated for the same box after a 1-minute pause. After 60 failures that kind ends as `failed`, reported as stopped early. A stop wakes the pause, so no further call is made after it.\n- Calls can block up to 30 minutes, with timeouts sized for the documented durations.\n\nEverything is in `/private/tmp/dexskills-claude.43vxky/run`; `README.md` has the run steps.",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 93812,
+    "cache_read_input_tokens": 1849549,
+    "output_tokens": 19581,
+    "output_tokens_details": {
+      "thinking_tokens": 4867
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93812,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 960,
+        "cache_read_input_tokens": 112133,
+        "cache_creation_input_tokens": 891,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 891
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7561009000000001,
+  "num_turns": 23
+}

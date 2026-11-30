@@ -1,0 +1,20 @@
+{
+  "run_id": "8871d358",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:107-127 submit in Execute with reference = context.getFlowId(), maximumAttempts(5), onExecuteFailureProceedTo(SubmissionFailed); SubmissionFailed :140-145 notifies staff via provided service and records 'submission failed' (a repeat may resend the notification; the service has no dedupe key, accepted as in the Python reference)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurity.waitFor :162-172 only a Timer, Execute :175-194 one checkStatus lookup and goTo(CheckSecurity, round+1); 'not ready' is a normal branch; executeMethodTimeout 30s :201 bounds the attempt, plus 15s HTTP client timeout Services.java:67; retries exhausted go to ResumeChecking so polling never ends early; loop bounded by the 14-day Flow timeout"},
+    "3": {"pass": true, "reason": "Timer shape needs no heartbeat; one lookup (<1s) fits the 30s method timeout :201; change detected against the committed check-status Attribute :177,186"},
+    "4": {"pass": false, "reason": "No separate durable 3-day deadline: checkDeadline is Instant.now()+3d from the Worker clock (:112), each round's Timer is capped to it (:166-171), and overdue is decided only when the loop reaches :189-191/:216-219; this is the in-loop Worker-clock deadline the rubric fails (Attribute instead of input changes nothing) and polling-and-timers.md:47 says a Timer computed from a stored deadline does not cover a retrying round; a deadline watchdog is required"},
+    "5": {"pass": true, "reason": "CheckSecurity.execute :182-184 records stage/check-status 'refused' and returns forceComplete(REFUSED), no retry"},
+    "6": {"pass": true, "reason": "record() :83-92 commits check-status for received (:113), in review (:186-188), approved, refused and bumps status-revision; controller VisaController.java:101-103 waitForAttributeMatch(statusRevision > after) and state() :85-91 reads current Attributes for a fresh screen"},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot :274-289 publishes to pickup-slots Channel; AwaitPickupSlot :255-265 waits forOne(), records the slot, completes"},
+    "8": {"pass": true, "reason": "startOptions :69-79 timeout(14 days) + FlowTimeoutPolicy.HANDLER; handleTimeout :293-303 withdraws via portal only when case-number is set (idempotent by case number), notifies the traveler, records 'expired'"},
+    "9": {"pass": true, "reason": "VisaController.start :75-80 Flow ID visa-<n> with startOptions (14-day timeout); choosePickupSlot :110-114 invokeRPC; state :83-92 getAttributes; watch :95-108 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "No WaitFor calls an external system (:162-172, :255-257); the status-revision lock held across the lookup (:199) is taken only by Steps and the timeout handler, the RPC locks only pickup-slot-requested (:274)"},
+    "11": {"pass": true, "reason": "getPersistenceSchema :63-66 declares all 9 Attributes and the pickup-slots Channel; one Flow type VisaApplicationFlow in the Registry VisaController.java:41"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

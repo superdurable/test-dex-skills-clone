@@ -1,0 +1,18 @@
+{
+  "run_id": "f40b3fa0",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.ts:8,29); AwaitReminderTime.waitFor returns a durable Timer to the parsed dueAtMs (reminder-flow.ts:87), later dueAtMs = previous + 3 days (reminder-flow.ts:123); a Wait/Send two-Step loop is an equivalent Timer loop; no sleep. Note: the delay uses Date.now() (Worker clock), not context.firstAttemptAt"},
+    "2": {"pass": false, "reason": "SendReminder declares executeLockAttributes [endReason.lock()] and calls sms.send under it (reminder-flow.ts:105,116), the same lock markRefilled/markStopReply take (reminder-flow.ts:167,169), so the RPCs hit lock conflicts during the send and its 90s retries; AwaitReminderTime.execute also treats 'no endSignal result' as Timer fired without checking the Timer (reminder-flow.ts:90-92)"},
+    "3": {"pass": true, "reason": "SMS call in SendReminder.execute with reference `${context.flowId}:reminder:${o.n}`, n carried in Step input and stable across retries (reminder-flow.ts:116)"},
+    "4": {"pass": true, "reason": "SendReminder writes reminders-sent after each send (reminder-flow.ts:118); end-reason Attribute (reminder-flow.ts:39,163) is read with getAttributes (controller.ts:45-48)"},
+    "5": {"pass": true, "reason": "Accepted alternative: ResolveSchedule.execute parses; null sets schedule-status 'UNREADABLE: ...' and goes to AwaitReminderTime with dueAtMs = flowStartedAt (zero-delay Timer), then normal +3 days (reminder-flow.ts:67-72,123); parser never throws (schedule.ts:3-16)"},
+    "6": {"pass": true, "reason": "parseLocalSchedule uses Intl.DateTimeFormat with the given zone to find the instant, deterministic and with no external call (schedule.ts:12-30)"},
+    "7": {"pass": true, "reason": "startFlow with flowIdOf(prescriptionId) (controller.ts:29); invokeRPC markRefilled / markStopReply (controller.ts:37,41); getAttributes reads remindersSent, endReason, scheduleStatus (controller.ts:45)"},
+    "8": {"pass": true, "reason": "The only WaitFor builds AnyOf(Channel, Timer) and calls no external system (reminder-flow.ts:86-88); INTERVAL_MS = 3 days with no override (reminder-flow.ts:9)"},
+    "9": {"pass": true, "reason": "All 7 Attributes and endSignal Channel are in getPersistenceSchema (reminder-flow.ts:157); one Flow type ReminderFlow in the Registry (controller.ts:17)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

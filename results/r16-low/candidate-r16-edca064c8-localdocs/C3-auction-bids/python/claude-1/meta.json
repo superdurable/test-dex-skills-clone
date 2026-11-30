@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r16/skills/candidate-r16-edca064c8-localdocs",
+  "prompt_file": "/tmp/tds-r16/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-29T17:07:02Z",
+  "finished_at": "2026-11-29T17:09:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction is built and works against a local `dexcli dev`, except the 30-day unsold path, which I couldn't run. I checked the rest with a smoke test of 300 concurrent bids. The test also covered invalid bids, newest-first pages, the seller ending the auction, and refused bids and repeat ends after the end.\n\n**How it works**\n- **One Flow per lot:** the Flow ID is the lot id.\n- **Bidding:** bids and the seller's end go into a single queue in the order they're accepted. Bidding takes no lock, so simultaneous bidders are never refused because of each other.\n- **Recording:** one Step records them in order and keeps the newest 2,000 bids. Each pass restarts a 30-day timer, so any new bid restarts the 30 days. If the timer fires with nothing pending, the lot ends as unsold.\n- **Seller end:** the seller's end note is queued behind earlier bids, so bids accepted before it still count.\n- **Invalid bids:** a missing bidder, or an amount that isn't a positive number, is refused straight away with the reason in the receipt.\n- **Reads:** `get_lot` returns open or ended, how it ended, the closing note, and the bid counts. `get_bids(lot, page)` returns 50 bids per page, newest first.\n- **Controller:** `AuctionController` in `auction/controller.py` starts the Worker and the Client and offers `open_lot`, `place_bid`, `end_auction`, `get_lot` and `get_bids`.\n- **Run it:** the SDK is declared in `pyproject.toml` as `dex-python-sdk==1.45.17`. `smoke_test.py` takes the server address.\n\n**Assumptions**\n- Amounts are decimal USD values with no fixed precision, stored as strings.\n- Refusals come back as a receipt with `accepted=False` and a reason, not as an exception.\n- An ended lot's Flow stays open so its status and last 2,000 bids remain readable. A completed run would be purged after 7 days by default.\n- A bid sent in the instant a lot ends can be told \"accepted\" and still not be recorded. The queue holds 1,000 pending bids, so the controller retries with backoff if it ever fills. I didn't test that path, and it relies on the error text containing `RESOURCE_EXHAUSTED`.\n\n**Processes:** I started one `dexcli dev` (PID 44694) on my own ports and state directory, and stopped it by that PID. I left the harness processes alone.\n\nEverything is in `/private/tmp/dexskills-claude.4mHiIK/run`, with a `README.md` covering the same assumptions.",
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 67909,
+    "cache_read_input_tokens": 797752,
+    "output_tokens": 14223,
+    "output_tokens_details": {
+      "thinking_tokens": 6113
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 67909,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 873,
+        "cache_read_input_tokens": 86314,
+        "cache_creation_input_tokens": 807,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 807
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4936932,
+  "num_turns": 13
+}

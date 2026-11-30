@@ -1,0 +1,17 @@
+{
+  "run_id": "d777f360",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "main.go:27-30 flowID derives Flow ID from meter ID (meter-<sha256>); flow.go:17,60 one Channel readings consumed only by takeReading via readings.ForOne(); start input handled first (flow.go:57-58)"},
+    "2": {"pass": true, "reason": "flow.go:107 finishReading (last Step of the consumer chain, split-Step alternative) returns ForceCompleteIfChannelsEmpty([readings]) with fallback MovementOf(takeReading{}, nil); no size check or Timer"},
+    "3": {"pass": true, "reason": "flow.go:73 addConsumption in takeReading.Execute, flow.go:86 detectLeak in checkLeak.Execute, in sequence; RPC only publishes; the call receives the Reading carrying meterId+sequence (reference is implicit, not a named key)"},
+    "4": {"pass": true, "reason": "main.go:41-57 start-first instead of publish-first, same guarantees: StartFlow with IDReuseAllowIfNotRunning + RequestID from reading + AlreadyStarted IgnoreError (SDK options.go:534-538: ignores only a matching request ID); on FlowAlreadyStartedError publishes via RPC; on FlowNotActiveOrNotFound/FlowClosing loops to start again; bounded 10 rounds"},
+    "5": {"pass": true, "reason": "main.go:38-41,49 start RequestID and publish RPC RequestID derived from the reading dedup resends; flow.go:73 consumption call gets meterId+sequence for the service's repeat-ignoring reference"},
+    "6": {"pass": true, "reason": "flow.go:98-105 finishReading increments Attribute completed; flow.go:40-50 ReadProgress RPC read by Client in main.go:121; also GetDexDisplay flow.go:117"},
+    "7": {"pass": true, "reason": "flow.go:31-39 SubmitReading only validates and publishes, writes no Attribute; only takeReading consumes readings (flow.go:60,64)"},
+    "8": {"pass": true, "reason": "flow.go:25-27 schema declares Channel readings and Attribute completed; types MeterFlow, Reading, takeReading, checkLeak, finishReading are domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

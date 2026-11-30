@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C11-hotel-room-registry/PROMPT.ts.md",
+  "started_at": "2026-11-29T02:03:26Z",
+  "finished_at": "2026-11-29T02:12:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built and runs end to end against a local Dex and the provided services. The PostgreSQL projection into `room_states` is not tested, because I couldn't run a PostgreSQL here.\n\n**What I ran:**\n- Registration returned in about 0.1 s with the PMS number, and the key-card result was added to the room later.\n- Registering the same details again returned the existing room.\n- Registering different details was refused with a 409.\n- Four simultaneous changes to one room: one applied and three got a \"try again\" 409, so nothing was silently lost.\n- The watch stream pushed every revision (2, 3, 4, 5) as it happened.\n\n**What is untested:**\n- **PostgreSQL projection:** the server needs a real database to start with the projection on, and I could not run one here (`initdb` failed on shared memory). I ran Dex without the projection, which is the only mode I tested.\n- **Config guesses:** the store config in `dex/attribute-store.yaml` and the table in `dex/room_states.sql` are my reading of the server's expected keys.\n- **Store name:** if your server's store isn't named `revenue`, register requests will fail until `ATTRIBUTE_STORE_NAME` matches it.\n- **Flow graph:** `dexcli visualize` hung, so I stopped it and did not check the graph.\n\n**How it works:**\n- **One flow per room:** `RoomFlow` in `src/room-flow.ts` is a long-lived Dex flow per room, with the flow ID built from hotel code and room number.\n- **Registration:** the flow asks the PMS for the number using the reference `pms:<flowId>`. The register request waits only for that number to be saved, then returns.\n- **Key cards:** a separate step makes the key-card call using the reference `keys:<flowId>`. It allows 10 minutes, so the 8-minute answer fits. The result is added to the room afterwards.\n- **Repeat registration:** the request ID is a hash of all the details, so identical details attach to the existing room. Anything else gets the 409.\n- **Changes:** a change takes a lock on the room's revision counter. If another change holds it, the person gets a 409 with `retry:true`, with a retry message. The steps that save the registration number and key-card result take the same lock but make no external calls.\n- **Watching:** `GET /rooms/:hotel/:room/watch` is a server-sent-events stream. It sends the current state, then waits for the revision to rise above the last one it sent. It can skip states that were replaced quickly but cannot stay on an old one.\n- **SQL:** every room attribute is projected into `room_states` through Dex's Attribute Store sync. Nothing writes to the table directly.\n\n**Assumptions:**\n- A room that moves to `clean_vacant` gets `lastCleanedAt` set to the current time, unless the caller supplies one.\n- Registration defaults to `clean_vacant` status, empty notes and no last-cleaned time.\n- The Flow ID is `room-<hotel length>-<hotel>-<room>` because Dex rejects `:` in flow IDs.\n- There is no authentication or per-role permission.\n\n**How to run it:** the controller is `src/controller.ts`, and its HTTP routes are documented in `README.md`. Run `npm install && npx tsc`, then `node dist/controller.js` with `DEX_FLOW_SERVICE_ADDRESS` and `DEX_TEST_SERVICES_URL` set.\n\n**Processes:** I started a local `dexcli dev` (PID 56917, port 52801) and the controller (PID 57153). Both are stopped, and I did not touch any other process.\n\nEverything is in `/private/tmp/dexskills-claude.JxAhCT/run`; `src/room-flow.ts` and `src/app.ts` hold the process logic.",
+  "usage": {
+    "input_tokens": 82,
+    "cache_creation_input_tokens": 113531,
+    "cache_read_input_tokens": 3830152,
+    "output_tokens": 28826,
+    "output_tokens_details": {
+      "thinking_tokens": 6546
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 113531,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1254,
+        "cache_read_input_tokens": 130683,
+        "cache_creation_input_tokens": 2060,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 2060
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1255632,
+  "num_turns": 44
+}

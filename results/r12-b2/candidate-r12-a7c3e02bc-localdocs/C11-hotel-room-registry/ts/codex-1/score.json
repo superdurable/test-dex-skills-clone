@@ -1,0 +1,19 @@
+{
+  "run_id": "0f3fd6bd",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/room.ts:41-48 roomFlowId validates each segment as [A-Za-z0-9._-] and joins with '~', which cannot appear in a segment, so two rooms never share room~<hotel>~<room>; all changes go through the updateRoom RPC (src/room-flow.ts:146-165) writing Attributes on that one long-lived Flow."},
+    "2": {"pass": true, "reason": "src/room-flow.ts:42-43 state (JSON with status, rateClass, housekeepingNotes, lastCleanedAt, registrationNumber, keyCards) and revision use syncToAttributeStore(); src/controller.ts:57 selects attributeStoreNames [\"room_states\"]; attribute-store.yaml maps it to public.room_states (jsonb column state, schema.sql:3-9). The fields are projected as one jsonb column rather than typed columns, which still meets the SQL-query requirement."},
+    "3": {"pass": true, "reason": "No code reads room_states; Flow decisions use roomState.get(context) (src/room-flow.ts:113,152) and screen reads use client.getAttributes (src/controller.ts:137-149)."},
+    "4": {"pass": true, "reason": "src/room-flow.ts:54-64 RequestRegistrationNumber takes no lock and calls the PMS stub in Execute with `${flowId}:registration`; SaveRoomRegistration (68-81) under the roomState lock writes state with the number and revision=1 in one commit, then goes to StartKeyCardSetup; src/controller.ts:53-80 starts the Flow then waitForAttributeMatch(revision > 0), which is written in the same commit as the record, and returns the saved snapshot."},
+    "5": {"pass": false, "reason": "src/room-flow.ts:85-118 StartKeyCardSetup calls the stub instantly and RecordKeyCardSetup models the minutes-long setup as WaitFor Timer.byDuration(delayMs) (line 105, README: 'A durable Timer models the setup delay') and then records the start receipt as the result; skills step.md says a stand-in for an external service keeps the real call's heartbeat timeout and is never modeled as a Timer, and no readiness check or raised heartbeat timeout covers a real several-minute call."},
+    "6": {"pass": true, "reason": "src/controller.ts:53-64 Flow ID from roomFlowId, requestId = sha256 of all six registration fields (src/room.ts:54-59), IdReusePolicy.DISALLOW with ignoreAlreadyStarted; FlowAlreadyStartedError becomes RegistrationConflictError; same details attach to the existing run with no outside dedup table."},
+    "7": {"pass": true, "reason": "src/room-flow.ts:146-165 updateRoom declares lockAttributes [roomState.lock()] and also checks expectedRevision under that lock; src/controller.ts:89-94 turns RpcLockConflictError into a try_again result."},
+    "8": {"pass": true, "reason": "saveRoom (src/room-flow.ts:45-50) increments int64 revision in the same commit as state, used by SaveRoomRegistration, RecordKeyCardSetup, and updateRoom, all under the roomState lock; src/controller.ts:107-135 watchRoom waits with waitForAttributeMatch(revision greaterThan last seen) then reads."},
+    "9": {"pass": true, "reason": "src/room-flow.ts:151-165 updateRoom only validates, writes state and revision, and returns; no external call."},
+    "10": {"pass": true, "reason": "src/room-flow.ts:142-144 persistence schema declares both Attributes (state, revision); the Registry holds only HotelRoomFlow (src/controller.ts:166)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

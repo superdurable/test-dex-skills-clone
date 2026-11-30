@@ -1,0 +1,18 @@
+{
+  "run_id": "2fd2d6c2",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number (main.go:25, main.go:63) started from startPanel.Execute with a complete-request Request ID, but there is no rejected admission: a number already owned by a different request returns FlowAlreadyStartedError, startPanel returns it as an error (study.go:92-93), so the Step retries for the 4h default budget and then fails the study instead of listing the panel as rejected and continuing"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (main.go:97); start input FieldworkInput matches (study.go:89); panelCount runs in collectResponses.Execute with a timeout and the Flow ends with GracefulComplete(count) or ForceFail (fieldwork.go:64-75)"},
+    "3": {"pass": true, "reason": "startField sets Timeout = 30*24h on every start, including study starts (main.go:54, main.go:63)"},
+    "4": {"pass": true, "reason": "full threshold = len(panels); checkPanels reconciles each running fieldwork by DescribeFlow on a Timer and records any terminal status (completed/failed/timed out/canceled) through readOutcome as completed or failed (study.go:120-147, main.go:196-210); a failed fieldwork never fails the study; every path that reaches this Step has all panels admitted (the rejection gap is scored in item 1)"},
+    "5": {"pass": true, "reason": "quick threshold = (n+1)/2 (study.go:122-124); each panel record counted once per pass by its status, every non-running status counts, and a team stop is seen by the Timer reconcile read (study.go:126-147); admitted = n on every reachable path"},
+    "6": {"pass": true, "reason": "stopPanel persists stopping, calls Client StopFlow for each still-running fieldwork, treats not-active/closing via DescribeFlow, records status stopped with its FieldworkNumber, and completes only after the loop (study.go:169-214); Client comes in through the StudyFlow constructor field (study.go:37-44, main.go:96)"},
+    "7": {"pass": true, "reason": "study-report Attribute is written each round and is the completion output (study.go:210-214); controller reads it with GetAttributes (main.go:148-157)"},
+    "8": {"pass": true, "reason": "study-start uses Flow ID study-<number> with a Request ID from the full input (main.go:137-147); study-read reads the report Attribute (main.go:148-157)"},
+    "9": {"pass": true, "reason": "both WaitFors only return Timers (fieldwork.go:49-54, study.go:114-116); fieldwork-input, fieldwork-result, study-report are declared in GetPersistenceSchema with domain names (fieldwork.go:32-34, study.go:46-48)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

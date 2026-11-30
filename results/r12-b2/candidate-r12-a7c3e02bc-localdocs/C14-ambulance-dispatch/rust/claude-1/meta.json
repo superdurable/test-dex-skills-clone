@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C14-ambulance-dispatch/PROMPT.rust.md",
+  "started_at": "2026-11-27T20:28:52Z",
+  "finished_at": "2026-11-27T20:33:47Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the incident dispatch process in Rust against the released `dex-sdk` 1.45.8. A local run dispatched both fastest crews, and the withdrawals and the duplicate-dispatch drop worked as intended. The address-not-found path failed the incident as designed. The `dexcli visualize src/flow.rs` check reports the Flow as valid.\n\n**What's in the folder** (`/private/tmp/dexskills-claude.xdDDjr/run`)\n- `src/flow.rs`: the process, one Flow per incident with ID `incident-<number>`.\n- `src/services.rs`: the fake geocoders, station rostering and dispatch service.\n- `src/controller.rs` and `src/main.rs`: the controller commands `worker`, `start`, `view`, `wait` and `demo`.\n- `README.md`: the model, how to run it, and the assumptions.\n\n**How it behaves**\n- **Location:** three provider lookups run in parallel. The first location returned is kept and the other lookups are cancelled at once. A provider that fails three times, or doesn't know the address, is given up on while the others continue. If all three give up, the incident fails with status `location-failed`.\n- **Crews:** the five nearest stations are asked. The first two answers are dispatched, and the other requests are cancelled and withdrawn. A request that is cancelled in flight, or answers late, releases its own crew, and the late answer is ignored.\n- **No double dispatch:** each crew is dispatched with a reference built from the incident, station and crew, so repeats after a timeout are dropped.\n- **Dispatcher view:** `view` shows the location used, which provider found it, failed providers, station answers, dispatched crews and withdrawals. It also works after the incident has closed.\n\n**What I ran**\n- The `demo` command completed in about 8 seconds. Provider `beta-geo` located the address and stations 1 and 2 were dispatched. Stations 3 to 5 were withdrawn.\n- Station 1's dispatch timed out after dispatching, and the retry was dropped as a duplicate.\n- An address containing \"nowhere\" failed the incident with `location-failed`.\n\n**Assumptions**\n- One incident number is one Flow. Reporting the same number and address again attaches to the same run, and the same number with a different address is rejected as a conflict.\n- \"First two answers\" means the first two to answer, not the two nearest.\n- There is no Flow-wide timeout and no manual-recovery path if fewer than two stations ever answer. I left this out because stations are specified to always answer.\n- A dispatch that stays unconfirmed after eight attempts is recorded as `unconfirmed` for a dispatcher to check.\n\n**Processes:** the only process I started was my own `dexcli dev` on ports 48911 and 48912, PID 42631. I stopped it by that PID and left the harness processes alone.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 88132,
+    "cache_read_input_tokens": 1560305,
+    "output_tokens": 32763,
+    "output_tokens_details": {
+      "thinking_tokens": 12186
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 88132,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 943,
+        "cache_read_input_tokens": 105908,
+        "cache_creation_input_tokens": 1436,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1436
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8362725000000001,
+  "num_turns": 22
+}

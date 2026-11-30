@@ -1,0 +1,76 @@
+{
+  "run_id": "bfb1563a",
+  "case": "C3-auction-bids",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "src/auction.ts:199-201 placeBid calls validateBid (82-92) and returns {accepted:false, reason} before commands.publish at 206"
+    },
+    "2": {
+      "pass": true,
+      "reason": "src/auction.ts:198-207 placeBid has no lockAttributes and only publishes to the commands Channel; per skills core/rpc.md:33 only a shared Attribute lock excludes other invocations, so concurrent unlocked transactional bids do not conflict; no bid history write"
+    },
+    "3": {
+      "pass": true,
+      "reason": "src/auction.ts:117-161 AwaitAuctionActivity is the only consumer of commands and only writer of current-bid-chunk/archived-bid-chunks, appends in Channel order with sequence from state, then goTo(AwaitAuctionActivity) at 160; range(1,100) leaves later bids queued"
+    },
+    "4": {
+      "pass": true,
+      "reason": "src/auction.ts:210-219 requestClose publishes {kind:close,note} into the waiting Step's Channel and sets closing-note; CloseAuction 173-177 completes with output {reason:seller,note}"
+    },
+    "5": {
+      "pass": true,
+      "reason": "Equivalent mechanism: one FIFO commands Channel puts bids accepted before the close ahead of it, execute 136-149 records every bid in the batch even after the close; CloseAuction 174 uses forceCompleteIfChannelsEmpty(commands) with drain fallback to AwaitAuctionActivity"
+    },
+    "6": {
+      "pass": true,
+      "reason": "src/auction.ts:117-127 AnyOf(commands, Timer) re-registered on each loop, hasTimerFired -> unsold; duration = last-bid-time+30d-now, which moves only on bids (skills patterns.md Idle Timer allows a stored timestamp), so the deadline restarts per bid"
+    },
+    "7": {
+      "pass": true,
+      "reason": "src/auction.ts:57-58,145-151 full 50-bid chunks go to AttributeMap archived-bid-chunks via set without loading the map; only the current-bid-chunk Attribute (<50 bids) is read and rewritten"
+    },
+    "8": {
+      "pass": true,
+      "reason": "src/auction.ts:132,154-157 deletes whole chunks older than chunkNumber(latest-1999); oldest kept chunk is derived deterministically from the latest-bid-sequence state field (equivalent to a stored field)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "src/auction.ts:221-244 read-only getBidPage returns 50 bids newest first with nextBefore cursor, cursorExpired empty page for dropped chunks; src/controller.ts:102-104 loads only the needed instances via loadBidPage"
+    },
+    "10": {
+      "pass": true,
+      "reason": "src/controller.ts:86-91 describeFlow running -> open, otherwise completion output AuctionEnd {seller,note}|{inactivity,unsold} (auction.ts:37-41)"
+    },
+    "11": {
+      "pass": true,
+      "reason": "src/controller.ts:54-61 startFlow with flowId lot-auction-<lotId>, IdReusePolicy.DISALLOW and ignoreAlreadyStarted:true"
+    },
+    "12": {
+      "pass": true,
+      "reason": "src/controller.ts:63-84 invokeRPCWithOptions for placeBid and requestClose on the lot Flow ID; refusal returned to caller (pre-check 64-65 and RPC output), cli.ts prints it"
+    },
+    "13": {
+      "pass": true,
+      "reason": "src/controller.ts:93-105 page via client.getAttributes(latestSequence) and invokeRPCWithOptions(getBidPage); status via describeFlow/waitForFlow (86-91); no local copy"
+    },
+    "14": {
+      "pass": true,
+      "reason": "Retention keeps at most about 41 archived chunks plus a current chunk under 50 bids (auction.ts:145-157); other Attributes are scalars and one note"
+    },
+    "15": {
+      "pass": true,
+      "reason": "waitFor (117-123) calls no external system; sequence comes from latest-bid-sequence state (131,142), not clock or randomness; Date.now only sizes the Timer and stamps receipt time"
+    },
+    "16": {
+      "pass": true,
+      "reason": "src/auction.ts:191-196 schema declares closing-note, latest-bid-sequence, last-bid-time, current-bid-chunk, archived-bid-chunks and the single commands Channel (design uses one Channel for bids and close)"
+    }
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

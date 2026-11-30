@@ -1,0 +1,18 @@
+{
+  "run_id": "76c8c192",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StartMigration returns goToMany(ReadPage, WriteChunk) (src/migration-flow.ts:52); ReadPage publishes to Channel chunks (:84), WriteChunk consumes it (:120)."},
+    "2": {"pass": true, "reason": "ReadPage fetches one page per Execute and goTo(ReadPage) (:69,:94); the cursor lives in the next-cursor Attribute committed with the decision (:93), so a retry or restart resumes at the right page (different mechanism, same guarantee); executeMethodTimeoutMs and heartbeatTimeoutMs are 10 min (:62); cancellationSignal passed to fetch (:69, catalog-services.ts:21); default retry policy."},
+    "3": {"pass": true, "reason": "Single WriteChunk consumer with chunks.forOne() (:120); chunks published in export order (:75-86) and records written sequentially with await (:126-128); request log shows record_number 1..1200 in order."},
+    "4": {"pass": true, "reason": "writeNewCatalogRecord in WriteChunk.execute (:127) sends record_number (catalog-services.ts:33); services-summary shows 1200 applied, applied_more_than_once empty."},
+    "5": {"pass": true, "reason": "Last chunk carries last:true on the same Channel (:79-81, accepted end-flag alternative); reader returns deadEnd (:91); writer gracefulComplete only on the last chunk (:132-140)."},
+    "6": {"pass": true, "reason": "gracefulComplete(result) with recordsRead and recordsWritten (:134-140); recordsRead was set in the same commit that published the last chunk (:87-88)."},
+    "7": {"pass": true, "reason": "records-read written only by ReadPage (:88) and records-written only by WriteChunk (:130), after zero init in StartMigration (:47-48); read during the run via client.getAttributes (main.ts:54)."},
+    "8": {"pass": false, "reason": "Controller starts with flowId catalog-migration-<number> (main.ts:21,41) and reads both counts (main.ts:54), but never waits for or reads the completion output (no result/wait call anywhere in main.ts)."},
+    "9": {"pass": true, "reason": "WaitFors use only a Timer (AwaitWriter :104) and chunks.forOne() (:120), no external calls; schema declares all Attributes and the Channel (:155-159); one Flow type in Registry (main.ts:14)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

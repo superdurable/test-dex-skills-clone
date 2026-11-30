@@ -1,0 +1,25 @@
+{
+  "run_id": "2322a24c",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:121-130 validate_bid 校验 bidder 与正数金额；flow.py:223-225 无效时 publish 前返回 BidReceipt(False, reason)"},
+    "2": {"pass": true, "reason": "flow.py:220-227 place_bid 无锁，只 BIDS.publish"},
+    "3": {"pass": true, "reason": "flow.py:175-185 AwaitActivity 按 Channel 顺序追加后 go_to 自身；EndLot（flow.py:194-199）也消费 BIDS，但它只在 AwaitActivity 离开后运行，二者从不同时活跃，且都只加载 current，按规则 2 视为等价的单写者"},
+    "4": {"pass": true, "reason": "flow.py:229-232 close_lot publish 到独立的 CLOSE_REQUESTS；flow.py:198-204 EndLot 写 LOT_RESULT（含 closing_note）后完成"},
+    "5": {"pass": true, "reason": "flow.py:169-173 BIDS 在 AnyOf 中先于 CLOSE_REQUESTS 声明，flow.py:179 先追加 bid；flow.py:202-204 EndLot 用 force_complete_if_channels_empty(BIDS) 回流排空"},
+    "6": {"pass": true, "reason": "flow.py:169-173 AnyOf(bids, closes, Timer 30d)，每轮 go_to(AwaitActivity) 新建 Timer；flow.py:183-184 has_timer_fired 进入 unsold 结束"},
+    "7": {"pass": true, "reason": "flow.py:114 只加载 current instance；flow.py:133-157 只写 current 与新归档的满块"},
+    "8": {"pass": true, "reason": "flow.py:146-152 归档时删除 2000 条之前的块，LEDGER.oldest_retained_token 记录最老保留块"},
+    "9": {"pass": true, "reason": "controller.py:110-133 一次 get_attributes 读 LEDGER 与所需单个 chunk，逆序返回并给出更老一页的 token；已删除块抛出明确错误（controller.py:126）"},
+    "10": {"pass": true, "reason": "flow.py:200 LOT_RESULT 记录 ended 与 outcome（closed_by_seller/unsold）和 note；controller.py:100-108 未写入时视为 open"},
+    "11": {"pass": true, "reason": "controller.py:62-76 start_flow 以 lot_id 作 Flow ID，ignore_already_started=True、DISALLOW，并兜底捕获 FlowAlreadyStartedError"},
+    "12": {"pass": true, "reason": "controller.py:78-96 invoke_rpc 调 place_bid/close_lot，返回 RPC 的 BidReceipt 拒绝原因"},
+    "13": {"pass": true, "reason": "controller.py:100-133 状态与分页都用 client.get_attributes"},
+    "14": {"pass": true, "reason": "flow.py:40,148-150 最多 40 个归档块加 current；LedgerState（flow.py:88-92）只有计数和 token"},
+    "15": {"pass": true, "reason": "flow.py:166-173 WaitFor 不调外部系统；序号来自 LEDGER.next_sequence（flow.py:154-155）"},
+    "16": {"pass": true, "reason": "flow.py:217-218 PersistenceSchema.of(BIDS, CLOSE_REQUESTS, LEDGER, LOT_RESULT, BID_CHUNKS)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

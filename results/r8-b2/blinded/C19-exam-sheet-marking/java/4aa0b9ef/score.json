@@ -1,0 +1,18 @@
+{
+  "run_id": "4aa0b9ef",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingJob is its own Flow (GradingJob.java:6, scoring in ScoreSheet.execute :58), registered with the session in one Registry (MarkingRuntime.java:24); StartGrading starts it through the Client with stable Flow ID grading-SESSION.SHEET and request ID (GradingJobs.java:20-30, MarkingSession.java:198-200) and ObserveGrading waits durably with a Timer reconcile loop (MarkingSession.java:213-224); limit and ending rule hold, so the top-level variant passes"},
+    "2": {"pass": true, "reason": "Flow ID session-<number> (MarkingSession.java:65); empty batch and >10+2000 refused in InitialBatch before start (:16); ReceiveFirstBatch under the counts lock starts up to 10 gradings and enqueues the rest (:128-142); RPC before the first Step sees STARTING and returns BUSY_RETRY_LATER (:72), so no sheet is lost"},
+    "3": {"pass": true, "reason": "DispatchSheets starts min(10 - beingGraded, waiting) under the counts lock (MarkingSession.java:165); RecordGrading and the RPC reschedule dispatch whenever a slot frees and sheets wait (:89-91, :252-254); bounded durable equivalent of the 10-worker pool"},
+    "4": {"pass": true, "reason": "submitSheet is transactional with lockAttributes SESSION_STATE, which ReceiveFirstBatch, DispatchSheets and RecordGrading also lock (MarkingSession.java:69, :124, :156, :237); refuses at waiting >= 2000 (:81) with FULL_RETRY_LATER; lock conflict retried then BUSY_RETRY_LATER (MarkingController.java:115-139)"},
+    "5": {"pass": true, "reason": "beingGraded +1 in Dispatch/first Step and -1 in RecordGrading under the counts lock; RecordGrading ends only when active==0 and waiting==0 and commits ENDED with gracefulComplete (MarkingSession.java:242-250); the RPC takes the same lock and refuses after ENDED, so a concurrently accepted sheet is either seen as waiting or refused: same atomicity as ForceCompleteIfChannelsEmpty"},
+    "6": {"pass": true, "reason": "submitSheet maps FlowClosingException/FlowNotActiveOrNotFoundException and phase ENDED to CLOSED (MarkingController.java:58-74; RPC MarkingSession.java:75-77); submit never starts a session"},
+    "7": {"pass": true, "reason": "Counts Attribute holds graded, beingGraded, waiting, failed (MarkingSession.java:28,37), read through client.getAttributes (MarkingController.java:79-81,107-112); waiting is a counter kept atomically with the Channel publishes/deletes under the same lock, an equivalent read path"},
+    "8": {"pass": true, "reason": "MarkingController.startSession / submitSheet / sessionStatus (MarkingController.java:35-81), wired to CLI commands in Main.java:44-70"},
+    "9": {"pass": false, "reason": "submitSheet writes the admitted map, the counts counter and dispatchScheduled and returns a StepMovement to DispatchSheets (MarkingSession.java:85-91), violating 'RPCs only validate, read sizes, and publish' (skill patterns.md: keep the RPC to validation and publishing; do not keep a separate waiting counter); schema, unique Flow types and sole consumer DispatchSheets are fine"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

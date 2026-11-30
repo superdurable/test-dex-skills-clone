@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-app-builder-12e8a4256",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-24T07:33:00Z",
+  "finished_at": "2026-11-24T07:38:06Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process as one Dex Flow per claim in Python, with a minimal controller. I ran it against a local `dexcli dev` server, and all five scenarios in `run_scenarios.py` passed. I did not get a `dexcli visualize` graph. The command stayed running instead of returning, so I stopped it.\n\n**How it works**\n- **Routing:** the claim number is the Flow ID. A claim of 500.00 USD or less is approved automatically and goes straight to payment. A larger claim waits for its manager.\n- **Escalation:** if the manager hasn't decided in 3 days, the claim moves to the finance director, who has no deadline. After that, a manager decision is refused. Each recorded decision says whether it came from the manager, the finance director or the automatic rule.\n- **Simultaneous decisions:** both decision calls take a lock on the claim state, so only the first counts. The other caller gets `accepted=False` with a reason such as `ALREADY_DECIDED` or `ESCALATED_TO_FINANCE_DIRECTOR`. A manager who isn't the claim's manager gets `NOT_THE_CLAIMANT_MANAGER`. When the first decision rejected the claim, the loser got `CLAIM_NOT_OPEN`.\n- **Payment:** the payroll call uses the claim number as its reference. If payroll times out after paying or is down, the step retries with the same reference. Retries back off to at most 5 minutes apart, for up to 3 days. In the test, payroll timed out after paying, then failed once more, then succeeded. The claim ended `PAID` with one payment number, `PAY-<claim number>`.\n- **Status:** `get_claim_status` reads the claim without needing a worker. It returns the state, who has to decide, the decision record and the payroll payment number once paid. The states are `PENDING_MANAGER_DECISION`, `PENDING_FINANCE_DIRECTOR_DECISION`, `APPROVED`, `REJECTED` and `PAID`.\n\n**Controller actions** (`expense_claims/controller.py`): start/close, `submit_claim`, `manager_decide`, `finance_director_decide` and `get_claim_status`.\n\n**Notes**\n- Amounts are stored in whole cents.\n- In the test run the manager deadline was shortened to 4 seconds. The default is 3 days.\n- The Python SDK is pinned to `dex-python-sdk==1.45.17`.\n- Only a manager's own claims are checked against the manager's identity. The finance director's identity is not checked. Real authentication still has to sit in front of the controller.\n- The Python `dex:` group and explanation comments are on every step class. I haven't run the analyzer on them.\n- Run it with `.venv/bin/python run_scenarios.py <dex address>`. The setup steps are in `README.md`.\n\nFiles are in `/private/tmp/dexskills-claude.0ue8HN/run`:\n- `expense_claims/expense_claim_flow.py`\n- `expense_claims/payroll_service.py`\n- `expense_claims/controller.py`\n- `run_scenarios.py`\n- `requirements.txt`\n- `README.md`"
+}

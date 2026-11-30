@@ -1,0 +1,23 @@
+{
+  "run_id": "9886c77f",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TransferFlow.java:119-138 CheckStock is the start Step; it reads getStock before any write and on shortage sets REFUSED and gracefulComplete(REFUSED) without routing to any stage or ReverseTransfer"},
+    "2": {"pass": true, "reason": "TransferFlow.java:143-234 WriteDispatchNote -> RemoveSourceUnits -> WriteArrivalNote -> AddDestinationUnits, one effect per Step, each with its own stageOptions()"},
+    "3": {"pass": true, "reason": "TransferFlow.java:90-98 stageOptions executeRetry totalDuration(STAGE_RETRY_WINDOW=1h), maximumAttempts unset = unlimited within the window (SDK RetryPolicy doc)"},
+    "4": {"pass": true, "reason": "TransferFlow.java:99 onExecuteFailureProceedTo(ReverseTransfer.class) on every stage Step; no inline try/catch reversal (the InsufficientStock catch at :181 is a permanent business rejection routed by goTo)"},
+    "5": {"pass": true, "reason": "TransferFlow.java:263-266 loops from the failed stage down to 1 calling warehouse.reverse; reverse is a no-op for an operation that never happened (WarehouseService.java:21-25, FakeWarehouseService.java:96-110), the reference's no-op-undo design"},
+    "6": {"pass": true, "reason": "TransferFlow.java:270-272 sets transferStatus FAILED and returns forceFail after the reversal"},
+    "7": {"pass": true, "reason": "TransferFlow.java:246-255 ReverseTransfer executeRetry totalDuration(ROLLBACK_RETRY_WINDOW=1 day), exhaustion routes to RecordIncompleteReversal"},
+    "8": {"pass": true, "reason": "TransferFlow.java:82-88 reference = transferId + stage name, reversal = that + ':reversal'; distinct per operation, no clock/random/attempt; used at :156,:180,:206,:229,:265"},
+    "9": {"pass": true, "reason": "transferStatus Attribute (TransferFlow.java:37) set to IN_PROGRESS at start (TransferController.java:57), REFUSED (:135), COMPLETED (:230), FAILED (:270,:286); refused and failed are distinct"},
+    "10": {"pass": true, "reason": "TransferController.java:53 client.startFlow(flow, flowIdFor(transferId), input, ...) with Flow ID derived from transferId; getTransfer reads the same flowIdFor(transferId) at :68"},
+    "11": {"pass": true, "reason": "TransferController.java:68 client.getAttributes(flowIdFor(transferId), transferStatus, transferDetail)"},
+    "12": {"pass": true, "reason": "All warehouse calls are inside execute() of each Step (TransferFlow.java:126,156,180,206,229,265); no WaitFor is implemented"},
+    "13": {"pass": true, "reason": "No clock or randomness in any Step; decisions depend only on input and warehouse results (TransferFlow.java:119-290)"},
+    "14": {"pass": true, "reason": "PersistenceSchema.of(transferStatus, transferDetail) at TransferFlow.java:77 covers both Attributes; Flow/Step names TransferFlow, CheckStock, WriteDispatchNote, ReverseTransfer, RecordIncompleteReversal are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

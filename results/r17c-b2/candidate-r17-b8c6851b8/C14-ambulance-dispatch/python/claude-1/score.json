@@ -1,0 +1,19 @@
+{
+  "run_id": "71dc86be",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "BeginIncident go_to_many starts three LocateStep executions (flow.py:117-120), each calls one provider in async Execute via services.cancellable, which cancels the HTTP task on is_cancellation_requested (services.py:19-36); providers publish to Channel LOCATED and AwaitLocation (flow.py:192-205) takes the first and cancels the Locate types in one decision. Different mechanism from sibling cancel by the winner, but durable with no race; three distinct Step types are an accepted alternative; services-log shows compass_locate aborted_by_client."},
+    "2": {"pass": true, "reason": "LocateStep RetryPolicy(maximum_attempts=3) + on_execute_failure_proceed_to(LocateGaveUp) (flow.py:149-158); LocateGaveUp publishes LOCATE_FAILED and dead_end (flow.py:133-138); AwaitLocation fails only when all three failed (flow.py:193,197-200); log INC-2 proceeds with compass-locate after two providers fail."},
+    "3": {"pass": true, "reason": "Only AwaitLocation writes LOCATION (incl. provider) from found[0] in the same decision that carries with_canceling_steps(*self.locates) (flow.py:201-205); single writer, same guarantee as the winner writing it."},
+    "4": {"pass": true, "reason": "FindStations go_to_many with one RequestCrew execution per station from /stations/nearest (flow.py:281-298); each RequestCrew publishes one CrewAnswer to the shared Channel CREWS (flow.py:261-267), committed with its decision, so a station is counted once; accepted Channel form."},
+    "5": {"pass": true, "reason": "AwaitCrews waits CREWS.for_n(2) (flow.py:318), Execute reads the two results and returns go_to_many(dispatch x2).with_canceling_steps(*self.requests) in one decision (flow.py:321-340); RequestCrew call goes through services.cancellable so a canceled request closes the connection (flow.py:247-260); log shows 3 rostering aborted_by_client per incident."},
+    "6": {"pass": true, "reason": "No Step waits for remaining CREWS values or resets the round; AwaitDispatches waits only DISPATCHED.for_n(2) (flow.py:393-394)."},
+    "7": {"pass": true, "reason": "DispatchCrew async Execute posts /dispatch/crews with reference f\"{incident_number}:{station_id}:{crew_id}\" where incident_number is context.flow_id (flow.py:333,371-382); stable across retries; log INC-2 shows timeout_after_apply then duplicate, no key applied twice."},
+    "8": {"pass": true, "reason": "Attributes location (Location with provider field), dispatch-0, dispatch-1 (flow.py:95-98) declared in schema (flow.py:432-435) and read by controller read_state via client.get_attributes (controller.py:44-57)."},
+    "9": {"pass": true, "reason": "start_incident uses the incident number as Flow ID with the address as input and a derived request_id (controller.py:31-41); read_state reads the Attributes (controller.py:44-57)."},
+    "10": {"pass": true, "reason": "WaitFor only waits on Channels (flow.py:192-193,315-318,393-394); every Attribute and Channel in PersistenceSchema (flow.py:432-435); one Flow type; LocateStep method 4m/heartbeat 5m > 3m call (flow.py:151-152), RequestCrew method 6m/heartbeat 7m > 5m call, bounded 3 attempts (flow.py:234-239); async cancellation passed to both calls."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

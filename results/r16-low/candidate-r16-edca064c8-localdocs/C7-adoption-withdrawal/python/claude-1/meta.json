@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r16/skills/candidate-r16-edca064c8-localdocs",
+  "prompt_file": "/tmp/tds-r16/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-29T17:43:51Z",
+  "finished_at": "2026-11-29T17:53:21Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption application flow and the home-visit job are built and run against the provided visit service. I stopped my own `dexcli dev` and worker by PID when I was done.\n\n**What I ran** (against my own `dexcli dev`, which I started on a free port):\n- A visit that passed, then approve, then a later withdrawal. The approval stood and the withdrawal changed nothing.\n- A visit that failed, which declined the application.\n- Withdrawal while the visit was scheduled. The visit was cancelled at the service, and staff can read `stopped_visit_number`.\n- A counselor decline.\n- A partner-started visit, then stopped by its visit number.\n- The 21-day limit, tested with the Flow timeout shortened to 8 seconds. The visit was cancelled at the service and ended as `timed_out`. I did not run it for 21 real days.\n\nI did not test a withdrawal and a visit result or counselor decision arriving at the same instant. The design (below) is meant to make the withdrawal win, but I haven't observed it.\n\n**How it works:**\n- **Home visit job:** its Flow ID is the visit number. The visit team looks it up and stops it by that number, and partners start it directly. It books with a reference of the form `book:<visit>:<run>` and polls with growing waits (1 second up to 10 minutes). A stop cancels it at the service. It ends itself at 21 days, and a closed visit number can be started again as a new run.\n- **Application:** its Flow ID is the application number. It starts visit `visit-<application number>` and waits for the result. A failed visit declines the application and a passed one goes to the counselor.\n- **Withdrawal rule:** visit results and counselor decisions only become final inside a step that holds the same lock as the withdrawal. A withdrawal that gets in first wins, and one after a final decision changes nothing.\n\n**Assumptions I made:**\n- A visit that ends cancelled or timed out declines the application.\n- `submit_decision` only queues the counselor's decision. It becomes final when the flow applies it, so read the state to see the outcome, and a withdrawal that arrives first wins.\n- `stopped_visit_number` is recorded on every withdrawal once a visit was started, even if the visit had already finished.\n- If someone else's visit already uses `visit-<application number>`, the application is declined and that visit is never touched.\n\n**Run it:**\n- `pip install .` installs the pinned `dex-python-sdk==1.45.17` and `httpx`.\n- Set `DEX_SERVER_ADDRESS` and `DEX_TEST_SERVICES_URL`.\n- Run `python -m adoption.controller worker`.\n- The controller commands are `submit`, `state`, `approve`, `decline`, `withdraw`, `visit-start`, `visit-state` and `visit-stop`.\n\nFiles are in `/private/tmp/dexskills-claude.RxTfXT/run`:\n- adoption/application_flow.py\n- adoption/visit_flow.py\n- adoption/app.py\n- adoption/controller.py\n- adoption/visit_service.py\n- adoption/services.py\n- README.md\n- pyproject.toml\n\nThere are no automated tests.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 108529,
+    "cache_read_input_tokens": 2677368,
+    "output_tokens": 42029,
+    "output_tokens_details": {
+      "thinking_tokens": 20602
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 108529,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1045,
+        "cache_read_input_tokens": 126575,
+        "cache_creation_input_tokens": 1166,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1166
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1222508000000002,
+  "num_turns": 29
+}

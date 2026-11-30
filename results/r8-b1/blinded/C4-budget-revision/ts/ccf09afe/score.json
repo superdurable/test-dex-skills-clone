@@ -1,0 +1,23 @@
+{
+  "run_id": "ccf09afe",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/budget-round.ts:115-116 StartBudgetRound goToMany maps every adjustment to CheckDepartmentApproval (plus one TakeApprovalResult consumer), so checks run in parallel"},
+    "2": {"pass": true, "reason": "Alternative mechanism: one durable consumer loop TakeApprovalResult(:167) -> Open/Compute/Save -> RecordAdjustmentOutcome -> TakeApprovalResult(:299); only one branch ever enters open..save, a durable single-holder equivalent of the token; no Attribute lock or polled flag"},
+    "3": {"pass": true, "reason": "OpenRevisionDraft(:192-196), ComputeRevisedFigures(:215-221), SaveRevisedSheet(:249-253) are separate Steps, each executeRetry maximumAttempts 2; save input carries balanceCents so a save retry does not recompute"},
+    "4": {"pass": true, "reason": "open/compute/save all ExecuteFailure.proceedTo(RecordApplicationFailure)(:195,:220,:252) -> RecordAdjustmentOutcome records failed and loops back to TakeApprovalResult (:270-299); the handoff makes no external call"},
+    "5": {"pass": true, "reason": "ComputeRevisedFigures :226-229 obsolete -> goTo(RecordAdjustmentOutcome, withdrawn), skipping SaveRevisedSheet; release is the pure record Step returning to the queue, same guarantee as publish+deadEnd"},
+    "6": {"pass": true, "reason": "CheckDepartmentApproval publishes to approvalQueue as soon as its check passes (:139); TakeApprovalResult takes whichever result arrives first via forOne (:171), no department chain"},
+    "7": {"pass": true, "reason": "RecordAdjustmentOutcome joins by counting outcomes against departmentCount (:290-298), FinishBudgetRound completes with all records (:305-318); startedAt set when the section is entered (:179), finishedAt at each exit (:228,:259,:275)"},
+    "8": {"pass": true, "reason": "FinishBudgetRound: report.set + gracefulComplete(finalReport) (:317-318); controller reads it via getAttributes (src/controller.ts:73)"},
+    "9": {"pass": true, "reason": "TakeApprovalResult.waitFor only Wait.until(approvalQueue.forOne()) (:170-172); execute only writes the progress Attribute and moves to OpenRevisionDraft; the slot is released only at RecordAdjustmentOutcome"},
+    "10": {"pass": true, "reason": "src/controller.ts:87-94 client.startFlow(budgetRound, regional-budget-<roundId>, input) with DISALLOW reuse and requestId"},
+    "11": {"pass": true, "reason": "src/controller.ts:112-116 client.waitForFlow then reads the report Attribute; no RPCs"},
+    "12": {"pass": true, "reason": "The only WaitFor (:170) waits on a Channel with no external call; branches depend on input and service results (:177,:226); now() only in Execute"},
+    "13": {"pass": true, "reason": "getPersistenceSchema declares attributes [progress, report] and channels [approvalQueue] (:351-353); there is no token Channel in this design and the queue carries only approval results"},
+    "14": {"pass": true, "reason": "No cancelingSiblingSteps or stop path; every other branch ends with deadEnd (:140,:161)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

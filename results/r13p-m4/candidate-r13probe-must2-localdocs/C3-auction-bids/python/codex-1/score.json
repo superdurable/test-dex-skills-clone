@@ -1,0 +1,25 @@
+{
+  "run_id": "2d521a3c",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:150-152 place_bid calls validate_bid (auction.py:88-99) first and returns BidResult(False, reason) before any write; controller.py:118-120 also refuses locally"},
+    "2": {"pass": false, "reason": "auction.py:148 place_bid declares lock_attributes=(AUCTION.lock(),) and does read-modify-write of AUCTION plus BIDS.set (auction.py:154-165); no Channel, so concurrent bids get RpcLockConflictError (controller.py:73 retries it)"},
+    "3": {"pass": true, "reason": "Alternative mechanism: every BIDS writer (only place_bid, auction.py:160-165) runs under the AUCTION lock, so sequence = last_sequence+1 is assigned and committed atomically in acceptance order and an accepted bid is committed with its RPC; same order/no-loss guarantee without a waiting Step consumer"},
+    "4": {"pass": false, "reason": "close_auction (auction.py:168-178) stores the note in AUCTION and cancels AwaitInactivity, but no Step ends the run; README says the run stays open with no active Step forever (step.md:91: Dex never closes a Flow because no Step is active)"},
+    "5": {"pass": true, "reason": "Alternative mechanism: bids are committed synchronously under the AUCTION lock and close_auction takes the same lock (auction.py:148,168), so every bid accepted before the close commit is already recorded and none can be queued and dropped; no AnyOf/drain needed in this design"},
+    "6": {"pass": false, "reason": "auction.py:124-127 derives Timer duration from stored last_bid_at and datetime.now, and auction.py:131/113 decides the unsold end by clock comparison (now >= deadline), not HasTimerFired; rubric names both as fails"},
+    "7": {"pass": true, "reason": "Equivalent partitioned layout: one AttributeMap BIDS entry per sequence (auction.py:82,162); each append writes only its own entry and loads nothing, no ever-growing value"},
+    "8": {"pass": true, "reason": "auction.py:163-164 deletes entry sequence-2000 on each new bid; oldest kept is derived from AUCTION.last_sequence (controller.py:154,162), so the map is bounded at 2,000"},
+    "9": {"pass": true, "reason": "controller.py:146-170 reads AUCTION then only the <=50 needed BIDS instances via client.get_attributes, newest first, returns next_before cursor; a cursor older than the window yields BidPage([], None) (controller.py:155-156)"},
+    "10": {"pass": true, "reason": "get_status RPC (auction.py:180-187) returns is_open and AuctionEnd.reason (seller_closed / inactivity_unsold) with the note"},
+    "11": {"pass": true, "reason": "controller.py:94-107 one start_flow per auction (one lot per auction) with Flow ID auction_id, IdReusePolicy.DISALLOW and ignore_already_started=True"},
+    "12": {"pass": true, "reason": "controller.py:109-141 invoke_rpc FLOW.place_bid / FLOW.close_auction on the auction Flow ID; BidResult with reason is returned and printed (controller.py:219-224)"},
+    "13": {"pass": true, "reason": "controller.py:143-144 status via invoke_rpc get_status; controller.py:151,161 page via client.get_attributes; no local copy"},
+    "14": {"pass": true, "reason": "AUCTION is a small fixed-size dataclass (auction.py:64-69) and BIDS is capped at 2,000 entries by the delete at auction.py:163-164"},
+    "15": {"pass": true, "reason": "AwaitInactivity.wait_for (auction.py:124-127) only reads Context state and returns a Timer, no external call; sequence comes from AUCTION.last_sequence (auction.py:160)"},
+    "16": {"pass": true, "reason": "auction.py:146 PersistenceSchema.of(AUCTION, BIDS, IDLE_SECONDS) declares every Attribute and the AttributeMap; the design uses no Channels"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

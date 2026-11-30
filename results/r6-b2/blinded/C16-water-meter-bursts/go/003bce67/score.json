@@ -1,0 +1,17 @@
+{
+  "run_id": "003bce67",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "cmd/controller/main.go:25 flowID = \"meter-\"+sha256(meterID), one Flow per meter; meter/flow.go:18,67 single Channel readings consumed only by handleReading via readings.ForOne()"},
+    "2": {"pass": true, "reason": "meter/flow.go:100 returns ForceCompleteIfChannelsEmpty(nil, [readings], MovementOf(handleReading{}, Reading{})) with fallback back to the same Step; no Timer"},
+    "3": {"pass": true, "reason": "meter/flow.go:80-91 AddConsumption then CheckLeak both in Execute; AddConsumption receives the Reading carrying MeterID and Sequence (no explicit reference string, but the call passes both identity fields the service dedupes on)"},
+    "4": {"pass": true, "reason": "cmd/controller/main.go:55-83 start-first instead of RPC-first, same guarantees: StartFlow with IDReuseAllowIfNotRunning + RequestID start:<seq> + IgnoreError (SDK options.go:535 only ignores on matching request ID), on FlowAlreadyStartedError invokes PublishReading, on FlowNotActiveOrNotFound/FlowClosing loops to start again; errors are not swallowed (503)"},
+    "5": {"pass": true, "reason": "Resends carry the same MeterID+Sequence to AddConsumption (meter/flow.go:81) whose service ignores repeats; resend of a start reading returns the existing run via matching start request ID (main.go:56), RPC resend uses publish:<seq> request ID (main.go:71)"},
+    "6": {"pass": true, "reason": "meter/flow.go:92-97 handleReading increments Attribute completed; cmd/controller/main.go:99 reads it with client.GetAttributes for /progress"},
+    "7": {"pass": true, "reason": "meter/flow.go:46-54 PublishReading only validates MeterID and publishes, writes no Attribute; handleReading is the only Step and only consumer of readings"},
+    "8": {"pass": true, "reason": "meter/flow.go:43-45 PersistenceSchema declares Channel readings and Attribute completed; types Reading, MeterReadingsFlow, handleReading are domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

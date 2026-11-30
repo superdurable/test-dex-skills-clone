@@ -1,0 +1,68 @@
+{
+  "run_id": "7b9dabd9",
+  "case": "C4-budget-revision",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "budget_revision.py:168-171 BeginRound go_to_many starts one CheckDepartmentApproval branch per adjustment, all in parallel"
+    },
+    "2": {
+      "pass": true,
+      "reason": "Different mechanism, same guarantee: only BeginRound starts one TakeApprovalResult (budget_revision.py:169); CheckDepartmentApproval/RecordApprovalFailure only dead_end (188,198); RecordDepartmentOutcome goes to one TakeApprovalResult or graceful_complete (321-323), so at most one adjustment is ever between open and save; no Attribute lock or polled flag"
+    },
+    "3": {
+      "pass": true,
+      "reason": "budget_revision.py:224-279 open, compute, save are separate Steps, each with SERVICE_RETRY maximum_attempts=2 (line 29); save input carries revised_balance_cents so a save retry does not recompute"
+    },
+    "4": {
+      "pass": true,
+      "reason": "budget_revision.py:230,245,271 every section Step routes on_execute_failure_proceed_to(RecordApplicationFailure), which records failed and returns to TakeApprovalResult via RecordDepartmentOutcome:323 (release); handoff TakeApprovalResult does no external call"
+    },
+    "5": {
+      "pass": true,
+      "reason": "budget_revision.py:250-259 obsolete compute skips SaveRevisedSheet and goes to RecordDepartmentOutcome with withdrawn, which releases the serial chain; equivalent to record+release+deadEnd"
+    },
+    "6": {
+      "pass": true,
+      "reason": "budget_revision.py:204-208 TakeApprovalResult takes whichever approval result is queued first on APPROVAL_RESULTS.for_one(); no department-to-department chain"
+    },
+    "7": {
+      "pass": true,
+      "reason": "budget_revision.py:318-322 RecordDepartmentOutcome completes only when every department is saved/failed/withdrawn (single-writer Attribute join, allowed alternative); start time set at section entry line 217 (reference also stamps before compute), finish time at each exit lines 256/278/298"
+    },
+    "8": {
+      "pass": true,
+      "reason": "budget_revision.py:124 ROUND_STATE Attribute holds the report; controller.py:68-72 reads it with client.get_attributes, dex-dev.yaml retains closed Flows 400 days"
+    },
+    "9": {
+      "pass": true,
+      "reason": "budget_revision.py:204-219 TakeApprovalResult WaitFor only waits on the Channel, Execute only records start state and go_to OpenRevisionDraft; release happens only at RecordDepartmentOutcome"
+    },
+    "10": {
+      "pass": true,
+      "reason": "controller.py:54-65 start_flow with RoundRequest (adjustment list) and flow_id budget-revision-{region}-{quarter} (budget_revision.py:74-75), stable request_id"
+    },
+    "11": {
+      "pass": true,
+      "reason": "controller.py:75-88 wait_for_flow loop, checks COMPLETED, then reads ROUND_STATE report; no RPCs"
+    },
+    "12": {
+      "pass": true,
+      "reason": "budget_revision.py:204-205 the only WaitFor is a pure Channel wait; routing depends only on input and service results; datetime.now only in Execute"
+    },
+    "13": {
+      "pass": true,
+      "reason": "budget_revision.py:351 PersistenceSchema.of(ROUND_STATE, APPROVAL_RESULTS); no token Channel used (serial-chain design), so the token-content clause does not apply"
+    },
+    "14": {
+      "pass": true,
+      "reason": "No withCancelingSiblingSteps or stop path anywhere in budget_revision.py; only dead_end/go_to/graceful_complete decisions"
+    }
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

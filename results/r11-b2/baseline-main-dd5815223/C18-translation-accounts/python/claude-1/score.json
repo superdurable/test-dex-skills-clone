@@ -1,0 +1,18 @@
+{
+  "run_id": "17276d9e",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own top-level Flow (job_flow.py:79) registered in the same Registry (app.py:34), vendor called in TranslateDocument.execute (job_flow.py:56); StartTranslation starts it via Client with stable ID tr-<submission> (account_flow.py:174) and AwaitTranslation waits durably on a Timer poll (account_flow.py:208-220): the allowed top-level design"},
+    "2": {"pass": true, "reason": "Flow ID vendor-account-N (model.py:42); OpenIntake starts a fixed pool of 25 TakeDocument workers (account_flow.py:70-73), each takes one document with for_one, starts and awaits its job, then ReleaseSlot goes back to TakeDocument (account_flow.py:231); bounded at 25, slot freed within one 30 s reconcile poll"},
+    "3": {"pass": true, "reason": "submit_document RPC returns Admission.FULL when REQUESTS.size >= 500, else publishes (account_flow.py:259-262)"},
+    "4": {"pass": true, "reason": "close_intake sets INTAKE_CLOSED under INTAKE_LOCK, same lock as submit_document (account_flow.py:254,264-271); TakeDocument re-checks the flag under the lock and returns the document instead of starting (128-129); CloseIntake requests StopType.GRACEFUL_COMPLETE, which lets active Steps finish (92); idle workers and DrainWaiting wait AnyOf(document, graceful_completion_requested) and dead_end when empty (103-125); waiting documents go back to their SubmissionFlow via hand_off RETURNED and are re-offered (145-150, submission_flow.py:120-121); run completes when all Steps end"},
+    "5": {"pass": true, "reason": "account_for_customer = sha256(customer_id) % 4 in one place (model.py:32-39), used by OfferDocument (submission_flow.py:64)"},
+    "6": {"pass": true, "reason": "controller starts SubmissionFlow with ID = submission number and returns at once (controller.py:45-54); OfferDocument on refusal goes to WaitBeforeReoffer, a durable Timer loop with no attempt limit (submission_flow.py:94-107), and the Flow holds the document until the account reports the translation started (AwaitHandoff 112-127): equivalent durable retry"},
+    "7": {"pass": true, "reason": "on FlowNotActiveOrNotFound OfferDocument starts VendorAccountFlow with the document as input and ALLOW_IF_NOT_RUNNING (submission_flow.py:79-86), OpenIntake publishes it (account_flow.py:69); a lost race raises FlowAlreadyStartedError (different request ID) and re-offers (87-88); translations are top-level Flows tr-<submission> and the vendor key is the translation number from the submission (job_flow.py:58)"},
+    "8": {"pass": true, "reason": "get_counts RPC returns REQUESTS.size and TRANSLATING (account_flow.py:273-282); TRANSLATING changed only by TakeDocument (+1) and ReleaseSlot (-1) under INTAKE_LOCK (130,230); read via Controller.get_account (controller.py:77-83)"},
+    "9": {"pass": true, "reason": "no SubFlows and no '-' in any Step type; RPCs only validate, read size, write Attributes, publish (account_flow.py:254-282, submission_flow.py:145-152); every Attribute and Channel in its PersistenceSchema (account_flow.py:252, job_flow.py:88, submission_flow.py:143); three distinct Flow types"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

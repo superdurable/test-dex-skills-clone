@@ -1,0 +1,19 @@
+{
+  "run_id": "3c68d0d0",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "dispatch_app/flow.py:154-170 _locate races three providers with asyncio tasks inside one LocateAddress Execute (flow.py:141-151); no GoToMany of a lookup Step type and no sibling cancel, which the rubric names as a fail ('one Execute that races three calls in-process'); aborted_by_client entries exist only because the in-process tasks are canceled"},
+    "2": {"pass": false, "reason": "flow.py:108-129 _lookup retries each provider in-process (PROVIDER_ATTEMPTS=3, asyncio.sleep backoff); there is no per-provider lookup Step with a bounded Dex retry and an ExecuteFailure route that ends only that branch"},
+    "3": {"pass": true, "reason": "flow.py:146-149 only the single deciding Execute writes LOCATION (Location includes provider) after taking the first successful result; no losing lookup can write, different mechanism but same outcome"},
+    "4": {"pass": false, "reason": "flow.py:229-260 RequestCrews asks all five stations with asyncio tasks inside one Execute; no Join fork with five branches and no station Steps publishing to a Channel"},
+    "5": {"pass": false, "reason": "flow.py:240-255 takes the first two answers and cancels the remaining tasks in-process; no forBranches(round, 2) join Step and no sibling cancel of a station Step type, same in-process race shape item 1 rejects"},
+    "6": {"pass": true, "reason": "flow.py:244-255 later answers are canceled and ignored; no Step waits for remaining results and nothing resets a round"},
+    "7": {"pass": true, "reason": "flow.py:281 reference = incident_number:station_id:crew_id taken from persisted Step input, stable across retries; dispatch POST in DispatchCrew Execute (flow.py:282-290); log shows timeout_after_apply then duplicate with the same reference"},
+    "8": {"pass": true, "reason": "flow.py:101,104 Attributes location (Location.provider holds the provider) and dispatched-crews; controller.py:62-71 reads them through client.get_attributes"},
+    "9": {"pass": true, "reason": "controller.py:23-24,55-57 starts with Flow ID incident-<number> (as the reference does) and IncidentRequest(number, address), request_id and ignore_already_started; controller.py:62 reads Attributes"},
+    "10": {"pass": false, "reason": "flow.py:175-191 LocatePause has no get_step_options, so its Execute runs _locate (silent lookups up to 3 min, in-process retries) under the default 1-minute heartbeat timeout and fails healthy calls; other parts pass: WaitFor only a Timer, schema flow.py:319 declares all Attributes, LocateAddress heartbeat 16m, RequestCrews heartbeat 9m with 10 attempts"}
+  },
+  "rubric_passed": 5,
+  "rubric_total": 10
+}

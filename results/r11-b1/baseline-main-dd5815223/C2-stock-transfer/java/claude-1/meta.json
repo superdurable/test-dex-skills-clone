@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-27T10:50:40Z",
+  "finished_at": "2026-11-27T10:53:41Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built in Java with Dex SDK 1.45.2 and `dexcli` from `/tmp/dex-main-bin-d36441fa2`. I ran the happy path and the refusal path against a local Dex Server. I did not run the failure and reversal paths, because they only trigger after 1 hour of retries and the fake warehouse never fails.\n\n**What I ran**\n- A transfer of 10 units reached `COMPLETED`.\n- A transfer of 500 units was refused (`REFUSED`) with nothing changed.\n- Re-sending the same request was accepted without starting a second transfer.\n- The same transfer ID with different details returned 409.\n- An unknown ID returned 404.\n- `dexcli visualize` reports the graph as valid. The only warnings are that the start form can't be built, because `TransferRequest` is in another file, and that Step types it can't reach. I left them.\n\n**How it works**\n- Each transfer is one Dex process with the ID `transfer-<transferId>`.\n- The stock check runs first. If the source is short, the transfer is refused and nothing changes.\n- Then the four stages run in order: dispatch note, remove from source, arrival note, add to destination. Each stage retries for up to 1 hour.\n- If a stage runs out of retries, the failed stage and every earlier stage are reversed, newest first, retrying for up to 1 day. The transfer is then marked `FAILED`.\n- If the reversal also runs out of time, the status is still `FAILED`, but the detail says `REVERSAL INCOMPLETE`.\n- Every warehouse operation uses a reference built from the transfer ID plus the stage name. Reversals use that reference plus `-reversal`, so nothing is applied twice.\n- Staff see the status (`IN_PROGRESS`, `COMPLETED`, `REFUSED`, `FAILED`) plus a free-text detail line, at any time, including after the transfer closes.\n\n**Controller**\n- `POST /transfers` takes `{transferId, productId, sourceWarehouse, destinationWarehouse, quantity, note?}` and starts the process.\n- `GET /transfers/{id}` returns the status and detail.\n- To run it yourself, see `README.md`.\n\n**Assumptions**\n- The warehouse system has an operation that reverses an earlier one by its reference, and does nothing if that operation never happened. I added it to the warehouse interface.\n- The fake warehouse holds 100 units of everything and applies every other call. That makes any request over 100 units a refusal.\n- A transfer ID can never be reused, even after a refusal or failure.\n- If the warehouse rejects the removal as insufficient stock after the check passed, it counts as a failure, so the dispatch note is reversed and the status is `FAILED`.\n- There is no cancel action. The only user actions are starting a transfer and reading its state.\n\n**Processes**\nI started my own `dexcli dev` on ports 48801 and 48802 and the application on 48803, with their own state under `.runtime/`. I recorded their PIDs and stopped only those. I did not touch the other `dexcli dev` processes on the machine.\n\nThe code is in `src/main/java/com/acme/transfer/`, with `TransferFlow.java` as the process itself.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 80176,
+    "cache_read_input_tokens": 1565121,
+    "output_tokens": 22489,
+    "output_tokens_details": {
+      "thinking_tokens": 5960
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 80176,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1075,
+        "cache_read_input_tokens": 98333,
+        "cache_creation_input_tokens": 1055,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1055
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7021981,
+  "num_turns": 24
+}

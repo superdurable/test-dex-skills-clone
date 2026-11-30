@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C13-archive-digitization/PROMPT.ts.md",
+  "started_at": "2026-11-26T22:11:52Z",
+  "finished_at": "2026-11-26T22:16:26Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization process with Dex in TypeScript, and it works against a real Dex server. The three end-to-end tests pass, the type check is clean, and the Flow graph validates with no diagnostics.\n\nI ran the first test file once while the dev server still held leftover Flows from an earlier timed-out run. That run gave one failure from cross-contamination between the old and new Flows. Six reruns on the same server were clean.\n\n**What I built**\n- **Process:** one `DigitizationFlow` per collection, with Flow ID `digitization-<collectionId>`.\n  - It starts OCR and color correction side by side. Neither waits for the other.\n  - Each kind works from the first box to the last. Between two boxes it waits one minute, using a Dex timer that survives restarts.\n- **Stop:** `stopWork(\"ocr\" | \"color\" | \"all\")` stops one kind or both. A box in progress finishes and no new box starts. A stop during the pause takes effect straight away.\n- **Restarts:** the number of boxes done is saved in Dex in the same step that finishes each box. After a restart the work resumes at the next unfinished box, and a finished box is never run again. If a crash hits between a service call and its save, that one box is sent again with the same key (`<flowId>:<kind>:<box>`), so a real service can ignore the repeat.\n- **What archivists can read:** for each kind, the boxes done, the state (`running`, `completed`, `stopped` or `failed`), whether it stopped early, and whether a stop was requested. The controller reads this with `status()`, and it still works after the digitization has ended.\n- **Controller:** `start`, `stop`, `status`, `waitUntilFinished`, and `skipPause` (a test helper that ends a pause early). `src/main.ts` is a small command-line demo.\n- **Services:** the two external services are functions in `src/services.ts` that return fixed results.\n\n**Tests:** they cover a full run, stopping one kind while the other finishes, and a restarted application that does not redo finished boxes.\n\n**Assumptions**\n- Stopping can apply to one kind or both, since only one service's quota may run out.\n- If a box still fails after 3 attempts, that kind records `failed` and counts as stopped early. The other kind carries on. You didn't specify this, so it's my choice.\n- All boxes belong to one customer, so the one-minute pause applies between every two boxes of a kind.\n- A stop that arrives after a kind has already done its last box does not mark it as stopped early.\n- Each box call allows up to 30 minutes, which covers the 20-minute maximum.\n- The pause is a real 60 seconds. The tests skip it with `skipPause`.\n- A collection's Flow ID is reused only if the earlier run is gone, so a second start for the same collection returns `conflict`.\n- A collection of 2,000 boxes means about 4,000 steps per Flow history. I didn't test a run that large.\n\n**Running it:** TypeScript 7 made `dexcli visualize` crash, so the project pins TypeScript 5.\n\nI started one `dexcli dev` on port 18801 with its own data folder. I stopped it by its PID and deleted that folder. I didn't touch any other process.\n\nEverything is in `/private/tmp/dexskills-claude.0rrmJW/run`. `README.md` has the Flow model and the run steps. The Flow is in `src/digitization-flow.ts`, the controller in `src/controller.ts`, and the tests in `src/digitization.test.ts`.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 74731,
+    "cache_read_input_tokens": 1719395,
+    "output_tokens": 21126,
+    "output_tokens_details": {
+      "thinking_tokens": 4690
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 74731,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1155,
+        "cache_read_input_tokens": 92408,
+        "cache_creation_input_tokens": 1535,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1535
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6822235,
+  "num_turns": 26
+}

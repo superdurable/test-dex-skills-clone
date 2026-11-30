@@ -1,0 +1,23 @@
+{
+  "run_id": "18c3eec6",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow; StartHomeVisit.execute starts it via VisitGateway.startVisit (client.startFlow, stable ID visit-<n>, registry.ts:17-23) and ReportVisitOutcome sends the result back through recordVisitResult to the visit-reports Channel (registry.ts:49-54): the accepted alternative"},
+    "2": {"pass": true, "reason": "One Registry with both Flows (registry.ts:70); HomeVisitInput {applicant, animal, applicationNumber} matches (adoption-application-flow.ts:56-58); getVisitResult in AwaitVisitResult.execute (home-visit-flow.ts:64); pass/fail read from the Channel in the application's AwaitVisitResult.execute"},
+    "3": {"pass": true, "reason": "withdrawApplication publishes to withdrawals (adoption-application-flow.ts:177); AwaitVisitResult waits anyOf(withdrawals, visitReports, Timer) (:71), AwaitCounselorDecision anyOf(withdrawals, counselorDecisions) (:123)"},
+    "4": {"pass": true, "reason": "StopHomeVisit.execute calls stopVisit -> client.stopFlow (registry.ts:27) treating FlowNotActiveOrNotFound, FlowClosing and FlowNotFound as already stopped (:30); Client reaches the Flow through the DexGateways port passed to the Flow constructor (registry.ts:65)"},
+    "5": {"pass": false, "reason": "AwaitVisitResult's 22-day reconcile Timer (adoption-application-flow.ts:71) wins a tie with a withdrawal by canonical order; Execute then reads the visit state and, for a failed/expired visit, gracefulComplete('declined') (:82-95) with no pending-withdrawal check, so the Timer standing for the visit result beats the withdrawal"},
+    "6": {"pass": true, "reason": "Withdrawal sets status withdrawn and gracefulComplete('withdrawn') (:78-79, :114, :127-128); after the decision AwaitCounselorDecision completes gracefully with it (:132-138) and no later Step waits for the withdrawal"},
+    "7": {"pass": true, "reason": "decideApplication publishes to counselor-decisions (:193); a non-pass visit sets declined and completes without the counselor (:93-95)"},
+    "8": {"pass": true, "reason": "Equivalent mechanism: HomeVisitFlow's ExpireHomeVisit waits a 21-day Timer started with every run (home-visit-flow.ts:44, :78-80) and the visit force-completes via ReportVisitOutcome (:122), for application and partner starts alike"},
+    "9": {"pass": true, "reason": "application-status initial awaiting-home-visit in start options (controller.ts:44), then awaiting-counselor-decision/approved/declined/withdrawn; stopped-visit-number Attribute (adoption-application-flow.ts:20, :112) read via getAttributes (controller.ts:86-94)"},
+    "10": {"pass": true, "reason": "submitApplication: client.startFlow with applicationFlowId -> application-<number> (controller.ts:39)"},
+    "11": {"pass": true, "reason": "client.invokeRPC(withdrawApplication / decideApplication, applicationFlowId(...)) (controller.ts:59-76)"},
+    "12": {"pass": true, "reason": "getApplicationState reads status and stoppedVisitNumber via client.getAttributes (controller.ts:86-95); no StopFlow on the application"},
+    "13": {"pass": true, "reason": "waitFor methods only build Conditions; startFlow, stopFlow, describeFlow and the visit service are in execute"},
+    "14": {"pass": true, "reason": "All Attributes and Channels in the persistence schemas (adoption-application-flow.ts:163-170, home-visit-flow.ts:150-152); domain names, no '-' in Step types"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

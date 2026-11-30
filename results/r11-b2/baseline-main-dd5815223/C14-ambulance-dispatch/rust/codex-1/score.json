@@ -1,0 +1,19 @@
+{
+  "run_id": "985b2d23",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/incident.rs:113 GoToMany starts 3 Geocode (one provider each); SelectLocation (:174) waits LOCATIONS.for_one() and cancels sibling Geocode (:184-185); services.rs:211,222 polls context.is_cancelled(). Cancel comes from a collector Step one decision later, not the winner, but selection is by durable commit order and losers are canceled promptly: equivalent guarantee"},
+    "2": {"pass": true, "reason": "src/incident.rs:137-142 maximum_attempts(2) + on_execute_failure_proceed_to(GeocoderExhausted); GeocoderExhausted (:160-163) publishes failure and dead_end, run continues"},
+    "3": {"pass": true, "reason": "src/incident.rs:178-185 only SelectLocation writes USED_LOCATION (Location carries provider) from the first committed result, in the same commit as cancel_sibling_step(Geocode)"},
+    "4": {"pass": false, "reason": "src/incident.rs:227-234 forks five RequestCrew plus SelectCrews but joins them through a plain Channel ROSTER_REPLIES (:37, :254), not a Join with end_branch; skill channel.md says to join parallel branches with a Join"},
+    "5": {"pass": true, "reason": "src/incident.rs:268 waits ROSTER_REPLIES.for_n(2) (commit order); :272-288 reads the two crews and in the same decision goes to dispatch with cancel_sibling_step(RequestCrew); services.rs:182,222 checks is_cancelled"},
+    "6": {"pass": true, "reason": "No Step waits on ROSTER_REPLIES after SelectCrews and nothing resets it; late replies stay unconsumed (src/incident.rs:262-290)"},
+    "7": {"pass": true, "reason": "src/incident.rs:316 dispatch_reference = request_key(\"dispatch\", flow_id, crew_id), fixed in Step input; DispatchCrew.execute (:335-337) calls dispatch with it, stable across retries"},
+    "8": {"pass": true, "reason": "USED_LOCATION (location + provider field, services.rs:32-36) and DISPATCHED_CREWS AttributeMap (src/incident.rs:27-32) read via client.get_attributes in src/main.rs:43-53"},
+    "9": {"pass": true, "reason": "src/main.rs:137-145 start_flow_with_options with Flow ID = incident number, request_id hash(number,address), ignore_already_started; show() reads Attributes (main.rs:41-67)"},
+    "10": {"pass": true, "reason": "WaitFors only return Conditions (src/incident.rs:173-175, :267-269); all Attributes/Channels in persistence (:79-88); one Flow type; Geocode/RequestCrew execute timeout 300s with heartbeat 310s (:135-136, :248-249); blocking fakes poll is_cancelled"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "5f5dc7bd",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type in the same Registry (src/main.ts:24); StartVendorTranslation.execute calls the vendor (src/translation.ts:24-27); started top-level via Client with stable ID translationNumber (src/submission.ts:164) and waited durably by the WatchTranslation Timer polling loop (src/submission.ts:202-216), the allowed top-level alternative"},
+    "2": {"pass": true, "reason": "Account Flow ID per account (src/model.ts:4-8); offer/release RPCs under intake lock keep running <= RUNNING_LIMIT=25 with a FIFO waiting list and hand the freed slot to the head on release (src/account.ts:60-96): a durable locked semaphore with the same bound, not a check-and-retry counter; slot handoff is discovered by a 10s Timer poll (src/submission.ts:122-135), so a granted slot can sit idle up to ~12s"},
+    "3": {"pass": true, "reason": "offer returns status full when waiting.length >= WAITING_LIMIT=500 (src/account.ts:78); the waiting list is the only waiting store, changed atomically by RPCs under the same lock (not a drifting worker counter)"},
+    "4": {"pass": true, "reason": "closeIntake under intake lock sets draining and clears waiting (src/account.ts:98-105); offer then refuses (src/account.ts:66); release grants no new slot when not open (src/account.ts:90); granted slots finish; drained is published when running empties and ShutDownIntake completes (src/account.ts:23-44); cleared waiting documents stay owned by their submission Flows, which re-offer (src/submission.ts:139-140) and reach the next run"},
+    "5": {"pass": true, "reason": "accountFor: SHA-256 first 32 bits modulo 4 over a fixed account array, one function (src/model.ts:4-9)"},
+    "6": {"pass": true, "reason": "Controller starts DocumentSubmissionFlow with Flow ID = submission number and returns 202 at once (src/controller.ts:55-73,146-158); refusals loop durably through goTo(OfferDocument) with a Timer and executeFailure proceedTo itself (src/submission.ts:60-106), unlimited and restart-safe; offer is idempotent per submission number"},
+    "7": {"pass": true, "reason": "Account not running -> startFlow with ALLOW_IF_NOT_RUNNING, already-started tolerated, next attempt reaches the RPC (src/submission.ts:92-106); document stays in its submission Flow so nothing is lost; translations are top-level Flows with IDs from the submission (src/controller.ts:155), and the vendor key is the translation run ID (src/translation.ts:25), which no later document can repeat"},
+    "8": {"pass": true, "reason": "GET /accounts reads the intake Attribute through Client.getAttributes and reports waiting.length and running.length (src/controller.ts:76-84); running is changed under the intake lock by offer/release around translation start and end"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs offer/release/closeIntake/requestStop/readTranslation only validate, read, write Attributes, publish (src/account.ts:60-105, src/translation.ts:105-122); all Attributes/Channels declared (src/account.ts:57, src/translation.ts:102, src/submission.ts:271); Flow types unique (src/main.ts:24)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

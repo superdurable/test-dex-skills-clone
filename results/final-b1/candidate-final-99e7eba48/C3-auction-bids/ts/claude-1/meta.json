@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:50:51Z",
+  "finished_at": "2026-11-25T02:54:30Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as one Dex Flow per lot, with a minimal controller that starts it, triggers every action and reads its state. It compiles, and `dexcli visualize` reports no diagnostics. `src/demo.ts` ran end to end against a local `dexcli dev` server and passed. I didn't write separate unit tests.\n\n**Files**\n- `src/auction-lot-flow.ts` is the process.\n- `src/controller.ts` has `startAuctionApplication()`, which returns `openLot`, `placeBid`, `endAuction` and `getLot(lotId, before?)`.\n- `src/demo.ts` is the integration run (`npm run demo`, with `dexcli dev` running first). `README.md` has the design notes. No external services are used, so there was nothing to stub.\n\n**What the demo checked**\n- **Validation:** a bid with no bidder, or an amount of zero or less, is refused straight away with a reason.\n- **Concurrency:** 130 concurrent valid bids were all accepted and none was refused.\n- **Order and paging:** bids are recorded in the order accepted and read back newest first, 50 per page, with a token for the next older page.\n- **Ending:** after the seller ends the lot with a closing note, bids accepted before the end still count and later bids are refused.\n- **Unsold:** the 30-day Timer, skipped rather than shortened, ends the lot as unsold. Every batch of bids restarts it.\n- **Retention:** after 2,100 bids, between 2,000 and 2,050 are kept (2,000 in the run). Reads show whether the lot is open, ended (with the note) or unsold.\n\n**Assumptions**\n- The controller's caller checks that the seller really is the seller and who each bidder is.\n- An amount is any positive finite number of dollars, and a bid doesn't have to beat the current highest.\n- The closing note may be empty.\n- Bids carry no timestamps.\n- A lot is created by `openLot` with the lot ID.\n\n**Known limitation**\nIn the instant a lot closes, a bid that was reported as accepted can very rarely go unrecorded. This is a known Dex issue (superdurable/dex#2230). Once the close is recorded, Dex rejects new bids and the controller reports them as refused. I didn't test this race.\n\nPin TypeScript to 5.9: the `dexcli visualize` analyzer failed on TypeScript 7."
+}

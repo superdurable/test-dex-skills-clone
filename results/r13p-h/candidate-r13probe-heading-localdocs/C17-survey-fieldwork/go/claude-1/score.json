@@ -1,0 +1,18 @@
+{
+  "run_id": "dd78f0c2",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow with Flow ID = fieldwork number and a stable Request ID from an unlocked Execute (study_flow.go:107-123) is right, but on FlowAlreadyStartedError the study joins any existing run with no persisted business-identity check and has no rejected-admission state (study_flow.go:120-123 'join it'); FieldworkNumberFor = \"FW-\"+study+\"-\"+panel (study_flow.go:51) is not injective either, so another request's fieldwork is tracked and counted"},
+    "2": {"pass": true, "reason": "Same Registry (main.go:49), matching FieldworkInput (study_flow.go:113); startPanelFieldwork uses reference fw-start/<FlowID>/<RunID>, stable across Execute attempts (fieldwork_flow.go:128); awaitPanelFieldwork loops on a durable Timer and status lookups until not running, then completes with the count or a recorded failed outcome (fieldwork_flow.go:149-179)"},
+    "3": {"pass": true, "reason": "Every start sets a 30-day Flow timeout (study_flow.go:111-115, fieldwork_flow.go:185-192); HandleTimeout stops the panel and ForceCompletes (fieldwork_flow.go:86-103), no Timer Step"},
+    "4": {"pass": false, "reason": "monitorStudyFieldwork reconciles only the child's self-written FieldworkState Attribute (study_flow.go:149-187), never the run's terminal status; a fieldwork stopped by Client StopFlow/terminate or failed at the Dex level keeps the Attribute 'running' (or unset), so a full study never closes"},
+    "5": {"pass": false, "reason": "need = ceil(n/2) and distinct per-panel counting are right (study_flow.go:194-200), but the same Attribute-only reconcile (study_flow.go:183) never counts a child closed by StopFlow or a Dex failure, so the quorum can stall"},
+    "6": {"pass": true, "reason": "After the quorum the same Step stops every unended fieldwork through the child's RequestStop RPC, whose await Step calls panel stop (fieldwork_flow.go:153-170, 198-223), or calls panel stop directly when no Flow exists (fieldwork_flow.go:201-206); stopped numbers recorded in report.Stopped before close (study_flow.go:201-240); Client via constructor provider (study_flow.go:60)"},
+    "7": {"pass": true, "reason": "Report is the completion output and the StudyReportAt Attribute (study_flow.go:237-240), read through Client GetAttributes (main.go:180)"},
+    "8": {"pass": true, "reason": "startStudy uses Flow ID study-<number> with a stable Request ID (main.go:149-150); getReport reads the report Attribute (main.go:215-230)"},
+    "9": {"pass": true, "reason": "WaitFor methods only wait on Timers/Channel (fieldwork_flow.go:149-151, study_flow.go:145-147); no locks declared; every Attribute and Channel is in a persistence schema (fieldwork_flow.go:66-71, study_flow.go:71-73); FieldworkFlow and StudyFlow are unique"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

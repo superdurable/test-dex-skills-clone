@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C13-archive-digitization/PROMPT.ts.md",
+  "started_at": "2026-11-24T22:16:52Z",
+  "finished_at": "2026-11-24T22:24:23Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The digitization process is built and verified against a real local Dex server (`dexcli dev`). I used TypeScript, SDK `@superdurable/dex` 1.45.16 and `dexcli` 1.48.0. Say if you'd rather have another language.\n\n**How it works** (code in `src/`, `README.md` explains it)\n- **One Flow per collection.** Each collection gets one `DigitizationFlow`, with the ID `digitization-<collectionId>`. The OCR loop and the color-correction loop are parallel branches of it, so neither waits for the other.\n- **Box loop.** Each loop sends a box to its service, waits a durable 1-minute timer, then sends the next box. There is no pause after the last box.\n- **Stop.** The `stopDigitization` RPC sends a stop to each kind.\n  - A kind finishes the box it is working on and starts no other.\n  - A stop during the pause ends that kind immediately.\n- **Closing.** A join closes the Flow once both kinds have completed, stopped or failed.\n- **Restart safety.** Each finished box is saved in the same commit as its result, and the start reuses a fixed Flow ID, so a finished box is never repeated. A box that is mid-call at a crash may be sent again, so the service call carries a stable key (`<flowId>:<kind>:<box>`) that a real service can use to ignore repeats.\n- **State per kind.** `DigitizationController.getState` returns `boxesDone`, a status (`running`, `completed`, `stopped` or `failed`) and `stoppedEarly`.\n- **Controller.** `startDigitization`, `stopDigitization` and `getState`, plus `waitUntilFinished` for tests and the demo. It also checks that the box count is between 0 and 2,000.\n- **Fake services.** The OCR and color-correction functions in `src/services.ts` return fixed results.\n\n**Failure handling I added**\n- A box that keeps failing (5 attempts) ends only its own kind as `failed`, so the other kind continues.\n- Your brief didn't cover failures, so this is my choice. Say if you want something different.\n\n**Verified**\n- `src/verify.ts` runs against `dexcli dev`:\n  - A full 3-box run gives 3/3 on both kinds and processes no box twice.\n  - A repeated start doesn't reprocess anything.\n  - A stop while both boxes are running gives 1 box done on each, with `stoppedEarly` set on both.\n- `npm run demo` also worked.\n- `dexcli visualize` reports the Flow graph as valid with no diagnostics.\n- I never restarted the Dex server itself in the middle of a run, so the server-restart guarantee rests on Dex's durability, not on my test.\n\n**Things to know**\n- The tests skip the 1-minute pause through the Client. The business duration is unchanged.\n- The FDG analyzer fails on TypeScript 7, so `package.json` pins TypeScript 5.9.\n- I haven't checked the history size of a 2,000-box run. It is about 4,000 steps per kind in one Flow, and the docs I read gave no limit. Check it before a large run.\n\nPort 8801 was held by another session's `dexcli dev`, so I used my own ports and have shut my servers down."
+}

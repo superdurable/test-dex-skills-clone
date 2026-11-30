@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-24T19:44:14Z",
+  "finished_at": "2026-11-24T19:46:23Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the print order process in TypeScript with Dex. It passed `tsc`, the FDG analyzer (`dexcli visualize`) and a real run against a local `dexcli dev` server. That run was one 5-photo order with the fixed render result. I did not test retries or the failure path, or an order of 200 photos.\n\n**How it works**\n- **Start:** `PrintOrderFlow` takes one order and sets the status to `rendering`. It rejects an order with 0 or more than 200 photos, or with duplicate photo IDs, and ends it as failed with status `rejected`.\n- **Rendering:** all photos start together as parallel steps, so an order takes about as long as its slowest photo. Each photo has its own retries for up to 1 hour, and a retry repeats only that photo. The fake render service gets a stable key per photo.\n- **Retries running out:** a photo whose retries run out is recorded as `failed` and does not hold up the others.\n- **Ready:** once every photo has reported, the order builds the packing summary and finishes with it. The summary has the photo count and one result per photo, in order position. Dex Join (the SDK's fork-and-wait feature) delivers each photo's result exactly once.\n- **Failed orders:** if any photo failed for good, the order ends as failed with status `failed`. You didn't specify this case, so I chose it. It never shows `ready`.\n- **Staff reads:** the `getOrderState` read returns the status (`rendering`, `ready`, `failed` or `rejected`) and the packing summary once ready. It also feeds Dex Web's `GetDexSummary` and `GetDexDisplay` views.\n- **Controller:** `src/controller.ts` starts an order with a stable Flow ID and request ID, so a repeated submission attaches to the same run. It reads the state right after the start (`rendering`), waits for the order to finish, then reads it again (`ready` with the summary). There are no other user actions, so nothing else is triggered.\n\n**Things to know**\n- The render service is a fixed stub in `src/render-service.ts`. It always succeeds and makes no external calls.\n- The analyzer fails with TypeScript 7, so `typescript` is pinned to 5.9.3 in `package.json`.\n\nTo run it, start `dexcli dev`, then `npm start`. Set `DEX_FLOW_SERVICE_ADDRESS` if you don't use the default port 8801. I used 18801 for my test and stopped that server afterwards.\n\nFiles are in `/private/tmp/dexskills-claude.8pYIl0/run`:\n- `src/order-flow.ts`\n- `src/render-service.ts`\n- `src/controller.ts`"
+}

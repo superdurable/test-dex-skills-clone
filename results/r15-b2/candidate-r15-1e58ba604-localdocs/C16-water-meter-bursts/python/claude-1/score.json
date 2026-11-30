@@ -1,0 +1,17 @@
+{
+  "run_id": "6542db9d",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "fail", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:60,69 uses reading.meter_id as the Flow ID; the start reading is handled first (meter_flow.py:100 start_step AddConsumption) and only TakeNextReading consumes READINGS with for_one (meter_flow.py:51,54), so one meter's readings run in arrival order."},
+    "2": {"pass": true, "reason": "meter_flow.py:88 CheckLeak returns force_complete_if_channels_empty(..., StepMovement.of(TakeNextReading, None), READINGS); the fallback goes back to the single consumer, the same atomic guarantee as a fallback to itself."},
+    "3": {"pass": true, "reason": "Both calls are in Execute, in sequence: AddConsumption.execute posts /consumption/readings with reference f\"{meter_id}:{sequence}\" (meter_flow.py:63-68), then CheckLeak.execute posts /leak-detection/checks (meter_flow.py:78-82); the RPC makes no call."},
+    "4": {"pass": true, "reason": "controller.py:59-74 starts first with ALLOW_IF_NOT_RUNNING, request_id start:<meter>:<seq> and ignore_already_started; on FlowAlreadyStartedError it invokes the publish RPC, and on FlowNotActiveOrNotFoundError/FlowClosingError it loops to start again. Start-first differs from the rubric's RPC-first order but is the skill's Drain an external Channel controller and gives the same guarantees (no lost reading, resend of the starting reading returns its run)."},
+    "5": {"pass": true, "reason": "meter_flow.py:64 consumption reference is meter_id:sequence, so a resend has no double consumption effect; services-summary.json shows applied_more_than_once empty for a demo that sent every reading twice (controller.py:98)."},
+    "6": {"pass": true, "reason": "HANDLED_COUNT ('handled-count') is written by the consuming loop in CheckLeak.execute (meter_flow.py:83-84) and read through AsyncClient.get_attributes in MeterController.progress (controller.py:79-80)."},
+    "7": {"pass": true, "reason": "submit_reading (meter_flow.py:105-108) only publishes to READINGS and writes no Attribute (it does not validate, which the rubric does not fail); TakeNextReading is the only Step that consumes READINGS."},
+    "8": {"pass": true, "reason": "meter_flow.py:103 PersistenceSchema.of(READINGS, HANDLED_COUNT, LEAKS_SUSPECTED) declares every Channel and Attribute; the Registry holds one Flow type MeterReadingsFlow (controller.py:30)."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

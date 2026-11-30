@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-heading-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-28T19:23:31Z",
+  "finished_at": "2026-11-28T19:27:32Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built in Rust with the Dex SDK (`dex-sdk` 1.45.8) and is in `photo_orders/`. A real run against `dexcli dev` and the provided render service worked.\n\n**What I ran:**\n- **Normal order:** Submitting 2–3 photos gave status `rendering`, then `ready` with a packing summary listing each photo once.\n- **Render failures:** I made the render service return 503 twice. The photos were retried and the order still reached `ready`.\n- **Graph check:** `dexcli visualize` shows no errors.\n\n**Not tested:**\n- **One-hour retry limit:** I didn't run the case where a photo keeps failing for a full hour.\n- **Crash recovery:** I didn't test a Worker crash.\n- **Concurrency at scale:** I didn't test an order near the 200-photo limit.\n\n**Cleanup:** I stopped only the two processes I started (my `dexcli dev` and my controller), by PID. I deleted their state directory. Your harness's `dexcli dev` and the test services were left alone.\n\n**How it works:**\n- **Flow:** `PrintOrderFlow` is one Dex Flow per order, with the order number as its ID, in `src/flow.rs`.\n- **Parallel renders:** All photos render at the same time, and each photo is retried on its own. A retry renders only that photo. Each render allows 6 minutes, and a failed one is retried with backoff for up to an hour.\n- **Join:** Each photo reports one result to a Dex `Join`. A retried report counts once, so each photo appears exactly once.\n- **Ready:** When all results are in, the order is marked `ready` and finishes with the packing summary. The summary has the photo count and each photo's render result (rendered file), sorted by photo ID.\n- **Controller:** `src/main.rs` runs the Worker and a small HTTP server.\n  - `POST /orders` starts an order. It takes 1–200 photos with unique photo IDs. Submitting the same order number again returns the same run.\n  - `GET /orders/<order_number>` returns `status` (`rendering`, `ready` or `failed`), `packing_summary` and `failure_reason`.\n- **Run it:** Start `dexcli dev` on a free port, then run `DEX_SERVER_ADDRESS=127.0.0.1:<port> CONTROLLER_PORT=8080 cargo run` with `DEX_TEST_SERVICES_URL` set. `README.md` has the same steps.\n\n**Assumptions:**\n- **Failed photos:** If a photo still fails after an hour, the order is marked `failed` and lists that photo. It is never marked `ready`. I read \"an order is ready only when every photo is rendered\" this way.\n- **Duplicate renders:** The render service takes no idempotency key. If a call times out after the service already rendered, that one photo may be rendered again.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 85232,
+    "cache_read_input_tokens": 1383087,
+    "output_tokens": 13979,
+    "output_tokens_details": {
+      "thinking_tokens": 1916
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 85232,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 955,
+        "cache_read_input_tokens": 103171,
+        "cache_creation_input_tokens": 1273,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1273
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6191026999999999,
+  "num_turns": 21
+}

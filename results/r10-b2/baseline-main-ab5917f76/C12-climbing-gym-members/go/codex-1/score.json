@@ -1,0 +1,18 @@
+{
+  "run_id": "6fe2e869",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: application.go:69 FlowID(\"gym-\"+sha256(enrollment ID)), started by Open at join (application.go:84) with no Flow timeout (FlowDefaults); CloseGym RPC (flow.go:214) marks closing, recordCheckIns drains and GracefulComplete (flow.go:283); members and check-ins are Flow Attributes written by its RPCs/Step"},
+    "2": {"pass": true, "reason": "Accepted alternative: one AttributeMap instance per member (flow.go:14 members), named by base64 of the canonical card (model.go:73); writeMember loads and locks exactly members.Load(key) (application.go:135-136) and Lookup reads only ReadAttributeMapInstance(members,key) (application.go:108); no scan"},
+    "3": {"pass": true, "reason": "Single canonicalCard (model.go:63: strip all whitespace, ToUpper) used by controller (application.go:103,129,151) and RPCs (flow.go:130,155,188) before forming the instance key"},
+    "4": {"pass": true, "reason": "RegisterMember/UpdateMember are IsTransactional (flow.go:77-78) and lock only LockAttributeMap(members,key) (application.go:136); different members never conflict; same member gets RPCLockConflictError mapped to ErrMemberConflict (application.go:139) or a revision conflict (flow.go:173), so the loser retries and no field patch is lost"},
+    "5": {"pass": true, "reason": "Not applicable: per-member-instance alternative of item 2, so there is no partition count"},
+    "6": {"pass": true, "reason": "Different mechanism, same guarantees: AdmitCheckIn assigns the sequence under the admission lock with a RequestID and publishes to checkInQueue (flow.go:187-211); recordCheckIns loads only chunks[\"current\"] (flow.go:238), appends in order, and archives each full 100-entry chunk to an immutable numbered instance in the same Step commit (flow.go:268-279), with state in admission/recorded Attributes"},
+    "7": {"pass": true, "reason": "GetLogPage (flow.go:298) reads entries (End-100, End] newest first from at most two archived chunks plus current, loaded by exact instance (application.go:189-197); the cursor is an absolute sequence anchored to a snapshot (GetLogCursor flow.go:289), older chunks are immutable, so a reused cursor returns identical rows; Next cursor returned (flow.go:328)"},
+    "8": {"pass": true, "reason": "cmd/controller/main.go: Open (59), Register (121), Update (145,171), Lookup (128), CheckIn (192), LogPage with chunk loads (206,225,229), Close (84); Application methods pass map instance load and lock options (application.go:134-137,199-200)"},
+    "9": {"pass": true, "reason": "GetPersistenceSchema (flow.go:68-73) declares gymName, members, admission, recorded, logChunks and Channel checkInQueue; a single domain Flow type GymFlow in the Registry (application.go:33)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

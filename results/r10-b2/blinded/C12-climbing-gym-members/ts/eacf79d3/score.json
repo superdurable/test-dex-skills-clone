@@ -1,0 +1,18 @@
+{
+  "run_id": "eacf79d3",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/gym-flow.ts:132 GymFlow one per gym, Flow ID gym-<gymId> (gym-service.ts:15,46) started on openGym without Flow timeout; closeGym RPC (gym-flow.ts:194) -> close Channel -> gracefulComplete (gym-flow.ts:113); members and check-ins are Flow state"},
+    "2": {"pass": true, "reason": "gym-flow.ts:59-72 members AttributeMap instance = FNV-1a(canonical) % 1024, value Record<card, Member>; gym-service.ts:96-99 lock+load only that instance for register/update; getMember (gym-service.ts:74-77) reads one instance via Client.getAttributes, an equivalent single-instance read without a Worker"},
+    "3": {"pass": true, "reason": "gym-flow.ts:52 canonicalCard (remove whitespace, upper case) used by RPCs (gym-flow.ts:150,168) and controller (gym-service.ts:75,97) before hashing and as dictionary key"},
+    "4": {"pass": true, "reason": "gym-service.ts:98 lockAttributeMapInstances only the target partition; writeMember retries RpcLockConflictError with backoff (gym-service.ts:102-111); updateMember merges partial fields so a retried update loses no change"},
+    "5": {"pass": true, "reason": "gym-flow.ts:44-45 MEMBER_PARTITION_COUNT = 1024 with PERSISTED LAYOUT comment that changing it moves card numbers"},
+    "6": {"pass": true, "reason": "gym-flow.ts:110-125 single writer Step appends Channel check-ins to checkin-log chunk 'current' (carries firstSequence and olderToken as state), archives a full 100-entry chunk under zero-padded first sequence in the same Step commit; a Channel queue plus one writer is an equivalent durable design"},
+    "7": {"pass": true, "reason": "gym-service.ts:85-94 getLogPage reads one chunk instance per token, reverses to newest first, returns olderToken; archived chunks are never rewritten so older pages are stable; current page is the live view"},
+    "8": {"pass": true, "reason": "gym-service.ts/main.ts: openGym startFlow, register/update via invokeRPCWithOptions with partition lock+load, getMember and getLogPage read single instances, checkIn RPC, closeGym RPC, gymStatus describeFlow"},
+    "9": {"pass": true, "reason": "gym-flow.ts:143-145 schema declares members, logChunks and both Channels; Registry has only GymFlow (gym-service.ts:27)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

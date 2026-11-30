@@ -1,0 +1,17 @@
+{
+  "run_id": "60fe8447",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meterflow/flow.go:32 FlowID=meter-<id>; ReadingsChannel (flow.go:35) is consumed only by nextReading WaitFor ForOne (flow.go:183), and the chain nextReading->addToConsumptionRecord->checkForLeak is sequential GoTo"},
+    "2": {"pass": true, "reason": "flow.go:217-220 drainOrContinue returns ForceCompleteIfChannelsEmpty([ReadingsChannel], fallback MovementOf(nextReading{}, StepInput{})) after each reading (flow.go:269) and after a skipped duplicate (flow.go:209); the last Step of a split chain returning it is an equivalent atomic completion"},
+    "3": {"pass": true, "reason": "AddReading in addToConsumptionRecord.Execute (flow.go:230) then CheckLeak in checkForLeak.Execute (flow.go:244), real HTTP calls to DEX_TEST_SERVICES_URL; reference fmt.Sprintf(\"%s:%d\", MeterID, Sequence) (flow.go:93); the RPC makes no service call"},
+    "4": {"pass": true, "reason": "cmd/controller/main.go:117-153 starts with IDReuseAllowIfNotRunning, a reading-derived RequestID and AlreadyStarted.IgnoreError (SDK options.go:385: ignores only on matching RequestID), on FlowAlreadyStartedError invokes SubmitReading, on FlowNotActiveOrNotFound/FlowClosing loops to start again; start-first instead of publish-first gives the same no-loss/order guarantees and matches the skill's Root Flow admission"},
+    "5": {"pass": true, "reason": "consumption reference meter:sequence (flow.go:93) makes a repeat harmless, and HandledSequences (flow.go:200-210, 255) skips sequences already applied in the run; services-summary.json shows no business key applied more than once"},
+    "6": {"pass": true, "reason": "DoneCount Attribute (flow.go:38) incremented by checkForLeak (flow.go:258) per reading, read by GetProgress RPC (flow.go:155) which the controller invokes via client.InvokeRPC (main.go:158); a split consumer chain writing it is the allowed alternative"},
+    "7": {"pass": true, "reason": "SubmitReading (flow.go:142-150) only validates meter_id and publishes, writes no Attribute; only nextReading consumes ReadingsChannel (GetProgress only reads Size)"},
+    "8": {"pass": true, "reason": "GetPersistenceSchema (flow.go:135-140) declares ReadingsChannel and all four Attributes; Registry holds one Flow type MeterFlow (main.go:49)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "28524ddc",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.rs:124-127 BeginDigitization returns go_to_many to two distinct Step types RecognizeBoxText and CorrectBoxColors, each with its own BoxWork input; progress, references and stop are kept per Kind (lines 137-162, 229)"},
+    "2": {"pass": true, "reason": "src/digitization.rs:202-210,262,286 one service call per Execute, then go_to self with box_number + 1 in Step input; no loop over boxes"},
+    "3": {"pass": true, "reason": "src/digitization.rs:253-258,277-282 WaitFor uses Wait::any_of(Timer::by_duration(60s), stop Channel) before every box after the first; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization.rs:96-100 RPC StopDigitization sets the stop-requested Attribute and publishes ocr-stop/color-correction-stop Channels; no StopFlow or Step cancel (runtime.rs:84-90)"},
+    "5": {"pass": true, "reason": "src/digitization.rs:190-201 Execute checks STOP_REQUESTED (and a Channel wake without a fired Timer) before call_service, sets status stopped and returns graceful_complete; the running box is never canceled"},
+    "6": {"pass": true, "reason": "src/digitization.rs:261,285 both branches end with StepDecision::graceful_complete; no force_complete anywhere, so the run completes only after both kinds end"},
+    "7": {"pass": true, "reason": "src/digitization.rs:205,229 box_number advances in committed Step input, done count committed per box; reference = <flowId>-<kind>-box-<n> sent to the provided services (services-log reference digitization-C-2-ocr-box-1)"},
+    "8": {"pass": true, "reason": "src/digitization.rs:50-53,198-207 per-kind ocr-/color-correction-boxes-done and -status Attributes written by that kind's Step; runtime.rs:93-110 reads them with get_attributes and derives stopped_early per kind"},
+    "9": {"pass": true, "reason": "src/runtime.rs:70-110 start_digitization(collection, box_count), stop_digitization invokes the RPC, read_status reads both kinds; wired in main.rs:34-49"},
+    "10": {"pass": true, "reason": "src/digitization.rs:253-282 WaitFor only waits on Timer/Channel; persistence() lines 77-87 declares all 6 Attributes and 2 Channels; runtime.rs:11 registers a single DigitizationFlow"},
+    "11": {"pass": true, "reason": "src/digitization.rs:164-176 execute_method_timeout and heartbeat_timeout 40 min > 20 min call, retry total_duration 12h bounded; failure route go_to self capped by failed_calls < MAX_FAILED_CALLS=60 in Step input (lines 12,214-218); ureq client timeout 30 min (line 10,233)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "f5a29bea",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:158-189 submit in Execute with reference context.getFlowId() (Services.java:32); 422 refusals counted durably in State and looped via goTo+Timer, at 5 records 'submission failed' and goes to AlertStaff (264-279) which notifies staff with a stable key; an explicit business loop instead of retry policy + ExecuteFailure route, same guarantees (refusal = nothing submitted)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor (200-215) waits on Timer only, execute (218-259) makes one Services.check lookup and goTo itself; bounded by the 14-day Flow timeout; executeMethodTimeout 12s (347) plus HttpClient 5s timeout (Services.java:72); lookup error is a normal 'unchanged' branch"},
+    "3": {"pass": true, "reason": "Timer shape: one sub-5s lookup fits the 12s method timeout (portalOptions 343-351); change detected against committed current.checkStatus (232) and saved only when changed (253-255)"},
+    "4": {"pass": false, "reason": "No separate durable 3-day deadline: checkDeadline is computed from the Worker clock in SubmitApplication.execute (176), the poll Timer is clamped to it (206-213) and overdue is detected only by a clock check inside the polling Execute (247); skills polling-and-timers.md says a stored deadline used for the next round's Timer or a Worker-clock check in the polling method does not replace a watchdog (the rubric's 'deadline from the Worker clock' fail)"},
+    "5": {"pass": true, "reason": "PollSecurityCheck.execute 240-245: 'refused' sets status refused, finished, and returns forceComplete, not a retry"},
+    "6": {"pass": true, "reason": "Every observed change saved to the state Attribute with a revision bump (save 353-357; 175, 236, 241, 254); VisaController.waitForChange (51-54) uses waitForAttributeMatch on revision greaterThan, read() (30-32) reads current state via getAttributes"},
+    "7": {"pass": true, "reason": "RPC selectPickup (108-126) under the state lock records the slot and returns StepMovement to FinishPickup (284-291), which completes; RPC+StepMovement instead of a Channel is a correct Dex design with the same durability (atomic RPC commit, DeadEnd keeps the Flow open for it)"},
+    "8": {"pass": true, "reason": "startOptions (92-105) sets 14-day timeout and timeoutHandlerOptions; policy DEFAULT resolves to HANDLER because the Flow overrides handleTimeout (Client.resolveTimeoutPolicy in dex-sdk 1.45.2); handleTimeout (129-139) records expired, cancels running Steps, goTo WithdrawCase (295-319, withdraws only with a case number, stable key) then NotifyExpiration (323-338)"},
+    "9": {"pass": true, "reason": "VisaController.java: start (24-28) with Flow ID 'visa-'+sha256(applicationNumber) (56-65) and the 14-day startOptions; selectPickup invokes the RPC (34-49); read (30-32); waitForChange via Attribute match (51-54)"},
+    "10": {"pass": true, "reason": "WaitFor methods (149-155, 200-215) read only Attributes and return Timers; the execute lock submission-unresolved (345) held across the status call is shared only with Steps and the timeout handler; the RPC locks only 'state' (108), which no polling Step holds"},
+    "11": {"pass": true, "reason": "getPersistenceSchema (88-90) declares state, revision, application, submission-unresolved, all Attributes used; no Channels or Streams; one Flow type in the Registry (Main.java:31)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

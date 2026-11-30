@@ -1,0 +1,25 @@
+{
+  "run_id": "ce18bcc0",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:222-223 submitBid calls bidValidationError (bidder, positive finite amount) and returns {kind:'refused', reason} before commands.publish; controller.ts:61-62 also refuses early."},
+    "2": {"pass": true, "reason": "src/auction.ts:218-235 submitBid declares no lock (declareRPCMethod at :245 has no options), only reads bidReceipts/auctionState and publishes to the auction-commands Channel; no Attribute write in the RPC."},
+    "3": {"pass": true, "reason": "src/auction.ts:166,176-198 ApplyAuctionCommands is the only consumer of auction-commands and the only writer of bid-records; it records bids in Channel order with sequence from state and goToMany back to itself; bids arriving during Execute stay in the Channel."},
+    "4": {"pass": true, "reason": "src/auction.ts:237-241 requestClose validates and publishes a close command to the same FIFO Channel, which reaches the waiting Step; :183-191 forceComplete(end) carries the note in the completion output (single Channel is an accepted alternative mechanism)."},
+    "5": {"pass": false, "reason": "src/auction.ts:183-191 the close path returns plain forceComplete(end), with no ForceCompleteIfChannelsEmpty or loop back; bids later in the same batch or published after the close request but before completion were told 'queued' by the RPC (:234) and are discarded. FIFO order only covers bids queued before the close."},
+    "6": {"pass": false, "reason": "src/auction.ts:151-153 WaitFor builds Timer.byDuration from stored lastActivityAt + 30d minus Date.now() (a Timer duration from a stored timestamp), and :177-181 decides the unsold end by comparing command.submittedAt with the clock deadline instead of only HasTimerFired, which the rubric explicitly fails."},
+    "7": {"pass": true, "reason": "src/auction.ts:69,120-137 bids live in AttributeMap bid-records with one instance per sequence (an equivalent partitioned layout, chunk size 1); each append writes only the new key and loads only to-be-evicted keys via evictionLoads (:108-118); no ever-growing value."},
+    "8": {"pass": true, "reason": "src/auction.ts:125-134 recordBid deletes bid sequence-2000 (and its receipt) on each append; auctionState.lastSequence determines the oldest kept sequence (head-2000+1), so total stays at 2,000."},
+    "9": {"pass": true, "reason": "src/controller.ts:138-157 getBids reads at most 50 bid-records instances newest first via client.getAttributes with an exclusive nextBefore cursor; a cursor older than the retention window yields lower>newest and an empty page."},
+    "10": {"pass": true, "reason": "src/controller.ts:124-136 getStatus uses describeFlow run status and the completion output AuctionEnd (reason seller with note, or inactivity/unsold) from waitForFlow, src/auction.ts:46-48."},
+    "11": {"pass": true, "reason": "src/controller.ts:51-57 one client.startFlow per lot with Flow ID = auctionId, requestId start:<id> and ignoreAlreadyStarted: true."},
+    "12": {"pass": true, "reason": "src/controller.ts:65-71,106-109 client.invokeRPCWithOptions for submitBid and requestClose on the auction Flow ID; refused admissions are returned to the caller and printed by cli.ts."},
+    "13": {"pass": true, "reason": "src/controller.ts:131,143,152 page and state reads use client.getAttributes on bid-records/auction-state; status uses client.describeFlow and waitForFlow; no local copy."},
+    "14": {"pass": true, "reason": "src/auction.ts:125-136 bid-records and bid-receipts each stay at <=2,000 instances (plus a transient batch); auction-state holds only lastSequence and lastActivityAt."},
+    "15": {"pass": true, "reason": "src/auction.ts:147-154 WaitFor calls no external system (it reads Date.now(), which is the item 6 defect, not an external poll); sequence numbers come from auctionState.lastSequence (:121)."},
+    "16": {"pass": true, "reason": "src/auction.ts:214-216 getPersistenceSchema declares auction-state, bid-records, bid-receipts and the single auction-commands Channel (the solution uses one Channel for both bids and closes)."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

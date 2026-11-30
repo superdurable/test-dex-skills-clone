@@ -1,0 +1,19 @@
+{
+  "run_id": "d67c75a6",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "types.go:34 FlowID=travel-<employee>; app.go:110 StartFlow 无 Flow timeout、IDReuseDisallow; flow.go:254-259 每次 callModel 从 MetaAttr.Summary + Messages 重建输入，不依赖 provider 会话 ID"},
+    "2": {"pass": true, "reason": "types.go:105 Messages AttributeMap 每条消息一个实例且从不删除; app.go:190-224 History 按已知 key 只读一页(<=200); flow.go:139-144,254 模型只收 summary + SummarizedThrough 之后的消息; commitSummary flow.go:730 记录明确范围。逐条实例代替分块，读取同样有界"},
+    "3": {"pass": true, "reason": "rpcs.go:121 SetModel 写 ModelChoiceAttr; flow.go:200-211 awaitMessage 在回合开始把选择复制进 TurnState.Model，callModel flow.go:259 用 ts.Model"},
+    "4": {"pass": true, "reason": "flow.go:293-297 先把工具调用连同稳定 ID 写入 TurnState.Calls 和助手消息; rpcs.go:82-113 DecideApproval 加锁、按 RequestID 只放行状态为 awaiting 的那一个调用; flow.go:539 awaitApproval 校验 RequestID 与 callDecided; 只有 Approve=true 才 admitted; 读工具 flow.go:323 不需审批。共享 Channel + ID 校验 + 一次只等一个审批，等价于 keyed ChannelMap"},
+    "5": {"pass": true, "reason": "flow.go:560-585 executeWriteTool 单独 Step，reference=CallID(含 FlowID，flow.go:294)，services.go:216 每次重试复用; 重试耗尽 flow.go:596-601 记录结果未确认; 日志显示 timeout_after_apply 后同 reference 仅 duplicate，无重复扣款"},
+    "6": {"pass": true, "reason": "rpcs.go:30-38 SendMessage 只 Publish 到 Inbox，不写 transcript; flow.go:183-185 循环头 awaitMessage 用 Inbox.ForOne() 在回合结束后按 FIFO 逐条取"},
+    "7": {"pass": true, "reason": "rpcs.go:48-66 StopAnswer 加锁置 StopRequested，只取消 callModel/runReadTool/awaitApproval 并启动 resolveStoppedTurn，不 StopFlow、不取消 executeWriteTool; flow.go:392-410 admitted 调用 DeadEnd 等结果，未启动的记 canceled，finishTurn 清空待审批并追加 Stopped 通知; 所有 turn-state 写者都持 lockTurn"},
+    "8": {"pass": true, "reason": "flow.go:259-266 callModel 逐 delta 写 Answer Stream; commitModelResult flow.go:291-298 提交完整助手消息; rpcs.go:161-194 GetSnapshot 返回待审批与 Inbox.PendingMessages; controller state 命令 main.go:131-144 合并 snapshot 与最新历史页"},
+    "9": {"pass": true, "reason": "cmd/controller/main.go:101-167 提供 start/send/approve/reject/stop/model/history/state/stream(--token 续读，app.go:228-235 ReadStream 返回 ResumeToken)"},
+    "10": {"pass": true, "reason": "模型和工具只在 Execute 中调用(callModel、summarize、runReadTool、executeWriteTool); 两个 WaitFor 只返回 Until; flow.go:62-68 schema 含全部 7 个资源; 单一 Flow 类型 TravelConversationFlow; 凭据不来自 Flow 输入"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

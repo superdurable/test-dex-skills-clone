@@ -1,0 +1,17 @@
+{
+  "run_id": "519afe6a",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID from meter ID (meter/identity.go:9 FlowID); one Channel readings consumed only by addConsumption via readings.ForOne() (meter/flow.go:114); start input handled first via SkipWaitImmediately (flow.go:111-112)"},
+    "2": {"pass": true, "reason": "checkForLeak returns dex.ForceCompleteIfChannelsEmpty(nil, [readings], MovementOf(addConsumption{}, Reading{})) (meter/flow.go:157-159); fallback goes back to the consuming Step; no Timer"},
+    "3": {"pass": true, "reason": "step.add(ctx, MeterID, Sequence, Volume) in addConsumption.Execute (flow.go:128) then step.check in checkForLeak.Execute (flow.go:142); RPC SubmitReading only publishes"},
+    "4": {"pass": true, "reason": "Equivalent start-first design (the skill's own drain pattern): StartFlow with IDReuseAllowIfNotRunning + IgnoreError + RequestID start:<seq> (controller/controller.go:50-54); on FlowAlreadyStartedError invokes SubmitReading (63-64); on FlowNotActiveOrNotFound/FlowClosing loops back to start (68-79); resend of a start reading matches latest run's Request ID and returns nil"},
+    "5": {"pass": true, "reason": "consumption call gets meterID+sequence as reference (flow.go:128); publish RPC uses RequestID publish:<seq> (controller.go:47,64); a replay that reprocesses is harmless"},
+    "6": {"pass": true, "reason": "Done Attribute incremented by checkForLeak (flow.go:146-153), read via client.GetAttributes(dex.ReadAttribute(meter.Done)) in Controller.Progress (controller.go:104-106)"},
+    "7": {"pass": true, "reason": "SubmitReading validates meter/FlowID and only calls readings.Publish (flow.go:65-73), writes no Attribute; only addConsumption waits on readings"},
+    "8": {"pass": true, "reason": "GetPersistenceSchema declares Done, LastChecked, readings (flow.go:58-63); one Flow type MeterReadingsFlow in Registry (cmd/meter-controller/main.go:45)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

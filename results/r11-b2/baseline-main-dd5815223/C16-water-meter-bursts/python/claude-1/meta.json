@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C16-water-meter-bursts/PROMPT.python.md",
+  "started_at": "2026-11-27T10:33:39Z",
+  "finished_at": "2026-11-27T10:37:38Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The meter process is built and ran end to end against a local `dexcli dev` I started on its own ports. I then stopped it by its PID (33787) and left the harness's `dexcli dev` alone.\n\nThe controller sent 50 readings for one meter, including one deliberate resend of reading 3. All 50 were handled and the run closed on its own. A later reading for the same meter started a fresh run. `dexcli visualize` shows no errors or warnings.\n\n**How it works**\n- **One run per burst:** each meter has the Flow ID `meter-<id>`. A run handles queued readings one at a time in the order they arrived. Each reading goes through two steps: add to the consumption record, then check for a leak.\n- **Closing when idle:** when the queue is empty, the run closes in one atomic step. A quiet meter then has no run, timer or wait open.\n- **Accepting every reading:**\n  - The controller starts a run for the reading.\n  - If a run is already active, it publishes into that run.\n  - If the run was closing, it starts a new one.\n  - Resends reuse the same request IDs.\n- **Progress for operators:** a `handled-count` value is updated as each reading finishes. The controller reads it with `handled_count()`.\n- **Services:** the consumption and leak-check calls are fixed-result stand-ins in `meter_app/services.py`, not real services.\n\n**Assumptions**\n- Repeated readings are dropped within a run, using the last 1000 sequence numbers seen. A resend that arrives after the run has closed is added again, which the consumption service ignores, but the leak check runs again.\n- The progress count restarts with each run, so it shows readings done in the current or last burst.\n- The Dex SDK version is 1.45.17 (`dex-python-sdk`), using the sync client and worker.\n\n**To run:** start `dexcli dev`, note its server address, then run `.venv/bin/python meter_app/controller.py --server <host:port>`. The model and assumptions are also in `README.md`.\n\nFiles are in `/private/tmp/dexskills-claude.tUeBmv/run`:\n- `meter_app/meter_flow.py`\n- `meter_app/services.py`\n- `meter_app/app.py`\n- `meter_app/controller.py`\n- `README.md`",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 61453,
+    "cache_read_input_tokens": 1425956,
+    "output_tokens": 13024,
+    "output_tokens_details": {
+      "thinking_tokens": 3229
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 61453,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 767,
+        "cache_read_input_tokens": 79900,
+        "cache_creation_input_tokens": 765,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 765
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5187436,
+  "num_turns": 24
+}

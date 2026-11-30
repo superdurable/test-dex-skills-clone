@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C7-adoption-withdrawal/PROMPT.ts.md",
+  "started_at": "2026-11-27T20:19:06Z",
+  "finished_at": "2026-11-27T20:28:50Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption process is built in TypeScript on Dex, and a run against a local Dex server passed all 15 checks. The checks covered pass then approve, failed visit, counselor decline, withdrawal while the visit was going, and withdrawal before the decision. They also covered withdrawal after the decision, a late decision, a simultaneous withdraw and decision, and a partner-started visit that was stopped, retried and passed.\n\nI did not wait out the 21-day timeout. It is configured and the analyzer shows no errors, but a real expiry never ran. `dexcli visualize` reports only two warnings (for `applicant` and `animal`) and no errors.\n\n**What's in it**\n- **Application:** `src/adoption-application-flow.ts`, with the application number as the Flow ID. It starts the home visit, waits for the result, waits for the counselor, and handles withdrawal.\n- **Home visit:** `src/home-visit-flow.ts`, with the visit number as the Flow ID, so the visit team and partner shelters can look it up, retry it, stop it and start it directly. It asks the visit service for the result by polling.\n- **Controller and wiring:** `src/controller.ts` is an HTTP controller. `src/app.ts` and `src/main.ts` wire it up, and `src/smoke.ts` is the end-to-end check.\n- **Fake services:** `src/services.ts` returns fixed results. A visit number containing \"pending\" never finishes, one containing \"fail\" fails, and every other one passes.\n- **Routes:**\n  - `POST /applications`\n  - `GET /applications/:no`\n  - `POST /applications/:no/withdraw`\n  - `POST /applications/:no/decision`\n  - `POST /visits`\n  - `GET /visits/:no`\n  - `POST /visits/:no/stop`\n  - `POST /visits/:no/retry`\n- **Staff view:** `GET /applications/:no` returns the status, the visit number and the stopped visit number. It keeps working after the application closes.\n\n**How the rules are handled**\n- **Withdrawal wins:** Withdrawing and the deciding steps share one lock. A withdrawal marks the application withdrawn immediately, so any visit result or counselor decision not yet recorded loses. After a recorded decision, withdrawing changes nothing.\n- **No visitor sent:** A withdrawal stops the visit by its number and also cancels it at the visit service. The stopped visit number is recorded only if a running visit was actually stopped.\n- **21 days:** The limit is set by one start helper that both the application and the controller use, so partner-started visits get it too. A direct start that bypasses the controller would not get the Flow timeout. The visit's own check after 21 days still ends it, but without the timeout handler's cancel and report.\n\n**Assumptions**\n- **Visit number:** An application's visit number is `visit-<applicationNumber>`.\n- **Timed-out or stopped visits:** A visit that times out, or ends without a result, declines the application. The application checks the visit's own state once a day in case no report arrived.\n- **\"Same moment\":** A counselor decision counts as made once the application records it, not when the request is accepted. A withdrawal that arrives in between wins.\n- **Retries:** A visit retry starts a new run under the same visit number, and only after a run that did not complete.\n- **No time limit on the counselor:** The counselor has no deadline, because none was specified.\n\nI started one `dexcli dev` on ports 18801 and 18802 and stopped it by its PID. I did not touch any other process. The code, `README.md` and the `.verify` folder with the analyzer output are in `/private/tmp/dexskills-claude.2SNTeS/run`.",
+  "usage": {
+    "input_tokens": 62,
+    "cache_creation_input_tokens": 92831,
+    "cache_read_input_tokens": 2301331,
+    "output_tokens": 38521,
+    "output_tokens_details": {
+      "thinking_tokens": 13274
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 92831,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1289,
+        "cache_read_input_tokens": 111028,
+        "cache_creation_input_tokens": 1015,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1015
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9867910999999999,
+  "num_turns": 30
+}

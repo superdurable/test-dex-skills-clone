@@ -1,0 +1,25 @@
+{
+  "run_id": "496a09c2",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction-lot-flow.ts:173-178 placeBid checks bidder and positive finite amount and returns {accepted:false, reason} before commands.publish at :182"},
+    "2": {"pass": true, "reason": "src/auction-lot-flow.ts:170-184 placeBid has no lockAttributes and only publishes to the lot-commands Channel; no Attribute read-modify-write"},
+    "3": {"pass": true, "reason": "src/auction-lot-flow.ts:95,104-143 CollectBids is the only consumer of commands (range(1,1000)) and only writer of bid-chunks, appends in Channel order with seq from bid-total, then goTo(CollectBids)"},
+    "4": {"pass": false, "reason": "src/auction-lot-flow.ts:126-127,143,98-99 end only sets lotState to ended and loops back to Wait.until(batch); no Step ends the run (comment :147 says the Flow stays open forever)"},
+    "5": {"pass": true, "reason": "single ordered Channel (src/auction-lot-flow.ts:118-129) records bids before a later end, bids after the end are still appended (:120), and the run never closes so nothing is dropped; different mechanism, same no-loss guarantee"},
+    "6": {"pass": false, "reason": "src/auction-lot-flow.ts:101 Timer per pass is correct, but :108 infers the Timer win from an empty commands.results instead of context.hasTimerFired, which the skill forbids (polling-and-timers.md:239); the unsold lot never ends the run"},
+    "7": {"pass": false, "reason": "50-bid chunks in AttributeMap, but getStepOptions src/auction-lot-flow.ts:91 executeLoadAttributeMaps:[bidChunks] loads the complete map on every execution (also needed for getAllInstanceKeys at :135), not only the current chunk"},
+    "8": {"pass": true, "reason": "src/auction-lot-flow.ts:134-141 deletes whole chunks older than the newest 2,000 bids and tracks oldest-seq as the oldest kept sequence"},
+    "9": {"pass": true, "reason": "src/controller.ts:145-162 getBids reads bid-total/oldest-seq then only the needed chunk instances via Client getAttributes, newest first, 50 per page, nextBefore cursor; a cursor below oldest-seq yields an empty page (:149-150)"},
+    "10": {"pass": true, "reason": "src/auction-lot-flow.ts:39-45 lot-state carries status open/ended plus outcome ended-by-seller/unsold and note; read in src/controller.ts:135-139"},
+    "11": {"pass": true, "reason": "src/controller.ts:82-87 startFlow with Flow ID = lotId and ignoreAlreadyStarted:true, requestId open-<lotId>"},
+    "12": {"pass": true, "reason": "src/controller.ts:93-104 invokeRPCWithOptions for placeBid and endAuction on the lot Flow ID; refusal reason returned to caller at :115"},
+    "13": {"pass": true, "reason": "src/controller.ts:136,146,156 status and pages are read with client.getAttributes (Attribute and AttributeMap instance reads), not a local copy"},
+    "14": {"pass": true, "reason": "bid-chunks bounded to about 41 chunks of 50 by the deletion at src/auction-lot-flow.ts:134-139; lot-state, bid-total, oldest-seq are small"},
+    "15": {"pass": true, "reason": "src/auction-lot-flow.ts:94-102 WaitFor only reads lot-state, no external calls; seq comes from bid-total (:116,123), not clock or randomness"},
+    "16": {"pass": true, "reason": "src/auction-lot-flow.ts:159-163 declares lot-state, bid-total, oldest-seq, bid-chunks and the single lot-commands Channel (the design has only one Channel)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

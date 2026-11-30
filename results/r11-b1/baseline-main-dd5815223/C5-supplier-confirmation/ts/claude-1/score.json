@@ -1,0 +1,22 @@
+{
+  "run_id": "0831c0d0",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/purchase-order-flow.ts:183-206 confirmPurchaseOrder/declinePurchaseOrder take a note and answer() only publishes to the Channel; it reads outcome to refuse late calls but writes nothing and makes no external call"},
+    "2": {"pass": true, "reason": "src/purchase-order-flow.ts:59-66 Wait.anyOf(confirmations, declines, buyerCancels, Timer.byDuration(48h)); execute :70 checks context.hasTimerFired() first, then confirm/decline results, then cancel"},
+    "3": {"pass": true, "reason": "src/purchase-order-flow.ts:68-92 only AwaitSupplierAnswer sets outcome, once; later Steps (HandOffToFulfilment, CloseOrder) consume no Channel and do not change outcome"},
+    "4": {"pass": true, "reason": "definition (b): confirmations.forOne() declared before declines in anyOf (:60-62) and execute checks confirmNote before declineNote (:75-87)"},
+    "5": {"pass": true, "reason": "src/purchase-order-flow.ts:115-120 HandOffToFulfilment.execute calls fulfil with stable key `${context.flowId}:fulfilment`, reached only from the confirmed branch (:80); no RPC calls it"},
+    "6": {"pass": true, "reason": "outcome Attribute set by the branch (:71,77,84,89) and completion output gracefulComplete(\"confirmed\"/outcome) (:119,134,149); controller.ts:47-56 reads it with client.getAttributes"},
+    "7": {"pass": true, "reason": "Timer branch sets outcome cancelled and goTo(CloseOrder) (:70-73); CloseOrder gracefulComplete(\"cancelled\") (:149), a normal completion"},
+    "8": {"pass": true, "reason": "src/controller.ts:19 client.startFlow(this.flow, po.poNumber, po, ...) with the purchase order number as Flow ID"},
+    "9": {"pass": true, "reason": "src/controller.ts:32-44 invokeRPC(confirm/decline/cancelPurchaseOrder, id, note); :73-75 catches FlowNotActiveOrNotFoundError/FlowClosingError and returns the final status instead of crashing"},
+    "10": {"pass": true, "reason": "src/controller.ts:59-63 waitForFlow then reads the outcome Attribute; confirm() returns \"pending\" from the RPC, not treated as outcome"},
+    "11": {"pass": true, "reason": "cancelPurchaseOrder publishes to buyerCancels (:191-193), whose forOne() is in the same anyOf (:63); execute routes to cancelled (:88-91); controller.ts:42-44 calls it; late cancel refused by answer() (:200-203) and never consumed after the decision"},
+    "12": {"pass": true, "reason": "waitFor (:59-66) only returns Conditions; execute decides from hasTimerFired and Channel results; Timer duration is the constant SUPPLIER_ANSWER_WINDOW_MS, no clock use"},
+    "13": {"pass": true, "reason": "src/purchase-order-flow.ts:175-180 declares all three Channels and three Attributes; app.ts:11 Registry has one Flow type PurchaseOrderFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

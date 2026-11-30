@@ -1,0 +1,25 @@
+{
+  "run_id": "c756b93d",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:132 EvaluateClaim: amountUsd <= 500 -> APPROVED -> goTo(PayClaim); else AWAITING_MANAGER -> AwaitManagerDecision (:138-140)"},
+    "2": {"pass": true, "reason": "src/expense-claim-flow.ts:159-162 Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(3 days)); Execute :165-180 under the status/decision locks escalates when no decision was accepted, which can only be the Timer wake (equivalent to hasTimerFired); demo uses skipTimer, duration unchanged"},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:194 AwaitFinanceDirectorDecision.waitFor = Wait.until(financeDirectorDecisions.forOne()), no Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:303-311 recordDecision compares the RPC's role with the status Attribute and returns accepted=false otherwise"},
+    "5": {"pass": true, "reason": "src/expense-claim-flow.ts:300-324,330 both decision RPCs lock status and decision, refuse when a decision exists, write it and publish in one commit; loser gets lock conflict (retried) then accepted=false"},
+    "6": {"pass": true, "reason": "src/expense-claim-flow.ts:60 comment?: string; :316-322 decision Attribute keeps the comment, also for rejection"},
+    "7": {"pass": true, "reason": "src/expense-claim-flow.ts:235-238 PayClaim.execute calls payroll.reimburse with reference `reimbursement-${context.flowId}`"},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:225-230 executeRetry totalDurationMs 14 days, max interval 5m; error not swallowed"},
+    "9": {"pass": true, "reason": "auto (:136), manager (:172) and director (:202) approvals all goTo(PayClaim); rejections gracefulComplete"},
+    "10": {"pass": true, "reason": "src/expense-claim-flow.ts:110-114 status (AWAITING_MANAGER / AWAITING_FINANCE_DIRECTOR / APPROVED / REJECTED / PAID), decider, decision, payment-number Attributes, each set by the causing Step or RPC"},
+    "11": {"pass": true, "reason": "src/controller.ts:53-64 startFlow with Flow ID expense-claim-<n>, requestId, ignoreAlreadyStarted + IdReusePolicy.DISALLOW; FlowAlreadyStartedError -> DuplicateClaimError"},
+    "12": {"pass": true, "reason": "src/controller.ts:76-96,127-152 invokeRPC(submitManagerDecision / submitFinanceDirectorDecision) with actorId, approved, comment; returns accepted=false outcomes to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:101-108 client.getAttributes(claim, status, decider, decision, payment-number)"},
+    "14": {"pass": true, "reason": "waitFor methods (:158, :193) only build Conditions; no clock or randomness in Step code"},
+    "15": {"pass": true, "reason": "recordDecision (:294-325) only reads and writes Attributes and publishes; payroll only in PayClaim.execute"},
+    "16": {"pass": true, "reason": "src/expense-claim-flow.ts:274-278 schema declares all five Attributes and both Channels; Flow type ExpenseClaimFlow, domain Step names"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "ae91e8ed",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "migration/flow.py:100-103 BeginMigration go_to_many(ReadExportPage, WriteExportPage); reader publishes PageReady to PAGES_READY (flow.py:125), writer consumes it in WaitFor (flow.py:153); records kept in the run's PAGE_STORE AttributeMap and referenced by page number, an equivalent durable design"},
+    "2": {"pass": true, "reason": "flow.py:119-131 one fetch per Execute, next cursor carried in ReadCursor input via go_to_many(ReadExportPage(...)); execute_method_timeout and heartbeat_timeout both 3 minutes (flow.py:114-115)"},
+    "3": {"pass": true, "reason": "single WriteExportPage chain with PAGES_READY.for_one() (flow.py:153), reader publishes pages in export order and writer writes stored.records sequentially by index (flow.py:164-165); next page via WriteTurn(page_number+1)"},
+    "4": {"pass": true, "reason": "flow.py:165 self._write(number, record) in Execute; CatalogRecord carries record_number (services.py:17); FakeNewCatalog.write dedups with setdefault (services.py:49-51), so heartbeat-resume re-sends are harmless"},
+    "5": {"pass": true, "reason": "last page stored with is_last=True and published in the reader's final Execute (flow.py:122-130, dead_end); writer graceful_complete only when it consumes that last page (flow.py:171-173), an end-flag-on-last-message variant of the sentinel"},
+    "6": {"pass": true, "reason": "flow.py:173 graceful_complete(MigrationReport(number, RECORDS_READ, written)); records_read comes from the same commit that published the last page"},
+    "7": {"pass": true, "reason": "RECORDS_READ updated only by ReadExportPage (flow.py:126), RECORDS_WRITTEN only by WriteExportPage (flow.py:169), both zero-initialized by the start Step; read via client.get_attributes in compose.py:75-84"},
+    "8": {"pass": true, "reason": "compose.py:20-21 flow_id catalog-migration-<n>, start_flow (compose.py:57-72), read_progress via get_attributes (compose.py:75-84), wait_for_report via wait_for_flow + single_output (compose.py:87-94); controller.py drives all three"},
+    "9": {"pass": true, "reason": "only WaitFor is PAGES_READY.for_one() (flow.py:152-153), no external calls in WaitFor; all Attributes, PAGE_STORE and PAGES_READY declared in PersistenceSchema (flow.py:187-191); domain type names (MigrationFlow, ReadExportPage, WriteExportPage)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

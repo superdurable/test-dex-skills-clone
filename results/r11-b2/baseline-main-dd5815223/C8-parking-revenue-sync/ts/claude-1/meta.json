@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C8-parking-revenue-sync/PROMPT.ts.md",
+  "started_at": "2026-11-27T09:49:44Z",
+  "finished_at": "2026-11-27T09:55:45Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The sync agreement is built as one Dex Flow in TypeScript, with a minimal HTTP controller. `npm run verify` passed against my own `dexcli dev`. That run covered export-now, skip-next, a ledger that fails an export three times, and retry and skip of failed exports. It also covered each failed export being decided separately, completion only after all failures are resolved, and exactly-once booking. `dexcli visualize` reports the Flow graph as valid with no diagnostics.\n\nI did not wait out a real 6-hour timer, so the timer-triggered export and the rhythm restart after it are untested. The rhythm itself comes from a fresh timer started alongside each export.\n\n- **Project:** it uses `@superdurable/dex` 1.45.16 and TypeScript 5.9; `dexcli` is a dev build with no release version, and `dexcli dev` reported server 0.1.0. TypeScript is pinned to 5.9 because the Flow analyzer crashes on TypeScript 7.\n- **Fake services:** the takings and the treasury ledger are fixed-result stand-ins in `src/services.ts`. The fake ledger can be told to reject chosen exports, which is how the failure paths were tested.\n- **Controller:** it starts an agreement and offers export now, skip next, retry failed export and skip failed export. It reads status as exports done, plus the failed exports waiting for a decision with their number and reason.\n- **Where things are:** the Flow is in `src/parking-sync-flow.ts`, the controller in `src/controller.ts`, and the model, assumptions and run commands are in `README.md`.\n\nAssumptions I made:\n- **Takings window:** an export covers the takings from the end of the previous export that actually ran up to the moment it triggers. An operator-skipped export doesn't advance the window, so its takings roll into the next export. If an operator skips a failed export, that window's takings are never booked.\n- **Done count:** an export is done once it is booked or skipped, whether it was skipped before it ran or after it failed.\n- **Queued commands:** if both an export-now and a skip-next are queued, the export-now is taken first and the other applies to the following export. Commands after the last export are rejected.\n- **Start requests:** a start is safe to repeat with the same agreement ID and export count. The same ID with a different count is reported as a conflict.\n- **No authentication:** the controller has none, so add it at your trusted boundary before real use.\n\nMy `dexcli dev` (PID 96989) is stopped and its state removed. I did not touch the harness processes.",
+  "usage": {
+    "input_tokens": 78,
+    "cache_creation_input_tokens": 94526,
+    "cache_read_input_tokens": 3183568,
+    "output_tokens": 33401,
+    "output_tokens_details": {
+      "thinking_tokens": 10681
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 94526,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 840,
+        "cache_read_input_tokens": 112279,
+        "cache_creation_input_tokens": 1459,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1459
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0306268,
+  "num_turns": 39
+}

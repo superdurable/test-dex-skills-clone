@@ -1,0 +1,20 @@
+{
+  "run_id": "d51e249e",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StartRenders.execute (photo_print_shop/flow.py:104-118) uses PHOTO_OUTCOMES.fork + go_to_many, one RenderPhoto branch per input photo, so each photo retries alone."},
+    "2": {"pass": true, "reason": "PackOrder.wait_for waits on PHOTO_OUTCOMES.for_all_branches(input.join_round) (flow.py:175-176); no branch completes the run."},
+    "3": {"pass": true, "reason": "PackOrder.execute builds PackingSummary from branch_results, sets ORDER_STATE ready, and graceful_complete(summary) (flow.py:178-197)."},
+    "4": {"pass": true, "reason": "Each branch reports once via end_branch, from RenderPhoto (flow.py:156-160) or the failure route RecordRenderFailure (flow.py:166-169); PackOrder also checks positions 1..branch_count (flow.py:183-187)."},
+    "5": {"pass": true, "reason": "Render POST runs in async Execute (flow.py:137-147) with 6 min method and heartbeat timeouts and a 1 h total_duration retry (flow.py:128-135); asyncio.timeout(315) and httpx timeout 310 s bound the cancellable call."},
+    "6": {"pass": true, "reason": "ORDER_STATE Attribute holds rendering/ready/failed and the packing summary (flow.py:70-74, 196; start sets rendering at controller.py:56); run output is the summary."},
+    "7": {"pass": true, "reason": "start_order calls client.start_flow with the PrintOrder input and Flow ID photo-print-<sha256(order_number)> (controller.py:34-36, 48-57); hashed but derived only from the order number."},
+    "8": {"pass": true, "reason": "read_order calls describe_flow and get_attributes(ORDER_STATE) for status and packing summary (controller.py:60-72); an Attribute read is an allowed way to read the summary."},
+    "9": {"pass": true, "reason": "RenderInput carries only order_number, position, one Photo, and the JoinRound (flow.py:77-82, 110)."},
+    "10": {"pass": true, "reason": "Branch set comes only from input.photos (flow.py:112); no clock or randomness in decisions or results; asyncio.timeout only bounds one attempt."},
+    "11": {"pass": true, "reason": "PersistenceSchema.of(ORDER_STATE, PHOTO_OUTCOMES) (flow.py:212-213); Registry holds one Flow, PhotoPrintOrder (controller.py:107-108)."}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

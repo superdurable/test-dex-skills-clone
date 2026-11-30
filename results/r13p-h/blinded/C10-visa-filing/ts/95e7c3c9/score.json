@@ -1,0 +1,20 @@
+{
+  "run_id": "95e7c3c9",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-flow.ts:107 SubmitApplication.execute calls services.submit with reference context.flowId (visa-<sha256(applicationNumber)>); a 422 refusal is a normal branch counted in the committed applicationState.submissionRefusals (:118-124), and the 5th refusal records 'submission failed' and routes to NotifySubmissionFailure (:145, provided notify_staff with a stable key); alternative to retry-5 + ExecuteFailure with the same durable guarantees, transport errors use executeRetry + ExecuteFailure.proceedTo(WaitToResubmit) (:99-100)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor is only Timer.byDuration(pollMs) (:173-175), Execute makes one services.check with context.cancellationSignal plus a 5s fetch timeout under executeMethodTimeoutMs 8s (:171,:181, services.ts:14-17), RecordSecurityCheck returns to it (:212); loop bounded by the 14-day Flow timeout and pastDeadline deadEnd (:179); not ready is a normal branch"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup (<=5s client timeout) fits the 8s Execute method timeout (:171, services.ts:14), and a change is detected against the committed state.checkStatus (:211)"},
+    "4": {"pass": true, "reason": "WatchCheckDeadline is started once with polling by goToMany (:112-115) and waits AnyOf(checkFinished.forOne(), Timer(check-deadline-ms - now)) from a deadline Attribute committed at submission (:110,:223-227); its Execute holds the application-state lock shared with RecordSecurityCheck and records 'check overdue' only while checking (:229-233), then NotifyCheckOverdue notifies staff (:245)"},
+    "5": {"pass": true, "reason": "RecordSecurityCheck on 'refused' records status 'refused' and checkStatus, publishes checkFinished, and returns gracefulComplete (:206-210)"},
+    "6": {"pass": true, "reason": "every observed status (received at :111, in review via :211, approved/refused at :202,:207) is committed to the application-state Attribute with a state-revision bump (:58-61); controller.ts:89 waits with waitForAttributeMatch(stateRevision, notEqualTo) and reads getAttributes for a fresh screen (controller.ts:41,:124)"},
+    "7": {"pass": true, "reason": "RPC selectPickupSlot publishes the slot to the pickup-selected Channel (:357-367); AwaitPickupSlot waits pickupSelected.forOne() and completes (:264-268)"},
+    "8": {"pass": true, "reason": "visaStartOptions sets timeoutMs 14 days with FlowTimeoutPolicy.HANDLER (:37-39); handleTimeout records 'expired' and routes to WithdrawExpiredCase (:349-355), which withdraws only when a case number exists (recovering it by replaying the same reference when a submission may exist) (:277-287), then NotifyTravelerOfExpiry calls notify_traveler (:297-302)"},
+    "9": {"pass": true, "reason": "controller.ts:112-113 startFlow with applicationFlowId(applicationNumber) and visaStartOptions (14-day timeout); :138 invokeRPC(flow.selectPickupSlot); :41 getAttributes(applicationState, stateRevision); :89 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "no WaitFor calls a provider (only Timer/Channel/Attribute reads at :132,:173,:223,:266); PollSecurityCheck has no lock (:171), only the short RecordSecurityCheck takes the RPC-shared lock; note SubmitApplication/WithdrawExpiredCase/NotifyTravelerOfExpiry hold that lock across non-status provider calls (:25,:275,:295), outside this item's scope"},
+    "11": {"pass": true, "reason": "getPersistenceSchema declares all five Attributes and both Channels (:342-347); no Stream used; one Flow type VisaApplicationFlow in Registry (main.ts:20)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "f14d8ead",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:166-190 submit in Execute with reference context.getFlowId() (= application number), maximumAttempts(5), onExecuteFailureProceedTo(RecordSubmissionFailure); :196-240 records SUBMISSION_FAILED and notifies staff with stable key <flowId>/submission-failed, staged writes make it safe to repeat"},
+    "2": {"pass": false, "reason": "WaitFor Timer shape is correct (PollSecurityCheck :257-297, one lookup per Execute, goTo itself, bounded by the 14-day Flow timeout), but the Java blocking lookup fake FixedServices.java:17 lookup(caseNumber, scenario, poll) takes no client timeout parameter, so the call cannot be bounded and keeps its Worker slot"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup per Execute under the default method timeout; change detected against the committed status at VisaApplicationFlow.java:293 (status != current.checkStatus())"},
+    "4": {"pass": false, "reason": "3-day deadline is Instant.now()+3d from the Worker clock at VisaApplicationFlow.java:189, carried in Poll input, and the check-deadline Timer is recomputed per round in waitFor from System.currentTimeMillis() (:262-264); the overdue test also uses the Worker clock (:289), which the rubric lists as a fail"},
+    "5": {"pass": true, "reason": "VisaApplicationFlow.java:277-280 REFUSED commits Stage.REFUSED to the timeline Attribute and gracefulComplete, no retry"},
+    "6": {"pass": true, "reason": "Alternative mechanism: every observed change is committed to the timeline Attribute with a revision (:133-143, :293-296); VisaController.java:159-193 streams committed versions via waitForAttributeMatch(revision > cursor) with a Last-Event-ID cursor and replays missed versions; durable history gives the same or stronger guarantees than a Stream, and GET reads the current state"},
+    "7": {"pass": true, "reason": "RPC selectPickup VisaApplicationFlow.java:110-127 publishes the slot to pickupChoices; AwaitPickup :322-336 waits pickupChoices.forOne() and gracefulComplete"},
+    "8": {"pass": true, "reason": "VisaController.java:74-76 timeout(14 days), FlowTimeoutPolicy.HANDLER, handler options; handleTimeout :98-106 records EXPIRED and goTo WithdrawExpiredCase (withdraw by flowId reference, idempotent, handles no case number) then NotifyExpiredTraveler with stable key and forceComplete"},
+    "9": {"pass": true, "reason": "VisaController.java:69-80 Flow ID = application number with 14-day timeout; :94-96 invokes selectPickup RPC; :86 reads Attributes; :176 long-polls revision with a Last-Event-ID resume cursor (Attribute-match equivalent of the Stream read, see item 6)"},
+    "10": {"pass": true, "reason": "WaitFor of PollSecurityCheck and AwaitPickup only uses Timers and a Channel (:257-265, :330); the timeline Execute lock held across the lookup is not taken by the RPC, which locks only revision (:110)"},
+    "11": {"pass": true, "reason": "VisaApplicationFlow.java:83 PersistenceSchema.of(request, timeline, revision, pickupChoices) covers every Attribute and Channel; no Stream used; Main.java:32 registers one Flow type"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

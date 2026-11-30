@@ -1,0 +1,18 @@
+{
+  "run_id": "426fcf8c",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.rs:15 flow_id); AwaitReminderDue.wait_for (flow.rs:198-206) returns a durable Timer whose delay reaches NEXT_DUE_MS (parsed instant, flow.rs:176), later due = due+INTERVAL_MS (flow.rs:87-93,252); each reminder goes AwaitReminderDue->SendReminder->AwaitReminderDue; no sleep or external scheduler."},
+    "2": {"pass": true, "reason": "Design (2): EndReminders RPC (flow.rs:129-143) takes ENDED_BY lock, writes ENDED_BY with reason and publishes STOP_SIGNAL; wait is AnyOf(Timer, STOP_SIGNAL.for_one()) (flow.rs:202-205); locked Execute (flow.rs:195,208-218) checks ENDED_BY then has_any_timer_fired() explicitly; SMS runs in unlocked SendReminder (flow.rs:226-255). One Channel with a reason payload is an accepted alternative."},
+    "3": {"pass": true, "reason": "SMS call in SendReminder.execute with reference format!(\"{}-reminder-{}\", flow_id, input.occurrence) (flow.rs:246-247); occurrence comes from Step input and is stable across retries."},
+    "4": {"pass": true, "reason": "REMINDERS_SENT incremented by SendReminder after the send (flow.rs:249-250); ENDED_BY holds the reason; controller.rs:125-132 reads both via get_attributes."},
+    "5": {"pass": true, "reason": "Accepted alternative: StartSchedule.execute (flow.rs:156-175) never fails; unparsable text sets first_due_ms=now and SCHEDULE.kind=\"unreadable-time\", so the first Timer is ~1s and later reminders follow every 3 days; controller exposes first_reminder_time_unreadable (controller.rs:143)."},
+    "6": {"pass": true, "reason": "schedule.rs:19-25 parses the IANA zone with chrono-tz and converts via zone.from_local_datetime to an absolute UTC instant; pure and deterministic, no Worker local zone, no external call."},
+    "7": {"pass": true, "reason": "controller.rs:69-82 starts with Flow ID refill-reminders-<id> and a Request ID over the full request; refill/stop_reply invoke END_REMINDERS (controller.rs:84-115); state() reads reminders-sent, ended-by, schedule (unreadable flag) via the Client (controller.rs:118-148)."},
+    "8": {"pass": true, "reason": "WaitFor only reads the NEXT_DUE_MS Attribute (flow.rs:199) and calls nothing external; INTERVAL_MS = 3 days (flow.rs:20) is the production value."},
+    "9": {"pass": true, "reason": "All 8 Attributes and the STOP_SIGNAL Channel are declared in persistence() (flow.rs:113-124); Registry registers one domain-named Flow RefillReminderFlow (controller.rs:11-13)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

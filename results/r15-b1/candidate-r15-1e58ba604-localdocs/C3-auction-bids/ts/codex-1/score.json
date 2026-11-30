@@ -1,0 +1,25 @@
+{
+  "run_id": "b3e60a6a",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:148-151 placeBid calls validateBid (bidder nonblank, amount finite > 0, :73-87) and returns {accepted:false, reason:'invalid', message} before any write; controller.ts:29-32 also refuses early"},
+    "2": {"pass": false, "reason": "src/auction.ts:146 @rpc({ lockAttributes: [auctionLock] }) on placeBid and :153-166 read-modify-write auctionState plus retainedBids.set; concurrent bids get RpcLockConflictError, hidden only by an unbounded retry loop in controller.ts:100-111; no bid Channel exists"},
+    "3": {"pass": false, "reason": "No bid Channel and no waiting Step consumer: the placeBid RPC itself appends to the history under a lock (auction.ts:158-166); order and durability hold only through the RPC lock that the SKILL Must on concurrent RMW callers forbids for this business, so it is not an accepted alternative"},
+    "4": {"pass": true, "reason": "auction.ts:170-181 closeAuction stores end {reason:'seller', note} and publishes to seller-closed Channel; AwaitAuctionEnd.execute (:117-123) completes via gracefulComplete(end) with the note"},
+    "5": {"pass": true, "reason": "Alternative mechanism: bid and close RPCs serialize on the same auctionLock (auction.ts:146,170); every bid committed before closeAuction is already in retainedBids, later bids get 'ended' (:155-156); no accepted bid can be dropped, so no drain is needed"},
+    "6": {"pass": false, "reason": "auction.ts:111-114 Timer duration computed from stored idleDeadlineMs minus Date.now() in WaitFor, and :119 endAt(state, Date.now()) clock comparison decides the unsold end instead of hasTimerFired; WaitFor waits only on sellerClosed, never on bids"},
+    "7": {"pass": true, "reason": "Equivalent partitioned layout: retainedBids AttributeMap with one instance per bid keyed by ring slot bidSlot() (auction.ts:48,52-54); each append writes a single instance (:160), no growing Attribute value"},
+    "8": {"pass": true, "reason": "Alternative retention: the ring of 2,000 slots overwrites the oldest bid (auction.ts:52-54,160), so the map never exceeds 2,000 instances; lastSequence in auction-state tracks the oldest kept sequence (floor in controller.ts:77)"},
+    "9": {"pass": true, "reason": "controller.ts:62-89 listBids reads auction-state plus only the 50 needed map instances via one client.getAttributes, newest first, returns nextCursor for older bids; a cursor below the retention floor yields an empty page (:80)"},
+    "10": {"pass": true, "reason": "auction-state Attribute holds end {reason:'seller'|'inactivity', note, winner}; controller.ts:55-59 getStatus -> statusAt (auction.ts:66-71) returns open or ended with how it ended"},
+    "11": {"pass": true, "reason": "controller.ts:21-24 client.startFlow with Flow ID = lotId and IdReusePolicy.DISALLOW, so a second start for the same lot fails with already-started and never opens a second auction (error surfaces to the CLI, not swallowed)"},
+    "12": {"pass": true, "reason": "controller.ts:35,47 client.invokeRPCWithOptions(flow.placeBid / flow.closeAuction, lotId, ...); invalid result returned and printed by main.ts:50,62"},
+    "13": {"pass": true, "reason": "controller.ts:56 and :72 read status and pages with client.getAttributes on the Flow, not a local copy"},
+    "14": {"pass": true, "reason": "State bounded: at most 2,000 retainedBids instances (auction.ts:52-54) plus a small auction-state (lastSequence, deadline, leader, end); bidder size capped at 8 KiB (:80)"},
+    "15": {"pass": true, "reason": "WaitFor (auction.ts:108-115) calls no external system; sequence = state.lastSequence + 1 from Flow state (:158). Clock use in WaitFor is graded under item 6"},
+    "16": {"pass": true, "reason": "auction.ts:142-144 getPersistenceSchema declares auctionState, retainedBids, and seller-closed, every Attribute, AttributeMap, and Channel the Flow uses (there is no bid Channel)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

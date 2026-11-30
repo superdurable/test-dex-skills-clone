@@ -1,0 +1,20 @@
+{
+  "run_id": "ffae4584",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa/flow.py:89-93 SubmitApplication Execute submits with stable reference visa-<application_number>; :78-83 RetryPolicy(maximum_attempts=5) + on_execute_failure_proceed_to(MarkSubmissionFailed); :105-117 records 'submission failed', notifies staff with dedupe key, force_complete; repeat-safe"},
+    "2": {"pass": true, "reason": "visa/flow.py:138-158 PollCheckStatus loops lookup (asyncio.wait_for 10 s) / heartbeat / asyncio.sleep in one Execute; unchanged status is a normal branch; on change returns and re-enters (:154), the accepted poll-until-change shape; no Timer loop, no error-as-not-ready"},
+    "3": {"pass": true, "reason": "visa/flow.py:157 context.heartbeat(status) each round; interval 30 s + lookup 10 s < heartbeat_timeout 2 min (:130); resume state is the committed PollInput.last_check_status (:143), equivalent to a lastHeartbeatValue checkpoint because each change ends the attempt"},
+    "4": {"pass": true, "reason": "visa/flow.py:97-100 GoToMany starts WatchCheckDeadline with polling; :175-187 durable Timer(3 days) independent of poll re-entries, records 'check overdue' + notifies staff + force_complete; approval cancels it (:150 with_canceling_steps), refusal closes the Flow; equivalent mechanism via canceling Steps instead of lock + status read (a tie can send one spurious staff notice)"},
+    "5": {"pass": true, "reason": "visa/flow.py:151-153 refused sets APP_STATUS 'refused' and returns force_complete(APP_REFUSED); not a retry"},
+    "6": {"pass": true, "reason": "Alternative mechanism: no Stream; every change (received/in review included) is committed at once to check-status, ordered check-history and check-revision (visa/flow.py:143-147), and visa/controller.py:58-82 yields history[seen:] then long-polls wait_for_attribute_match(check-revision > seen); live, no reload, nothing lost, fresh screen reads the Attribute (:41-56); same or stronger guarantees than Stream + Attribute"},
+    "7": {"pass": true, "reason": "visa/flow.py:251-260 RPC choose_pickup_slot publishes to SLOT_CHOICES (after approval, once, locked); :192-201 AwaitPickupSlot waits SLOT_CHOICES.for_one(), records slot, force_complete"},
+    "8": {"pass": true, "reason": "visa/flow.py:56-62 StartFlowOptions timeout=14 days, FlowTimeoutPolicy.HANDLER; :262-275 handle_timeout withdraws only when case-number is set (idempotent portal call), records 'expired', notifies traveler, force_complete; handler failure route to ExpiryRecovery (:206)"},
+    "9": {"pass": true, "reason": "visa/controller.py:24-30 start_flow with flow_id_for(number) and start_options (14-day timeout); :32-39 invoke_rpc choose_pickup_slot; :41-56 get_attributes status; :58-82 live read via revision Attribute match instead of read_stream (consistent with item 6 alternative)"},
+    "10": {"pass": true, "reason": "visa/flow.py:175-176, :193-195 wait_for only builds Wait objects; PollCheckStatus options (:127-132) declare no lock; only the RPC locks SLOT_REQUESTED"},
+    "11": {"pass": true, "reason": "visa/flow.py:245-249 PersistenceSchema.of lists all 8 Attributes and the SLOT_CHOICES Channel (no Stream used); names are domain names (application-status, check-history, slot-choices)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

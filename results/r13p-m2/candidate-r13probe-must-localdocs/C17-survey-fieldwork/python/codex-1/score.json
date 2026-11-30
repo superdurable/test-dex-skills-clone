@@ -1,0 +1,18 @@
+{
+  "run_id": "4cb05af0",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Fieldwork is a top-level Flow (fieldwork.py:130) with Flow ID fieldwork_id(number) derived only from the number (models.py:13); LaunchPanel.execute (study.py:48) starts it via the Client with request_id=job.reference (stable per study+panel; the questionnaire is fixed by the study's Disallow-reuse Flow ID), DISALLOW reuse and ignore_already_started (fieldwork.py:172-182); on already-started it claims only when the persisted FIELDWORK_REQUEST equals the request, otherwise records its own 'rejected' state (study.py:52-61); results are tracked durably in the REPORTS Channel, OUTCOMES Attribute, and Client reconcile reads; retry uses a new reference with ALLOW_IF_NOT_RUNNING (controller.py:205-207)"},
+    "2": {"pass": true, "reason": "Fieldwork is in the same Registry as Study (controller.py:103); StartPanel calls panel start with a reference that is stable per start (fieldwork.py:44, models.py:43); WaitForPanel waits a durable Timer and then looks up the status, looping while running (fieldwork.py:62-78); completes with the count, and a panel failure is recorded as a failed outcome Attribute and reported (another mechanism with the same business guarantee: the Flow completes with a failed outcome instead of failing)"},
+    "3": {"pass": true, "reason": "Every start sets a 30-day Flow timeout with the HANDLER policy (fieldwork.py:15,176-177); handle_timeout (fieldwork.py:154-157) dead-ends and wakes the work Step, which itself moves to StopPanel (panel stop) and then completes; no Timer Step, and no GracefulComplete waiting on a still-running work Step"},
+    "4": {"pass": false, "reason": "On any rejected admission, CollectPanelOutcomes stops the remaining fieldwork and then force_fails the whole study with no report (study.py:119-123,130-136); per the rubric note this fails item 4 once (it also affects item 5). Otherwise every panel's outcome is waited for, and reconcile covers a team StopFlow (study.py:89-94)"},
+    "5": {"pass": false, "reason": "The quick quorum counts len(outcomes) >= ceil(n/2), and outcomes includes 'rejected' admissions that the solution itself recorded (study.py:55,115,129). The rule is not min(ceil(n/2), admitted), so a rejected admission counts toward the quorum"},
+    "6": {"pass": true, "reason": "After the quorum, StopOutstandingPanel (study.py:157-177) invokes the child's request_stop RPC for every panel without an outcome; the reference check (fieldwork.py:162) means a rejected/foreign run is never stopped; the child's StopPanel calls panel.stop (fieldwork.py:108); the report lists the stopped fieldwork numbers (study.py:145-146); the study closes only after every stopped panel reports; the Client arrives through the constructor"},
+    "7": {"pass": true, "reason": "STUDY_REPORT Attribute plus force_complete(report) output (study.py:125-127), read through the Client in controller.py:133-145"},
+    "8": {"pass": true, "reason": "start-study uses study_id(study_number) (study.py:207-214, controller.py:124-131); study-report reads the STUDY_REPORT Attribute (controller.py:133-145)"},
+    "9": {"pass": true, "reason": "WaitFor methods only read Attributes or wait on a Timer or Channel (fieldwork.py:62-68, study.py:73-74,109-110); the only lock is STOP_REASON on the request_stop RPC, and no Step declares it (fieldwork.py:159); both persistence schemas declare every Attribute and Channel (fieldwork.py:148-152, study.py:193-194); the Flow types Fieldwork and Study are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

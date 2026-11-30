@@ -1,0 +1,18 @@
+{
+  "run_id": "d74cbd8a",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "migration/flow.py:32-35 StartMigration go_to_many(ReadPage, WritePages); ReadPage publishes PageReady to PAGES_READY (flow.py:59), WritePages consumes it (flow.py:73); page bodies parked in AttributeMap is the accepted page-reference alternative, records still written in order"},
+    "2": {"pass": true, "reason": "flow.py:52-63 one page per Execute, go_to(ReadPage, ReadInput(..., page.next_cursor)) carries cursor in input; heartbeat_timeout 3 min, execute_method_timeout 5 min (flow.py:46-49); async fetch is cancellable"},
+    "3": {"pass": true, "reason": "single WritePages consumer with PAGES_READY.for_one() (flow.py:73); reader publishes one notice per page in export order; records of the page written sequentially (flow.py:93-95)"},
+    "4": {"pass": true, "reason": "flow.py:94 write_record(migration_number, record) in Execute passes the Record with its number; fakes.py:32-37 dedups on record number"},
+    "5": {"pass": true, "reason": "last page's notice carries last=True (flow.py:57-59) and is published after every earlier notice; writer completes only after writing that page (flow.py:99-101); reader dead_end (flow.py:62); equivalent to the accepted end-flag alternative"},
+    "6": {"pass": true, "reason": "flow.py:101 graceful_complete(MigrationReport(migration_number, read, written)); models.py:42-45"},
+    "7": {"pass": true, "reason": "RECORDS_READ set only by ReadPage (flow.py:60), RECORDS_WRITTEN only by WritePages (flow.py:97) besides the start zeroing; controller.py:54-57 get_attributes during the run"},
+    "8": {"pass": true, "reason": "controller.py:44-52 Flow ID catalog-migration-<number> with ignore_already_started; progress() reads both counts (controller.py:54-57); wait_for_report single_output(MigrationReport) (controller.py:59-61)"},
+    "9": {"pass": true, "reason": "only WaitFor is PAGES_READY.for_one() (flow.py:73), no external call; PersistenceSchema.of declares both Attributes, the AttributeMap and the Channel (flow.py:115); one Flow type CatalogMigrationFlow"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

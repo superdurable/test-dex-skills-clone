@@ -1,0 +1,19 @@
+{
+  "run_id": "c479076f",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomFlow.flowId (RoomFlow.java:44) = room~hotel~room; RoomController.requireId (RoomController.java:30-31,173) allows only [A-Za-z0-9_.-], so '~' cannot appear and two rooms never share a Flow ID; all changes go through applyChange RPC writing Attributes."},
+    "2": {"pass": true, "reason": "All room Attributes .syncToAttributeStore() (RoomFlow.java:19-29); start selects store 'rooms' via FlowConfig.attributeStoreNames (RoomController.java:62); config/attribute-store.yaml maps rooms -> public.room_states."},
+    "3": {"pass": true, "reason": "No SQL access anywhere; reads use client.getAttributes on the Flow (RoomController.java:137)."},
+    "4": {"pass": true, "reason": "ObtainRegistrationNumber (RoomFlow.java:67-95) takes no lock, calls pms with Flow ID as reference in Execute, writes registrationNumber and revision=1 in the same commit, then goTo SetUpKeyCards; controller waits waitForAttributeMatch(revision > 0) (RoomController.java:69), which proves the record is saved, then reads it."},
+    "5": {"pass": true, "reason": "SetUpKeyCards (RoomFlow.java:100-122) calls keyCards.setUp(flowId) in Execute with 20-minute method and heartbeat timeouts and no lock; RecordKeyCards writes keycardResult and bumps revision under the lock and returns deadEnd, so the Flow stays open. Blocking Java call has no client timeout (recommended, not scored)."},
+    "6": {"pass": false, "reason": "RoomController.java:60 uses IdReusePolicy.ALLOW_IF_PREVIOUS_FAILED: after a room run is canceled, terminated, or failed (even after its record was saved), a re-register (same or different details) starts a second run and a second key-card setup; the skill requires a policy that rejects a new run even after the original closes."},
+    "7": {"pass": true, "reason": "applyChange declares @RPC(lockAttributes = {\"revision\"}) (RoomFlow.java:172); controller maps RpcLockConflictException and STALE to TryAgainException (RoomController.java:113-126)."},
+    "8": {"pass": true, "reason": "applyChange, RecordKeyCards, and RecordKeyCardFailure increment revision under the revision lock in the same commit (RoomFlow.java:135-141,156-162,210-211); initial save sets revision=1 in the unlocked save Step (allowed alternative); awaitChange waits greaterThan(lastSeen) then reads (RoomController.java:159-170)."},
+    "9": {"pass": true, "reason": "applyChange (RoomFlow.java:173-213) only validates, writes Attributes, and returns; no external call (reads the wall clock for lastCleanedAt, not an external service)."},
+    "10": {"pass": true, "reason": "All 7 Attributes in PersistenceSchema.of (RoomFlow.java:56-57); Registry holds only RoomFlow (Main.java:15, DexRuntime.java:30)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

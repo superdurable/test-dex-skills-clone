@@ -1,0 +1,18 @@
+{
+  "run_id": "e06f3234",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level FieldworkNumberFlow keyed only by the number (workflow.go:53 numberID) serializes attempts; per-attempt FieldworkFlow IDs come from it (fieldwork_number.go:113, allowed). Reserve claims an active attempt only when the persisted request matches (fieldwork_number.go:120) and otherwise returns different_request; study.go:193 records not_admitted as its own state, never tracked, stopped or counted. Starts use a stable Flow ID plus RequestID/receipt idempotency (workflow.go:57, fieldwork_number.go:81); results are tracked durably through a Channel plus reconcile reads (study.go:220-231)"},
+    "2": {"pass": true, "reason": "Same Registry (workflow.go:36). launchFieldwork passes FieldworkRequest (fieldwork_number.go:170), which matches the openPanel input. Panel start uses ctx.FlowID(), a per-attempt ID that stays stable across Execute retries (fieldwork.go:128). checkPanel polls behind a durable Timer WaitFor (fieldwork.go:179-202) and records the count or the failed outcome"},
+    "3": {"pass": true, "reason": "launchFieldwork sets a 30-day Flow timeout with TimeoutHandler (fieldwork_number.go:168-169). HandleTimeout publishes a stop that the work Step consumes, then calls panel stop and ForceComplete (fieldwork.go:100-107, 250-284). There is no Timer Step and no GracefulComplete waiting on the work Step"},
+    "4": {"pass": true, "reason": "collectStudy closes only when no admitted panel lacks an outcome (study.go:272). watchPanel reconciles each attempt's Dex terminal state through DescribeFlow/GetAttributes, so a team stop or timeout is still observed (fieldwork_service.go:136-171). Failures are listed as failed (study.go:322-327), and not_admitted panels are listed but not waited for"},
+    "5": {"pass": true, "reason": "The quorum check ended >= ceil(n/2) counts at most one outcome per panel and only admitted panels (study.go:257, 261-283). Every terminal state counts. With too few admitted panels, the study closes once all admitted panels have ended (pending==0 && remaining==0, study.go:272). With none admitted, it closes at once"},
+    "6": {"pass": true, "reason": "After the quorum, stopStudyPanel is sent for every admitted panel without an outcome and marks StopAtCutoff (study.go:283-299). The RequestStop RPC leads the child into stopPanel, which calls panel Stop (fieldwork.go:93-98, 252). The report lists stopped numbers and not_admitted panels (study.go:307-330). The Client arrives through the Services holder injected at construction"},
+    "7": {"pass": true, "reason": "The report is the ForceComplete output and also lives in the study_state Attribute (study.go:273-278). ReadStudy reads it through GetAttributes (study.go:375-384)"},
+    "8": {"pass": true, "reason": "POST /studies starts a study with Flow ID study-<base64(number)> (study.go:371, workflow.go:49). GET /studies/{number}/report reads the report (http.go:47-58). The fieldwork number Flow ID is derived only from the number"},
+    "9": {"pass": true, "reason": "Every WaitFor waits only on a Timer or Channel (fieldwork.go:149,179,291; study.go:216,238); panel and Client calls run in Execute. The locked Reserve/StopLatest RPCs are taken by no Step; a Reserve lock conflict is retried and then surfaces as a Step error, so the Step retry recovers durably (fieldwork_service.go:61-76). All Attributes, Maps and Channels are declared, and the three Flow types are unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

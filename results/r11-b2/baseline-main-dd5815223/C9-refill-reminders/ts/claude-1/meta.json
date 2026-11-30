@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C9-refill-reminders/PROMPT.ts.md",
+  "started_at": "2026-11-27T10:13:58Z",
+  "finished_at": "2026-11-27T10:22:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built as a Dex Flow in TypeScript (SDK 1.45.16), with a controller that starts it, triggers every user action and reads its state. My test suite passes 4 of 4 against my own `dexcli dev`. I stopped that server by its PID, and I didn't touch any other process.\n\nThe controller is `ReminderController` in `src/controller.ts`:\n- **`startReminders`**: starts the reminders for a filled prescription.\n- **`recordRefill`**: ends the reminders because the patient refilled.\n- **`recordPatientStop`**: ends the reminders because the patient replied STOP.\n- **`getState`**: the pharmacist's view of one prescription.\n\nThe files are under `/private/tmp/dexskills-claude.S1msfM/run`:\n- **`src/prescription-reminder-flow.ts`**: the process.\n- **`src/schedule.ts`**: reads the partner's text time.\n- **`src/services.ts`**: the fake SMS gateway, which always returns \"accepted\".\n- **`src/demo.ts`**, **`test/`** and **`README.md`**.\n\nHow it behaves:\n- **Schedule:** each prescription is one Flow, `prescription-reminder-<id>`. The first reminder goes out at the chosen time, then one every 3 days from that time.\n- **Unreadable time:** the first reminder goes out immediately and the 3-day cadence follows. The Flow does not fail or get stuck. The pharmacist sees `schedule = unreadable-time-sent-immediately` and a note giving the reason.\n- **Ending:** a refill or a STOP reply ends the reminders. The first one to arrive wins, and `endedBy` shows `refilled` or `patient-stop`. The stop calls and the send step share a lock, so no reminder starts after a stop is committed. A stop that arrives during a send therefore briefly gets a lock conflict, and the controller retries for up to about 10 seconds.\n- **No duplicates:** each reminder's gateway reference is `<flowId>:reminder:<slot>`, and retries reuse it. The test simulates a gateway that times out after sending, and the retry used the same reference.\n- **State:** the pharmacist sees `remindersSent`, `remindersFailed`, `status`, `endedBy`, `firstReminderAt`, `nextReminderAt` and `lastSentAt`. It is kept as counters, not a list, so months of reminding stay small. It can still be read after the Flow closes.\n\nAssumptions:\n- **Time zone edge cases:** a local time that falls in a daylight-saving gap is moved forward by the gap. An ambiguous time takes the earlier instant. A time already in the past sends right away.\n- **Missed slots:** after downtime, missed slots are skipped instead of sent in a burst. The 3-day anchor from the first time is kept.\n- **Rejected sends:** a send the gateway rejects, or one that exhausts its retries, is counted in `remindersFailed`. The schedule then moves on.\n- **One run per prescription ID:** a new fill needs a new prescription ID. Retrying the same start request is safe, while a start with different details for the same ID returns \"conflict\".\n- **Unreadable text:** the start input accepts any JSON for the time and treats a non-text value as unreadable.\n\nTwo things to know:\n- **Analyzer warning:** `dexcli visualize` reports no errors and one warning, which I left in. It flags the SMS call made under the lock that the stop calls take. That is deliberate, because it is what stops a reminder going out after a stop.\n- **Skip hook:** `skipReminderWait` is an operator/test hook, not a user action. I used it to test the 3-day cadence without waiting.\n\nTo run it, start `dexcli dev`, then run `DEX_FLOW_SERVICE_ADDRESS=<printed server address> npm test`. `npm run demo` runs a short walkthrough the same way. The project pins TypeScript 5.9.3 because the Flow analyzer crashes on TypeScript 7.",
+  "usage": {
+    "input_tokens": 104,
+    "cache_creation_input_tokens": 91946,
+    "cache_read_input_tokens": 4194733,
+    "output_tokens": 32621,
+    "output_tokens_details": {
+      "thinking_tokens": 10109
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 91946,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1344,
+        "cache_read_input_tokens": 110229,
+        "cache_creation_input_tokens": 929,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 929
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1136752999999997,
+  "num_turns": 52
+}

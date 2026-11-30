@@ -1,0 +1,22 @@
+{
+  "run_id": "61ba8069",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "purchase_order.py:139-166 confirm/decline publish Outcome with note to CONFIRMATIONS/DECLINES; RPCs only read OUTCOME under lock and never write it, no external call"},
+    "2": {"pass": true, "reason": "purchase_order.py:72-77 one AwaitSupplierReply WaitFor AnyOf(confirm, decline, cancel, durable Timer to flow_started_at+48h); _decide checks has_timer_fired first (:87) then Channel results (:96-102)"},
+    "3": {"pass": true, "reason": "purchase_order.py:79-84 decision made once in AwaitSupplierReply.execute; HandOffToFulfilment/ClosePurchaseOrder (:108-119) consume no Channel; RPCs refuse after OUTCOME set (:161)"},
+    "4": {"pass": true, "reason": "definition (b): AnyOf declares CONFIRMATIONS before DECLINES (:73-74) and _decide checks CONFIRMATIONS.results first (:97); Timer branch also prefers pending confirmations (:90-93), README states the rule"},
+    "5": {"pass": true, "reason": "purchase_order.py:110 fulfilment_service(input.order_id) only in HandOffToFulfilment.execute, reached only on confirmed (:82-83); stable order_id key"},
+    "6": {"pass": true, "reason": "purchase_order.py:81 OUTCOME Attribute set by deciding Step and graceful_complete(OUTCOME) at :111/:119; controller.py:72 get_attributes reads it"},
+    "7": {"pass": true, "reason": "purchase_order.py:95 Timer with no admitted intent -> EXPIRED (cancelled) -> ClosePurchaseOrder graceful_complete (:119), not a failure"},
+    "8": {"pass": true, "reason": "controller.py:51-60 start_flow with Flow ID purchase-order-{order_id} (:119), ignore_already_started"},
+    "9": {"pass": true, "reason": "controller.py:62-69,103 invoke_rpc(flow.confirm/decline, flow_id, note); FlowClosingError/FlowNotActiveOrNotFoundError caught and returned as status (:110-112)"},
+    "10": {"pass": true, "reason": "controller.py:82-92 wait_for_flow then reads OUTCOME Attribute; _act returns wait()/status(), not the RPC success"},
+    "11": {"pass": true, "reason": "purchase_order.py:154-156 cancel RPC publishes to CANCELLATIONS, whose for_one is in the same AnyOf (:75); results -> cancelled -> ClosePurchaseOrder; refused after OUTCOME set; controller.py:68-69 invoke_rpc(flow.cancel)"},
+    "12": {"pass": true, "reason": "purchase_order.py:69-77 WaitFor calls no external system (reads clock only to size the Timer); _decide uses only has_timer_fired, Channel results and pending messages"},
+    "13": {"pass": true, "reason": "purchase_order.py:133-136 PersistenceSchema.of(OUTCOME, RECEIPT, CONFIRMATIONS, DECLINES, CANCELLATIONS); controller.py:164 Registry has one PurchaseOrderFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

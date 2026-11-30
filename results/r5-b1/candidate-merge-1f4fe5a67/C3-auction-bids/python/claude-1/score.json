@@ -1,0 +1,25 @@
+{
+  "run_id": "8794c512",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/lot_flow.py:192-194 place_bid calls validate_bid (bidder, positive int cents) and returns BidReceipt(False, reason) before BIDS.publish"},
+    "2": {"pass": true, "reason": "auction/lot_flow.py:190-202 place_bid has no lock_attributes and only publishes to BIDS; it reads END_REQUESTED unlocked (not the history); end_auction's lock on end-requested only affects seller calls"},
+    "3": {"pass": true, "reason": "auction/lot_flow.py:123-156 RecordBids is the only BIDS consumer and only writer of bids-current/bids-archived; appends in Channel order with LAST_SEQ and go_to(RecordBids)"},
+    "4": {"pass": true, "reason": "auction/lot_flow.py:204-210 end_auction publishes the note to END_REQUESTS; CloseLot (161-170) sets CLOSE_NOTE/CLOSE_REASON and completes"},
+    "5": {"pass": true, "reason": "lot_flow.py:117-121 bids declared before END_REQUESTS in any_of; CloseLot:165-170 force_complete_if_channels_empty(BIDS) with fallback to RecordBids in close mode, which drains and returns to CloseLot (127-128)"},
+    "6": {"pass": true, "reason": "lot_flow.py:117-121 any_of(bids, end, Timer.by_duration(IDLE_LIMIT=30 days)); loop re-registers the Timer; has_timer_fired -> CloseLot(UNSOLD_IDLE); duration constant, test uses skip_timer (service.py:117-120)"},
+    "7": {"pass": true, "reason": "lot_flow.py:108-109 loads only bids-current instance 'current'; 50-bid chunks archived to bids-archived keyed by chunk number (146-149)"},
+    "8": {"pass": true, "reason": "lot_flow.py:150-153 deletes archived chunk number-40 on each archive and stores OLDEST_SEQ (oldest-retained-seq)"},
+    "9": {"pass": true, "reason": "service.py:78-101 Client get_attributes reads OLDEST_SEQ plus current and the 1-2 needed archived chunks, sorts newest first, returns next_before_seq; a cursor below OLDEST_SEQ yields an empty page"},
+    "10": {"pass": true, "reason": "service.py:103-115 describe_flow run status plus CLOSE_REASON (ended_by_seller / unsold_no_bids_for_30_days) and CLOSE_NOTE Attributes"},
+    "11": {"pass": true, "reason": "service.py:40-49 start_flow with Flow ID = lot_id, request_id open-<lot>, ignore_already_started=True, IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "service.py:51-76 invoke_rpc(place_bid / end_auction, lot_id); controller.py:16-17 prints refusal receipts with reasons"},
+    "13": {"pass": true, "reason": "service.py:81,91,105-107 page and status via Client get_attributes and describe_flow"},
+    "14": {"pass": true, "reason": "Map bounded to 40 archived chunks + current; LAST_SEQ/OLDEST_SEQ/flags are scalars (lot_flow.py:80-89)"},
+    "15": {"pass": true, "reason": "lot_flow.py:111-121 WaitFor builds Conditions only; sequence from LAST_SEQ (141-145); accepted_at clock read only in the RPC"},
+    "16": {"pass": true, "reason": "lot_flow.py:184-188 schema declares BIDS, END_REQUESTS, END_REQUESTED, LAST_SEQ, OLDEST_SEQ, CLOSE_REASON, CLOSE_NOTE, both AttributeMaps"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

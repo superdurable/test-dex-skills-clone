@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C15-catalog-migration/PROMPT.java.md",
+  "started_at": "2026-11-26T21:29:59Z",
+  "finished_at": "2026-11-26T21:32:29Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration process is built in Java on Dex SDK 1.45.2, and I ran it end to end against a local `dexcli dev` server I started on port 59101.\n\nIn the runs with 1,200, 2,600 and 4,200 records, `recordsRead` and `recordsWritten` matched at the end. For the 2,600-record run, the fake catalog also recorded every write in export order with no gaps.\n\n**How it works**\n- **Structure:** each migration is one Dex run with the ID `migration-<number>`. It splits into a reader chain and a writer chain that run in parallel.\n- **Reading:** the reader fetches one page per step, because each page needs the previous cursor. It puts every page in a durable queue straight away and never waits for the writer, so reading finishes as early as possible.\n- **Writing:** the writer takes one queued page at a time, in order. It makes one write call per record, using the record number as the reference. A retried page is safe because the new catalog ignores repeated record numbers.\n- **Finishing:** a final step runs only after the last page is written. It completes the run with the number of records read and written. If the two counts differ, it fails the run instead.\n- **Progress:** librarians can see records read, records written and a status text at any time.\n- **Starting:** the controller starts a migration with a request ID built from the number and branch, so repeating the same start attaches to the same run.\n\n**What the controller does**\n- `MigrationController` has `start`, `progress` and `awaitReport`.\n- `Main` is a demo that uses fixed fake services.\n- To run it, start `dexcli dev` and run `mvn -q compile exec:java -Dexec.args=\"127.0.0.1:59101 M-1 central 4200\"`. The README has the full commands.\n\n**Stopping my server:** I stopped only my own dev server (PID 92916). I did not touch the harness processes.\n\n**Assumptions**\n- The record number used as the reference is the export's own record number.\n- Retries are bounded: 20 attempts for a page read and 50 for a page write. If they run out, the run fails and the status text names the page where it stopped.\n- The written count updates once per page, not per record, so it can lag during a page.\n- Pages wait in the queue with no cap, so reading is never slowed by a slow writer. A very slow writer therefore holds a large backlog in Dex.\n- No Java connector exists, so the old and new catalogs are plain interfaces with fake implementations.\n\n`dexcli visualize` reports no errors. It gives two warnings that it cannot build a start form for `MigrationRequest`, because that type is declared in another file. I left them as they are. They only affect starting a run from Dex Web's form, and the controller starts runs instead.",
+  "usage": {
+    "input_tokens": 40,
+    "cache_creation_input_tokens": 66052,
+    "cache_read_input_tokens": 1230765,
+    "output_tokens": 16712,
+    "output_tokens_details": {
+      "thinking_tokens": 4169
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 66052,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 876,
+        "cache_read_input_tokens": 84608,
+        "cache_creation_input_tokens": 656,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 656
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5544845,
+  "num_turns": 21
+}

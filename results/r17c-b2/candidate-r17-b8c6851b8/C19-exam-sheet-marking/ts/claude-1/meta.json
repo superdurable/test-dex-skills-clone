@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C19-exam-sheet-marking/PROMPT.ts.md",
+  "started_at": "2026-11-30T03:19:58Z",
+  "finished_at": "2026-11-30T03:25:32Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session process is built and runs against a local Dex server. I did not test the exact moment a session ends while a sheet arrives, a regrade, or a grading job that ends without a score.\n\nI ran a short session and a 2,000-sheet queue test, and both behaved as specified:\n- **Concurrency:** only 10 sheets were ever being graded at once, and bursts sent mid-run were accepted.\n- **Session end:** the session ended by itself once nothing was waiting or being graded, and a sheet sent afterwards got a \"session ended\" answer (409).\n- **Queue limit:** with 2,000 sheets waiting, a further burst of 50 got 30 \"full\" answers and 10 duplicates. Only 10 were accepted, because 10 queue slots were still free.\n- **Not run to completion:** I did not let the 2,000-sheet session finish.\n\nI started my own `dexcli dev` and the app, and stopped both by PID. The harness's processes were not touched.\n\n**Process** (TypeScript, released `@superdurable/dex` 1.45.17, declared in `package.json`):\n- **Session:** one Dex Flow per session, with Flow ID `session-<n>`. It holds 10 worker Steps, and each one takes a waiting sheet, grades it, and records the result.\n- **Waiting sheets:** a Dex Channel holds at most 1,000 pending messages, so the waiting list is split across two to reach 2,000.\n- **Session end:** a single lock covers admitting sheets, the counters and the decision to end the session. A sheet accepted at that moment is counted first and graded. A sheet sent after the end is refused.\n- **Grading:** each sheet is its own Flow, with Flow ID `GR-<session>-<sheet>`. It calls the scoring service and keeps the heartbeat alive during the call.\n\n**Controller** (a small HTTP/JSON server in `src/controller.ts`, no UI):\n\n| Action | Request |\n| --- | --- |\n| Start a session | `POST /sessions` with `{sessionNumber, sheets}` |\n| Send a burst of sheets | `POST /sessions/:n/sheets` |\n| Read graded, being graded and waiting counts | `GET /sessions/:n` |\n| Look up a grading | `GET /gradings/:gradingNumber` |\n| Regrade a sheet | `POST /gradings/:gradingNumber/regrade` |\n\nA sheet-send answers 429 for \"send again later\", 409 for \"session ended\" and 404 for an unknown session. Each sheet in the answer is marked accepted, duplicate, full or not-ready. To run it, see `README.md`.\n\n**Assumptions I made:**\n- The first batch must have between 1 and 2,000 distinct sheets.\n- Sheet IDs are unique within a session, so a resent sheet is answered \"duplicate\" instead of being graded twice.\n- A grading job that ends without a score is counted as \"failed\", and the session still ends.\n- The counts show \"failed\" separately from \"graded\".\n\nFiles are in `/private/tmp/dexskills-claude.fBq5IM/run`:\n- `src/main.ts`\n- `src/controller.ts`\n- `src/session-flow.ts`\n- `src/grading-flow.ts`\n- `README.md`",
+  "usage": {
+    "input_tokens": 60,
+    "cache_creation_input_tokens": 96816,
+    "cache_read_input_tokens": 2612052,
+    "output_tokens": 33297,
+    "output_tokens_details": {
+      "thinking_tokens": 12676
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 96816,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1081,
+        "cache_read_input_tokens": 115019,
+        "cache_creation_input_tokens": 1009,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1009
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9815592,
+  "num_turns": 31
+}

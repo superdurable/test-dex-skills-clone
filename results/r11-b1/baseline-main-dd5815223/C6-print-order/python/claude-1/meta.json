@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-27T11:16:32Z",
+  "finished_at": "2026-11-27T11:18:35Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built in Python on Dex SDK 1.45.17. I ran it once on a local Dex server, with a 3-photo order, and it worked. I didn't run a 200-photo order or the one-hour failure path.\n\nIn that run one photo failed twice and succeeded on the third attempt. The other two photos were not re-rendered. The order went from \"rendering\" to \"ready\", and its packing summary listed all three photos once each. Placing the identical order a second time attached to the same run instead of starting a new one.\n\n**How it works**\n- **Parallel rendering:** each order is one Flow, and every photo gets its own render step. All photos render at the same time, so the order takes about as long as its slowest photo.\n- **Retries:** a failed render retries only that photo. It backs off between attempts and keeps trying for up to an hour.\n- **Packing:** once every photo has reported a result, the order finishes with its packing summary. The summary has the photo count and one render result per photo.\n- **Staff reads:** staff can read the order's status (`rendering`, `ready` or `failed`) and, once ready, its packing summary.\n\nThe files are in the current directory:\n- `print_order_flow.py` is the Dex process.\n- `fake_services.py` is the render stand-in with fixed results. Photo IDs starting `FLAKY` fail their first two attempts, and IDs starting `BROKEN` always fail.\n- `controller.py` is the minimal controller. Its commands are `demo`, `worker`, `place` and `status`. It places an order and reads its status and summary.\n- `README.md` has the design notes and run steps, and `requirements.txt` pins the SDK.\n\n**Assumptions**\n- If a photo still fails after an hour, the order ends `failed`, not `ready`. The per-photo results are kept so staff can see which photo failed.\n- An order must have 1 to 200 photos with unique photo IDs. This is checked when the order is placed.\n- Placing the same order again attaches to the existing run. Placing different content under the same order ID is rejected.\n\nThe source analyzer (`dexcli visualize`) reports no errors on the Flow.\n\nThe only process I started was my own `dexcli dev` on port 18801, and I stopped it by its PID. I didn't touch any other processes.",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 57200,
+    "cache_read_input_tokens": 935933,
+    "output_tokens": 12092,
+    "output_tokens_details": {
+      "thinking_tokens": 2543
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 57200,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 738,
+        "cache_read_input_tokens": 75439,
+        "cache_creation_input_tokens": 973,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 973
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4433813,
+  "num_turns": 18
+}

@@ -1,0 +1,8 @@
+总体：设计完整且考虑周到。HomeVisitFlow 是独立 Flow，用 stable Flow ID 经 Client 启动，所有启动路径都带 21 天 timeout。booking reference 由 flowId+runId 派生；轮询用 durable Timer；外部调用都在 Execute。编译通过；在 scratchpad 里用 dexcli v1.48.0 重跑 visualize，两个文件都 valid。job.json 记的 `error` 是因为工作区没有 typescript 包。
+最严重的 Dex 规则问题：`StartHomeVisit.execute`（adoption.ts:76）先检查 withdrawn，再决定是否重跑 `startVisit`。如果某次 attempt 已经启动了 visit Flow，却在 commit 前失败，期间又提交了撤回，那么 retry 会走到 `StopWithdrawnVisit`。这时没有 claimed run，它标记 `not_needed` 就结束，visit Flow 继续跑，visitor 照样会被派出。这违反 skills `core/step.md` 的 External effects 规则："Dex retries a possibly-run attempt ... reconcile at the target by that key"。
+第二个失败：counselor 决定被 RPC 接受（返回 accepted）后，有 1 s 的 arbitration 窗口，撤回在窗口内仍能推翻决定。这违背 "A withdrawal after the counselor's decision changes nothing"；窗口接受了两个请求。
+替代机制：撤回没有走 rubric 写的 Channel + AnyOf，而是用 RPC 的 `cancelingSteps`/`nextSteps` 直接移动 Step，可靠性相同，按等价机制给 pass。停止 visit 用的是 visit Flow 自己的 `stopVisit` RPC，由 `CancelVisit` 调服务的 cancellation（还会 seal 在途 booking），而不是 Client `StopFlow`，主路径效果等价。
+rubric 没覆盖的：好的方面，`CancelVisit` 用同一 reference 重发 booking 再 cancel，处理了取消早于 booking 到达的情况；partner 直接启动、staff stop/retry 都有，且共用 21 天 timeout。不足：没有用 SubFlow，父 Flow 要靠定时 `describeFlow` 轮询子 Flow，最长约 5 分钟才发现结果。
+services 日志里 `applied_more_than_once` 的每一对都是两个不同的 runId reference：前一次 visit 已 fail 或已结束，后一次是 retry 新 run，服务允许这样做，不扣分。
+可避免失败的 skill 指引：第 4 项，按 `core/step.md` External effects 和 SKILL.md "IDs across repeats" 的要求，retry 时先按 deterministic Flow ID 和 requestId 对账（照样调用幂等的 `startVisit` 并 claim），再判断 withdrawn。第 5 项，按 SKILL.md "Close a reply window" 模式，让 decision RPC 在同一把锁、同一个 commit 里把结果写成 approved/declined 并关闭窗口，不要再等 arbitration Timer。
+12/14

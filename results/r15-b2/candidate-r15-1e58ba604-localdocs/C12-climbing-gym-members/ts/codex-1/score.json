@@ -1,0 +1,18 @@
+{
+  "run_id": "0d8611aa",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ClimbingGym Flow per gym, Flow ID climbing-gym-<gymId> (controller.ts:29-39 joinChain startFlow, no timeout); members and check-ins are its Attributes written by RPCs; closed as one unit by RPC leaveChain -> CloseGym forceComplete (gym-flow.ts:145-155, 210-213; controller.ts:51-63)"},
+    "2": {"pass": true, "reason": "Equivalent alternative: one members AttributeMap instance per canonical card (gym-flow.ts:53, 174-186); controller loads and locks exactly members.load/lock(cardNumber) (controller.ts:71-72, 91-92) and lookup reads only members.instance(cardNumber) via getAttributes (controller.ts:80), no scan"},
+    "3": {"pass": true, "reason": "normalizeCardNumber removes all whitespace and upper-cases (gym-flow.ts:57-63), used by controller (controller.ts:66,78,85,102) and by the RPC input codecs via cardInput (gym-flow.ts:83-86,109,134,140) as the instance key"},
+    "4": {"pass": true, "reason": "register/update lock only members.lock(cardNumber) (controller.ts:72,92), so different members never conflict; same-member concurrent update gets RpcLockConflictError mapped to retry (controller.ts:96), and a stale expectedRevision also returns retry (gym-flow.ts:184), so no change is lost"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "addCheckIn locks check-in-head state Attribute, appends to check-in-chunks 'current', and at 100 entries archives it to immutable instance chunkKey(index) and deletes current in the same RPC (gym-flow.ts:190-208)"},
+    "7": {"pass": true, "reason": "Different mechanism with same guarantees: readCheckIns reads only the head, current and at most two named chunk instances per page via one getAttributes call (controller.ts:116-155), newest first; the cursor anchors an absolute endSequence so older pages and replays are stable (verified in demo.ts:92-94); no map enumeration, no mutable offset"},
+    "8": {"pass": true, "reason": "Controller starts the gym (joinChain), invokes registerMember/updateMember with instance load+lock options, addCheckIn (decorator-declared loads), reads lookup and pages by named instances, and closes via leaveChain (controller.ts:35-155)"},
+    "9": {"pass": true, "reason": "getPersistenceSchema declares members, logHead, logChunks (gym-flow.ts:168-170); single Flow type ClimbingGym in Registry (controller.ts:163-164)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

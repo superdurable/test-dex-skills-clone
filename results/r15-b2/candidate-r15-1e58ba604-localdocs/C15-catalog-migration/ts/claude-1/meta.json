@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C15-catalog-migration/PROMPT.ts.md",
+  "started_at": "2026-11-29T01:34:18Z",
+  "finished_at": "2026-11-29T01:37:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration process and its controller are built. I tested them against the provided services on my own `dexcli dev`: a 1,200-record branch ran from start to completion. It finished with 1,200 read and 1,200 written. I did not check the write order on the new-catalog side, and I did not run a load test. Both processes I started are stopped, and I didn't touch any others.\n\n**How it works**\n- **Flow:** There is one Flow per migration, with ID `catalog-migration-<number>`. A migration number can only be started once.\n- **Reading and writing:** A reader loop fetches export pages and queues them in 100-record chunks. A separate writer loop writes the chunks to the new catalog one record at a time, in export order. Reading runs ahead of writing.\n- **Back pressure:** Reading pauses only if more than 800 chunks (about 80,000 records) are waiting to be written. That keeps it under Dex's limit of 1,000 pending messages per Channel.\n- **Completion:** The migration finishes only after the last chunk is written. It then completes with the number of records read and the number written.\n- **Repeat safety:** A retried write is harmless because the new catalog ignores a repeated record number.\n\n**Controller** (`src/main.ts`; the process code is in `src/migration-flow.ts`)\n- `POST /migrations` with `{\"migrationNumber\",\"branchId\"}` starts a migration. Repeating the same start is safe.\n- `GET /migrations/:number` returns `status`, `recordsRead` and `recordsWritten`. These update as the migration runs, and written counts advance every 100 records.\n- To run it, set `DEX_FLOW_SERVICE_ADDRESS` and `DEX_TEST_SERVICES_URL`, optionally `PORT`, then run `npm start`. The README has the details.\n\n**Assumptions**\n- The only user actions are starting a migration and reading its state. I added no pause or cancel.\n- A migration number is used once. Starting the same number again with a different request is refused with a 409.\n- I did not run `dexcli visualize`, so the Dex Web graph annotations are untested.\n- The controller has no authentication.",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 71742,
+    "cache_read_input_tokens": 1113271,
+    "output_tokens": 13184,
+    "output_tokens_details": {
+      "thinking_tokens": 4063
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 71742,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 702,
+        "cache_read_input_tokens": 90287,
+        "cache_creation_input_tokens": 667,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 667
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5302031,
+  "num_turns": 18
+}

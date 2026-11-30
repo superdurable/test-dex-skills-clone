@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C19-exam-sheet-marking/PROMPT.java.md",
+  "started_at": "2026-11-25T01:22:03Z",
+  "finished_at": "2026-11-25T01:38:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking session process is built in Java with the Dex SDK and tested against a real local Dex server. Both integration tests pass, and `dexcli visualize` reports no diagnostics for either Flow. The full code is in `/private/tmp/dexskills-claude.At9qhV/run`; `README.md` has the run commands.\n\nThe versions used are Java 17+ with Maven, `io.superdurable:dex-sdk:1.45.2` (the newest stable release) and `dexcli 1.48.0-dev`. The tests ran against `dexcli dev`, which I stopped afterwards. I didn't test the exact-moment-of-ending race, and I didn't test the case where grading fails.\n\n## How it works\n\n- **Session** (`MarkingSessionFlow`): one Flow per session.\n  - **Waiting queue:** the Flow's own queue of arrived sheets is the waiting list, so \"waiting\" is exactly its length.\n  - **10-at-a-time limit:** a single coordinator step takes sheets from the queue only while fewer than 10 are being graded, so the licence limit holds by construction.\n  - **2,000 limit:** sheet submission is serialised and checks the queue length first. At 2,000 waiting it answers \"send again later\".\n  - **Ending:** the coordinator ends the session only if nothing is waiting and nothing is being graded, and it re-checks the queue at that same moment. A sheet accepted then stops the end and gets graded. After the end, a sheet is refused with \"session ended\".\n- **Grading** (`SheetGradingFlow`): one separate Flow per sheet, whose ID is the grading number, so markers can look it up. It calls the scoring service, stores the score, and reports back to the session so the slot frees up. It allows up to 75 minutes for the scoring call and retries it 3 times.\n- **Counts:** marking leads read graded, being graded, waiting (plus failed) through `getSession`. This still works after the session has ended.\n- **Controller** (`MarkingController`): `startSession`, `submitSheet`, `getSession`, `getGrading`. `MarkingApp` is a short scripted demo, and `ScoringService.Fixed` is the fixed-result stand-in.\n\nThe tests confirm the 10-at-a-time peak, the 2,000 limit, the session ending by itself, and refusal after the end. They also confirm that stopping a session by hand refuses later sheets.\n\n## Assumptions\n\n- **Sheet IDs:** a sheet ID is unique within a session. A repeat of a sheet currently being graded is ignored; a repeat after it finishes would be graded again.\n- **Grading number:** it is `grading-marking-session-<sessionNumber>-<sheetId>`.\n- **First batch:** it must hold 1 to 2,000 sheets.\n- **Failed gradings:** a sheet whose scoring keeps failing is counted as \"failed\", a fourth count I added. This lets the session still end instead of hanging.\n- **Regrading:** your existing regrade tooling is not reimplemented here.\n- **Timeouts:** I set 30 days for a session and 12 hours for one grading.\n- **Contention:** if many stations submit at the same instant, a few retries happen inside the controller. If it stays contended, the station is told to send again later.\n- **Authorisation:** no authorisation is included, since the brief didn't ask for it.\n- **Dex Web:** I didn't add the summary and display views that Dex Web uses for run lists. Both Flows still show up there.\n\nThe integration tests need a running server: `DEX_SERVER_ADDRESS=<addr> mvn test`."
+}

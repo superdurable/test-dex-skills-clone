@@ -1,0 +1,22 @@
+{
+  "run_id": "78e6e9c2",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "po/flow.py:114-130 confirm/decline RPCs only publish Answer(note) to CONFIRM/DECLINE when OUTCOME is unset; they write nothing the waiting Step reads and make no external call"},
+    "2": {"pass": true, "reason": "po/flow.py:56-62 one Wait.any_of(CONFIRM, DECLINE, CANCEL, Timer.by_duration(48h)); execute checks context.has_timer_fired() first (line 66), then CONFIRM/DECLINE/CANCEL results"},
+    "3": {"pass": true, "reason": "po/flow.py:64-87 decision made once in AwaitSupplierAnswer; HandOffToFulfilment (92-96) consumes no Channel; RPCs skip publish once OUTCOME is set"},
+    "4": {"pass": true, "reason": "definition (b): po/flow.py:58-59 CONFIRM declared before DECLINE in any_of (SDK any_of keeps argument order within Channels) and execute checks CONFIRM before DECLINE (71,77)"},
+    "5": {"pass": true, "reason": "po/flow.py:92-96 hand_to_fulfilment(po_id, ...) only in HandOffToFulfilment.execute reached from the confirmed branch (76); reference FUL-<po_id> stable"},
+    "6": {"pass": true, "reason": "po/flow.py:67-86 branches set OUTCOME Attribute and graceful_complete(PoResult); controller.py:86-89 get_attributes(OUTCOME, REASON, NOTE)"},
+    "7": {"pass": true, "reason": "po/flow.py:66-70 Timer branch sets cancelled and returns graceful_complete(PoResult(CANCELLED, ...)), not a failure"},
+    "8": {"pass": true, "reason": "po/controller.py:54-64 client.start_flow(self.flow, po.po_id, po, StartFlowOptions(...)) with Flow ID = PO id"},
+    "9": {"pass": true, "reason": "po/controller.py:68-83 invoke_rpc(flow.confirm/decline, po_id, Answer(note)); FlowNotActiveOrNotFoundError/FlowClosingError caught and the final state reported"},
+    "10": {"pass": true, "reason": "po/controller.py:91-93 wait_for_flow then get_attributes; _answer (78-83) returns the read OUTCOME Attribute (pending until decided), not the RPC success"},
+    "11": {"pass": true, "reason": "po/flow.py:126-130 cancel RPC publishes to CANCEL, whose for_one() is in the same any_of (60); execute 83-87 completes as cancelled; controller.py:74-76 triggers it via invoke_rpc"},
+    "12": {"pass": true, "reason": "po/flow.py:56-87 wait_for has no external call; execute decides only from has_timer_fired and Channel results; Timer duration fixed (48h constructor default), no clock reads"},
+    "13": {"pass": true, "reason": "po/flow.py:107-110 PersistenceSchema.of declares CONFIRM, DECLINE, CANCEL and all Attributes; controller.py:32 Registry([self.flow]) has one Flow type"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

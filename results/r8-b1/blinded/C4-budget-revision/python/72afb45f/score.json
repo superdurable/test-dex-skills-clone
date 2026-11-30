@@ -1,0 +1,23 @@
+{
+  "run_id": "72afb45f",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:119-122 DispatchRound go_to_many 对每个 adjustment 启动一个 CheckApproval 分支，并行检查"},
+    "2": {"pass": true, "reason": "不同机制：flow.py:120-121,158-171 只有一条 ApplyNext->OpenDraft->ComputeRevision->SaveSheet->ApplyNext 消费链（结构上唯一的 token），从 APPLY_QUEUE Channel 逐条取消息，三个 stage 互斥且跨 Step，无 Attribute lock 或 check-and-set，持久、无竞争"},
+    "3": {"pass": true, "reason": "flow.py:176-233 OpenDraft/ComputeRevision/SaveSheet 是三个独立 Step，各自 execute_retry=ATTEMPTS（flow.py:82-86 maximum_attempts=2）；save 重试不重算"},
+    "4": {"pass": true, "reason": "flow.py:181,200,224 每个 section Step 都有 on_execute_failure_proceed_to 到 OpenFailed/ComputeFailed/SaveFailed（flow.py:246-271），记录 failed 并 go_to(ApplyNext) 交出消费链；ApplyNext 的 Execute 无外部调用，不会失败"},
+    "5": {"pass": true, "reason": "flow.py:204-212 ComputeRevision 在同一个 Execute 中记录 withdrawn 并 go_to(ApplyNext)（等价于释放 token），跳过 SaveSheet"},
+    "6": {"pass": true, "reason": "flow.py:142,160 检查通过即发布到 APPLY_QUEUE，ApplyNext 按到达顺序取用，没有部门间的固定链"},
+    "7": {"pass": true, "reason": "flow.py:93-102,167,210,231,249 所有 outcome 只由唯一消费链写入 OUTCOMES，_all_done 计数达到 TOTAL 后进 ReportRound（flow.py:288-294）带全部记录完成；started_at 在取到消息进入 section 时（flow.py:171），finished_at 在离开 section 时"},
+    "8": {"pass": true, "reason": "flow.py:292-294 report 既是 graceful_complete 输出，又写入 REPORT Attribute；controller.py:46,53 通过 Client 读取"},
+    "9": {"pass": true, "reason": "flow.py:159-171 ApplyNext 的 WaitFor 只等 APPLY_QUEUE.for_one()，Execute 只设 Attribute 并 go_to(OpenDraft)；交还只发生在 section 出口（Save/Compute withdrawn/三个 Failed Step）"},
+    "10": {"pass": true, "reason": "controller.py:33-41 start_flow(ROUND_FLOW, flow_id(round_id), RoundInput(round_id, adjustments))，Flow ID 为 budget-round-<round_id>（controller.py:25-26）"},
+    "11": {"pass": true, "reason": "controller.py:56-60 wait_for_flow 后通过 get_attributes 读 REPORT Attribute；无 RPC"},
+    "12": {"pass": true, "reason": "唯一 WaitFor 在 flow.py:159-160 只等 Channel；分支决定只依赖输入和服务结果"},
+    "13": {"pass": true, "reason": "flow.py:318-319 PersistenceSchema 声明 APPLY_QUEUE 和全部 Attribute；无独立 token Channel（采用单消费者队列），队列只承载 ApprovalMessage"},
+    "14": {"pass": true, "reason": "全文无 cancel 路径；CheckApproval/CheckFailed 用 dead_end（flow.py:143,153），section Step 不会被取消"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

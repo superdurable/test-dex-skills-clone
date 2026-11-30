@@ -1,0 +1,19 @@
+{
+  "run_id": "7e7bb080",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:51-68 Flow ID travel-<employeeId>, startFlow 无 Flow timeout, IdReusePolicy.DISALLOW; travel-flow.ts:264-272 StreamModelAnswer 每次从 contextSummary + recentMessages 重建模型输入, 不依赖 provider 会话 ID"},
+    "2": {"pass": true, "reason": "travel-flow.ts:119-137 historyChunks AttributeMap 顺序分块 (current + 按 firstSeq 归档, 永不删除); controller.ts:122-145 readHistory 每页只读一个 chunk instance; CompactContext/ApplySummary (travel-flow.ts:198-239) 写 SummaryState.throughSeq 并只裁剪 recentMessages 窗口"},
+    "3": {"pass": true, "reason": "travel-flow.ts:855-862 chooseAnswerModel RPC 写 model-choice Attribute; AwaitUserMessage (travel-flow.ts:170-173) 在回合开始时把选择复制进 turnState.model, StreamModelAnswer 用 turn.model"},
+    "4": {"pass": true, "reason": "CommitModelOutput (travel-flow.ts:325-346) 先持久化带 callId 的 toolCall 和 turnState.approval (callId/args/digest) 再进入 AwaitApproval; decidePendingApproval (travel-flow.ts:836-852) 校验 callId+digest, AwaitApproval (433-448) 只放行匹配且 approved=true 的决定; 用单个 Channel+callId/digest 校验代替 ChannelMap, 不会被其他调用的审批释放, 等价; search/policy 直接执行"},
+    "5": {"pass": true, "reason": "BookFlight/CancelBooking 各自独立 Step (travel-flow.ts:468-566), reference=`${flowId}:${callId}` 跨会话唯一且每次重试相同, retry 复用 reference; 重试耗尽后 ReconcileBooking/ReconcileCancellation 按 reference 查询, 仍失败则 RecordUnconfirmedEffect 记录 outcome unknown (608-621)"},
+    "6": {"pass": true, "reason": "queueEmployeeMessage (travel-flow.ts:807-815) 只 publish 到 user-messages Channel, 不写历史; AwaitUserMessage 只在上一回合结束后 goTo 回来, Channel.forOne 逐条 FIFO 取出"},
+    "7": {"pass": true, "reason": "stopCurrentAnswer (travel-flow.ts:818-833) 持 turn-state lock 记录 stopRequested, 只取消模型/摘要/读工具/审批等待 Step, 不取消 BookFlight/CancelBooking/Reconcile; phase=effect 时不取消, CommitToolResult (654-659) 保留结果后结束回合; ResolveStoppedTurn (677-697) 为未开始调用写 canceled 结果、清除 approval、标记 stopped; 所有写 turn state 的 Step 声明同一把锁, Flow 不被停止"},
+    "8": {"pass": true, "reason": "StreamModelAnswer (travel-flow.ts:274-281) 在生成时写 answer-stream delta, CommitModelOutput (320/325) 把完整 assistant 消息写入 history chunk; getConversationSnapshot (865-884) 返回 pendingApproval 和 queued, readHistory 无 cursor 时返回最新 chunk 作为最近历史"},
+    "9": {"pass": true, "reason": "TravelController (controller.ts:59-160): startConversation, sendMessage, decideApproval (approve/decline), stop, chooseModel, readHistory(cursor), getState 快照, readAnswerEvent(resumeToken)"},
+    "10": {"pass": true, "reason": "模型和工具只在 Execute 中调用, waitFor 只返回 Wait.until(channel.forOne()) (travel-flow.ts:165-167, 426-428); getPersistenceSchema (798-804) 含全部 7 个 Attribute/AttributeMap、2 个 Channel、1 个 Stream; 类型名为领域名; Flow input 为 void, 无凭据"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

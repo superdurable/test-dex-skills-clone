@@ -1,0 +1,21 @@
+{
+  "run_id": "2a5fdb1d",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreement Flow per agreement; OpenAgreement validates count as an integer 1..1000 (src/agreement.ts:21) and bounds the schedule via scheduled/count (agreement.ts:38-48); AwaitOccurrence waits on a durable Timer.byDuration (agreement.ts:32)"},
+    "2": {"pass": true, "reason": "AwaitOccurrence.execute returns goToMany(BookExport(item), AwaitOccurrence({due})) in one decision (agreement.ts:48); due is anchored to input.due on Timer firing (agreement.ts:37,43), so export time never shifts the rhythm"},
+    "3": {"pass": true, "reason": "Wait.anyOf(Timer 6h, commands.forOne()) (agreement.ts:32); requestOccurrence RPC publishes 'export'|'skip' to the commands Channel (agreement.ts:100); run-now exports and restarts from now, skip counts without exporting and restarts (agreement.ts:37-48). One Channel with a typed command instead of two Channels has the same guarantees"},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait: goToMany(BookExport, CloseSchedule) where CloseSchedule returns gracefulComplete, or gracefulComplete directly on a skipped last one (agreement.ts:45-46,53); no forceComplete, so pending AwaitDecision branches keep the Flow open"},
+    "5": {"pass": true, "reason": "Reference `${ctx.flowId}:export:${number}` built once (agreement.ts:39) and passed in the item; book() is called in BookExport.execute with item.reference (agreement.ts:63), stable across retries and operator retry"},
+    "6": {"pass": true, "reason": "BookExport executeRetry {maximumAttempts: 3, totalDurationMs: 21_700_000} >= 3 x 7_210_000 method timeout + backoff, executeFailure proceedTo(RecordFailure) (agreement.ts:59); RecordFailure stores status 'failed' and ctx.recoveryError.detail for that export number in the state Attribute (agreement.ts:79)"},
+    "7": {"pass": true, "reason": "AwaitDecision waits on decisions.forOne(number) carrying 'retry'|'skip' (agreement.ts:86); retry goTo(BookExport, item) with the same reference, skip marks skipped and deadEnd for that branch only (agreement.ts:90-91)"},
+    "8": {"pass": true, "reason": "decisions is a ChannelMap keyed by export number (agreement.ts:12,86); decideFailedExport takes the number, checks status==='failed' and claims it (status->'booking') in the same commit under the state lock (agreement.ts:101,104), so only one decision is accepted; schedule branch runs independently"},
+    "9": {"pass": true, "reason": "state Attribute holds done and exports[] with status 'failed' and error (agreement.ts:8,79); every writer of done (AwaitOccurrence, RecordBooked, AwaitDecision) declares executeLockAttributes [state.lock()] (agreement.ts:31,71,85)"},
+    "10": {"pass": true, "reason": "AgreementController.start passes the agreement id as Flow ID with {count} (controller.ts:10); exportNow/skipNext/retryFailed/skipFailed call client.invokeRPC (controller.ts:13-16); readState uses client.getAttributes (controller.ts:17)"},
+    "11": {"pass": true, "reason": "WaitFor methods only build Timer/Channel conditions (agreement.ts:32,86), no external calls; SIX_HOURS = 6h not shortened (agreement.ts:3); computing the anchored Timer from the clock is allowed by the skill"},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares attributes [state] and channels [commands, decisions] (agreement.ts:99); names agreement / schedule-commands / failure-decisions are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

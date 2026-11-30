@@ -1,0 +1,20 @@
+{
+  "run_id": "163ab5c9",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.rs:131-148 StartDigitization returns one go_to_many with two BeginBox movements, each with its own BoxWork{service}; progress keyed per service in AttributeMap PROGRESS and per-key STOP_SIGNALS (one Step type with a kind input, an allowed form)"},
+    "2": {"pass": true, "reason": "src/digitization.rs:176-188,229-235 each box is one BeginBox admission plus one FinishBox execution, then go_to(BeginBox, number+1); no loop over boxes in one Execute"},
+    "3": {"pass": true, "reason": "src/digitization.rs:166-173 BeginBox::wait_for uses durable Timer::by_duration(COOLDOWN=60s) for boxes after the first (stop channel may end the pause early, an allowed variant)"},
+    "4": {"pass": true, "reason": "src/digitization.rs:101,106-113 RPC RequestStop under STOP_REQUESTED lock sets stop-requested Attribute and publishes per-kind stop-signals; no StopFlow or Step cancel"},
+    "5": {"pass": true, "reason": "src/digitization.rs:162,179-183 BeginBox Execute holds the stop-requested lock shared with the RPC, checks it before admitting the box, sets phase StoppedEarly and graceful_complete; running FinishBox is never canceled (stronger admission boundary)"},
+    "6": {"pass": true, "reason": "src/digitization.rs:182,227 both lanes end with StepDecision::graceful_complete, which waits for the other lane; no force_complete"},
+    "7": {"pass": false, "reason": "src/digitization.rs:207-210,239-245 recognize_text()/correct_color() take no reference from Flow ID, kind and box number; README admits a retry recomputes the result, so a real service cannot deduplicate a box rerun after an uncommitted success"},
+    "8": {"pass": true, "reason": "src/digitization.rs:15-16,212-225 AttributeMap service-progress keyed by kind holds boxes_done and phase StoppedEarly/Completed, each lane writes only its own key; read in src/controller.rs:74-82"},
+    "9": {"pass": true, "reason": "src/controller.rs:14-25 start(flow_id, boxes); :34-59 invoke_rpc_without_input(REQUEST_STOP); :72-91 get_attributes reads both kinds' PROGRESS instances"},
+    "10": {"pass": true, "reason": "src/digitization.rs:166-174,200-204 WaitFors only use Timer/Channel; persistence :91-97 declares every Attribute, AttributeMap and ChannelMap; src/main.rs:43 registers one Flow"},
+    "11": {"pass": false, "reason": "src/digitization.rs:200-210 the 5-20 minute box work is modeled as a fixed Timer in FinishBox::wait_for while the service call in execute sets no heartbeat timeout (FinishBox has no options); a real silent call there hits the default heartbeat timeout, and the skill forbids modeling a service stand-in as a Timer"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

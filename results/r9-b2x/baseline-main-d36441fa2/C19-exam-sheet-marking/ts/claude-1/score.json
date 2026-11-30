@@ -1,0 +1,18 @@
+{
+  "run_id": "aaefaf39",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow (grading-flow.ts:100) is its own Flow type in the same Registry (app.ts:25), ScoreSheet.execute calls the scoring service (grading-flow.ts:53); StartGrading starts it via Client with stable Flow ID gradingNumber + requestId (session-flow.ts:145-158) and AwaitGrading waits durably on a report ChannelMap plus a reconcile Timer (session-flow.ts:171-194): the allowed top-level-child design, limit and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID session-<n> (domain.ts:63); OpenSession publishes the first batch and goToMany 10 TakeSheet (session-flow.ts:75-99); controller refuses empty and >2000 first batch before startFlow (controller.ts:46-49); an RPC before OpenSession answers 'full' (session-flow.ts:262), so no sheet is lost"},
+    "3": {"pass": true, "reason": "Fixed pool of 10 TakeSheet slots each taking one sheet with forOne and looping TakeSheet->StartGrading->AwaitGrading->RecordGrading->TakeSheet (session-flow.ts:88-99,114,223); bound of 10, all slots busy while sheets wait"},
+    "4": {"pass": true, "reason": "submitSheet declares lockAttributes [stats.lock()] (session-flow.ts:258), refuses at waiting >= 2000 (session-flow.ts:266) and publishes with the counter update in one locked commit; equivalent to the Channel-size check because waiting is changed only under that lock by publish/take; controller returns 'full'/'retry-later' (controller.ts:67-89)"},
+    "5": {"pass": true, "reason": "Different but equivalent mechanism: RecordGrading under the stats lock decrements grading and, when waiting==0 && grading==0, sets closed=true and gracefulComplete (session-flow.ts:205-220); TakeSheet +1 under the same lock (session-flow.ts:111,124-129); the admission RPC takes the same lock and refuses once closed (session-flow.ts:264), so a sheet is either counted before the close and graded or refused, never lost; idle slots released via close-slots messages"},
+    "6": {"pass": true, "reason": "controller maps FlowNotActiveOrNotFoundError/FlowClosingError to 'ended' (controller.ts:84) and the RPC answers 'ended' after close (session-flow.ts:264); no restart, startFlow uses IdReusePolicy.DISALLOW (controller.ts:55)"},
+    "7": {"pass": true, "reason": "session-stats Attribute holds graded, grading and waiting (domain.ts:24-33), read via client.getAttributes in getSessionStatus (controller.ts:93-97); waiting is a locked counter equal to the Channel sizes instead of a size RPC, an equivalent read"},
+    "8": {"pass": true, "reason": "MarkingController.startSession (controller.ts:44), sendSheet via invokeRPCWithOptions (controller.ts:70), getSessionStatus (controller.ts:93); main.ts drives all of them"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types have no '-' (e.g. StartGrading session-flow.ts:143); RPCs only validate, update counters under lock, and publish (session-flow.ts:259-284); all Attributes/Channels in schemas (session-flow.ts:250-252, grading-flow.ts:115-117); Flow types SessionFlow/GradingFlow unique; only TakeSheet consumes waiting-sheets-a/b"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

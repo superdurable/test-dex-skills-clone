@@ -1,0 +1,17 @@
+{
+  "run_id": "e547ac0f",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "fail", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:23 flow_id meter-<meterId>; readings Channel flow.py:33 consumed only by NextReading via READINGS.for_one() flow.py:102; start input handled first via FirstReading flow.py:108"},
+    "2": {"pass": true, "reason": "LeakCheck flow.py:93-97 returns force_complete_if_channels_empty(..., StepMovement.of(NextReading), READINGS); fallback goes to the only consuming Step NextReading, no Timer, no size check"},
+    "3": {"pass": true, "reason": "Both service calls in Execute: AddConsumption.execute flow.py:63 (reference f\"{meter_id}:{sequence}\" flow.py:64) then LeakCheck.execute flow.py:81; RPC flow.py:128 only publishes"},
+    "4": {"pass": true, "reason": "Start-first alternative, same guarantees: controller.py:66-69 start_flow with ALLOW_IF_NOT_RUNNING + request_id from reading + ignore_already_started; on FlowAlreadyStartedError invokes RPC controller.py:75; on FlowNotActiveOrNotFoundError/FlowClosingError loops to start again controller.py:78; bounded, raises instead of swallowing controller.py:83"},
+    "5": {"pass": true, "reason": "Consumption reference meter_id:sequence flow.py:64 makes resends harmless; RPC request_id reading:meter:seq controller.py:76; services-summary applied_more_than_once is empty despite demo resends controller.py:104"},
+    "6": {"pass": true, "reason": "DONE Attribute done-count flow.py:35 written by LeakCheck in the consuming chain flow.py:89-90; read via client.get_attributes in Controller.progress controller.py:88"},
+    "7": {"pass": true, "reason": "RPC submit_reading flow.py:127-131 publishes and writes only received-count, which no Step reads or locks; NextReading is the only consumer of readings (the needless RECEIVED lock causes RpcLockConflictError retries, not a rule break)"},
+    "8": {"pass": true, "reason": "PersistenceSchema.of(READINGS, RECEIVED, DONE, LEAKS, LAST_DONE_SEQ) flow.py:125 declares every Channel and Attribute; Registry([FLOW]) holds one Flow type MeterReadingsFlow controller.py:39"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

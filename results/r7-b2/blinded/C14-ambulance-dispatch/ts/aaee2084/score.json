@@ -1,0 +1,19 @@
+{
+  "run_id": "aaee2084",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/dispatch.ts:26 LocateIncident 用 goToMany(located.fork) 启动三个 LocateAddress，各调一个 provider 并传 ctx.cancellationSignal(:18,:36)；:50-55 ChooseLocation forFirstBranch 后 withCancelingSteps(..., LocateAddress) 取消其余查询。不是 winner 自己取消，而是 first-branch join 取消，同样在一次提交里取消、无竞态，属等价的正确 Dex 设计"},
+    "2": {"pass": true, "reason": "src/dispatch.ts:17,34 executeRetry maximumAttempts:3 + ExecuteFailure.proceedTo(RecordLookupFailure)；:44 RecordLookupFailure 只发 lookupFailures 并 deadEnd，只结束该分支；全部失败时 :50 forN(3) 兜底"},
+    "3": {"pass": true, "reason": "src/dispatch.ts:52-55 只有 ChooseLocation 读 forFirstBranch 消费的第一个结果写 location(含 provider)，与取消在同一提交；分支 Step 不写 Attribute"},
+    "4": {"pass": true, "reason": "src/dispatch.ts:64 stationReplies.fork 对 svc.nearest(...)（services.ts:24 slice(0,5)）五个站各一个 RequestCrew 加 ChooseCrews join；:75 endBranch 携带 Crew(crewId, arrivalMinutes)"},
+    "5": {"pass": true, "reason": "src/dispatch.ts:82 forBranches(round,2)；:84 branchResults 只返回消费的 2 个结果（SDK join.d.ts）；:86 withCancelingSteps(goTo(DispatchCrews), RequestCrew) 同一决策取消其余站；:74 RequestCrew 传 cancellationSignal"},
+    "6": {"pass": true, "reason": "src/dispatch.ts 无 forRemainingBranches，也不 reset stationReplies 轮次；迟到结果留在 ChannelMap 被忽略"},
+    "7": {"pass": true, "reason": "src/dispatch.ts:104 DispatchCrew 在 Execute 里以 `${ctx.flowId}:dispatch:${stationId}` 作为参考号调用 dispatch，重试稳定；每个 crew 一个 Step；services.ts:37 fake 按参考号去重"},
+    "8": {"pass": true, "reason": "src/dispatch.ts:10-12 location(含 provider)、crews、dispatched-crews AttributeMap；main.ts:17-19 用 client.getAttributes 读出"},
+    "9": {"pass": true, "reason": "src/main.ts:10-12 Flow ID 由 incidentNumber 哈希得出，address 进 requestId（与参考同样以事件号作 ID），ignoreAlreadyStarted 安全重试；:16-19 读取 Attributes"},
+    "10": {"pass": true, "reason": "src/dispatch.ts:50,82,113 waitFor 只返回 Condition 不调外部；:133 所有 Attribute/Join/Channel 均已声明；类型名为领域名；:17-18 executeMethodTimeoutMs 360s + AbortSignal.timeout(330s) 给 provider/station 调用独立超时"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

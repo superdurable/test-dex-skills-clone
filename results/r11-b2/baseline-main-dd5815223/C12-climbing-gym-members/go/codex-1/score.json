@@ -1,0 +1,18 @@
+{
+  "run_id": "48feb666",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<gymId> (gym/controller.go:32-50 Join via StartFlow, no timeout); closed as one unit by RPC RequestLeave publishing gym-leave, KeepGymOpen WaitFor/Execute GracefulComplete (gym/flow.go:127-140); members and check-ins are AttributeMaps of that run"},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: members AttributeMap instance named memberKey(canonical card) (gym/flow.go:155); controller locks and loads exactly that instance (gym/controller.go:127-130), Lookup reads only that instance via ReadAttributeMapInstance (controller.go:163); no scan"},
+    "3": {"pass": true, "reason": "Single normalizeCard (strip all whitespace, ToUpper) at gym/flow.go:142, used by controller (controller.go:121,157,179) and RPCs (flow.go:188,212,248) before forming the key"},
+    "4": {"pass": true, "reason": "Invocation lock on only the target member instance (controller.go:128); other members proceed; same-member race gets RPCLockConflictError or Revision mismatch -> ErrMemberConflict 'reload and retry' (controller.go:131-146, flow.go:225-227); no lost change"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "check-in-head Attribute (next sequence) plus 'tail' chunk in check-in-chunks; at 100 entries the tail is archived to immutable instance chunkKey(index) and deleted in the same RPC (gym/flow.go:247-284), serialized by the head lock (flow.go:104)"},
+    "7": {"pass": true, "reason": "Controller.LogPage (controller.go:214-277) reads head plus at most two chunk instances by client GetAttributes (different but equivalent read mechanism, no map enumeration); token = upper sequence anchored to a head snapshot, newest first, NextToken=lower-1; entries at or below a token never change, so repeated pages are stable"},
+    "8": {"pass": true, "reason": "Controller has Join (StartFlow), Register/Update (InvokeRPCWithOptions with instance lock+load), Lookup and LogPage (instance reads), CheckIn (RecordCheckIn with request ID and lock-conflict retry), Leave (gym/controller.go:40-277); exercised by cmd/gymctl"},
+    "9": {"pass": true, "reason": "PersistenceSchema declares members, check-in-head, check-in-chunks and gym-leave Channel (gym/flow.go:86-91); single domain-named Flow type GymFlow in the Registry (cmd/gymctl/main.go:74)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

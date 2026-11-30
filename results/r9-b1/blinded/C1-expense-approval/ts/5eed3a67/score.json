@@ -1,0 +1,25 @@
+{
+  "run_id": "5eed3a67",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RouteClaim.execute (src/expense-claim-flow.ts:141-147) branches on initialProgress: cents <= 50000 goes to ReimburseClaim, > 500 USD goes to AwaitManagerDecision (line 118)"},
+    "2": {"pass": true, "reason": "AwaitManagerDecision.waitFor returns Wait.anyOf(decisionRecorded.forOne(), Timer.byDuration(...)) (line 161) with a 3-day deadline from Flow start (MANAGER_DEADLINE_MS line 43); execute checks context.hasTimerFired() and moves to AwaitFinanceDecision (lines 173-177); no sleep or poll"},
+    "3": {"pass": true, "reason": "AwaitFinanceDecision.waitFor is Wait.until(decisionRecorded.forOne()) with no Timer (line 188)"},
+    "4": {"pass": true, "reason": "recordDecision compares decision.role with claimProgress status: manager only in pending_manager, director only in pending_finance_director, else wrong_stage (lines 299-305)"},
+    "5": {"pass": true, "reason": "recordDecision is transactional with lockAttributes [claimProgress.lock()], checks for an existing decision and the awaiting status, sets approved/rejected and publishes (lines 278-309); the second caller gets accepted:false decision_already_recorded or a lock conflict"},
+    "6": {"pass": true, "reason": "Decision.comment is optional (line 21, parseDecision line 98); the rejected status keeps the whole decision in claimProgress (line 307)"},
+    "7": {"pass": true, "reason": "payroll call is in ReimburseClaim.execute (line 228) with reference expense-reimbursement:${claimNumber} (line 229), stable across attempts"},
+    "8": {"pass": true, "reason": "ReimburseClaim executeRetry totalDurationMs 24h with no attempt cap, then ExecuteFailure.proceedTo(RetryPayroll) which waits a durable 60s Timer and loops back (lines 212-253)"},
+    "9": {"pass": true, "reason": "auto (line 144), manager and director approvals (lines 167-168, 193-194) all goTo ReimburseClaim; rejected returns deadEnd (lines 170-171, 196-197)"},
+    "10": {"pass": false, "reason": "claimProgress never holds pending_manager or the auto 'approved' value: no Step sets them; the controller derives them with progress ?? initialProgress(claim) (controller.ts:96), so a plain Attribute read shows no awaiting-manager status; only pending_finance_director (line 176), decided (line 307) and paid with payrollPaymentNumber (line 234) are set by the causing Step or RPC"},
+    "11": {"pass": true, "reason": "controller.submitClaim calls client.startFlow with flow ID expense-claim-${claimNumber}, requestId, ignoreAlreadyStarted, IdReusePolicy.DISALLOW and maps FlowAlreadyStartedError to claim_number_in_use (controller.ts:34-45)"},
+    "12": {"pass": true, "reason": "decideClaim calls client.invokeRPCWithOptions(flow.recordDecision, flowId, decision) with role and comment (controller.ts:61); returns the DecisionResult refusal, retries lock conflicts for 12s then rethrows; main.ts:38-40 prints it with exit code 2"},
+    "13": {"pass": true, "reason": "readClaim uses client.getAttributes(flowId, claimSubmission, claimProgress) (controller.ts:95)"},
+    "14": {"pass": false, "reason": "AwaitManagerDecision.waitFor computes the Timer duration from flowStartedAt + 3d - Date.now() (expense-claim-flow.ts:159-160), a wall-clock-derived wait that the skill forbids ('Never re-derive the remaining time from a stored timestamp'); WaitFor otherwise does no external call and the payroll key is stable"},
+    "15": {"pass": true, "reason": "recordDecision only validates, writes claimProgress and publishes decisionRecorded (lines 284-310); no payroll call"},
+    "16": {"pass": true, "reason": "getPersistenceSchema declares claimSubmission, claimProgress and decisionRecorded (line 275); one Flow type ExpenseClaimFlow in the Registry (dex.ts:8)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

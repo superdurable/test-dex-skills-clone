@@ -1,0 +1,25 @@
+{
+  "run_id": "bb1fcb8b",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot.rs:144-146 submit_bid calls validate_bid (lot.rs:90-98: blank bidder, amount<=0) and returns Receipt{accepted:false, reason} before EVENTS.publish"},
+    "2": {"pass": true, "reason": "src/lot.rs:135,143-154 SubmitBid has no lock and no history write; it only reads lot-status and publishes LotEvent::Bid to the lot-events Channel"},
+    "3": {"pass": true, "reason": "src/lot.rs:212-262 DrainLotEvents is the only consumer of EVENTS (range(1,500)) and only writer of BID_CHUNKS, appends in Channel order with seq from NEXT_SEQ, and loops via StepMovement::to(&DrainLotEvents)"},
+    "4": {"pass": true, "reason": "src/lot.rs:157-162 EndAuction publishes LotEvent::End{note} to the Channel; lot.rs:243-247,275 the Step sets CLOSING_NOTE and EndedBySeller and completes"},
+    "5": {"pass": true, "reason": "alternative mechanism: bids and End share one FIFO Channel (lot.rs:83,230), so bids accepted before End are recorded first; drain on end via force_complete_if_channels_empty([EVENTS.when_empty()]) with fallback to the same Step (lot.rs:275-276)"},
+    "6": {"pass": true, "reason": "src/lot.rs:215-218 AnyOf(EVENTS.range, Timer::by_duration(30 days from start input)); each loop is a new Step execution with a new Timer; ctx.has_any_timer_fired() leads to Unsold (lot.rs:224,263-269)"},
+    "7": {"pass": false, "reason": "chunks of 50 in AttributeMap, but src/lot.rs:208 execute_load_attribute_map(&BID_CHUNKS) loads every current instance (~41 chunks, ~2,050 bids) on each append, and lot.rs:257 enumerates all keys; the append does not load only the current chunk"},
+    "8": {"pass": true, "reason": "src/lot.rs:255-261 deletes whole chunks with index < (next_seq-2000)/50, bounding the map at about 2,000-2,049 bids; the oldest kept chunk is derived from map keys instead of a state field (equivalent bound, costlier load counted in item 7)"},
+    "9": {"pass": false, "reason": "src/lot.rs:137 GetLotView is defined with load_attribute_map(&BID_CHUNKS), loading the whole map for every page; newest-first paging with before_seq token and empty page for dropped chunks (lot.rs:168-193) is correct, but it does not read only the chunks it needs"},
+    "10": {"pass": true, "reason": "src/lot.rs:29-33,78-79 lot-status Attribute (Open, EndedBySeller, Unsold) plus closing-note, returned by GetLotView (lot.rs:188-191)"},
+    "11": {"pass": true, "reason": "src/controller.rs:67-76 start_flow_with_options with Flow ID = lot_id, stable request_id and ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:81-131 invoke_rpc_with_options SUBMIT_BID / END_AUCTION on the lot Flow ID with stable request IDs; refusal reason returned as Err(reason) (controller.rs:82,95)"},
+    "13": {"pass": true, "reason": "src/controller.rs:134-136 read_lot calls client.invoke_rpc(GET_LOT_VIEW), which returns the page and status from Flow state"},
+    "14": {"pass": true, "reason": "retention keeps at most ~41 chunks of 50 (lot.rs:256-261); next-seq, lot-status, closing-note are small; total Flow state is bounded"},
+    "15": {"pass": true, "reason": "src/lot.rs:212-219 WaitFor only builds Conditions; seq comes from NEXT_SEQ (lot.rs:228,238); the clock is used only for the accepted_at_ms timestamp in the RPC (lot.rs:152)"},
+    "16": {"pass": true, "reason": "src/lot.rs:124-131 declares lot-status, closing-note, next-seq, bid-chunks AttributeMap and the single lot-events Channel (one Channel by design)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-27T08:36:34Z",
+  "finished_at": "2026-11-27T08:44:41Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork flows are built and run end to end against a `dexcli dev` I started myself. The study results below came back as expected, but I did not test the 30-day timeout, the 6-hour reconcile, or retrying a failed fieldwork into a running study. There are no automated tests. `dexcli visualize -lint app` reports `valid: true` for both flows.\n\n**What I ran**\n- A full study with one panel the fake service rejects closed with each panel's count or failure.\n- A quick study with 3 fast panels and 2 slow ones closed once half had ended. The report lists the 3 ended panels, the stopped fieldwork number `fw-Q2-004`, and a rejected panel.\n- Starting a study with the same number but different content returned a conflict. An invalid panel count was refused.\n- Starting, looking up, stopping and retrying a fieldwork directly worked.\n- I stopped only my own `dexcli dev` and controller, by PID, and deleted their state directory.\n\n**What's in the code**\n- **`StudyFlow`** (`app/study.go`): starts fieldwork on every panel, waits for reports, and closes by kind. For a quick study, it stops every fieldwork still going before it closes. The report is stored on the study and is readable after it closes.\n- **`FieldworkFlow`** (`app/fieldwork.go`): the fieldwork job, with the fieldwork number as its ID so the team can look it up, stop it or retry it. It asks the fake panel service for the count.\n- **30-day limit**: set as the Flow timeout at start. Every start goes through `StartFieldwork` or `RetryFieldwork`, including the controller's direct start. A fieldwork started any other way would not get the limit.\n- **Controller** (`cmd/controller`): runs the app and exposes a small JSON HTTP API for every action and read. The calls are in `README.md`.\n\nTo run it, start `dexcli dev` and then `go run ./cmd/controller -dex localhost:8801`. The README also has the process model.\n\n**Assumptions**\n- A quick study needs `ceil(n/2)` of all its panels to have ended. A fieldwork that ended in failure counts as ended.\n- A fieldwork stopped by someone else, or one that times out, counts as ended in failure. A 6-hour check covers fieldwork that closes without reporting.\n- If a fieldwork number is already used by an unrelated request, that panel is listed as rejected in the report. It is never counted, waited for or stopped. A full study closes once nothing is still running.\n- Retrying a fieldwork reruns it under its own number. A study that already recorded it as failed keeps that record.\n- The fake panel service gives fixed results: `bad-*` panels are rejected, `slow-*` panels never finish on their own, and other panels return `100 + len(panel)`. The panel call is a single long call with a heartbeat timeout of about 31 days. A real service would be polled with heartbeats instead.",
+  "usage": {
+    "input_tokens": 72,
+    "cache_creation_input_tokens": 116615,
+    "cache_read_input_tokens": 3236510,
+    "output_tokens": 43357,
+    "output_tokens_details": {
+      "thinking_tokens": 13614
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 116615,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 971,
+        "cache_read_input_tokens": 134247,
+        "cache_creation_input_tokens": 1580,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1580
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.223825,
+  "num_turns": 37
+}

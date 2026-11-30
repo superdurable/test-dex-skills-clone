@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C20-travel-assistant/PROMPT.ts.md",
+  "started_at": "2026-11-29T00:59:21Z",
+  "finished_at": "2026-11-29T01:05:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built and passes my end-to-end run against a local Dex server. I did not test Stop during a running model call or a Worker crash.\n\n**What the run covered:**\n- A booking approved after a forced booking-service timeout produced exactly one booking.\n- Messages sent during a pending approval showed as queued and were answered in order afterwards.\n- Stop during a pending approval ended the answer, and the next queued message was then answered.\n- A late approval after Stop was refused.\n- A second approve on the same request returned the first reply and did not book again.\n- Declining an approval, switching to the careful model, and paging history all worked.\n- After about 24 messages the history was summarized.\n\n**What's in the folder:**\n- `src/flow.ts`: one Flow per employee that runs for years and holds the conversation, the approvals and the Stop handling.\n- `src/controller.ts` and `src/main.ts`: the controller. It is an HTTP server with routes to start, send a message, stop, approve or decline, set the model, read state, read history pages and read the live answer. The routes are listed at the top of `main.ts`.\n- `test/e2e.ts`: the end-to-end run.\n- `README.md`: how to run it and how each requirement is met.\n\nTo run it, set `DEX_FLOW_SERVICE_ADDRESS` to your Dex server, set `PORT`, and run `npm start`. I used SDK `@superdurable/dex` 1.45.16.\n\nI started my own `dexcli dev` and the controller, and stopped both by their PIDs (83041 and 95133). I did not touch any other process.\n\n**How booking and approval work:**\n- The approval carries the request ID, and the booking runs from the arguments saved with that request, not from the approval message.\n- The request ID is also the booking-service reference, so a retry after a timeout is the same booking.\n- If a booking never returns a confirmation, the assistant tells the employee the outcome is unknown and does not retry it itself.\n\n**Assumptions I made:**\n- Once an approval is recorded, the booking counts as started. A Stop that arrives after that point does not prevent it, and its result is kept.\n- Stop discards the half-written answer. History keeps only a \"stopped\" note.\n- Dex limits one run's saved state to 64 MiB. That fits tens of thousands of short messages, but a much longer history would need archiving outside Dex.",
+  "usage": {
+    "input_tokens": 68,
+    "cache_creation_input_tokens": 120575,
+    "cache_read_input_tokens": 3320387,
+    "output_tokens": 41993,
+    "output_tokens_details": {
+      "thinking_tokens": 15465
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 120575,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 775,
+        "cache_read_input_tokens": 138235,
+        "cache_creation_input_tokens": 1552,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1552
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2344047000000005,
+  "num_turns": 36
+}

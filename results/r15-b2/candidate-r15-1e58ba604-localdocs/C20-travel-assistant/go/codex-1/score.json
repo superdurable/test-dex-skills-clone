@@ -1,0 +1,19 @@
+{
+  "run_id": "af819999",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "cmd/travel/main.go:73 Flow ID travel-sha256(employee), StartFlow with IDReuseDisallow and no Flow timeout (main.go:112); generateAnswer rebuilds input each call from Dex summary + archive turns + active messages (flow.go:314,343), no provider conversation ID"},
+    "2": {"pass": true, "reason": "Full transcript in an external SQLite store (archive.go:31, never deleted), Flow holds only LastSequence watermark; ReadHistory pages with LIMIT<=50 (archive.go:81); model gets Summary + turns after SummaryThrough (flow.go:314,347), summary covers explicit turn range SummaryThrough (flow.go:671,748)"},
+    "3": {"pass": true, "reason": "Model choice in Attribute state.Model set by typed RPC ChooseModel (flow.go:96); beginTurn copies it into turn.Model (flow.go:278) and generateAnswer uses active.Model (flow.go:323)"},
+    "4": {"pass": true, "reason": "commitAnswer stores calls (flow.go:397); routeTool persists Pending with stable requestID before any run and stops at awaitingApproval for mutation tools (flow.go:445-451); DecideApproval requires matching RequestID and Approved==true (flow.go:113,118); read tools go straight to readTool (flow.go:453). RPC+phase instead of keyed Channel is an equivalent durable, call-bound design"},
+    "5": {"pass": true, "reason": "runEffect is its own Step (flow.go:516) sending reference = sha256(FlowID/RunID/turn/round/index) (flow.go:204,449; services.go:139), same on every retry (5 attempts then retryEffect loop with same reference, flow.go:522,557); 4xx recorded failed; log shows timeout_after_apply then duplicate with one reference"},
+    "6": {"pass": true, "reason": "SendMessage appends to durable Inbox under the conversation lock and only starts beginTurn when idle (flow.go:86-92); beginTurn dequeues Inbox[0] FIFO only in phase ready, after publishArchive/commitSummary (flow.go:268-276,676,750)"},
+    "7": {"pass": true, "reason": "StopAnswer RPC (flow.go:131) under the shared conversation lock: for effect-free phases it marks remaining calls skipped, clears Pending, status stopped and CancelSteps(generateAnswer, readTool) (flow.go:146-149,218); for effectRunning it only sets effectDraining so runEffect finishes and commitTool keeps the result (flow.go:143,584); Flow is not stopped"},
+    "8": {"pass": true, "reason": "generateAnswer writes cumulative text to Dex Stream AnswerStream while streaming (flow.go:318-339); commitAnswer commits the message to the Attribute and archiveTurn to the store (flow.go:396,634); ReadState returns active messages, pending approval, in-flight call and Inbox (flow.go:156), recent history via ReadHistory page 0"},
+    "9": {"pass": true, "reason": "cmd/travel/main.go:105-149 start, send, model, approve/deny, stop, state, history; watch reads Stream with a resume token (main.go:207-224)"},
+    "10": {"pass": true, "reason": "Model and booking/search/policy calls only in Execute of generateAnswer/readTool/runEffect/summarizeHistory; WaitFor only Timers (flow.go:553,644); schema declares conversation and AnswerStream (flow.go:51); one Flow type ConversationFlow in the Registry; no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

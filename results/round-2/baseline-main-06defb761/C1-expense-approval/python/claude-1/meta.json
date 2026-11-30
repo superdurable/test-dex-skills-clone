@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-24T18:48:45Z",
+  "finished_at": "2026-11-24T18:50:56Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process as a single Dex Flow per claim in Python, plus a small controller. I ran the controller's demo against a local `dexcli dev` server, and the three paths below behaved as expected.\n\nThe demo uses the SDK `dex-python-sdk==1.45.17`. I shortened the manager deadline to 3 seconds for the demo, so the 3-day escalation was only exercised at that scale. I didn't test payroll timeouts or downtime, because the payroll stand-in always succeeds.\n\n**Files** (all in the current directory):\n- `expense_claim_flow.py` holds the process.\n- `services.py` holds the payroll stand-in, which returns a fixed payment number (`PAYROLL-PAYMENT-1001`).\n- `controller.py` has `submit_claim`, `manager_decides`, `finance_director_decides`, `get_claim` and `wait_for_status`, plus a demo in `main()`.\n- `README.md` and `requirements.txt`.\n\n**How each rule is handled:**\n- **Auto-approval:** claims of 500 USD or less are approved automatically and go straight to payment.\n- **Escalation:** larger claims wait for the employee's manager. If there is no decision after 3 days, the claim moves to the finance director, who has no deadline. Each recorded decision says whether it came from the manager, the finance director, or the automatic rule.\n- **Concurrent decisions:** every decision goes through one `submit_decision` call that locks the claim's state, and the escalation takes the same lock. The first valid decision counts, and the other caller gets `accepted=False` with a reason. That includes a manager who decides after the escalation. A decision from someone other than the claim's manager is also refused.\n- **Payment exactly once:** the payroll reference is derived from the claim number, so every retry is the same payment. The payment step retries with backoff, capped at 5 minutes between tries, for up to 14 days.\n- **Visibility:** `get_claim` returns the status (`pending_manager`, `pending_finance_director`, `approved`, `rejected` or `paid`) and who has to decide. It also returns the decision source, approver and comment, and the payroll payment number once paid.\n- **Resubmitting a claim:** submitting the same claim number again does not start a second claim.\n\n**Demo results:**\n- A 120.50 USD claim was auto-approved and paid.\n- A 900 USD claim was approved by the manager and paid. A second, conflicting decision from the same manager was refused.\n- A 2000 USD claim escalated after the shortened deadline. A late manager approval was refused, and the finance director's rejection was recorded.\n\nA claim's status reads `submitted` for a brief moment right after submission, before the process classifies it. Decisions made in that moment are refused.\n\nTo run it yourself, install the requirements, start `dexcli dev` in another terminal, and run `python controller.py`. Run it without `-I`, because the controller imports the local files. I created the virtualenv in `/tmp/dexvenv`, outside the project, so you'll need your own as in the README.\n\nThe Dex App Builder skill says to use Go, but you asked for Python, so I followed your request and used the Dex Python SDK skill. The Python SDK can't publish Dex Web summary or action metadata, so Dex Web will show this Flow without that."
+}

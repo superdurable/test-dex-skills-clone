@@ -1,0 +1,19 @@
+{
+  "run_id": "7cb34ae7",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "rooms/flow.py:25-26 room_flow_id returns f\"room-{hotel_code}-{room_number}\" with no validation or escaping of either part; hotel A-B room C and hotel A room B-C share Flow room-A-B-C (one long-lived Flow and RPC writes are otherwise correct)"},
+    "2": {"pass": true, "reason": "rooms/flow.py:55-63 all room Attributes use sync_to_attribute_store=True; controller.py:57 FlowConfig(attribute_store_names=[\"roomStore\"]) in StartFlowOptions; attribute-store.yaml maps roomStore to public.room_states"},
+    "3": {"pass": true, "reason": "No code reads room_states; controller.get_room (controller.py:83-89) reads Attributes via client.get_attributes"},
+    "4": {"pass": true, "reason": "flow.py:73-83 SaveRoom (no lock) calls services.pms_registration_number(context.flow_id) in execute and saves record + registration_number + revision=1 in one commit, then go_to SetUpKeyCards; controller.py:62-65 waits wait_for_attribute_match(revision > 0) and returns the read record (allowed same-commit match)"},
+    "5": {"pass": true, "reason": "flow.py:88-98 SetUpKeyCards calls setup_key_cards(context.flow_id) in execute with heartbeat_timeout and execute_method_timeout 15 min (> several minutes); RecordKeyCards flow.py:103-110 writes key_card_result and dead_end keeps the Flow open. Sync call has no client timeout (recommended, not scored)"},
+    "6": {"pass": true, "reason": "controller.py:51-61 Flow ID from room, request_id = sha256 of full details, ignore_already_started=True, IdReusePolicy.DISALLOW; FlowAlreadyStartedError (different request ID) becomes RoomConflictError"},
+    "7": {"pass": true, "reason": "flow.py:129 update_room declares lock_attributes=(REVISION.lock(),); controller.py:71-78 retries RpcLockConflictError briefly then raises TryAgainError; expected_revision stale check under the lock (flow.py:132-133)"},
+    "8": {"pass": true, "reason": "revision set to 1 with the record (flow.py:82, allowed unlocked save step), incremented under the revision lock in RecordKeyCards (flow.py:105-109) and update_room (flow.py:144); watch_room waits revision > seen then reads (controller.py:97-100)"},
+    "9": {"pass": true, "reason": "flow.py:129-145 update_room only validates, sets Attributes, returns RPCResult; no external call"},
+    "10": {"pass": true, "reason": "flow.py:123-125 PersistenceSchema.of lists all 9 Attributes; Registry([RoomFlow()]) single domain-named Flow type (app.py:16)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

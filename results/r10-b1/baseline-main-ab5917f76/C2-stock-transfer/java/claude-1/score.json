@@ -1,0 +1,23 @@
+{
+  "run_id": "55235545",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StockTransferFlow.java:73-76 CheckStock reads availableUnits before any write; too few units -> refuse() sets REFUSED and gracefulComplete (:80-83), no stage or reversal Step runs"},
+    "2": {"pass": true, "reason": "StockTransferFlow.java:88-136 four separate Steps WriteDispatchNote -> RemoveFromSource -> WriteArrivalNote -> AddToDestination chained by goTo, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "StockTransferFlow.java:50-53 stageOptions executeRetry totalDuration(Duration.ofHours(1)), maximumAttempts 10000 never binds first; used by every stage Step"},
+    "4": {"pass": true, "reason": "StockTransferFlow.java:55 onExecuteFailureProceedTo(ReverseTransfer.class) in stageOptions, applied to every stage Step"},
+    "5": {"pass": true, "reason": "StockTransferFlow.java:155-163 reads transfer-stage (stage being attempted) and calls reverse() from that stage down to DISPATCH_NOTE in reverse order; WarehouseSystem.java:16-20 reverse is a no-op for an operation never applied, so no unapplied change is undone"},
+    "6": {"pass": true, "reason": "StockTransferFlow.java:164-166 sets status FAILED then StepDecision.forceFail after reversal"},
+    "7": {"pass": true, "reason": "StockTransferFlow.java:146-149 ReverseTransfer executeRetry totalDuration(Duration.ofDays(1)), exhaustion routes to ReversalAbandoned (:151)"},
+    "8": {"pass": true, "reason": "StockTransferFlow.java:41-43 ref = flowId + '-' + stage suffix, undoRef = flowId + '-undo-' + stage; stable across attempts, distinct per operation and per undo; no UUID/clock/attempt"},
+    "9": {"pass": true, "reason": "transfer-status Attribute (StockTransferFlow.java:17) set to IN_PROGRESS at start (TransferController.java:30-31) and by Steps, COMPLETED (:133), REFUSED (:81), FAILED (:164,:175); TransferStatus.java:8-11"},
+    "10": {"pass": true, "reason": "TransferController.java:27 client.startFlow(flow, flowId(transferId), r, ...) with Flow ID derived from transferId; status() reads the same flowId(transferId) (:55)"},
+    "11": {"pass": true, "reason": "TransferController.java:55 client.getAttributes(flowId, flow.transferStatus) on the same Flow ID, readable after close; no RPC needed"},
+    "12": {"pass": true, "reason": "All warehouse calls are inside execute of CheckStock/stage Steps/ReverseTransfer; no WaitFor exists"},
+    "13": {"pass": true, "reason": "No clock or randomness in any Step; decisions depend only on input, availableUnits result, and transfer-stage Attribute (StockTransferFlow.java:69-166)"},
+    "14": {"pass": true, "reason": "StockTransferFlow.java:38 PersistenceSchema.of(transferStatus, transferStage) declares both Attributes; TransferApp.java:31 Registry has one Flow StockTransferFlow"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

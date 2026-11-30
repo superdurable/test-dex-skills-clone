@@ -1,0 +1,24 @@
+{
+  "run_id": "6c83aaf8",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/budget-round.ts:123-126 StartRound returns goToMany with one CheckApproval per adjustment, so every check runs at the same time"},
+    "2": {"pass": true, "reason": "Alternative mechanism: one consumer chain TakeApprovalResult->OpenDraft->ComputeFigures->SaveSheet->RecordOutcome->TakeApprovalResult (budget-round.ts:165-288) is the only thread that enters the section. That serializes open..save with the same durability and no race, and uses no Attribute lock and no polled flag"},
+    "3": {"pass": true, "reason": "OpenDraft, ComputeFigures, and SaveSheet are separate Steps (budget-round.ts:184-249), each with stageOptions executeRetry maximumAttempts 2 (budget-round.ts:97). Save retries without compute"},
+    "4": {"pass": true, "reason": "Each section Step sets ExecuteFailure.proceedTo(ApplicationFailed) (budget-round.ts:192,213,239). ApplicationFailed records failed through RecordOutcome, which returns to TakeApprovalResult and frees the consumer (budget-round.ts:253-288). The handoff and RecordOutcome are pure"},
+    "5": {"pass": true, "reason": "ComputeFigures on obsolete goes to RecordOutcome with withdrawn and skips SaveSheet (budget-round.ts:219-223). The consumer is then free again, the same guarantee as publishing the token back"},
+    "6": {"pass": true, "reason": "TakeApprovalResult waits on approvals.forOne() (budget-round.ts:168) and takes results in completion order. Departments are not chained in a fixed order"},
+    "7": {"pass": true, "reason": "RecordOutcome completes with gracefulComplete(round) only when every department has an outcome (budget-round.ts:281-284). Start is set by beginStage at section entry (budget-round.ts:87,177). Finish is the save, obsolete, or failure time"},
+    "8": {"pass": true, "reason": "The report is the completion output (gracefulComplete(round)), the round-state Attribute, and the readRound read RPC (budget-round.ts:74,284,322-325)"},
+    "9": {"pass": true, "reason": "TakeApprovalResult WaitFor only waits on the Channel. Its Execute only writes state and goes to OpenDraft (budget-round.ts:168-178). The section is left only through RecordOutcome"},
+    "10": {"pass": false, "reason": "src/registry.ts:5 uses one constant Flow ID 'regional-budget-round' for every round, with ALLOW_IF_NOT_RUNNING (controller.ts:37). The quarter is not part of the Flow ID, so a repeated start of a quarter whose round is closed starts a second round"},
+    "11": {"pass": true, "reason": "controller.ts:45-51 reads the round-state Attribute through the read-only RPC readRound by Run ID and returns the report only when status is completed. It makes no user-action RPC call"},
+    "12": {"pass": true, "reason": "The only WaitFor is approvals.forOne() (budget-round.ts:168). All service calls are in Execute. Branch decisions depend only on the input, state, and service results"},
+    "13": {"pass": true, "reason": "getPersistenceSchema declares the round-state Attribute and the approval-results Channel (budget-round.ts:318-320). No token Channel is needed in this design"},
+    "14": {"pass": true, "reason": "There is no withCancelingSiblingSteps and no stop path. Branches end with deadEnd or gracefulComplete"},
+    "15": {"pass": true, "reason": "stageOptions (budget-round.ts:91-99) sets method and heartbeat timeouts of 4h30s for CheckApproval and 5m30s for ComputeFigures, plus maximumAttempts 2 and totalDurationMs. services.ts:85 passes context.cancellationSignal to fetch"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 15
+}

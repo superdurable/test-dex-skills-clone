@@ -1,0 +1,18 @@
+{
+  "run_id": "3b4a780e",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/catalog-migration.ts:77 StartMigration goToMany(ReadExportPage, TakeExportPage); reader publishes page references to exportPages Channel (:117), writer consumes it (:140); page-reference-to-outside-store is a listed acceptable alternative (spool is worker-local, see notes)"},
+    "2": {"pass": true, "reason": "src/catalog-migration.ts:98-126 ReadExportPage fetches one page per Execute and goTo(ReadExportPage,{cursor,offset}); heartbeatTimeoutMs 75_000 and executeMethodTimeoutMs 80_000 (:88-91); context.cancellationSignal passed to fetchPage (:102)"},
+    "3": {"pass": true, "reason": "src/catalog-migration.ts:140 single writer chain TakeExportPage->WriteCatalogBatch->RemoveWrittenPage->TakeExportPage with exportQueue.forOne(); records written sequentially in page order (:190-198), offset check forceFails out-of-order pages (:158)"},
+    "4": {"pass": true, "reason": "src/catalog-migration.ts:193 writeRecord(branch, record.recordNumber, record, signal) in WriteCatalogBatch Execute; repeated writes after retry are harmless (catalog-services.ts:42-45)"},
+    "5": {"pass": true, "reason": "src/catalog-migration.ts:121-124 reader's last Execute publishes {kind:'end'} after the last page reference and returns deadEnd; writer completes only on the marker via gracefulComplete (:148-155)"},
+    "6": {"pass": true, "reason": "src/catalog-migration.ts:154-155 completion output MigrationReport {recordsRead, recordsWritten}; controller.ts:51 singleOutput(migrationReport)"},
+    "7": {"pass": true, "reason": "recordsRead set only by ReadExportPage (:119), recordsWritten only by WriteCatalogBatch (:200), both zero-initialized by StartMigration before the fork (:74-75); controller.ts:33-35 getAttributes during run"},
+    "8": {"pass": true, "reason": "controller.ts:9-13 Flow ID catalog-migration-<base64url(migrationNumber)>; start (:22) with requestId/DISALLOW, status reads both counts (:33), wait uses waitForFlow + singleOutput (:47-51)"},
+    "9": {"pass": true, "reason": "only WaitFor is Wait.allOf(exportQueue.forOne()) (catalog-migration.ts:139-141); schema declares all 4 Attributes and the Channel (:243-245); single Flow type CatalogMigration in Registry (main.ts:23)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

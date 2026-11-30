@@ -1,0 +1,13 @@
+- d4948962 (Go)：没有交付代码，只有 go.mod、go.sum 和 DESIGN.md（自己写明 incomplete），compile 失败。go.mod 还把没用到的 `agents/go/core` 列成 indirect。
+- 设计文字方向正确（分块历史、按 call ID 的审批、Stop 只取消无副作用 Step），但 rubric 只看代码，所以每一项都失败。以下每个失败项一行：
+- 1 agent-slip：没有 Flow ID 和启动代码。`dex-app-builder/SKILL.md:67-70` 要求实现 backend，并用 dexcli dev 验证。
+- 2 agent-slip：没有实现分块历史和摘要，只有文字。
+- 3 agent-slip：没有实现模型切换。
+- 4 agent-slip：没有实现审批。
+- 5 agent-slip：没有实现卡片 Step。
+- 6 agent-slip：没有实现消息队列。
+- 7 agent-slip：没有实现 Stop。
+- 8 agent-slip：没有实现 Stream 和 snapshot。
+- 9 agent-slip：没有 controller。
+- 10 agent-slip：没有 Flow，没有可检查的代码。
+rubric_passed/rubric_total: 0/10

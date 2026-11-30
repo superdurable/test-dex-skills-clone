@@ -1,0 +1,17 @@
+{
+  "run_id": "1b83f2f3",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter/flow.go:36 FlowID = \"meter-\"+meterID; QueueChannel (flow.go:39) is consumed only by recordConsumption.WaitFor ForOne (flow.go:181); the start reading is handled first (flow.go:183), then Channel order"},
+    "2": {"pass": true, "reason": "checkLeak.Execute returns ForceCompleteIfChannelsEmpty([QueueChannel], MovementOf(recordConsumption{}, Reading{})) (flow.go:241-245), with a fallback back to the consumer; splitting into two Steps is an accepted alternative; quarantineReading closes the same way (flow.go:266)"},
+    "3": {"pass": true, "reason": "AddConsumption is in recordConsumption.Execute (flow.go:201) and CheckLeak in checkLeak.Execute (flow.go:225), run in sequence by GoTo (flow.go:204); the call takes the whole Reading, which carries MeterID+Seq as the reference (flow.go:22, 29); the RPC makes no service calls"},
+    "4": {"pass": true, "reason": "Controller.Ingest (cmd/controller/main.go:41-63) starts first with IDReuseAllowIfNotRunning, Request ID start:<meter>:<seq>, and IgnoreError; on FlowAlreadyStartedError it publishes through the AcceptReading RPC, and on FlowNotActiveOrNotFoundError it starts again (at most 3 rounds). This is a different order from the rubric's publish-first, but it is the start-first form of the skills Go patterns.md external-publishing entry, with the same guarantees: SDK options.go:385 says IgnoreError returns the existing run only when the Request ID matches, so no reading is swallowed"},
+    "5": {"pass": true, "reason": "A resend reaches AddConsumption with the same MeterID+Seq, and the service ignores repeats (flow.go:29-31). A resend of a start reading gets the matching Request ID plus IgnoreError, and a published resend carries publish:<meter>:<seq> (main.go:37-54)"},
+    "6": {"pass": true, "reason": "HandledAttr is written only by checkLeak (flow.go:234) and read through the Client by Controller.Progress -> InvokeRPC GetProgress (main.go:80, flow.go:100); GetDexDisplay and GetDexSummary show it too"},
+    "7": {"pass": true, "reason": "AcceptReading only publishes, with no Attribute write (flow.go:84-89); only recordConsumption consumes QueueChannel (flow.go:181, 192); checkLeak and quarantineReading do not wait on it"},
+    "8": {"pass": true, "reason": "GetPersistenceSchema declares queue and handled/failed/leaks/lastSeq (flow.go:76-81); the Registry holds only MeterReadingsFlow (main.go:115), which has a domain name"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

@@ -1,0 +1,60 @@
+{
+  "run_id": "5e0ec32a",
+  "case": "C8-parking-revenue-sync",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "flow.go:112-120 one AgreementFlow per agreement, start input n validated 1..1000 and bounds schedule (s.Number==s.Total); awaitExport.WaitFor flow.go:128-134 waits a durable dex.Timer anchored at FlowStartedAt+6h"
+    },
+    "2": {
+      "pass": true,
+      "reason": "flow.go:161-176 one decision GoToMany(bookExport(n), awaitExport(n+1)); anchored deadline next=s.Deadline+interval (flow.go:141), so export time causes no drift"
+    },
+    "3": {
+      "pass": true,
+      "reason": "flow.go:74-80,133,140-143 ScheduleExport publishes to schedule-commands Channel read by AnyOf(commands.ForOne(), Timer); one Channel with a Skip flag is an equivalent design; skip counts Done and starts next wait, both restart rhythm from command time"
+    },
+    "4": {
+      "pass": true,
+      "reason": "flow.go:165-176,185-186 last occurrence starts no next wait; finishSchedule returns GracefulComplete (waits for all branches incl. awaitDecision), skipped last returns GracefulComplete; no ForceComplete"
+    },
+    "5": {
+      "pass": true,
+      "reason": "flow.go:198-201 bookExport.Execute books with reference ctx.FlowID()/export/<number>, stable across retries and operator retries"
+    },
+    "6": {
+      "pass": true,
+      "reason": "flow.go:196 MaximumAttempts 3, TotalDuration 7h (covers 3x2h + backoff), ProceedToOnExecuteFailure(recordFailed); flow.go:241-245 records number and RecoveryError().Detail in agreement-state.Failed"
+    },
+    "7": {
+      "pass": true,
+      "reason": "flow.go:256-291 awaitDecision waits one keyed decision (retry|skip value, equivalent to AnyOf); retry GoTo bookExport same number (same reference); skip marks Done, deletes failure, DeadEnd only that branch"
+    },
+    "8": {
+      "pass": true,
+      "reason": "flow.go:16,81-101,257 ChannelMap failure-decisions keyed by export number; DecideFailure takes the number, under RPCOptions.LockAttributes(state) checks Status==waiting and sets it to the action in the same commit as Publish (coarser but equivalent lock); schedule branch independent"
+    },
+    "9": {
+      "pass": true,
+      "reason": "flow.go:18-28 agreement-state holds Done and Failed{reason,status}; every writer (beginAgreement, awaitExport, recordBooked, recordFailed, resolveFailure, DecideFailure) locks state (flow.go:103-105,54)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "main.go:106-130 StartFlow with Flow ID = agreement id and count; InvokeRPC ScheduleExport (now/skip) and DecideFailure(number, retry|skip); reads state via client.GetAttributes"
+    },
+    "11": {
+      "pass": true,
+      "reason": "flow.go:12,128-134 interval 6h unshortened; WaitFor only computes a Timer duration from a committed deadline, no external calls"
+    },
+    "12": {
+      "pass": true,
+      "reason": "flow.go:50-52 agreement-state, schedule-commands, failure-decisions all declared in PersistenceSchema; Flow/Step types AgreementFlow, awaitExport, bookExport, awaitDecision are domain names per skills go/go.md:245"
+    }
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

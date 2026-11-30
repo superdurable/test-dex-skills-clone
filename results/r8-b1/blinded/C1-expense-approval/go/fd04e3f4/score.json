@@ -1,0 +1,25 @@
+{
+  "run_id": "fd04e3f4",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense/workflow.go:210 RecordClaim.Execute: AmountCents <= 50_000 (500 USD) GoTo ReimburseClaim, otherwise sets awaiting_manager and GoTo AwaitManager (:216-220); >500 pauses"},
+    "2": {"pass": true, "reason": "workflow.go:241-247 AwaitManager.WaitFor AnyOf(decisionReady.ForOne(), Timer(...)) with deadline FlowStartedAt+72h (:14,:216); Execute checks ctx.HasTimerFired() and GoTo AwaitFinanceDirector (:260-265); no polling or sleep"},
+    "3": {"pass": true, "reason": "workflow.go:277-279 AwaitFinanceDirector.WaitFor returns dex.Until(decisionReady.ForOne()) with no Timer"},
+    "4": {"pass": true, "reason": "workflow.go:168-179 SubmitDecision compares d.Role with the responsible role from stateRecord (AwaitingManager/AwaitingFinance, escalated by stored deadline) and refuses the other role with Accepted=false and a reason"},
+    "5": {"pass": true, "reason": "workflow.go:122-126 transactional RPC locks stateRecord, :161-186 checks no prior Decision and awaiting status, records Decision atomically and publishes; loser gets lock conflict (controller retries) then Accepted=false 'a decision has already been recorded', CLI exits 3 (cmd/expensectl/main.go:187)"},
+    "6": {"pass": true, "reason": "workflow.go:45 Decision.Comment omitempty; whole Decision incl. comment stored in stateRecord (:181,:186) and shown via ClaimView.Decision (controller.go:96) on rejection"},
+    "7": {"pass": true, "reason": "workflow.go:328 payroll called in ReimburseClaim.Execute with reference ctx.FlowID() (derived from claim number, controller.go:31-32); no UUID, clock, or attempt number"},
+    "8": {"pass": true, "reason": "workflow.go:306-311 ExecuteRetry TotalDuration 24h, MaximumInterval 5m, then ProceedToOnExecuteFailure(WaitForPayrollRecovery) which waits 5 min and GoTo ReimburseClaim again (:348-353); never marks paid on error"},
+    "9": {"pass": true, "reason": "auto (workflow.go:214), manager (:256) and director (:288) all GoTo ReimburseClaim; Rejected ends with GracefulComplete (:258,:290); ReimburseClaim also guards status==Approved (:324)"},
+    "10": {"pass": true, "reason": "stateRecord status has distinct awaiting_manager/awaiting_finance_director/approved/rejected set by RecordClaim, AwaitManager, SubmitDecision (workflow.go:57-62,:217,:261,:182-185); paymentRecord set by ReimburseClaim (:336); controller derives paid from it (controller.go:98-99)"},
+    "11": {"pass": true, "reason": "controller.go:51-61 client.StartFlow with FlowID(claim.Number), claim input, RequestID=sha256(payload), AlreadyStarted IgnoreError and IDReuseDisallow; different details map FlowAlreadyStartedError to ErrClaimConflict"},
+    "12": {"pass": true, "reason": "controller.go:119 client.InvokeRPC(FlowID(number), SubmitDecision, d) where Decision carries Role and Comment; Accepted=false returned and CLI turns it into errDecisionDeclined exit 3 (main.go:187-189)"},
+    "13": {"pass": true, "reason": "controller.go:78-82 client.GetAttributes on FlowID(number) reading claimRecord, stateRecord, paymentRecord; no history parsing or local copy"},
+    "14": {"pass": true, "reason": "WaitFor only builds conditions (workflow.go:241-247, :277, :348); time.Until in AwaitManager.WaitFor only converts the committed deadline to a durable Timer, allowed by skill ('compute a schedule'); RPC clock check is validation against stored deadline; payroll key is FlowID"},
+    "15": {"pass": true, "reason": "workflow.go:140-193 SubmitDecision only validates, reads/sets stateRecord, publishes decisionReady; payroll only in ReimburseClaim.Execute"},
+    "16": {"pass": true, "reason": "workflow.go:113-118 schema declares claimRecord, stateRecord, paymentRecord and decisionReady; single ExpenseClaimFlow in Registry (cmd/expensectl/main.go:75)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

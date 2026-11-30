@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C5-supplier-confirmation/PROMPT.python.md",
+  "started_at": "2026-11-25T02:58:14Z",
+  "finished_at": "2026-11-25T03:09:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase order process is built with Dex in Python, and all 4 integration tests pass against a local `dexcli dev` server. `dexcli visualize` reports no diagnostics. I didn't test the late-answer rule directly. The decline test is named for it, but it only checks that a declined order stays declined and isn't handed to fulfilment.\n\n**What's in the directory**\n- `purchase_order/flow.py` holds `PurchaseOrderFlow`. One waiting step races four things: confirmation, decline, buyer cancellation and a 48-hour timer. They're declared in that order, so a confirmation wins a tie.\n  - Confirmed goes to a fulfilment hand-off step. Declined and cancelled go to a close step.\n  - Each of the three RPCs (confirm, decline, cancel) returns `accepted=False` once an outcome exists, so a late answer is refused and never changes it.\n  - The final outcome (confirmed, declined or cancelled), its note and who decided it (supplier, buyer or timeout) are stored as readable Attributes.\n- `purchase_order/services.py` is the fake fulfilment service. It always accepts and returns a fixed reference, `FUL-<po id>`.\n- `purchase_order/controller.py` is the minimal controller. It starts the worker and client, and starts an order with `place_purchase_order`. It triggers `confirm`, `decline` and `cancel`, and reads state with `get_state`.\n- `tests/test_purchase_order.py` covers confirm, decline, buyer cancel, and the 48-hour timeout.\n- `README.md` and `pyproject.toml`, with the SDK pinned to `dex-python-sdk==1.45.17`.\n\n**Assumptions**\n- The purchase order ID is the Flow ID, so starting the same ID twice is the same order.\n- A buyer cancellation and a timeout both end as \"cancelled\". The `decided_by` field (`buyer` or `timeout`) tells them apart.\n- A call that arrives after the outcome returns `accepted=False` and the current outcome, instead of raising an error.\n- The 48-hour deadline is a real durable timer. The tests skip it through the client with `expire_answer_deadline`, which retries briefly because the timer isn't registered the instant the order starts. I didn't shorten the deadline.\n- I added only the Step group and explanation annotations that FDG requires. There are no custom Display or Action definitions, so Dex Web shows its defaults.\n\nTo run it, keep stdin open on the server (`dexcli dev` stops when stdin closes), then run `.venv/bin/pytest`."
+}

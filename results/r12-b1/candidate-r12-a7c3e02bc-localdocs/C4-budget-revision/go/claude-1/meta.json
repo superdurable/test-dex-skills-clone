@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C4-budget-revision/PROMPT.go.md",
+  "started_at": "2026-11-27T22:08:28Z",
+  "finished_at": "2026-11-27T22:12:21Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The revision round is built in Go on Dex and runs end to end. I ran it against a `dexcli dev` I started myself.\n\n**What the run showed.** A demo round of 7 departments ended with 2 saved, 1 withdrawn and 4 failed. The failures were a draft that wouldn't open, a save that failed, a check that didn't pass, and a check whose service kept erroring. The apply windows in the report never overlapped, and the failures never held up the rest. A round with no adjustments also finishes with an empty report, and starting the same round twice attaches to the first run.\n\n**How it works.**\n- **Checks:** One Flow run is one round. All departments' checks run at the same time, and each result goes onto one queue.\n- **Applying:** A single step takes the next passed check off that queue and runs open draft, then compute, then save, then loops back. That is what keeps two adjustments from being between open and save at once, and an adjustment starts as soon as its check passes.\n- **Retries and failures:** Each stage is its own step with 2 attempts. A failed save is retried without computing again. An obsolete adjustment is recorded as withdrawn and nothing is saved.\n- **Report:** The last outcome ends the round with a plain-text table of each department's outcome, start time and finish time (UTC). It is the flow's output and is also stored in the round's state.\n- **Flow check:** The flow passes `dexcli visualize` (valid), with the Dex Web summary and display views included.\n\n**Controller.** The controller is `cmd/controller`, with commands `worker`, `start`, `status`, `report` and `demo`. Put its flags before the command, for example `controller -server 127.0.0.1:18801 -round Q4-2026 report`. The README has the run steps and the test flags. The SDK is `sdk-go` v1.45.16.\n\n**Assumptions I made, since nobody could answer:**\n- A check that doesn't pass, or errors twice, is recorded as Failed with \"not applied\" times.\n- \"Started applying\" is when the adjustment is taken off the queue to open its draft. \"Finished\" is its save, withdrawal or failure.\n- A draft left open after a failure or withdrawal is not discarded, because no such stage was specified.\n- The only user action is starting a round. Approvals are done by the department services, so there is no human approval step.\n- I'd expect trouble past roughly 1000 departments in one round, because of Dex's limit on active steps. I didn't test it.\n- I only tested through the demo run. There is no separate Go test suite.\n\n**Processes.** The only process I started that was left running was `dexcli dev` (PID 16844, ports 18801/18802, state in `/tmp/budget-dex-state`). I stopped it by that PID and touched nothing else. I also started controller processes (a worker and one-off commands) during testing. The two worker runs were backgrounded and the second was killed by PID. The one-off commands ran in the foreground and exited on their own.",
+  "usage": {
+    "input_tokens": 62,
+    "cache_creation_input_tokens": 94637,
+    "cache_read_input_tokens": 2614916,
+    "output_tokens": 29616,
+    "output_tokens_details": {
+      "thinking_tokens": 8315
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 94637,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 963,
+        "cache_read_input_tokens": 112688,
+        "cache_creation_input_tokens": 1161,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1161
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9363235999999999,
+  "num_turns": 32
+}

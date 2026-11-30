@@ -1,0 +1,21 @@
+{
+  "run_id": "7c8376b3",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per agreement (controller.py:43 flow_id); ScheduleExport.wait_for durable Timer 6h (flow.py:121-125); total_exports from start input, checked <1 at flow.py:107 and bounds the loop at flow.py:142"},
+    "2": {"pass": true, "reason": "ScheduleExport.execute returns go_to_many(ExportToLedger(n), ScheduleExport(n+1)) in one decision (flow.py:146-147); relative Timer per wait, export time never shifts it"},
+    "3": {"pass": true, "reason": "RPCs export_now/skip_next publish EXPORT_NOW/SKIP_NEXT (flow.py:255-269); wait is any_of(Timer, EXPORT_NOW.for_one(), SKIP_NEXT.for_one()) (flow.py:121-125); skip goes to RecordSettled skipped and starts next wait (flow.py:133-147)"},
+    "4": {"pass": true, "reason": "Last occurrence returns go_to_many(work) without next wait (flow.py:142-144); RecordSettled completes with graceful_complete only when done (booked+skipped, incl. operator skips) reaches total (flow.py:221-225), so pending failed exports keep the run open; no force_complete"},
+    "5": {"pass": true, "reason": "Reference f\"{context.flow_id}-export-{index}\" (flow.py:140) carried in ExportJob and reused by operator retry (flow.py:207); ledger.book in ExportToLedger.execute (flow.py:171)"},
+    "6": {"pass": true, "reason": "RetryPolicy maximum_attempts=3, total_duration=7h >= 3x2h+backoff (flow.py:160-165), on_execute_failure_proceed_to(RecordFailure) (flow.py:167); RecordFailure stores index + recovery_error.detail in BOARD.failed (flow.py:182-188)"},
+    "7": {"pass": true, "reason": "AwaitDecision waits DECISIONS.for_one(str(index)) carrying retry|skip (flow.py:196), equivalent to AnyOf(retry, skip); retry -> ExportToLedger same input/reference (flow.py:207), skip -> RecordSettled skipped then dead_end (flow.py:208, 226)"},
+    "8": {"pass": true, "reason": "ChannelMap keyed by export number (flow.py:90, 196); retry_failed/skip_failed take index and run under @rpc(lock_attributes=(BOARD.lock(),)), check entry exists and not decision_requested, mark it and publish in one commit (flow.py:271-290); whole-Attribute lock gives the same at-most-one-decision guarantee; schedule branch independent via go_to_many"},
+    "9": {"pass": true, "reason": "BOARD Attribute holds done count and failed list with reasons (flow.py:62-67); every writer (RecordFailure, AwaitDecision, RecordSettled, decision RPCs) holds BOARD.lock (flow.py:179, 199, 215, 284, 288)"},
+    "10": {"pass": true, "reason": "controller.py:46-59 start_flow with AgreementInput(total_exports) and Flow ID parking-ledger-sync-<id>; invoke_rpc for export_now/skip_next/retry_failed/skip_failed (controller.py:61-77); client.get_attributes for state (controller.py:79-88)"},
+    "11": {"pass": true, "reason": "WaitFor methods only return Conditions (flow.py:119-125, 195-196); interval default SIX_HOURS in AgreementInput and controller.start (flow.py:19, 26; controller.py:47); tests override via start input"},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(TOTAL, SCHEDULED, NEXT_DUE, BOARD, EXPORT_NOW, SKIP_NEXT, DECISIONS) covers all (flow.py:245-246); single Flow ParkingLedgerSyncFlow in Registry (app.py:17)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

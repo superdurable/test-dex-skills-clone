@@ -1,0 +1,20 @@
+{
+  "run_id": "2511426e",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_flow.py:104-131 SubmitApplication Execute posts reference=context.flow_id (Flow ID from application number), RetryPolicy(maximum_attempts=5), on_execute_failure_proceed_to(RecordSubmissionFailure) at :113; :136-144 records 'submission failed' idempotently and goes to NotifyStaff (:254-273) which calls /notifications/staff; services-log shows one reference per application and no double apply"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: WaitToPoll (:174-182) waits Timer.by_duration, LookUpSecurityCheck Execute (:149-169) makes one async httpx GET bounded by execute_method_timeout=10s and client timeout 5s, transient failure routes back to WaitToPoll (:157); loop bounded by the 14-day Flow timeout; no polling in WaitFor"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup inside the 10s method timeout (:73,:155); RecordSecurityCheck commits via update_state (:84-89) which writes only when the committed ApplicationState differs"},
+    "4": {"pass": true, "reason": "Equivalent durable deadline: SubmitApplication stores CHECK_DEADLINE=submission+3d (:126) and starts MarkCheckOverdue with polling (:128-131); its WaitFor is a Timer to that stored deadline (:235-239), Execute under STATE lock records 'check overdue' only while status=='checking' and notifies staff (:244-249); RecordSecurityCheck under the same lock cancels it on a final result (:217,:223)"},
+    "5": {"pass": true, "reason": "visa_flow.py:201-223 refused sets status 'refused' and check_status, then graceful_complete (with canceling MarkCheckOverdue), a normal branch, not a retry"},
+    "6": {"pass": true, "reason": "Every observed status (received, in review, approved, refused) is committed in the 'application' Attribute with a REVISION counter (:84-89,:206-209); controller.py:110-128 reads get_attributes first, then wait_for_attribute_match(REVISION greater_than) — an Attribute match on the revision, an equivalent of matching the status"},
+    "7": {"pass": true, "reason": "RPC select_pickup (:394-403) publishes PICKUP_SELECTED; AwaitPickup waits PICKUP_SELECTED.for_one() (:288-293) and completes"},
+    "8": {"pass": true, "reason": "start_options (:406-419) sets timeout=14 days, FlowTimeoutPolicy.HANDLER; handle_timeout (:377-392) records 'expired', cancels outstanding Steps, goes to WithdrawCase only when CASE_NUMBER is set and to NotifyTraveler (/notifications/travelers)"},
+    "9": {"pass": true, "reason": "controller.py:56-73 Flow ID visa-<sha256(application number)> with start_options (14-day timeout); :89-108 invokes select_pickup RPC; :75-87 reads Attributes; :110-128 waits with wait_for_attribute_match"},
+    "10": {"pass": true, "reason": "WaitFors only use Timers/Channel/Attribute reads (:178,:235,:289); the STATE lock shared with the RPC is taken only by short commit Steps without external calls (:138,:189,:242); SubmitApplication holds CASE_NUMBER lock (shared only with the timeout handler) across submit, allowed"},
+    "11": {"pass": true, "reason": "visa_flow.py:371-375 declares all 7 Attributes and the Channel (STATE, REVISION, CASE_NUMBER, CHECK_DEADLINE, PICKUP_SELECTED, STAFF_NOTICE, TRAVELER_NOTICE, WITHDRAWAL); one Flow type VisaApplicationFlow in the Registry"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

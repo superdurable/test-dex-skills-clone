@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C19-exam-sheet-marking/PROMPT.ts.md",
+  "started_at": "2026-11-26T23:04:28Z",
+  "finished_at": "2026-11-26T23:15:31Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session app is built in TypeScript on Dex SDK 1.45.16 (`@superdurable/dex`). I tested it against a local `dexcli dev` I started on its own ports. I stopped that process by its PID (92157), and no other processes were touched.\n\nI tested these cases against the local server:\n- **Concurrency:** grading never went above 10 at once.\n- **Full session:** 2,000 sheets waiting made the 2,001st sheet come back `full`. Once a slot freed up, a new sheet was accepted.\n- **Duplicates:** a resent sheet is answered `duplicate`.\n- **Bursts:** 40 parallel sends during a draining session were all accepted. The session ended with 43 graded and none lost.\n- **After the end:** a sheet sent to an ended session is refused as `ended`.\n- **Regrade:** regrading a sheet by its grading number worked.\n\nI did not test a grading job that fails or goes silent, so the reconcile timer and the `failed` count have never run.\n\n`dexcli visualize` reports both Flows as valid. I had to point it at TypeScript 5 because the project's TypeScript 7 crashes the analyzer.\n\n## How it works\n- **Session:** one long-running Dex process per session (`SessionFlow`, id `session-<n>`) holds the counters and the waiting list.\n- **Grading:** each sheet gets its own grading job (`GradingFlow`) whose id is the grading number, `grading-<session>-<sheet>`, so markers can look it up and regrade it. It calls a stand-in scoring function that returns a fixed score of 75.\n- **Closing:** a session closes under the same lock the sheet intake uses. A sheet is either counted before the close, and so graded, or refused as `ended`.\n- **Missing reports:** if a grading job ends without reporting back, a 5-minute check reads how it ended.\n- **Controller:** `src/controller.ts` has `startSession`, `sendSheet`, `getSessionStatus`, `getGrading`, `regrade` and `waitForSessionEnd`.\n- **Reading status:** `getSessionStatus` returns graded, grading, waiting, failed and whether the session has ended.\n- **Run it:** `npm run build`, then `node dist/main.js <server-address>`. `README.md` has the model and assumptions.\n\n## Assumptions\n- Stations supply sheet ids that are unique within a session, and session numbers are never reused.\n- A session must start with 1 to 2,000 sheets.\n- A sheet whose grading fails is counted as `failed`, not graded, and can be regraded. A regrade does not report back to the session.\n- The server caps one Channel at 1,000 pending messages, so the 2,000-sheet waiting list is split across two Channels with counters.\n- Before the first batch is queued, a station gets `full`, meaning send again later. If the intake stays busy, the controller returns `retry-later`.",
+  "usage": {
+    "input_tokens": 104,
+    "cache_creation_input_tokens": 103296,
+    "cache_read_input_tokens": 4415588,
+    "output_tokens": 41924,
+    "output_tokens_details": {
+      "thinking_tokens": 14323
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 103296,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 968,
+        "cache_read_input_tokens": 122319,
+        "cache_creation_input_tokens": 189,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 189
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2741907999999997,
+  "num_turns": 54
+}

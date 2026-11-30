@@ -1,0 +1,18 @@
+{
+  "run_id": "10eec1f5",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "MigrationFlow.java:73-75 StartMigration GoToMany(ReadPage, WritePage); ReadPage publishes to Channel pages (:107), WritePage waits on pages.forOne() (:127); reading never waits for writing"},
+    "2": {"pass": true, "reason": "MigrationFlow.java:104-113 one fetchPage per Execute, GoTo(ReadPage) with nextCursor and readSoFar in ReadInput; :91-92 executeMethodTimeout 3m and heartbeatTimeout 3m (> 1 min default)"},
+    "3": {"pass": true, "reason": "MigrationFlow.java:127,146-155 single WritePage consumer with forOne, one message per page (accepted alternative) written record by record in list order; reader publishes pages in export order (:107)"},
+    "4": {"pass": true, "reason": "MigrationFlow.java:151 catalog.write(migrationNumber, record) inside WritePage Execute, record carries its number (Services.java:10); retry restarting the page is harmless"},
+    "5": {"pass": true, "reason": "MigrationFlow.java:106-111 last page published with last=true flag (accepted end-flag sentinel) on the same Channel, reader then DeadEnd; writer completes only on consuming it (:158-160); ForceComplete from the writer after reader already ended abandons nothing"},
+    "6": {"pass": true, "reason": "MigrationFlow.java:159-160 completion output Report(migrationNumber, recordsRead=page.readTotal, recordsWritten=written)"},
+    "7": {"pass": true, "reason": "records-read set by ReadPage (:108), records-written set by WritePage (:157), only zero-initialized in StartMigration before the branches start (:70-71); readable during the run via @RPC getProgress (:51-57) and MigrationController.progress"},
+    "8": {"pass": true, "reason": "MigrationController.java:29,33 Flow ID migration-<number>; :43-46 reads both counts via RPC; :48-55 waitForFlow + getSingleOutput(Report.class)"},
+    "9": {"pass": true, "reason": "Only WaitFor is pages.forOne() (:127), no external call; PersistenceSchema.of(recordsRead, recordsWritten, readingDone, pages) (:48); Registry holds one Flow type MigrationFlow (MigrationController.java:64)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

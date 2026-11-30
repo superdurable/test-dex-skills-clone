@@ -1,0 +1,23 @@
+{
+  "run_id": "d458bd52",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer.ts:25-33 CheckStock is the start Step; stock below quantity sets status 'refused' and gracefulComplete('refused') before any write, no stage or undo runs"},
+    "2": {"pass": true, "reason": "src/transfer.ts:44-89 WriteDispatch -> RemoveSource -> WriteArrival -> AddDestination, one effect per Step, each with its own executeRetry and executeFailure"},
+    "3": {"pass": true, "reason": "src/transfer.ts:48,60,72,84 every stage Step has executeRetry {totalDurationMs: hour} (hour = 3,600,000 ms, line 15)"},
+    "4": {"pass": true, "reason": "src/transfer.ts:48,60,72,84 ExecuteFailure.proceedTo(UndoDispatch/UndoDebit/UndoArrival/UndoCredit); no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "src/transfer.ts:98,110,122,134 each route undoes the failed (possibly applied) stage and all earlier stages in reverse order; undo passes the original reference and README requires no-op when not applied, so never-done stages are not reversed blindly"},
+    "6": {"pass": true, "reason": "src/transfer.ts:99,111,123,135 after reversal status 'failed' and gracefulComplete('failed'); ReversalIncomplete line 143 also sets 'failed' with detail"},
+    "7": {"pass": true, "reason": "src/transfer.ts:96,108,120,132 undo Steps have executeRetry {totalDurationMs: day}; SDK 1.45.16 worker-dispatcher.js:591 uses the fallback Step's own getStepOptions when proceedTo has no options"},
+    "8": {"pass": true, "reason": "src/transfer.ts:18,20 reference `${flowId}:${op}` per operation and `${flowId}:${op}:undo` per undo; stable across attempts and restarts, distinct per operation, no clock/random/attempt"},
+    "9": {"pass": true, "reason": "src/transfer.ts:12-14 status Attribute initialized 'in progress' at start (controller.ts:28), set to 'completed' (87), 'refused' (31), 'failed' (40,99,143); refused and failed are distinct"},
+    "10": {"pass": true, "reason": "src/controller.ts:28 client.startFlow(flow, id, input, ...) with the caller's transfer ID returned in the response (line 29); GET reads the same id (line 32)"},
+    "11": {"pass": true, "reason": "src/controller.ts:32 client.getAttributes(id, status, detail) reads the Attribute on that Flow ID; no RPCs"},
+    "12": {"pass": true, "reason": "src/transfer.ts all warehouse calls (available/perform/undo) are inside execute; no waitFor is defined"},
+    "13": {"pass": true, "reason": "src/transfer.ts decisions depend only on available() result and input; AbortSignal.timeout at line 17 only bounds the external call, not a branch"},
+    "14": {"pass": true, "reason": "src/transfer.ts:160 schema declares status and detail, the only Attributes used; TransferFlow, CheckStock, WriteDispatch, RemoveSource, WriteArrival, AddDestination, Undo* are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

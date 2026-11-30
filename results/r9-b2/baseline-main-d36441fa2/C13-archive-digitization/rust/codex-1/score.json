@@ -1,0 +1,20 @@
+{
+  "run_id": "77150cf3",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.rs:131-135 PrepareCollection returns go_to_many to AdmitOcrBox and AdmitColorBox (plus the FinishDigitization joiner); each kind has its own Step types, progress Attribute, stop Attribute and Channel"},
+    "2": {"pass": true, "reason": "src/digitization.rs:208,230-237,336-337 one box per RecognizeBox/CorrectBoxColor execution, next box number = boxes_done+1 via Admit->Box->Cooldown->Admit loop; same guarantee as self-move with input"},
+    "3": {"pass": true, "reason": "src/digitization.rs:329-333,349-353 durable Timer::by_duration(COOLDOWN) in the Cooldown Step WaitFor; the thread::sleep at :316 only simulates the service duration, not the pause"},
+    "4": {"pass": true, "reason": "src/digitization.rs:107-115 RequestStop RPC sets ocr/color-stop-requested Attributes under both locks and publishes stop Channels; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "src/digitization.rs:147-149,201-206 admission Step shares the stop Attribute lock with the RPC, checks stop before admitting, records stopped_early and DeadEnd; running box Step never canceled (stronger boundary)"},
+    "6": {"pass": true, "reason": "src/digitization.rs:369-375 FinishDigitization waits SERVICE_FINISHED.for_n(2), published at :204 (stop) and :287 (last box), then graceful_complete"},
+    "7": {"pass": false, "reason": "src/digitization.rs:232,255,292-298 box number advances through committed Attributes, but recognize_text()/correct_color() take no reference from Flow ID, kind and box number, so a real service cannot deduplicate a re-run box"},
+    "8": {"pass": true, "reason": "src/digitization.rs:25-28,44-49 OCR_PROGRESS/COLOR_PROGRESS hold boxes_done and stopped_early, each written only by its own kind's Steps; read in src/controller.rs:44-53"},
+    "9": {"pass": true, "reason": "src/controller.rs:34-41 start(collection, box_count), :63-84 invoke REQUEST_STOP, :43-61 get_attributes for both kinds' progress"},
+    "10": {"pass": true, "reason": "src/digitization.rs:329-370 WaitFor uses only Timers and Channels; all Attributes/Channels declared at :83-94; one DigitizationFlow registered in src/main.rs:87"},
+    "11": {"pass": true, "reason": "src/digitization.rs:18,264-270 box Steps set execute_method_timeout and heartbeat_timeout to 25 min and a bounded 24h retry total; simulated call checks context.is_cancelled at :310"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

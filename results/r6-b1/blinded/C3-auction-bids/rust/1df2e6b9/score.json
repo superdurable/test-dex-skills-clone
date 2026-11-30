@@ -1,0 +1,25 @@
+{
+  "run_id": "1df2e6b9",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.rs:140-143 place_bid calls validate_bid (flow.rs:95-103, empty bidder / non-positive or non-finite amount) and returns BidOutcome::Rejected{reason} before ACCEPTED_BIDS.publish"},
+    "2": {"pass": true, "reason": "flow.rs:131-145 RpcList has no lock options; place_bid only publishes to ACCEPTED_BIDS, no Attribute read or write"},
+    "3": {"pass": true, "reason": "flow.rs:198-203 AwaitBids is the only consumer (at_least(1)) and record_bids (flow.rs:218-243, only caller AwaitBids) appends in Channel order with sequence from BID_TOTAL, then go_to(&AwaitBids); later bids stay queued"},
+    "4": {"pass": true, "reason": "flow.rs:148-150 EndAuction publishes the note to END_REQUESTS; flow.rs:206-208 routes to FinishAuction, which records closing_note in LOT_STATUS and completes (flow.rs:261-275)"},
+    "5": {"pass": true, "reason": "flow.rs:190-193 ACCEPTED_BIDS declared before END_REQUESTS in any_of; flow.rs:264-275 Seller ending uses force_complete_if_channels_empty([ACCEPTED_BIDS.when_empty()]) with fallback to AwaitBids{pending_end} that drains bids then finishes again (flow.rs:184-187, 201-202)"},
+    "6": {"pass": true, "reason": "flow.rs:190-194 any_of(bids, end, Timer::by_duration(30 days)); each go_to(&AwaitBids) registers a new Timer; flow.rs:210-211 has_any_timer_fired -> FinishAuction Ending::Unsold"},
+    "7": {"pass": true, "reason": "flow.rs:77-78,177-179 AttributeMap bid-chunks of 50-bid chunks; AwaitBids loads only the 'current' instance and record_bids writes current plus one archived chunk key (flow.rs:220-236)"},
+    "8": {"pass": true, "reason": "flow.rs:227-229 on archiving chunk index>=40 deletes archive_key(index-40); oldest kept chunk is derived deterministically from the BID_TOTAL state field via oldest_retained_sequence (flow.rs:91-93), equivalent to a stored field"},
+    "9": {"pass": true, "reason": "controller.rs:117-148 read_bids uses Client get_attributes on BID_TOTAL and only the 1-2 needed chunk instances, returns 50 newest first with next_before token; a token at or below the dropped range returns an empty page (controller.rs:124-126); retries on concurrent archive"},
+    "10": {"pass": true, "reason": "flow.rs:44-57,163,274 LOT_STATUS Attribute holds Open / EndedBySeller / Unsold plus closing_note; controller.rs:104-113 reads it"},
+    "11": {"pass": true, "reason": "controller.rs:53-62 start_flow_with_options with flow_id(lot_id)=auction-lot-<lotId>, IdReusePolicy::Disallow and ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "controller.rs:66-101 invoke_rpc_with_options(PLACE_BID) and invoke_rpc(END_AUCTION) on flow_id(lot_id); BidOutcome::Rejected{reason} is returned to the caller"},
+    "13": {"pass": true, "reason": "controller.rs:104-148 status and pages come from Client get_attributes (LOT_STATUS, BID_TOTAL, BID_CHUNKS.instance(key)), no local copy"},
+    "14": {"pass": true, "reason": "flow.rs:9-11,224-236 map holds at most 40 archived chunks plus current (<=2,050 bids); BID_TOTAL is a u64 and LOT_STATUS/LOT_SPEC are small"},
+    "15": {"pass": true, "reason": "flow.rs:183-195 wait_for only builds Conditions from input; flow.rs:219-223 sequence comes from BID_TOTAL, no clock or randomness"},
+    "16": {"pass": true, "reason": "flow.rs:121-129 persistence declares lot-spec, lot-status, bid-total, bid-chunks map, accepted-bids and end-requests Channels"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "d4cb281b",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RouteExpenseClaim.execute (src/expense-claim.ts:41-44) branches on isAutoApproved: amountInCents <= 50_000 (line 26), so >500 USD goes to AwaitManagerDecision and <=500 goes to ReimburseClaim"},
+    "2": {"pass": true, "reason": "AwaitManagerDecision.waitFor returns Wait.anyOf(decisionRecorded.forOne(), Timer.byDuration(...)) (src/expense-claim.ts:61); execute checks context.hasTimerFired() and moves to AwaitFinanceDecision (lines 68-70); the deadline is MANAGER_WINDOW_MS = 72h (src/claim.ts:29) after submission, and the Timer duration is the remaining time to that stored absolute deadline; no sleep or polling"},
+    "3": {"pass": true, "reason": "AwaitFinanceDecision.waitFor returns only Wait.until(decisionRecorded.forOne()) (src/expense-claim.ts:81-83), with no Timer"},
+    "4": {"pass": true, "reason": "submitDecision derives the responsible role from the claimState Attribute (effectiveState, src/claim.ts:89-93) and returns {accepted:false, reason:'wrong_approver'} when decision.role or actor does not match (src/expense-claim.ts:178-182); the caller sees it"},
+    "5": {"pass": true, "reason": "submitDecision locks claimState (src/expense-claim.ts:165), checks the pending status, sets approved/rejected and publishes in one locked transactional RPC (lines 173-189); the loser gets a lock conflict, retried by the controller until it gets {accepted:false, reason:'already_decided'} (src/controller.ts:49-56), and the CLI exits with status 2 (src/main.ts:51)"},
+    "6": {"pass": true, "reason": "DecisionInput.comment is optional (src/claim.ts:15); the rejected claimState keeps the whole decision with its comment (src/claim.ts:26, src/expense-claim.ts:184-187)"},
+    "7": {"pass": true, "reason": "The payroll call is in ReimburseClaim.execute (src/expense-claim.ts:115-119) with reference: context.flowId, which comes from a hash of the claim number (src/claim.ts:99-101) under IdReusePolicy.DISALLOW; no UUID, clock, or attempt number"},
+    "8": {"pass": true, "reason": "executeRetry totalDurationMs is 24h with backoff up to 5 min, then ExecuteFailure.proceedTo(AwaitPayrollRetry), which waits a 5 min Timer and returns to ReimburseClaim (src/expense-claim.ts:104-105,127-136); the outage is covered without limit, and no catch marks the claim paid"},
+    "9": {"pass": true, "reason": "Auto approval (src/expense-claim.ts:42), a manager or director approval in AwaitManagerDecision (line 66), and AwaitFinanceDecision (line 87) all goTo(ReimburseClaim); rejected goes to gracefulComplete (lines 67,88)"},
+    "10": {"pass": false, "reason": "Distinct statuses and paymentNumber exist (src/claim.ts:22-27, src/expense-claim.ts:120), but the controller computes and writes the initial 'approved'/'pending_manager' status (initialClaimState, src/controller.ts:28), not the RouteExpenseClaim Step that applies the threshold (src/expense-claim.ts:41-44 writes nothing); getClaim also derives 'pending_finance_director' from the controller clock (src/controller.ts:78) instead of the Attribute"},
+    "11": {"pass": true, "reason": "client.startFlow(this.flow, claimFlowId(claimNumber), claim, {idReusePolicy: DISALLOW, ignoreAlreadyStarted: true, requestId: submit-hash(claim)}) (src/controller.ts:25-34); a different claim with the same number gets FlowAlreadyStartedError, which is caught and returned as claim_number_in_use (lines 37-38)"},
+    "12": {"pass": true, "reason": "client.invokeRPCWithOptions(this.flow.submitDecision, flowId, decision, {requestId}) carries actor, role, verdict, and comment (src/controller.ts:51); the result {accepted:false, reason} is returned and printed, and the CLI exits 2 (src/main.ts:49-51)"},
+    "13": {"pass": true, "reason": "readClaim uses client.getAttributes(flowId, claimDetails, claimState) on the same Flow ID (src/controller.ts:95); there is no history parsing and no local copy"},
+    "14": {"pass": true, "reason": "WaitFor only reads claimState and returns Conditions (src/expense-claim.ts:56-62,81-83); the Timer duration uses Date.now() only to reach the stored absolute deadline, so a WaitFor retry gives the same deadline; Execute routes only on Attribute state and hasTimerFired; the payroll reference is stable"},
+    "15": {"pass": true, "reason": "submitDecision only validates, writes claimState, and publishes decisionRecorded (src/expense-claim.ts:166-190); payroll is called only in ReimburseClaim"},
+    "16": {"pass": true, "reason": "getPersistenceSchema declares claimDetails, claimState, and decisionRecorded (src/expense-claim.ts:161-163); the only Flow type is ExpenseClaim in the Registry (src/application.ts:12)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

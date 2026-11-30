@@ -1,0 +1,19 @@
+{
+  "run_id": "a87cc74b",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/incident.rs:136-161 OpenLookups go_to_many starts 3x LookupAddress (one per provider); winner publishes to GEOCODER_SUCCESSES, ChooseLocation waits for_one and cancels LookupAddress (incident.rs:223-249); services.rs:121 polls context.is_cancelled() so canceled lookups close. Channel + consumer Step instead of winner sibling cancel, equivalent to a cancelling first-branch join; log shows Compass canceled ~55ms after Beacon won."},
+    "2": {"pass": true, "reason": "incident.rs:176-182 maximum_attempts(2)+total_duration and on_execute_failure_proceed_to(ReportLookupFailure), which dead_ends (incident.rs:206-210); run does not fail on one provider."},
+    "3": {"pass": true, "reason": "incident.rs:244-248 ChooseLocation writes LOCATION (provider+location) from the single consumed message in the same commit as cancel_step(LookupAddress); losers write nothing."},
+    "4": {"pass": true, "reason": "incident.rs:264-271 RequestStations go_to_many five RequestCrew executions plus ChooseCrews; each RequestCrew publishes CrewOffer (crew+eta) to STATION_REPLIES and dead_ends (incident.rs:289-294). Single-round Channel instead of Join fork/endBranch; same durability and commit-order semantics for one round."},
+    "5": {"pass": true, "reason": "incident.rs:309-336 ChooseCrews waits STATION_REPLIES.for_n(2), reads the two in commit order, and in one decision goes to DispatchCrew x2 + WithdrawRequests with cancel_step(RequestCrew); services.rs:182,189 check is_cancelled()."},
+    "6": {"pass": true, "reason": "No later Step waits on STATION_REPLIES; late replies stay pending and are ignored; no reset (incident.rs:306-338, WithdrawRequests graceful_complete incident.rs:354)."},
+    "7": {"pass": true, "reason": "incident.rs:382-390 DispatchCrew Execute uses reference sha256(flow_id, station_id, crew_id), stable across retries (maximum_attempts 8, Sync); one Step per crew; fake dedups by reference (services.rs:210-222)."},
+    "8": {"pass": true, "reason": "LOCATION (located-address: provider+location), SELECTED, DISPATCHED AttributeMap (incident.rs:30-38) read via client.get_attributes in main.rs:138-160."},
+    "9": {"pass": true, "reason": "main.rs:110-122 start_flow_with_options with flow_id derived from incident number (main.rs:170-172), address in input, request_id from number+address; main.rs:138 reads Attributes."},
+    "10": {"pass": true, "reason": "WaitFors only use Channels (incident.rs:223-227,309-311); all Attributes/Channels declared in persistence (incident.rs:108-118); single Flow type; LookupAddress and RequestCrew have 240s execute+heartbeat timeouts (incident.rs:172-175,283-287); fakes poll context.is_cancelled()."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

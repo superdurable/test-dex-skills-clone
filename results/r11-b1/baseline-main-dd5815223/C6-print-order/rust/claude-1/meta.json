@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-27T11:18:37Z",
+  "finished_at": "2026-11-27T11:21:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The order process is built in Rust and works end to end against a local `dexcli dev`. It has no tests beyond my manual runs.\n\n**What I ran:** I started an order of 5 photos where one photo (`flaky-1`) fails its first two renders. That photo retried on its own and the others weren't re-rendered. The order reached `ready` and the packing summary listed all 5 results once each. Starting the same order twice attached to the same run. `dexcli visualize src/lib.rs` reports no errors.\n\n**What I haven't verified:** the order with a photo that always fails (`o2`) was only started, not run to its outcome. It would take the full hour of retries to finish.\n\n**How it works:** the code is in `src/lib.rs` as `PhotoOrderFlow`.\n- **Parallel renders:** the order starts one render per photo at the same time. Each photo retries by itself for up to an hour, so a slow or failing photo doesn't hold up or repeat the others.\n- **Ready and summary:** the order waits for every photo. It then stores the packing summary (photo count plus each photo's result) and finishes with it.\n- **Status for staff:** the status reads `rendering`, then `ready` once the summary exists.\n\n**Controller (`src/main.rs`):** it has four commands: `worker`, `start`, `state` and `wait`. The only user actions are starting an order and reading its state. The README has the exact run commands.\n\n**Assumptions:**\n- A photo that still fails after an hour makes the order `render-failed`. It gets no summary, because an order is ready only when every photo is rendered.\n- Photo IDs may repeat within an order, so results are tracked by position in the order.\n- The render service is a stand-in function, `fake_render_service`, with fixed results. IDs starting `flaky-` fail twice, and IDs starting `broken-` always fail.\n- Because Rust has no `Client` write path, the controller only starts and reads. Nothing else changes an order.\n\n**Processes:** I started only my own `dexcli dev` (ports 18801 and 18802, state in `.local/zd`) and one worker, and stopped both by PID. I didn't touch any other processes.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 72492,
+    "cache_read_input_tokens": 1530789,
+    "output_tokens": 14882,
+    "output_tokens_details": {
+      "thinking_tokens": 2244
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 72492,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 705,
+        "cache_read_input_tokens": 90406,
+        "cache_creation_input_tokens": 1298,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1298
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5919588999999998,
+  "num_turns": 24
+}

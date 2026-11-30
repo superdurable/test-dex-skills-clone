@@ -1,0 +1,18 @@
+{
+  "run_id": "83cd02be",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (app.py:24 flow_id_for, DISALLOW reuse); PlanFirstReminder computes delay to the parsed instant (flow.py:69, schedule.py:50) and SendReminder waits a durable Timer.by_duration (flow.py:94), sends once per execution and go_to itself with a 3-day delay (flow.py:112-116); delay comes from the Worker clock in Execute, persisted in the Step input, accepted scheduling tolerance"},
+    "2": {"pass": true, "reason": "RPCs record_prescription_refilled / record_patient_stop_reply set ended-by and publish to END_REQUESTS (flow.py:151-165); wait is AnyOf(END_REQUESTS.for_one(), Timer) (flow.py:92-95), one Channel with a reason payload is an accepted alternative; Execute checks ended-by then has_timer_fired before sending (flow.py:98-103), and a shared ENDED_BY lock also blocks an in-flight send"},
+    "3": {"pass": true, "reason": "SMS call is in SendReminder.execute with reference rx-<prescription_id>-reminder-<sequence> (flow.py:60-62, 104-106), stable across retries and reused by SkipFailedReminder (flow.py:127-130); prescription ID determines the Flow ID"},
+    "4": {"pass": true, "reason": "reminders-sent Attribute incremented by SendReminder after each send (flow.py:109-110) and ended-by recorded by the RPCs; both read via get_attributes in ReminderController.get_status (app.py:98-114)"},
+    "5": {"pass": true, "reason": "Accepted alternative: PlanFirstReminder.execute parses; unreadable gives delay 0, first-time-unreadable=True and a note (flow.py:69-73, schedule.py:48-49), then 3-day reminders; parse returns None instead of raising for the prompt's unreadable inputs, so the run neither fails nor retries"},
+    "6": {"pass": true, "reason": "parse_local_time builds the datetime with ZoneInfo(zone) from the input and converts to UTC, rejecting DST-gap times (schedule.py:32-40); pure local parsing, no external call"},
+    "7": {"pass": true, "reason": "start_flow with Flow ID prescription-reminders-<id>, request_id and DISALLOW (app.py:65-75); refill_prescription / reply_stop invoke the RPCs (app.py:77-95); get_status reads ended-by, reminders-sent, first-time-unreadable (app.py:98-114)"},
+    "8": {"pass": true, "reason": "SendReminder.wait_for only builds AnyOf (flow.py:91-95), no external call; REMINDER_INTERVAL = timedelta(days=3) constant (flow.py:16); tests use skip_timer (app.py:117-136) instead of shortening the interval"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of lists all six Attributes and END_REQUESTS (flow.py:145-149); domain type names PrescriptionReminderFlow, PlanFirstReminder, SendReminder, SkipFailedReminder"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

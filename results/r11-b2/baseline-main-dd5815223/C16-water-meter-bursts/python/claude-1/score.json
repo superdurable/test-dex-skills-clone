@@ -1,0 +1,17 @@
+{
+  "run_id": "8c55b252",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:21 flow_id_for -> meter-<meter_id>; meter_flow.py:34 READINGS Channel consumed only by NextReading.wait_for READINGS.for_one() (meter_flow.py:60); start input handled first by FirstReading"},
+    "2": {"pass": true, "reason": "meter_flow.py:100 CheckLeak returns force_complete_if_channels_empty(..., StepMovement.of(NextReading, None), READINGS); fallback goes back to the sole consumer NextReading (equivalent to 'back to itself'); duplicate path meter_flow.py:78 does the same; no Timer"},
+    "3": {"pass": true, "reason": "meter_flow.py:81 AddConsumption.execute calls add(meter_id, sequence, volume) then go_to CheckLeak; meter_flow.py:95 CheckLeak.execute calls check; RPC meter_flow.py:121 only publishes"},
+    "4": {"pass": true, "reason": "controller.py:37-55 start-first (the skill's Drain an external Channel order) with request_id start:<meter>:<seq>, ignore_already_started=True, IdReusePolicy.ALLOW_IF_NOT_RUNNING; on FlowAlreadyStartedError invokes RPC; on FlowNotActiveOrNotFoundError/FlowClosingError loops to start again; SDK flow_options.py confirms ignore applies only to a matching request ID, so same guarantees as RPC-first"},
+    "5": {"pass": true, "reason": "services.py:10 consumption keyed by (meter_id, sequence) passed at meter_flow.py:81; plus SEEN_SEQUENCES skip within a run (meter_flow.py:76) and RPC request_id publish:<key> (controller.py:51)"},
+    "6": {"pass": true, "reason": "meter_flow.py:35 HANDLED_COUNT Attribute written by CheckLeak (meter_flow.py:99); read via client.get_attributes in controller.py:62 handled_count"},
+    "7": {"pass": true, "reason": "meter_flow.py:121-123 accept_reading only READINGS.publish, writes no Attribute; NextReading is the only Channel consumer"},
+    "8": {"pass": true, "reason": "meter_flow.py:118 PersistenceSchema.of(READINGS, HANDLED_COUNT, SEEN_SEQUENCES) declares all; single MeterReadingsFlow in Registry (app.py:32)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

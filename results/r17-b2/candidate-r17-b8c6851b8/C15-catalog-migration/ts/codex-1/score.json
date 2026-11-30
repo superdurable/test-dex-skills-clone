@@ -1,0 +1,18 @@
+{
+  "run_id": "81520fa6",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/migration.ts:74-77 StartMigration goToMany(ReadExportPage, AwaitExportPage); reader publishes page refs to ChannelMap pagesReady (:107), writer consumes it (:130); page kept in ExportSpool (external store, acceptable alternative)"},
+    "2": {"pass": true, "reason": "src/migration.ts:96-112 one page per Execute, cursor and pageNumber in input, goTo self with next_cursor; getStepOptions :93 method 100s / heartbeat 90s (>1 min); catalog.ts:30,100 passes cancellationSignal plus 75s client timeout; reader uses default bounded retry"},
+    "3": {"pass": true, "reason": "single writer chain AwaitExportPage -> WriteCatalogBatch, Wait.until(pagesReady.forOne(...)) :130, checks page order :135; records written sequentially in page order :164-166; reader publishes one message per page in export order"},
+    "4": {"pass": true, "reason": "src/migration.ts:165 writeRecord in WriteCatalogBatch Execute; catalog.ts:63 sends record_number; services-log: 2400 applied, applied_more_than_once empty"},
+    "5": {"pass": true, "reason": "last page message (spool page next_cursor null) is the end marker on the same Channel; writer completes only after writing it (:175-181), reader deadEnd (:110); different mechanism with same guarantee (no lost writes, no ForceComplete/Timer)"},
+    "6": {"pass": true, "reason": "src/migration.ts:181 gracefulComplete({recordsRead, recordsWritten})"},
+    "7": {"pass": true, "reason": "recordsRead set only by ReadExportPage (:106), recordsWritten set only by WriteCatalogBatch (:173); controller.ts:55 getFlowRunAttributes reads both during run"},
+    "8": {"pass": true, "reason": "controller.ts:23 flowId catalog-migration-<number>; status :52-62 reads both counts; wait :64-78 waitForFlow then singleOutput<MigrationResult>"},
+    "9": {"pass": true, "reason": "only WaitFor is AwaitExportPage :129-131 (Channel only, no external call); getPersistenceSchema :208-213 declares 5 Attributes and pagesReady; runtime.ts:18 Registry holds one Flow type CatalogMigration"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

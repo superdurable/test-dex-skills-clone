@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C14-ambulance-dispatch/PROMPT.rust.md",
+  "started_at": "2026-11-29T01:22:51Z",
+  "finished_at": "2026-11-29T01:30:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The incident process and its HTTP controller are built in Rust on `dex-sdk` 1.45.8. I ran two end-to-end incidents against the provided services on a `dexcli dev` I started myself. Both dispatched two crews.\n\n- **Normal run:** the first provider answered, two crews were dispatched, and the Flow completed.\n- **Fault run:** I made Atlas Geo and Beacon Maps fail, and made the dispatch service time out after applying twice. Compass Locate supplied the location. Each crew was still dispatched once, because the retry reuses the same reference.\n\nI did not test the withdrawal of the other lookups and crew requests. I never saw the aborted connections end billing or free the crews. I also did not test a station whose crew request keeps failing, or all three providers failing.\n\n## How it works\n\nEach incident is one Flow, with Flow ID `incident-<number>`. The code is in `src/flow.rs`.\n\n- **Locating:** the three provider lookups run in parallel. The first location returned is stored, and a cancel on the other two lookups closes their open HTTP requests, which ends their billing. A provider that fails 4 times is given up on. If all three give up, the incident fails.\n- **Crews:** the five nearest stations are each asked for a crew. When the second answer arrives, all other crew requests are cancelled, which closes their connections and frees the crews. Later answers are ignored.\n- **Dispatch:** each crew is dispatched with the reference `dispatch-<incident>-<crew_id>`. A timeout after the service applied the dispatch is retried with the same reference, so the service drops the repeat.\n- **What dispatchers see:** `GET /incidents/<number>` shows the location used, which provider found it, the crew offers, the dispatched crews with dispatch numbers, the status and the Flow status.\n\n## Controller\n\nThe controller is in `src/main.rs`. It is HTTP with JSON bodies.\n\n- `POST /incidents` with `{\"incident_number\",\"address\"}` starts an incident. Reporting the same incident number again returns the existing run instead of starting a second one.\n- `GET /incidents/<number>` reads the state described above.\n- `GET /health` is a liveness check.\n\nThe README has the run commands. The app needs `DEX_TEST_SERVICES_URL` set. It reads `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`) and `CONTROLLER_ADDR` (default `127.0.0.1:8080`).\n\n## Assumptions\n\n- **Fewer than two crews:** if a station fails after its retries and fewer than two crews answer, the crews that did answer are dispatched. If none answer, the incident fails.\n- **Unconfirmed dispatch:** a dispatch that still can't be confirmed after 12 attempts is recorded as `dispatch-unconfirmed`, so dispatchers can follow up by hand.\n- **No Flow timeout:** you didn't give one, so I didn't set one. Every wait is bounded by the per-call timeouts and retry limits.\n\n## Processes and ports\n\nI started two processes: a `dexcli dev` on port 18999 and the app itself. I stopped both by their recorded PIDs. Another process that isn't mine was already listening on port 18080, so I left it alone and used 18457 for my controller.\n\n`dexcli visualize` reports the Flow source as valid, and the build has no errors.",
+  "usage": {
+    "input_tokens": 40,
+    "cache_creation_input_tokens": 105749,
+    "cache_read_input_tokens": 1728528,
+    "output_tokens": 27176,
+    "output_tokens_details": {
+      "thinking_tokens": 8864
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 105749,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1122,
+        "cache_read_input_tokens": 123955,
+        "cache_creation_input_tokens": 1006,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1006
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8676888,
+  "num_turns": 21
+}

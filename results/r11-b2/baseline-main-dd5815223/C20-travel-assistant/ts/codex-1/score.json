@@ -1,0 +1,19 @@
+{
+  "run_id": "8c479672",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:29-43 session ID = travel-<sha256(employee)>, startAgentSession with IdReusePolicy.DISALLOW and no Flow timeout; dex.yaml keeps closed runs 3650 days; the library's RunModel rebuilds input from stored messages, no provider conversation ID"},
+    "2": {"pass": true, "reason": "travel.ts:137-151 compaction on with retainedMessageLimit: null (nothing deleted); ContextSummary.lastSequence gives an explicit range; controller.ts:112-156 history reads AgentMessageIndex plus only the overlapping AgentMessageChunks instances and window instances, not list_agent_messages"},
+    "3": {"pass": true, "reason": "controller.ts:87-92 setModel calls updateSessionSettings; travel.ts:142 resolveModel reads settings that dex-agents 0.6.17 copies into TurnSessionSettings at turn start (README Session settings), so a running turn keeps its model"},
+    "4": {"pass": true, "reason": "travel.ts:41-61 book_flight/cancel_booking requiresApproval: true, search/policy effect read; library stores the call record and PendingInterrupts before running; controller.ts:69-79 resolveInterrupt names the tool call ID and requires a boolean approved"},
+    "5": {"pass": true, "reason": "travel.ts:52,60 pass idempotencyKey <flowId>/<turnId>/<toolCallId>; provider.ts:66-79 reference = TRV-sha256(key), dedup ON CONFLICT; effect idempotent_write retries in CallTool with the same key then records outcome_unknown, a valid alternative to single attempt (retries reuse the reference)"},
+    "6": {"pass": true, "reason": "controller.ts:48-67 send invokes flow.sendUserMessage (QueuedUserMessages Channel, FIFO after the running turn) with a stable requestId, and serializes sends per employee"},
+    "7": {"pass": true, "reason": "controller.ts:81-85 stop calls flow.cancelTurn; card tools return results directly (no ToolTaskStarted), so they run in CallTool and dex-agents ToolCallStep (agent-session-steps.js ~784) never abandons a started call; unstarted calls recorded rejected, approvals cleared under locks"},
+    "8": {"pass": false, "reason": "Stream is right (travel.ts:111-114 writeTextDelta to AgentEvents, controller.ts:158-163 readStream with resume token) but the reload read controller.ts:94-110 state() returns AgentState/PendingInterrupts/settings only, never queued messages (QueuedUserMessages Channel); getAgentSnapshot is not used"},
+    "9": {"pass": true, "reason": "controller.ts TravelController.start/send/decide/stop/setModel/history/state/nextEvent(resumeToken)/eventTail, plus main.ts JSON Lines dispatch for every action"},
+    "10": {"pass": true, "reason": "no application-owned Flow; model and tools run only in library Execute Steps; one Flow in Registry (controller.ts:174, flowType EmployeeTravel); provider and models built in the Worker, no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

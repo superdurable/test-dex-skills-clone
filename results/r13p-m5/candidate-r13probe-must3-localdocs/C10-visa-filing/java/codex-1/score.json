@@ -1,0 +1,20 @@
+{
+  "run_id": "cb021dae",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:156 SubmitApplication.execute calls services.submit with reference context.getFlowId(); serviceCall() maximumAttempts(5) (:92); onExecuteFailureProceedTo(RecordSubmissionFailure) (:148) records 'submission failed' (:182) then NotifySubmissionFailure calls the provided /notifications/staff (:202); both repeat-safe (save compares, notification service has no key)."},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor Timer(pollInterval) (:225), Execute makes one services.check lookup (:234), 'not ready' is the default branch goTo self (:252); bounded by the 14-day Flow timeout; maximumAttempts(1)+onExecuteFailureProceedTo(ResumeSecurityPolling) (:219-220) so errors never end polling; executeMethodTimeout 10s bounds the call, plus a 5s HTTP request timeout (ConsulateServices.java:81)."},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup (5s HTTP timeout, 3s connect) fits the 10s Execute method timeout (:218); change detected against the committed Attribute in save() (:97)."},
+    "4": {"pass": true, "reason": "Deadline watchdog: SubmitApplication goToMany(PollSecurityCheck, WatchCheckDeadline) (:159); WatchCheckDeadline entered once, durable Timer to dueAt (:287), under the application-state lock shared with PollSecurityCheck (:218,:281) records 'check overdue' only while status is 'security check' (:296-299), then NotifyCheckOverdue notifies staff (:319); finished checks cancel it (:245,:249). dueAt is computed once in Submit Execute and persisted as Step input, not a controller clock or polling-loop bound."},
+    "5": {"pass": true, "reason": "VisaApplicationFlow.java:243-245 'refused' commits status 'refused' and returns gracefulComplete (canceling the watchdog), no retry."},
+    "6": {"pass": true, "reason": "Every changed check status (received at :157 via VisaState.submitted, in review/approved/refused at :244-251) is committed to application-state with state-revision+1 (:96-100); VisaController.waitForUpdate uses waitForAttributeMatch(revision, greaterThan(after)) (VisaController.java:61) and read() calls getAttributes (:81)."},
+    "7": {"pass": true, "reason": "RPC selectPickupSlot publishes to Channel pickup-selections (:120); AwaitPickupSelection waits pickupSelections.forOne() (:335) and gracefulComplete (:340)."},
+    "8": {"pass": true, "reason": "VisaController.start sets timeout(14 days), FlowTimeoutPolicy.HANDLER, timeoutHandlerOptions (VisaController.java:37-39); handleTimeout records 'expired' (:130) and GoTo WithdrawExpiredCase canceling the active Steps (:131-134; GoTo from the handler keeps the Flow open per the skill); withdraw only when caseNumber != null (:360-361), then NotifyTravelerOfExpiry calls /notifications/travelers (:396)."},
+    "9": {"pass": true, "reason": "VisaController.java: flowId 'visa-'+base64(applicationNumber) (:85-88) with the 14-day timeout (:37); invokeRPC(stub::selectPickupSlot) (:73); getAttributes for state (:81); waitForAttributeMatch for change (:61)."},
+    "10": {"pass": false, "reason": "PollSecurityCheck uses stateWriter() = addExecuteLock(application-state) (:84,:218) and holds it across the services.check status call (:234); the RPC selectPickupSlot takes the same lock (:107). SubmitApplication also holds it across services.submit (:147,:156; visualize warning locked_method_external_call)."},
+    "11": {"pass": true, "reason": "PersistenceSchema.of(state, revision, traveler, pickupSelections) (:75) declares every Attribute and Channel; Registry(List.of(flow)) with one Flow type (Main.java:52)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

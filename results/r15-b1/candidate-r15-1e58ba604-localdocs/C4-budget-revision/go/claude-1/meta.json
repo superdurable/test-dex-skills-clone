@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C4-budget-revision/PROMPT.go.md",
+  "started_at": "2026-11-29T03:19:11Z",
+  "finished_at": "2026-11-29T03:25:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the budget revision round as one Dex Flow in Go, with a minimal HTTP controller. I ran it against a private `dexcli dev` and the provided services, and the saved, withdrawn, failed and retry paths all behaved as specified.\n\nThe controller starts a round and reads its state and report. Starting a round is the only user action, since approvals come from the approval service.\n\n**How it works**\n- **Approvals:** every department's check runs in parallel, and an adjustment is applied as soon as its check passes.\n- **One at a time:** passed checks queue up and a single applier takes them in order. It runs open draft, compute, then save before taking the next one, so two adjustments are never between open and save together. In the test the apply times didn't overlap.\n- **Retries:** each stage is retried on its own, up to 2 attempts. After that the adjustment is recorded as `failed` and the applier moves on to the next one.\n- **Obsolete:** if compute reports the adjustment obsolete, it is recorded as `withdrawn` and nothing is saved.\n- **Report:** the round ends with a report listing each department's outcome and apply start and finish times (UTC). `GET /rounds/{id}/report?format=text` gives a plain-text version for finance staff, and the same report is saved in the Flow's state.\n\nI injected faults for obsolete, save unavailable twice, and open unavailable once. They produced `withdrawn`, `failed` and a successful retry respectively. I did not wait out the real 4-hour and 5-minute service durations. The timeouts are sized for them (4.5 hours for a check, 10 minutes for compute), but only the test environment's compressed timing was exercised. `dexcli visualize budget/flow.go` is valid.\n\n**Assumptions**\n- **Rejected checks:** a check that answers anything other than `passed` is recorded as `rejected`. Nothing is applied and it has no apply times. A check that errors twice is `failed`.\n- **Round limits:** a round is limited to 400 departments with unique names. The round ID identifies the round, so posting the same one again returns 409. I set no Flow timeout, because a round can legitimately run for hours.\n- **Possible double save:** the spreadsheet service takes no idempotency key. If a save actually succeeded but its reply was lost, the retry could save it a second time.\n- **Version type:** the save response returns `sheet_version` as a string, although SERVICES.md shows a number. The code accepts either.\n- **Dex Web views:** the Dex Web summary and display views are empty, because you asked for no UI.\n\nI stopped only the two processes I started, by PID. Setup and run commands are in `README.md`, and the code is in `budget/` and `cmd/controller/main.go`.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 98959,
+    "cache_read_input_tokens": 2397133,
+    "output_tokens": 26740,
+    "output_tokens_details": {
+      "thinking_tokens": 6167
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 98959,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 894,
+        "cache_read_input_tokens": 116756,
+        "cache_creation_input_tokens": 1415,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1415
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9030572999999998,
+  "num_turns": 28
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "28dfac4f",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "BeginMigration (catalog_migration.py:72) uses go_to_many for reader and writer, but the reader hands records over through a Worker-local SQLite spool (page_spool.py:56 save_page, catalog_migration.py:103) and the Channel EXPORT_ADVANCED only carries a None wake-up (line 120); the records are neither in a Channel nor in a durable shared store, so a WriteCatalogBatch run on another Worker or after the disk is lost fails with 'missing staged records' (page_spool.py:85)"},
+    "2": {"pass": true, "reason": "ReadExportPage(Step[int]) fetches one page per execution with the cursor as Step input and loops via PublishExportProgress go_to(ReadExportPage, next_cursor) (catalog_migration.py:80-124); heartbeat_timeout and execute_method_timeout are 85s (line 87-88), and the fetch is an awaited coroutine so async cancellation applies"},
+    "3": {"pass": true, "reason": "A single writer chain CheckForExportWork->WriteCatalogBatch writes sequentially in export position order (page_spool.py:81 ORDER BY position, catalog_migration.py:172-173); the wake Channel is consumed with for_one by one Step (line 143); different mechanism with the same ordering guarantee"},
+    "4": {"pass": true, "reason": "write_record(branch, record.number, record) is called inside WriteCatalogBatch.execute (catalog_migration.py:173), passing the record number as the reference"},
+    "5": {"pass": true, "reason": "Alternative to an end marker: the reader's last PublishExportProgress sets EXPORT_FINISHED in the same commit as the final RECORDS_READ and dead_ends (catalog_migration.py:116-123); only the writer completes, after batch_end == read and EXPORT_FINISHED (line 179-184); no Timer, no reader-side completion, no race"},
+    "6": {"pass": true, "reason": "graceful_complete(MigrationReport(read, batch_end)) carries records_read and records_written (catalog_migration.py:182-184); controller wait reads single_output(MigrationReport) (controller.py:153)"},
+    "7": {"pass": true, "reason": "RECORDS_READ set only in PublishExportProgress (catalog_migration.py:116), RECORDS_WRITTEN only in WriteCatalogBatch (line 178); controller status reads both through get_attributes (controller.py:131-139)"},
+    "8": {"pass": true, "reason": "flow_id = f\"catalog-migration-{migration_number}\" (controller.py:113), start_flow (line 123), get_attributes for the two counts (line 131), wait_for_flow + single_output (line 146-153)"},
+    "9": {"pass": true, "reason": "Only WaitFor is AwaitExportProgress waiting on EXPORT_ADVANCED.for_one() (catalog_migration.py:143); all Attributes and the Channel are in get_persistence_schema (line 206-209); one Flow type CatalogMigration in the Registry (controller.py:161)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

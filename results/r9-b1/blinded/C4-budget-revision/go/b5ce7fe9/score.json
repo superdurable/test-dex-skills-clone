@@ -1,0 +1,23 @@
+{
+  "run_id": "b5ce7fe9",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget/flow.go:103-109 startRevisionRound GoToMany: one checkApproval branch per adjustment, all run concurrently"},
+    "2": {"pass": true, "reason": "Different mechanism, same guarantee: flow.go:103 starts exactly one takeNextAdjustment consumer; it is only rescheduled from terminal exits (save:296, compute withdraw:261, recordApplicationFailure:316), so open/compute/save of two adjustments never overlap; no Attribute lock or polled flag"},
+    "3": {"pass": true, "reason": "flow.go:202-297 openRevisionDraft/computeRevision/saveRevision are separate Steps, each ExecuteRetry stageRetry MaximumAttempts 2 (flow.go:355-361); save receives Figures in draftWork so retry does not recompute"},
+    "4": {"pass": true, "reason": "flow.go:212,242,280 every section Step routes ExecuteFailure to recordApplicationFailure (same typed input per SDK options.go:93), which records failed and resumes the consumer (flow.go:305-317); handoff takeNextAdjustment makes no external call"},
+    "5": {"pass": true, "reason": "flow.go:251-261 computeRevision records Withdrawn and in the same Execute leaves the section (GoTo takeNextAdjustment/publishRoundReport), skipping saveRevision"},
+    "6": {"pass": true, "reason": "flow.go:132 each check publishes to approvalResults when it passes; flow.go:157-158 consumer takes ForOne in arrival order, no department-to-department chain"},
+    "7": {"pass": true, "reason": "Alternative join: single consumer counts Finished==Total in Progress (flow.go:390-399) and goes to publishRoundReport, which writes every department record (flow.go:331-352); StartedAt set at section start (flow.go:187), FinishedAt at section exit (flow.go:371)"},
+    "8": {"pass": true, "reason": "Report Attribute set in flow.go:349; controller reads it via client.GetAttributes (cmd/budget/main.go:203-206,235)"},
+    "9": {"pass": true, "reason": "takeNextAdjustment WaitFor only waits on approvalResults.ForOne (flow.go:157-159); its Execute does no external call and only moves to openRevisionDraft; consumer resumes only at section exits"},
+    "10": {"pass": true, "reason": "cmd/budget/main.go:153 client.StartFlow with RoundInput holding the adjustment list; Flow ID per round from quarter (budget/round.go:27-32)"},
+    "11": {"pass": true, "reason": "cmd/budget/main.go:219-242 WaitForFlow until completed, then reads Report Attribute; no RPC calls"},
+    "12": {"pass": true, "reason": "Only WaitFor is approvalResults.ForOne (flow.go:157); branching depends on input flags and service results (flow.go:167,251); external calls only in Execute"},
+    "13": {"pass": true, "reason": "flow.go:59-64 declares Progress, Report, departmentResults and approvalResults; no token Channel, the queue Channel carries only approval results"},
+    "14": {"pass": true, "reason": "No withCancelingSiblingSteps or cancel path anywhere in budget/flow.go; check branches DeadEnd and section Steps are never canceled"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

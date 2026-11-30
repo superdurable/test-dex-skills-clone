@@ -1,0 +1,18 @@
+{
+  "run_id": "3df02ee2",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "gym/flow.go:22 GymFlow one per gym, FlowID gym-<gymId> (flow.go:28), no timeout; started by OpenGym (app.go:95), closed as a unit by CloseGym RPC -> channel -> GracefulComplete (flow.go:105-110, 326-333); members/check-ins are Flow data"},
+    "2": {"pass": true, "reason": "types.go:130 PartitionOf = FNV-1a32 % 1024; MemberBuckets map of card->Member (types.go:40); controller memberOpts loads only that instance (app.go:110-119); RPCs Get only PartitionOf(card) (flow.go:153,179,212)"},
+    "3": {"pass": true, "reason": "types.go:118 CanonicalCard (strip whitespace, ToUpper) used by controller (app.go:124,137,151) and RPCs (flow.go:144,170,208) before hashing and as dict key"},
+    "4": {"pass": true, "reason": "app.go:113 invoke-time LockAttributeMap(MemberBuckets, part) locks only the target partition; RPCLockConflictError retried with backoff and same RequestID (app.go:75-92); RMW under lock (flow.go:179-201)"},
+    "5": {"pass": true, "reason": "types.go:11-14 const PartitionCount = 1024 with comment that changing it moves members/orphans data"},
+    "6": {"pass": true, "reason": "flow.go:225-260 RecordCheckIn locks CheckInState + current (flow.go:50-56), appends, archives a full chunk to immutable token instance in the same call; LogState{NextSequence, LatestArchivedToken} types.go:54"},
+    "7": {"pass": true, "reason": "flow.go:279-310 GetCheckInPage loads one chunk (app.go:179), reverses to newest first, next token = LatestArchivedToken or first-100; archived chunks immutable, chunk size 100 = one page"},
+    "8": {"pass": true, "reason": "gym/app.go + cmd/controller/main.go: OpenGym StartFlow, Register/Update/Get with partition lock+load, CheckIn, CheckInPage with chunk load, GymStatus, CloseGym"},
+    "9": {"pass": true, "reason": "flow.go:37-42 schema declares MemberBuckets, CheckInChunks, CheckInState, GymStatus and channel; single GymFlow in registry (app.go:30)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

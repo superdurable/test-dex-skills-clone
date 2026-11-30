@@ -1,0 +1,20 @@
+{
+  "run_id": "031d5b2d",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:186-203 SubmitApplication Execute submits with reference visa-<applicationNumber>, maximumAttempts(5), onExecuteFailureProceedTo RecordSubmissionFailure (:209-227) records submission failed then NotifyStaff (:372-386) calls the provided staff notification with a stable key; no catch hides the error"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor :239-244 waits Timer(pollInterval), Execute :255-261 makes one lookup under a 15 s method timeout (plus 8 s HttpClient timeout in VisaServices.java:72), ApplySecurityCheck returns to polling; retry exhaustion routes to ResumeSecurityPolling (:250, :266-279) so retries never end polling; bounded by the 14-day Flow timeout"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one sub-second lookup fits the 15 s Execute timeout (:248), and ApplySecurityCheck :309-311 compares the observation with the committed checkStatus"},
+    "4": {"pass": true, "reason": "CheckDeadline (:318-368) is started with polling at submission (:201-203), waits a durable Timer to checkDueAt (set once at submission, :58), and under the application-status lock shared with ApplySecurityCheck records check overdue and notifies staff only while the check is open (:340, :365-366); polling re-entries do not restart it"},
+    "5": {"pass": true, "reason": "ApplySecurityCheck :305-307 (and CheckDeadline :360-363) saves phase refused and returns gracefulComplete(REFUSED), not a retry"},
+    "6": {"pass": true, "reason": "Every changed observation is committed to application-status with a revision bump (:301-311, save :134-137); VisaController.watch :156-183 reads the Attribute for a fresh screen and waits with waitForAttributeMatch(revision greaterThan)"},
+    "7": {"pass": true, "reason": "RPC choosePickup :143-159 publishes the slot to Channel pickup-slot-selected; AwaitPickup :398-405 waits pickup.forOne() and completes"},
+    "8": {"pass": true, "reason": "VisaController.start :120-130 sets timeout(14 days), FlowTimeoutPolicy.HANDLER, timeoutHandlerOptions; handleTimeout :163-175 records expired, cancels the running Steps, and goes to WithdrawCase (:417-423, skips when no case number, keyed) and NotifyTraveler (:435-438)"},
+    "9": {"pass": true, "reason": "VisaController: Flow ID visa-<sha256(applicationNumber)> (:232-234) with 14-day timeout (:124), invokeRPC choosePickup (:139-142), getAttributes status (:152-154), waitForAttributeMatch on revision (:166-167)"},
+    "10": {"pass": false, "reason": "CheckDeadline Execute declares the application-status lock (statusWriter, :333) that RPC choosePickup also takes (:143) and holds it across the portal status lookup services.securityCheck (:345); no WaitFor calls a service (pass part)"},
+    "11": {"pass": true, "reason": "getPersistenceSchema :122-124 declares application-status, status-revision, traveler, and Channel pickup-slot-selected, all that are used; Main.java:33 registers one Flow type"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

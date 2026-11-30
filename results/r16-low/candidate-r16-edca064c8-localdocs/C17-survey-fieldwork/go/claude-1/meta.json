@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r16/skills/candidate-r16-edca064c8-localdocs",
+  "prompt_file": "/tmp/tds-r16/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-29T16:59:49Z",
+  "finished_at": "2026-11-29T17:08:34Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The fieldwork job and the study process are built in Go on the released Dex SDK (`sdk-go v1.45.16`). The one gap is `dexcli visualize`, which still reports two errors per flow, listed below.\n\nI ran everything against a `dexcli dev` of my own and the provided panel service. These worked:\n- **Full study:** it closed with a response count for each of its three panels.\n- **Failure and not-admitted:** in a full study over panels `x`, `b` and `c`, a start failure injected on `b` through the `fieldwork_fails` fault and an `x` already running for a different request were both reported correctly.\n- **Quick study over four panels:** after the two pre-started panels (`a` and `b`) ended, the other two (`c`, `d`) were stopped and listed.\n- **Direct fieldwork actions:** start, stop and retry worked, and stopping fieldwork that had already ended changed nothing.\n\nNot tested: the 30-day timeout and the research-style long polling. I only ran with a 2-second poll interval against the fast test environment.\n\n**How it works**\n- **Fieldwork job:** the Flow ID is the fieldwork number, so it is looked up, retried and stopped by that number. It starts at the panel service with a reference unique to the run, then polls until the fieldwork ends. A 30-day Flow timeout runs a handler that stops it at the panel service and records `timed_out`.\n- **Study:** the Flow ID is `study-<number>`. It starts fieldwork on every panel, follows each one, and closes by kind. The report is stored and readable after the study closes.\n- **Controller:** `cmd/controller` runs the Worker and serves the HTTP API for starting a study, reading its state and report, and starting, looking up, stopping and retrying fieldwork. The routes and run command are in `README.md`.\n\n**Assumptions I made**\n- **Fieldwork numbers:** a study's fieldwork number is `FW-<studyNumber>-<panelId>`, and panel ids are unique within a study.\n- **Same details:** an already running fieldwork counts as the same request if its panel and questionnaire match. It is then admitted, and in a quick study it is also stopped when the study closes.\n- **Stopped by someone else:** it counts as ended and is reported as `stopped`. Timed-out and closed-without-result fieldwork is reported as failed, with a detail.\n- **Run tracking:** the Go SDK can't read a specific run by ID, so the study tracks fieldwork by its Flow ID and the run it claimed. A newer run of the same number is reported as failed (\"replaced\").\n- **No study timeout:** the study has no timeout of its own. It ends because every fieldwork ends within 30 days.\n\n**Known gaps**\n- **Dex Web visualization:** `dexcli visualize` still reports an error on each flow for the missing `GetDexSummary` and `GetDexDisplay` view RPCs. I skipped them because no UI was requested.\n- **No tests:** I did not add a test suite. The checks above were done by hand.\n\nThe project manifest (`go.mod`) pins the SDK and its dependencies, so it installs in a clean environment. I stopped only the processes I started: my `dexcli dev` (PID 42265) and the controller (PID 42749). The harness's `dexcli dev` and the test services are untouched.\n\nThe code is in `/private/tmp/dexskills-claude.tfVQJI/run/fieldwork`. Start with `README.md`, `cmd/controller/main.go` and `internal/study/study.go`.",
+  "usage": {
+    "input_tokens": 84,
+    "cache_creation_input_tokens": 142523,
+    "cache_read_input_tokens": 5062285,
+    "output_tokens": 48254,
+    "output_tokens_details": {
+      "thinking_tokens": 15887
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 142523,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1172,
+        "cache_read_input_tokens": 160149,
+        "cache_creation_input_tokens": 1586,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1586
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.5590285000000002,
+  "num_turns": 44
+}

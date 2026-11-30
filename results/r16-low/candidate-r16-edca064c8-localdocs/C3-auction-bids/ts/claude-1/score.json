@@ -1,0 +1,25 @@
+{
+  "run_id": "9ed627a1",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction-flow.ts:225-228 placeBid calls validateBid (lines 50-59, bidder non-blank, amount finite > 0) and returns {accepted:false, reason} before bids.publish"},
+    "2": {"pass": true, "reason": "src/auction-flow.ts:222-231 placeBid takes no lock and only publishes to the bids Channel; controller.ts:102-121 retries a full Channel (RESOURCE_EXHAUSTED) with the same requestId, bounded to 20 tries (grader note)"},
+    "3": {"pass": true, "reason": "src/auction-flow.ts:123-161 ApplyBids is the only consumer of bids and only writer of bid-chunks; appends bids.range(1,50) results in Channel order with seq from state.nextSeq and goToMany back to ApplyBids; later bids stay queued"},
+    "4": {"pass": true, "reason": "src/auction-flow.ts:233-237 endAuction publishes the note to the separate end-requests Channel; CloseAuction (186-198) records closingNote and completes"},
+    "5": {"pass": true, "reason": "src/auction-flow.ts:166-169 end request switches ApplyBids to drain mode (Wait.until(bids.atMost(50)), line 125); CloseAuction uses forceCompleteIfChannelsEmpty(..., bids) with fallback to the drain (189-197); bids listed before endRequests in AnyOf and AnyOf is non-greedy"},
+    "6": {"pass": true, "reason": "src/auction-flow.ts:127-131 AnyOf(Timer.byDuration(30d), bids, endRequests) registered on every loop back to ApplyBids; unsold branch (171) is reached only when the Timer was the selected Condition (elimination, no clock comparison), equivalent to HasTimerFired"},
+    "7": {"pass": true, "reason": "src/auction-flow.ts:66 bid-chunks AttributeMap keyed by chunk number with 50 bids each; applyOptions (88-96) loads only chunks c, c+1 and the oldest kept chunk via executeLoadAttributeMapInstances; execute writes only touched chunks (149-151)"},
+    "8": {"pass": true, "reason": "src/auction-flow.ts:72-75,153-155 deletes whole chunks older than firstKeptChunk(total), keeping 2,000-2,049 bids; oldest kept chunk is derived from nextSeq in the Step input state"},
+    "9": {"pass": true, "reason": "src/controller.ts:163-182 getBids reads total-bids and only the 1-2 needed chunk instances via client.getAttributes, returns 50 newest first with nextBefore cursor; a dropped chunk reads undefined and yields an empty page"},
+    "10": {"pass": true, "reason": "src/controller.ts:142-160 status from describeFlow (running -> open) plus outcome Attribute on completion; the outcome Attribute is set to unsold before a conditional close that can fall back (auction-flow.ts:187), but the controller never reports it while running (grader note)"},
+    "11": {"pass": true, "reason": "src/controller.ts:88-90 one startFlow per lot with Flow ID = lotId, requestId open-<lotId>, ignoreAlreadyStarted: true"},
+    "12": {"pass": true, "reason": "src/controller.ts:96-139 invokeRPCWithOptions(flow.placeBid / flow.endAuction, lotId, ...) and returns the RPC's BidReceipt with the refusal reason to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:145,152,164,175 describeFlow and client.getAttributes (Attributes and AttributeMap instances), no local copy"},
+    "14": {"pass": true, "reason": "src/auction-flow.ts:153-156 map bounded to ~41 chunks of 50; Step state is {nextSeq, ending?}; other Attributes are scalars"},
+    "15": {"pass": true, "reason": "src/auction-flow.ts:123-132 waitFor only builds Conditions; seq = state.nextSeq + i (140); placedAt comes from RPC input, not the Flow clock"},
+    "16": {"pass": true, "reason": "src/auction-flow.ts:215-220 schema declares lot-title, total-bids, outcome, closing-note, bid-chunks and Channels bids, end-requests: every resource used"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

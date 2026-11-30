@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C20-travel-assistant/PROMPT.ts.md",
+  "started_at": "2026-11-30T03:25:35Z",
+  "finished_at": "2026-11-30T03:31:29Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I've built the travel assistant as one long-lived Dex Flow per employee, plus a minimal HTTP controller. I tested it against my own `dexcli dev` and the provided services. I haven't run `dexcli visualize`. I haven't tested Stop landing while a booking is already running, so I only reasoned through that case. I haven't tested a reload during an in-flight answer or a Worker restart.\n\n**What I ran:**\n- Flight search worked.\n- A booking worked with approval. I forced a timeout after the booking was applied, and it produced one booking: BK-000004, reference `travel-ann:call-t6-0`.\n- A second, conflicting approval for the same request didn't run a second booking. In that run, the second call got a lock conflict. I then added a retry for that in the controller, but I didn't re-run that case.\n- A message sent mid-answer stayed queued and was answered after the current answer.\n- Stop during an approval wait ended the answer and recorded the stop. The live answer stream returned chunks.\n- Switching to the careful model applied to the next answer.\n- 32 messages triggered summarization, and history stayed readable page by page.\n- I started two processes, `dexcli dev` (PID 72567 plus children 72569 and 72584) and the controller. I stopped only those by PID. The harness's `dexcli dev` and the test services are untouched.\n\n**Running it:**\n- Install with `npm install && npm run build`, then `npm start`.\n- Set `DEX_FLOW_SERVICE_ADDRESS` (default `127.0.0.1:8801`), `DEX_TEST_SERVICES_URL` and `PORT` (default 3000).\n- `README.md` has the design notes.\n- The Flow, steps and RPCs are in `src/flow.ts`, the service calls in `src/services.ts`, the shared types in `src/model.ts`, and the controller in `src/main.ts`.\n- The SDK is declared in `package.json` as `@superdurable/dex`.\n\n**Controller endpoints, under `/employees/:id/`:**\n- `POST start` starts the conversation.\n- `POST messages` sends a message.\n- `POST stop` presses Stop.\n- `POST approvals` approves or denies a waiting request.\n- `PUT model` switches between fast and careful.\n- `GET state` returns the status, any waiting approval, queued messages and the recent window.\n- `GET history?before=&limit=` returns one page of saved history.\n- `GET stream?resume=` long-polls the live answer, and the state read after a reload shows saved history, the waiting approval and queued messages.\n\n**How the requirements are met:**\n- **Order:** messages queue in a FIFO channel, and one loop answers one message per answer.\n- **Approval:** a booking or cancellation runs only after approval of that exact call ID, and the first decision wins. The booking reference is derived from the Flow ID and call ID. Retries and timeouts therefore reuse it and can't book twice.\n- **History and context:** the full history is one saved message per sequence number, never deleted. The model sees only the summary plus the recent window. Between answers a compaction step folds older messages into the summary.\n- **Model choice:** it is copied when an answer starts, so a switch applies from the next answer.\n\n**Assumptions:**\n- **Stop and approved bookings:** Stop doesn't cancel a booking or cancellation that has been approved. It finishes and its result is recorded, even if Stop was pressed after approval but before the service call started. Stop ends the model call, approval wait or read tool at once and adds a \"[Stopped]\" message. Partial streamed text isn't saved.\n- **Approval:** it is bound to the call ID alone.\n- **One tool call per model reply:** only the first is handled.\n- **Model failure:** a failed model call after retries becomes an apology message.\n- **Unconfirmed bookings:** an unconfirmed booking or cancellation is recorded as \"outcome unknown\", with its reference.\n- **State size limit:** the history stays inside Dex, so very long histories count toward the 64 MiB limit on one Flow run's state. About 30,000 messages of roughly 1 KB is near that. There is no archive to an outside store.\n- **Queue limit:** the queue holds at most 1000 waiting messages.\n- **Idempotency:** a repeated send is deduplicated by `messageId`, which the controller uses as the request ID.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 115191,
+    "cache_read_input_tokens": 2656184,
+    "output_tokens": 41671,
+    "output_tokens_details": {
+      "thinking_tokens": 16533
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 115191,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1449,
+        "cache_read_input_tokens": 134304,
+        "cache_creation_input_tokens": 99,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 99
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1432044,
+  "num_turns": 30
+}

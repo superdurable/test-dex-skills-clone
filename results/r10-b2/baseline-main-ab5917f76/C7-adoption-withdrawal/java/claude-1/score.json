@@ -1,0 +1,23 @@
+{
+  "run_id": "db7f0600",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type started via client.startFlow with stable ID HV-<n> (AdoptionApplicationFlow.java:150) and its result sent back durably through reportVisitResult RPC -> visit-results Channel (HomeVisitFlow.java:116, AdoptionApplicationFlow.java:127), plus a 6h describeFlow reconcile (:227); the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (DexRuntime.java:34); start input HomeVisitRequest matches (AdoptionApplicationFlow.java:149); visitService.check in CheckVisitResult.execute (HomeVisitFlow.java:81); PASS/FAIL returned as output and visit-result Attribute that the application reads via the report or reconcile (:239)"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes to withdrawals Channel (AdoptionApplicationFlow.java:96); visit wait AnyOf(withdrawals, visitResults, Timer) (:186) and counselor wait AnyOf(withdrawals, decisions) (:266)"},
+    "4": {"pass": true, "reason": "On withdrawal goTo StopHomeVisit whose Execute calls client.stopFlow(visitNumber) before gracefulComplete (AdoptionApplicationFlow.java:304); not-active/not-found and closing treated as already ended (:307); Client Supplier passed in the constructor (:62, DexRuntime.java:33)"},
+    "5": {"pass": true, "reason": "withdrawals declared first in both waits and checked first in Execute (AdoptionApplicationFlow.java:187,194,266,271); a Timer win re-checks channelSize and re-waits (:208); vs decision the RPCs share lock decision-recorded and admit by commit order (:87-115), skill definition (a), stated in README"},
+    "6": {"pass": true, "reason": "Withdrawal sets status WITHDRAWN and completes gracefully with WITHDRAWN (AdoptionApplicationFlow.java:284,322); after the decision is consumed the run completes with APPROVED/DECLINED (:277-278) and no later Step waits; withdraw after a decision returns NO_CHANGE (:89)"},
+    "7": {"pass": true, "reason": "decide RPC publishes to decisions Channel (AdoptionApplicationFlow.java:117); a FAIL visit sets DECLINED and gracefulComplete without the counselor (:222-223)"},
+    "8": {"pass": true, "reason": "HomeVisitFlow.startOptions sets timeout(21 days) (HomeVisitFlow.java:16,36), used by the application start (AdoptionApplicationFlow.java:151) and the partner start and retry (AdoptionController.java:123,175)"},
+    "9": {"pass": true, "reason": "application-status Attribute SUBMITTED (start option, AdoptionController.java:46) -> HOME_VISIT -> AWAITING_COUNSELOR -> APPROVED/DECLINED/WITHDRAWN (AdoptionApplicationFlow.java:162,218,222,277,284); stopped-visit-number Attribute (:46,305) read by getAttributes (AdoptionController.java:97)"},
+    "10": {"pass": true, "reason": "client.startFlow with Flow ID application-<applicationNumber> (AdoptionController.java:37,41)"},
+    "11": {"pass": true, "reason": "invokeRPC(stub::withdraw) and invokeRPC(stub::decide) on the application Flow ID (AdoptionController.java:56,61,68)"},
+    "12": {"pass": true, "reason": "getApplication reads application-status and stopped-visit-number through client.getAttributes (AdoptionController.java:97); withdrawal only through the RPC, never stopFlow on the application"},
+    "13": {"pass": true, "reason": "waitFor methods return only Conditions (AdoptionApplicationFlow.java:185,265; HomeVisitFlow.java:72); visitService.check, describeFlow, stopFlow, startFlow and invokeRPC are all in Execute"},
+    "14": {"pass": true, "reason": "All 9 Attributes and 3 Channels in PersistenceSchema (AdoptionApplicationFlow.java:75-77), both HomeVisitFlow Attributes (HomeVisitFlow.java:46); Flow types unique; no SubFlow-starting Step, Step types are class names without '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

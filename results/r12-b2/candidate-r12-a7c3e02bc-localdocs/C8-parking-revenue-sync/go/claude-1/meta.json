@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C8-parking-revenue-sync/PROMPT.go.md",
+  "started_at": "2026-11-27T20:39:56Z",
+  "finished_at": "2026-11-27T20:48:39Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The sync agreement is built as one Dex Flow in Go, with a small HTTP controller that starts it, triggers every operator action and reads its state. I tested it against my own local Dex server, and both of my processes are stopped. I did not run a real 6-hour wait or a real 2-hour export, because those would take hours.\n\nWhat I ran:\n- **Export now and skip:** I started small agreements and used export-now and skip-next. A skipped export counts as done. The agreement closed after its last export.\n- **Failure and retry:** I made the fake ledger reject export 2. After 3 tries it showed up as failed with the reason, while later exports carried on.\n  - A second decision on the same export was rejected.\n  - Retrying after \"fixing\" the ledger booked it under the same reference, and the agreement then closed.\n- **Static analysis:** `dexcli visualize` reports no errors. It has one warning, about concurrent writes to the per-export records. Those writes happen one after another, not at the same time.\n\nHow it works:\n- **Rhythm:** a scheduler Step waits for the due time, an export-now request or a skip request. Each time it fires, it starts the export as its own parallel branch and starts the next wait at once, so a slow export never shifts the schedule. After an operator export or skip, the next due time is 6 hours from that moment.\n- **Booking once:** each export has a fixed time window and the ledger reference `<flowId>/export-<n>`. Retries and operator retries book the same amount under the same reference.\n- **Failures:** an export that fails 3 times is recorded with its reason and waits for its own retry-or-skip decision. The status read shows exports done (booked or skipped) and each failed export awaiting a decision.\n- **Fake services:** the takings function always returns 1,250.00. The ledger accepts everything unless `FAKE_LEDGER_FAIL=\"2\"` is set, in which case it rejects that export number until the file named by `FAKE_LEDGER_FIXED` exists.\n\nAssumptions I made, since no one could answer:\n- **Skipped failed exports:** if an operator skips a *failed* export, its takings are not carried into later exports. They stay unbooked for manual handling. A skipped *scheduled* export does carry its takings into the next one.\n- **One pending request:** only one export-now or skip request can be waiting at a time. A second one, or one made after the last export has fired, is rejected.\n- **Early request:** an export-now sent before the agreement has started its first Step is rejected with \"agreement not open yet\".\n- **Simultaneous triggers:** if the due time and an operator request arrive together, the due time goes first, then export-now, then skip.\n- **No Dex Web views:** I added only the empty Summary and Display views that the FDG analyzer requires. There are no Dex Web fields or Actions, because you asked for no UI.\n\nFiles are in `/private/tmp/dexskills-claude.W2CFIb/run`:\n- `agreement/flow.go` (the process)\n- `agreement/service.go` (the client side used by the controller)\n- `cmd/controller/main.go` (the Worker, HTTP controller and fake services)\n- `README.md` (run commands and the model)",
+  "usage": {
+    "input_tokens": 66,
+    "cache_creation_input_tokens": 100940,
+    "cache_read_input_tokens": 2789140,
+    "output_tokens": 32734,
+    "output_tokens_details": {
+      "thinking_tokens": 10855
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 100940,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1043,
+        "cache_read_input_tokens": 118841,
+        "cache_creation_input_tokens": 1311,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1311
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.010146,
+  "num_turns": 34
+}

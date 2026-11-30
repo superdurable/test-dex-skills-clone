@@ -1,0 +1,18 @@
+{
+  "run_id": "28ed0548",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow started by StartPanelWork.execute (study.py:140-154) with Flow ID panel~<study>~<n> (models.py:26) and Request ID request.identity('start') hashing the full request (fieldwork.py:125, models.py:63); DISALLOW + ignore_already_started; FlowAlreadyStartedError recorded as a rejected admission (run_id='', study.py:70-73) excluded from quorum and listed in rejected_fieldwork_numbers; retry uses ALLOW_IF_NOT_RUNNING with a new Request ID (fieldwork.py:119, controller.py:153); results durable via RPC->PANEL_ENDINGS Channel and PANEL_RESULTS Attribute"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (controller.py:46); start input FieldworkRequest matches what the study passes (study.py:148); panel call response_count in ReadPanelCount.execute (fieldwork.py:61); completes with a count or a failed FieldworkResult"},
+    "3": {"pass": true, "reason": "start_fieldwork_run sets timeout=FIELDWORK_LIMIT (30 days) with FlowTimeoutPolicy.FAIL on every start, retry, and direct start (fieldwork.py:24,120-122); no 30-day Timer Step"},
+    "4": {"pass": true, "reason": "Full study closes only when len(results)==len(admitted jobs) (study.py:203); reconcile Timer reads the claimed run via describe_flow/get_attributes and records failed/timeout/stopped runs as ended (study.py:76-94,188-197); failed fieldwork is listed as failed, not failing the study"},
+    "5": {"pass": true, "reason": "Threshold (n+1)//2 over results keyed by fieldwork number with setdefault (study.py:186-187), only admitted runs counted; when admitted < threshold it closes once all admitted ended (study.py:203), equivalent to min(ceil(n/2), admitted); every terminal state counts via reconcile"},
+    "6": {"pass": true, "reason": "StopRemainingFieldwork stops every admitted job without a result through the run-checked stop_collection RPC (study.py:235-248, fieldwork.py:103-113,130-139), handles not-found/closing by reading terminal state, lists quorum-reason stops in stopped_fieldwork_numbers (study.py:109), closes only after all batches; Client via constructor provider"},
+    "7": {"pass": true, "reason": "Report stored in STUDY_REPORT Attribute and returned as graceful_complete output (study.py:204-208,251-255); controller.get_report reads it (controller.py:86-93)"},
+    "8": {"pass": true, "reason": "Controller.start_study uses Flow ID study~<number> with a request-bound Request ID (controller.py:56-62, models.py:22); get_report waits for the Flow and reads the Attribute (controller.py:86-93)"},
+    "9": {"pass": false, "reason": "ReadPanelCount declares execute lock STOP_REASON, which RPC stop_collection also takes, and calls the panel service response_count inside that locked Execute (fieldwork.py:46-47,61,103); visualize flags locked_method_external_call. Schema and Registry are otherwise fine and no WaitFor makes external calls"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

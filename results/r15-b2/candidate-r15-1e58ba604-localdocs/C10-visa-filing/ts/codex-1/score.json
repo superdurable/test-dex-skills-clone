@@ -1,0 +1,20 @@
+{
+  "run_id": "8b81de7a",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-flow.ts:90-98 SubmitApplication Execute submits with reference context.flowId, executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailure); :112-116 records 'submission failed' then NotifyStaff (:247-253) calls notifications/staff; repeatable state write"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: src/visa-flow.ts:155-163 PollSecurityCheck WaitFor Timer only, Execute does one lookup with cancellationSignal under executeMethodTimeoutMs 12s (services.ts:62 also 8s timeout); not-ready is a normal branch back to polling (:191-193); retry exhaustion routes to ResumePolling (:151,:168-176); bounded by 14-day Flow timeout"},
+    "3": {"pass": true, "reason": "Timer shape needs no heartbeat; one lookup (<1s, 8s client cap) fits the 12s Execute timeout (visa-flow.ts:45); change detected against committed checkStatus in RecordCheckStatus (:192)"},
+    "4": {"pass": true, "reason": "Separate durable deadline: BeginSecurityCheck stores checkDeadlineMs=firstAttemptAt+3d and goToMany starts WatchCheckDeadline (:129-134), whose WaitFor is a durable Timer to that deadline (:221-224); Execute under stateLock records 'check overdue' + NotifyStaff only while status==='checking' (:226-231); RecordCheckStatus cancels it on a result (:199-209)"},
+    "5": {"pass": true, "reason": "src/visa-flow.ts:205-208 refused sets status 'refused' and checkStatus, then gracefulComplete with the watchdog canceled; no retry"},
+    "6": {"pass": true, "reason": "Every observed status (received :131, in review :192, approved/refused :205) committed to application-state with state-revision; controller.ts:101 waits with waitForAttributeMatch(revision notEqualTo) then reads Attributes; fresh GET reads getAttributes (controller.ts:60-69,168)"},
+    "7": {"pass": true, "reason": "RPC selectPickup publishes the slot to pickup-selected Channel (visa-flow.ts:380-388); AwaitPickup waits pickupSelected.forOne() and gracefulComplete (:272-278)"},
+    "8": {"pass": true, "reason": "visaStartOptions timeoutMs 14d + FlowTimeoutPolicy.HANDLER (visa-flow.ts:64-68, used at controller.ts:52); handleTimeout records 'expired' and routes to WithdrawCase (skips without case number, waits on consulate-case lock for an in-flight submit) and NotifyTraveler (:390-400, :282-323)"},
+    "9": {"pass": true, "reason": "controller.ts:20,49-57 Flow ID visa-<sha256(applicationNumber)> with 14-day start options; :71-81 invokeRPC selectPickup; :60-69 getAttributes; :101 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "WaitFors only declare Timers/Channel (visa-flow.ts:155,221,276); PollSecurityCheck takes no lock; the RPC lock stateLock is held only by short Steps without I/O (RecordCheckStatus, WatchCheckDeadline, BeginSecurityCheck); submit/withdraw hold only the Step-only consulate-case lock"},
+    "11": {"pass": true, "reason": "getPersistenceSchema declares applicant, application-state, state-revision, consulate-case and Channel pickup-selected (visa-flow.ts:373-378); no Stream; single Flow type VisaApplicationFlow in Registry (main.ts:25)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C2-stock-transfer/PROMPT.python.md",
+  "started_at": "2026-11-24T19:24:37Z",
+  "finished_at": "2026-11-24T19:27:34Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built with the Dex Python SDK (1.45.17). I ran it against a local `dexcli dev` server. Completed and refused transfers, retries after timeouts, and a repeated start all behaved correctly. The 1-hour give-up and the 1-day reversal never ran end to end.\n\n**How it works:** each transfer is one durable Flow run, and the transfer ID is its Flow ID.\n- **Refusal:** the first steps record the transfer as in progress, then check the source stock. If stock is short, or the quantity isn't positive, the transfer is refused with a reason. Nothing has changed at that point.\n- **Stages:** dispatch note, remove from source, arrival note, add to destination, in that order. Each stage is a separate step and each keeps retrying for up to 1 hour.\n- **Idempotency:** every warehouse call uses the reference `transfer:<id>:<stage>`. Reversals use `…:reverse`, so a retry after a timeout never applies a change twice.\n- **Failure:** if a stage is still failing after 1 hour, the transfer reverses every stage already done, newest first. The reversal retries for up to 1 day, then marks the transfer `FAILED`.\n- **Reversal that can't finish:** if the 1-day reversal also gives up, the transfer is marked `FAILED` with `reversal` set to `REVERSAL_INCOMPLETE`, and the run is failed so an operator sees it.\n- **Status:** staff see `IN_PROGRESS`, `COMPLETED`, `REFUSED` or `FAILED` at any time. While a reversal runs, `reversal` shows `REVERSING`, and `REVERSED` once it finishes.\n\n**Controller** (`stock_transfer/controller.py`): `worker` runs the process, `start` begins a transfer (with the optional note), `status` reads the state, and `wait` waits a bounded time for the run to close.\n\nThe warehouse system is a fake with fixed results, in `warehouse_system.py`: stock is always 100 units. Nothing calls a real service. Dex Web shows the Flow graph, and `dexcli visualize` reports no diagnostics.\n\n**What the checks showed** (`tests/verify.py`, against the real server):\n- With a stock-read outage and a timeout after each change was applied, the transfer still completed. Each of the four stages was applied exactly once, and starting the same transfer twice was safe.\n- A transfer of 500 units was refused and touched nothing.\n- The reversal logic undoes the done stages plus the one that was running. It is safe to repeat.\n\n**Not tested end to end:**\n- **Time limits:** I kept the real 1-hour and 1-day limits. Reaching the exhaustion path would take over an hour of failures, so I only tested the reversal logic directly, not through the Flow.\n- **Overrun:** Dex checks the retry budget only after an attempt fails. The last attempt can therefore run up to 60 seconds past the hour.\n\n**Reversal assumption:** when a stage gives up, the warehouse may have applied it before timing out. The reversal first repeats that stage's forward call with the same reference, which is a no-op if it was applied. It then reverses that stage along with the rest. If you'd rather query the warehouse for whether a reference was applied, that needs a new warehouse operation.\n\n**Layout:**\n- Code is in `stock_transfer/`.\n- `README.md` has the run commands.\n- Use `PYTHONPATH=.` when running the controller or the checks."
+}

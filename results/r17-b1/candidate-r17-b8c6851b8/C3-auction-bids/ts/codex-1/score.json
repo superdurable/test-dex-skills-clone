@@ -1,0 +1,25 @@
+{
+  "run_id": "1dd610cc",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:150-151 placeBid calls validateBid (auction.ts:42-56: missing bidder, non-positive or non-finite amount) and returns {accepted:false, reason:'invalid_bid', message} before any write"},
+    "2": {"pass": true, "reason": "Locked append (auction.ts:148 lockAttributes auctionState); controller.ts:18-35 retryMutation retries RpcLockConflictError (expired lock wait or full queue) without limit, reusing one requestId `bid:${requestId}` (controller.ts:69), so a conflict never reaches the bidder and dedup prevents a double admission"},
+    "3": {"pass": true, "reason": "auction.ts:158-165 under the auctionState lock: sequence = bidCount+1, bids.set(sequence) and the bidCount update commit in one RPC result, so each accepted bid is recorded in admission order in the same commit"},
+    "4": {"pass": true, "reason": "auction.ts:170-187 closeAuction RPC stores end {reason:'seller', note}, cancels AwaitInactivity and starts FinishAuction, which gracefulComplete(end) (auction.ts:126-128); the note is recorded in auction-state and the output"},
+    "5": {"pass": true, "reason": "Close and bids share the auctionState lock (auction.ts:148,170); each bid is recorded when accepted, and after end is set placeBid refuses (auction.ts:155-156), so closing and admission serialize and no accepted bid is dropped"},
+    "6": {"pass": false, "reason": "AwaitInactivity.execute (auction.ts:107-113) decides the unsold end by effectiveEnd(state, Date.now()), a clock comparison, never hasTimerFired; the Timer duration is the stored deadline minus Date.now() (auction.ts:97-103); both are explicit fail clauses of item 6"},
+    "7": {"pass": true, "reason": "bids AttributeMap keyed by sequence (auction.ts:74,160); the RPC loads no map instance and writes only one new entry, an equivalent partitioned layout (per-sequence keys are an allowed alternative)"},
+    "8": {"pass": true, "reason": "auction.ts:161-163 deletes entry sequence-2000 on each new bid, keeping exactly the newest 2,000; the oldest kept entry is derived from auctionState.bidCount (controller.ts:100)"},
+    "9": {"pass": true, "reason": "controller.ts:86-109 listBids reads auctionState plus only the 50 needed map instances via client.getAttributes, newest first, with nextCursor for older pages; a cursor older than the retained window returns an empty page with nextCursor null (controller.ts:103,108)"},
+    "10": {"pass": true, "reason": "auction-state Attribute holds end {reason:'seller', note} or {reason:'inactivity', unsold:true}; controller.ts:81-84 publicStatus returns open or ended with how it ended; after the deadline placeBid refuses, so an unsold status is not followed by normal bidding (except controller/Worker clock skew, see notes)"},
+    "11": {"pass": true, "reason": "controller.ts:48-62 one client.startFlow per lot with Flow ID = auctionId, IdReusePolicy.DISALLOW and ignoreAlreadyStarted: true"},
+    "12": {"pass": true, "reason": "controller.ts:64-79 invokeRPCWithOptions(flow.placeBid / flow.closeAuction, auctionId, ...); the invalid_bid refusal (local or RPC) is returned to the caller and printed by cli.ts:30-31,43"},
+    "13": {"pass": true, "reason": "controller.ts:111-114 and 99 read auctionState and bids instances with client.getAttributes, not a local copy"},
+    "14": {"pass": true, "reason": "State is auctionState (small), at most 2,000 bid entries (bidder capped at 4 KiB, auction.ts:48) and at most one bidActivity signal (auction.ts:166)"},
+    "15": {"pass": true, "reason": "WaitFor (auction.ts:96-105) only reads the snapshot and the clock to size a Timer, no external call; sequence numbers come from auctionState.bidCount (auction.ts:158)"},
+    "16": {"pass": true, "reason": "auction.ts:144-146 getPersistenceSchema declares auctionState, bids, and the bidActivity Channel, the only persistent resources used"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

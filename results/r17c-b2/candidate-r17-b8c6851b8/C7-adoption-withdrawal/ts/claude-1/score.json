@@ -1,0 +1,23 @@
+{
+  "run_id": "3677934f",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow (visit-flow.ts:139); StartVisit.execute starts it via client.startFlow with stable Flow ID = visit number and requestId (application-flow.ts:66), result comes back durably via recordVisitResult RPC with requestId (visit-flow.ts:127) plus a 5-min reconcile Timer (application-flow.ts:91): the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (app.ts:10), start input VisitRequest matches (application-flow.ts:48); BookVisit books with reference `${flowId}:${runId}` stable across retries (visit-flow.ts:65); PollVisit loops with a durable Timer then GET status until not scheduled (visit-flow.ts:74-83); ends gracefulComplete(outcome) and reports pass/fail to the application (visit-flow.ts:116-117)"},
+    "3": {"pass": true, "reason": "withdraw RPC does not publish a Channel, but under the shared stage lock it records withdrawn, cancels StartVisit/AwaitVisit and starts StopVisit in the same commit (application-flow.ts:191-203); in the counselor stage no Step waits and decide is refused once stage=withdrawn (application-flow.ts:183): a locked-RPC state machine with the same guarantees, not an Attribute-only write"},
+    "4": {"pass": true, "reason": "StopVisit.execute (application-flow.ts:112-130) invokes visits.stopVisit on the visit number, treating not-found/not-active/closing as stopped; stopVisit RPC moves the visit Flow to CancelVisit, which cancels at the service unconditionally (visit-flow.ts:163-175, 102-107) and then ends; an idempotent startFlow with the same requestId first covers a not-yet-started visit (application-flow.ts:119); Client comes through the constructor deps provider (app.ts:6-22). Stop RPC instead of StopFlow is an equivalent mechanism with the cancel call"},
+    "5": {"pass": true, "reason": "Definition (a): recordVisitResult, decide and withdraw all take stageAttr.lock() and only change a stage still open, so the first commit wins and no recorded outcome is overwritten (application-flow.ts:166-204); README Design states this definition"},
+    "6": {"pass": false, "reason": "The application run never ends: withdraw/decide/recordVisitResult only set stage and StopVisit returns deadEnd (application-flow.ts:129,187,195-196), no Step ever returns a closing decision, and README says the Flow stays open after its decision; a DeadEnd with no active Steps keeps the Flow running, so there is no withdrawn (or approved/declined) run outcome"},
+    "7": {"pass": true, "reason": "decide RPC under the stage lock records approved/declined (application-flow.ts:180-188), a locked short RPC instead of a decision Channel; a failed visit sets declined in recordVisitResult without waiting for a counselor (application-flow.ts:171-175)"},
+    "8": {"pass": true, "reason": "visitStartOptions sets timeoutMs 21 days with FlowTimeoutPolicy.HANDLER (visit-flow.ts:12,46-55), used by both the application start and the direct partner start (controller.ts:79); handleTimeout cancels at the service and forceCompletes (visit-flow.ts:184-197)"},
+    "9": {"pass": true, "reason": "stage Attribute set at each stage visit_pending/awaiting_decision/approved/declined/withdrawn (controller.ts:48, application-flow.ts:172,185,195) and stopped-visit-number Attribute (application-flow.ts:42,198), read via client.getAttributes (controller.ts:31)"},
+    "10": {"pass": true, "reason": "controller.ts:45 client.startFlow(application, applicationFlowId(applicationNumber), ...) with Flow ID application-<n>"},
+    "11": {"pass": true, "reason": "controller.ts:67 invokeRPC(application.decide, id, ...) and controller.ts:71 invokeRPC(application.withdraw, id, ...)"},
+    "12": {"pass": true, "reason": "controller.ts:31 client.getAttributes reads stage and stopped-visit-number; withdrawal goes through the withdraw RPC, never StopFlow on the application"},
+    "13": {"pass": true, "reason": "Every waitFor returns only a Timer (application-flow.ts:91, visit-flow.ts:74-78); booking, cancel, starting and stopping the visit are in Execute (visit-flow.ts:65,104; application-flow.ts:66,119,124) or the timeout handler"},
+    "14": {"pass": true, "reason": "All Attributes declared in each schema (application-flow.ts:159, visit-flow.ts:159), no Channels; Flow types AdoptionApplicationFlow and HomeVisitFlow are unique; no SubFlow Step, Step types have no '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

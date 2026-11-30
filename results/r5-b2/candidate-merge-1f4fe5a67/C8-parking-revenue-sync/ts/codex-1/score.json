@@ -1,0 +1,21 @@
+{
+  "run_id": "b43363e1",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/agreement.ts:24-28 OpenAgreement rejects non-integer or <1 count (throws; controller.ts:18 also validates); AwaitExport.waitFor :36-38 durable Timer to schedule.due; more = next<=total :48 bounds the schedule"},
+    "2": {"pass": true, "reason": "anchored: next due = at+6h with at = schedule.due on Timer (:43, :54); goToMany(BookExport, AwaitExport) in one decision :54; last goTo(BookExport) :55"},
+    "3": {"pass": true, "reason": "equivalent: Channel schedule-commands carrying now|skip in anyOf(Timer, commands.forOne()) :37; two RPCs triggerNext/skipNext publish under the state lock :96-97; command uses Date.now() so rhythm restarts; skip records the slot skipped without booking :44-51"},
+    "4": {"pass": true, "reason": "gracefulComplete only when next>total and all exports booked/skipped (RecordBooking :77, AwaitExport skip :51, skipFailed -> CloseAgreement :110); failed exports keep the Flow open; last slot starts no next wait"},
+    "5": {"pass": true, "reason": ":65 bookLedger(`${context.flowId}:export:${job.number}`) in BookExport.execute; retry reuses the same number :103"},
+    "6": {"pass": true, "reason": ":62 maximumAttempts 3, totalDurationMs 6h01m (3x2h + 1s/2s backoff), method timeout 2h, ExecuteFailure.proceedTo(RecordFailure); :85-88 records status failed + recoveryError.detail in the agreement Attribute"},
+    "7": {"pass": true, "reason": "equivalent: no wait Step; retryFailed RPC :98-104 under the state lock moves the failed export back to BookExport (same reference) via nextSteps; skipFailed :105-112 marks it skipped and closes when finished; agreement continues"},
+    "8": {"pass": true, "reason": "RPCs take the export number and, with lockAttributes [state.lock()], check status==='failed' and change it in the same commit (:98-112): one decision per failure, nothing left over; schedule branch unaffected"},
+    "9": {"pass": true, "reason": "Attribute agreement with exports[].status/error :5-9; every writer Step uses executeLockAttributes lock (:35, :73, :84); controller.ts:28-29 derives done and failed list"},
+    "10": {"pass": true, "reason": "controller.ts:19 startFlow(flow, id, count) with Flow ID = agreement ID; :21-26 invokeRPC triggerNext, skipNext, retryFailed(n), skipFailed(n); :28 getAttributes(state)"},
+    "11": {"pass": true, "reason": "waitFor computes only a Timer from the stored due time plus a Channel condition (:36-38); SIX_HOURS constant :3"},
+    "12": {"pass": true, "reason": ":95 schema declares agreement and schedule-commands (the only persistence used); Flow ParkingAgreement and Step types are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "d78540e8",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa.ts:19-23 SubmitApplication calls submit with applicationNumber as the stable reference, executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailure); src/visa.ts:33-37 records 'submission failed' and notifies staff with stable key '<number>:submission-failed', safe to repeat"},
+    "2": {"pass": true, "reason": "src/visa.ts:46-61 PollSecurityCheck loops lookup -> sleep(60s) -> lookup in one Execute until approved/refused; not-ready is a normal branch; each lookup has its own 10 s AbortSignal.timeout (src/visa.ts:11)"},
+    "3": {"pass": true, "reason": "src/visa.ts:47,55 getLastHeartbeatValue as checkpoint and recordHeartbeat(last) every round; 60 s interval + 10 s call timeout <= heartbeatTimeoutMs 90 s - 10 s (src/visa.ts:45)"},
+    "4": {"pass": true, "reason": "src/visa.ts:23,65-78 WatchCheckDeadline started with polling at submission waits Timer(3 days) under state lock shared with recordCheckStatus RPC (src/visa.ts:128), records 'check overdue' and notifies staff only while status is 'checking'; cancelled via withCancelingSteps on terminal status, equivalent to the Channel race"},
+    "5": {"pass": true, "reason": "src/visa.ts:57,107 refused sets status 'refused' in the Attribute and returns forceComplete('refused') (closing decision, no retry); the Attribute write depends on the self-RPC criticized in item 6"},
+    "6": {"pass": false, "reason": "src/visa.ts:50-53 Stream written only on change, but each change is committed by PollSecurityCheck calling client.invokeRPC on its own Flow (ctx.flowId) through an injected Client, which client.md forbids ('Inside a Step ... never through a Client'; Client only for another top-level Flow); not a correct Dex commit mechanism (reference: short commit Step); controller readStream/getAttributes at src/application.ts:33-34 otherwise fine"},
+    "7": {"pass": true, "reason": "src/visa.ts:109-118 selectPickup RPC publishes the slot to Channel 'pickup'; src/visa.ts:82-92 AwaitPickup waits pickup.forOne(), records the slot and completes"},
+    "8": {"pass": true, "reason": "src/application.ts:23-25 timeoutMs 14 days + FlowTimeoutPolicy.HANDLER; src/visa.ts:119-126 handleTimeout withdraws by the stable submission reference, notifies traveler with stable key, records 'expired'; no case-number skip, but submission is bounded to 5 min so a case always exists at day 14"},
+    "9": {"pass": true, "reason": "src/application.ts:17,21-27 Flow ID visa-<sha256(applicationNumber)> with 14-day timeout; :31 invokes selectPickup RPC; :33 getAttributes(state); :34 readStream with resumeToken"},
+    "10": {"pass": true, "reason": "src/visa.ts:70,85 WaitFor only returns Timer/Channel Waits; PollSecurityCheck options (src/visa.ts:45) declare no Execute lock"},
+    "11": {"pass": true, "reason": "src/visa.ts:103 schema declares Attribute 'application', Channel 'pickup', Stream 'check-changes'; all domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "df375222",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow (home-visit-flow.ts:179) started via Client with stable Flow ID = visit number (home-visit-flow.ts:220-232, StartHomeVisit adoption-application-flow.ts:83); result comes back durably via reportVisitResult RPC -> visit-reports Channel (adoption-application-flow.ts:217) — the accepted alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (app.ts:34); start input VisitRequest matches (adoption-application-flow.ts:86); service call in RequestVisitResult.execute polling loop (home-visit-flow.ts:79-88); pass/fail is the visit output (gracefulComplete, home-visit-flow.ts:170) and reaches the application via the Channel report or visit-outcome Attribute (adoption-application-flow.ts:116-136)"},
+    "3": {"pass": true, "reason": "No withdrawal Channel, but withdrawApplication (adoption-application-flow.ts:237-255) is a locked transactional RPC that cancels StartHomeVisit/AwaitVisitResult/AwaitCounselorDecision via cancelingSteps and schedules CloseWithdrawnApplication; every applicationState writer declares the same lock, so it ends any wait durably — a correct Dex alternative (RPC canceling Steps)"},
+    "4": {"pass": true, "reason": "CloseWithdrawnApplication.execute calls client.stopFlow(visitNumber) before gracefulComplete and treats FlowNotActiveOrNotFound/NotFound/Closing as stopped (adoption-application-flow.ts:172-183); Client injected via ClientHolder through the Flow constructor (adoption-application-flow.ts:194)"},
+    "5": {"pass": false, "reason": "decideApplication RPC fixes the outcome itself (status approved/declined, adoption-application-flow.ts:222-230), so a decision and withdrawal arriving together resolve by lock order and the decision can win; the counselor wait is Wait.until(counselorDecisions) (line 152) with no withdrawal priority, and the controller back-off (controller.ts:77) does not give withdrawal priority"},
+    "6": {"pass": true, "reason": "Withdrawal sets status withdrawn (adoption-application-flow.ts:244-249) and ends with gracefulComplete(\"withdrawn\") (line 183); after a recorded decision withdraw returns unchanged (line 239-241) and the run completes with the decision (line 156)"},
+    "7": {"pass": true, "reason": "decideApplication publishes to counselor-decisions Channel (adoption-application-flow.ts:229); failed/timed-out visit goes straight to declined gracefulComplete (lines 125-127)"},
+    "8": {"pass": true, "reason": "VisitDeadline Step waits a durable 21-day Timer inside HomeVisitFlow (home-visit-flow.ts:125-142, HOME_VISIT_MAX_MS domain.ts:47), cancels RequestVisitResult and completes the visit; applies to partner starts too — equivalent to a Flow timeout"},
+    "9": {"pass": true, "reason": "application-state Attribute holds status home-visit/awaiting-counselor/approved/declined/withdrawn (initial via start options controller.ts:64, updates adoption-application-flow.ts:122,126,228,249) and stoppedVisitNumber (line 247); read via client.getAttributes (controller.ts:104)"},
+    "10": {"pass": true, "reason": "client.startFlow with applicationFlowId(applicationNumber) = application-<number> (controller.ts:56-58, domain.ts:50)"},
+    "11": {"pass": true, "reason": "invokeRPC withdrawApplication and decideApplication on applicationFlowId (controller.ts:79, controller.ts:92)"},
+    "12": {"pass": true, "reason": "getApplicationState reads application-state (incl. stoppedVisitNumber) via client.getAttributes (controller.ts:102-110); withdrawal only via RPC, no stopFlow on the application"},
+    "13": {"pass": true, "reason": "waitFor methods only build Waits (adoption-application-flow.ts:108-110,151-153; home-visit-flow.ts:134-136); visit service call and stopFlow are in Execute (home-visit-flow.ts:81, adoption-application-flow.ts:175)"},
+    "14": {"pass": true, "reason": "Schemas declare application-state, visit-reports, counselor-decisions (adoption-application-flow.ts:213) and visit-request, visit-outcome (home-visit-flow.ts:211); Flow/Step type names are domain names without '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

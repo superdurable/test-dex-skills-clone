@@ -1,0 +1,19 @@
+{
+  "run_id": "afbad946",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "room-model.ts:36-41,55-56 Flow ID <hotel>~<room>, both parts validated to [A-Z0-9]/[A-Za-z0-9] so '~' cannot appear; changes via RPC applyRoomChange (room-flow.ts:146-157)"},
+    "2": {"pass": true, "reason": "room-flow.ts:27-33 every room Attribute syncToAttributeStore(); room-app.ts:122 configOverride attributeStoreNames [room_states]; attribute-store.yaml maps to room_states with rowKey {hotel_code}~{room_number}"},
+    "3": {"pass": true, "reason": "Reads use client.getAttributes (room-app.ts:74-100); no SQL read"},
+    "4": {"pass": true, "reason": "Alternative mechanism: room-app.ts:112-130 saves the record as InitialAttribute values committed atomically with the start (core/flow.md:32,91), then reads; SetUpKeyCards is not awaited"},
+    "5": {"pass": false, "reason": "room-flow.ts:52-58 SetUpKeyCards sets executeMethodTimeoutMs 30 min and maximumAttempts 5 but no heartbeatTimeoutMs: the default heartbeat timeout fails a silent minutes-long key-card call"},
+    "6": {"pass": true, "reason": "room-app.ts:108-129 requestId = sha256 of all registration fields, ignoreAlreadyStarted, IdReusePolicy.DISALLOW, FlowAlreadyStartedError -> RoomConflictError"},
+    "7": {"pass": true, "reason": "room-flow.ts:146-150 @rpc lockAttributes [roomRevision.lock()]; room-app.ts:135-145 two short retries on RpcLockConflictError then TryAgainError; lock-serialized updates"},
+    "8": {"pass": true, "reason": "bumpRevision in the RPC (room-flow.ts:156) and in RecordKeyCardResult/RecordKeyCardFailure under the revision lock (77,82,97,102); room-app.ts:157-165 waitForAttributeMatch greaterThan then getRoom"},
+    "9": {"pass": true, "reason": "applyRoomChange (room-flow.ts:151-157) only writes Attributes; validation is in roomPatchCodec decode (room-model.ts:63-84)"},
+    "10": {"pass": true, "reason": "getPersistenceSchema declares all six Attributes (room-flow.ts:128-139); RoomFlow, SetUpKeyCards, RecordKeyCardResult, RecordKeyCardFailure are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

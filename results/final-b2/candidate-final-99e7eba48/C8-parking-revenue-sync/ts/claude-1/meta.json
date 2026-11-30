@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C8-parking-revenue-sync/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:06:56Z",
+  "finished_at": "2026-11-25T02:10:21Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The parking-treasury sync is built with Dex in TypeScript, and the controller and demo ran end to end against a local `dexcli dev` server. I ran the demo once, with the ledger stub rejecting exports 2 and 4 on purpose. I didn't run a 6-hour timer wait or a 2-hour export.\n\nIn that run:\n- **Operator actions:** export-now and skip-next were accepted, and an extra command was rejected because every export was already scheduled.\n- **Failures:** the failed exports showed up with their reasons. Retrying export 2 worked, a second retry of it was rejected, and skipping export 4 worked.\n- **End state:** the agreement ended with 4 of 4 exports done.\n\nThe type-check passes. `dexcli visualize` reports the Flow as valid, but only once TypeScript is pinned to 5.x, because the analyzer crashes on TypeScript 7.\n\n## How it works\n- **Rhythm:** the 6-hour wait is a durable timer in `AwaitNextExport`. Each export starts as a parallel step, so a slow export never shifts the later ones. An export-now or skip-next command wins over the timer, counts as that export, and the 6 hours restart from that moment.\n- **Booking once:** the ledger reference is `<flowId>:export-<n>`. It is the same on every try and on every operator retry.\n- **Failures:** each export gets 3 tries with a 2-hour limit per try. After that, the failure and its reason are recorded, and that export alone waits for a retry or skip decision. Later exports continue meanwhile.\n- **Ending:** after the last export, the Flow completes once every failed export has been booked or skipped.\n- **Reading state:** `getStatus` returns the counts and the list of failed exports waiting for a decision, and it works on a closed run too.\n\n## Assumptions\n- **Windows:** there is no wall clock in the logic, so takings windows are export-number markers. Export n sums the takings after the last export that closed a window.\n- **Skipped exports:** a skipped next export closes no window, so its takings roll into the following export. A failed export that the operator skips is deliberately not booked.\n- **Agreement ID:** one run is one agreement, and its Flow ID is the agreement ID.\n- **Counting:** \"done\" means booked plus skipped. A failed export that is being retried is not counted as done.\n- **Operator calls:** operator calls return `accepted` or `rejected: …` text.\n- **Access control:** I didn't add any, since none was requested.\n\n## Files\nEverything is in `/private/tmp/dexskills-claude.1Ed8VG/run`:\n- `src/flow.ts`\n- `src/services.ts`\n- `src/controller.ts`\n- `src/demo.ts`\n- `README.md`\n\nTo run the demo, use `npx tsc && DEX_FLOW_SERVICE_ADDRESS=<server> node dist/demo.js`, with `<server>` set to the address `dexcli dev` prints. The `dist` folder is gone, so run `npx tsc` first."
+}

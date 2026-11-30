@@ -1,0 +1,13 @@
+# Travel assistant: incomplete implementation
+
+This directory contains an initial Dex Go history component, not a working travel assistant. Do not use it to book or cancel travel. The controller, assistant loop, approvals, Stop, streaming, model selection, summarization, and payment effects have not been implemented or verified.
+
+`history/workflow.go` adapts the SDK's sequentially chunked AttributeMap example. It is a standalone demonstration of bounded history pages, not yet integrated into the employee's conversation Flow. An integrated implementation must use one Flow per employee and append from its single message-consuming Step, rather than using the demonstration's direct append RPC for frequent concurrent writers. Pages must remain retained even after context summarization.
+
+## Remaining design
+
+Use a stable employee-scoped Flow ID and idempotent start identity. Queue user messages in a FIFO Channel and consume one only after the current turn resolves. Store a small turn state, configured model and turn-specific model snapshot, summary range, pending exact tool call, and approval state in Attributes. Store history in bounded AttributeMap chunks and load only the current chunk for append or the requested chunk for a page. Rebuild model context from the summary and recent messages; never delete history when compacting context.
+
+Persist each proposed booking or cancellation and its exact arguments before asking for approval. Bind the decision to the unique call ID and reject stale or duplicate decisions. Run the approved effect in a separate Step with a stable reference. A caller-chosen reference by itself does **not** establish that a service deduplicates effects: safe retry requires the service to enforce idempotency for that reference, or a reliable lookup/reconciliation protocol. If neither is available after a timeout, record an unknown outcome and do not blindly retry. Apply the same requirement to cancellation. A fixed-result service can model this contract but cannot establish it for a real provider.
+
+Stop must record a turn-scoped request under a shared lock, cancel only model and approval-wait Steps, and resolve committed state in a follow-up Step. It must never cancel an effect already running; that Step must save its result and observe Stop before starting more work. Stream text deltas as best-effort observations and persist the completed answer and approval state for reload. The trusted controller must enforce employee ownership and expose start, message, approval, stop, model change, paginated history, snapshot, and stream reads. Each mutating request needs a stable request ID on retry.

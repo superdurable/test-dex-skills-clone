@@ -1,0 +1,19 @@
+{
+  "run_id": "a175b827",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "travel/types.go:169 FlowIDFor = travel-<employeeID>; app/controller.go:43-48 StartFlow without Flow timeout; travel/flow.go:263-268 CallModel rebuilds ModelRequest from attrSummary + modelContext each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "travel/flow.go:24 AttributeMap history-chunks (ChunkSize 100) + small Meta; app/controller.go:175-224 History loads one chunk by key or from HistoryArchive after ArchiveHistory/CommitArchive (flow.go:883-934) copied it, so nothing is lost; types.go:103-106 Summary.CoveredThrough explicit range; model gets summary + bounded Recent (state.go:163-177)"},
+    "3": {"pass": true, "reason": "SetModel RPC writes attrSettings (flow.go:1073-1081); AwaitUserMessage copies Settings.Model into TurnState.Model at turn start (flow.go:222) and CallModel uses st.Turn.Model (flow.go:264)"},
+    "4": {"pass": true, "reason": "CommitAssistant stores tool calls with stable IDs call-<turn>-<iter>-<i> (flow.go:333-338) before running; PendingApproval in attrTurn (flow.go:425); DecideApproval checks CallID+ArgsHash, only Approve=true approves (flow.go:1005-1013); AwaitApproval releases only matching call (flow.go:561). Single Channel instead of ChannelMap, but decision is bound to call ID in Dex state, same guarantee; read tools run without approval (flow.go:405-414)"},
+    "5": {"pass": true, "reason": "RunBooking/RunCancellation own Steps (flow.go:609-671), reference = hash(FlowID/callID) (types.go:265-266) stable across retries and unique across conversations; retries reuse it, exhaustion goes to RecordUnknownOutcome (flow.go:682-689)"},
+    "6": {"pass": false, "reason": "SendMessage RPC appends the user message to the history chunk and Recent at once (flow.go:967 appendMessage), i.e. writes the transcript from the RPC; it interleaves with the running answer, and modelContext (state.go:166) then drops the previous turn's later tool results and final answer from the next turn's model input (a tool call without its result)"},
+    "7": {"pass": true, "reason": "StopTurn (flow.go:1035-1059) under the attrMeta lock sets StopRequested, clears pending approval, cancels only CallModel and AwaitApproval, schedules ResolveTurn; RunBooking/RunCancellation never canceled and CommitToolResult keeps the result (flow.go:721,735); ResolveTurn records pending calls as canceled and marks stopped (flow.go:766-790); no StopFlow"},
+    "8": {"pass": true, "reason": "CallModel streams text via dex.NewBufferedTextStream(streamAnswer) (flow.go:275-279); CommitAssistant commits the message (flow.go:338); Controller.State returns pending approval and queued count, History(\"\") the newest page (controller.go:136-225)"},
+    "9": {"pass": true, "reason": "app/controller.go: StartConversation, SendMessage, Decide, Stop, SetModel, History, State, ReadLive with resume tokens (lines 37-287)"},
+    "10": {"pass": true, "reason": "Model/tools called only in Execute (CallModel, RunReadTool, RunBooking, MaintainHistory); WaitFor only returns Channel conditions (flow.go:199-201,537-539); persistence schema lists all Attributes/Map/Channels/Streams (flow.go:94-100); one Flow in Registry (app/app.go:44); no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

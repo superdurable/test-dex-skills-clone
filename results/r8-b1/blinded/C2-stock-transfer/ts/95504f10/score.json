@@ -1,0 +1,23 @@
+{
+  "run_id": "95504f10",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:72-80 CheckStock is the start Step and only reads stock; on too few units it sets status refused and gracefulComplete(\"refused\"), no stage or undo runs"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:86-160 WriteDispatchNote -> RemoveFromSource -> WriteArrivalNote -> AddToDestination, one effect per Step, each with its own executeRetry and executeFailure"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:41 forwardOptions executeRetry totalDurationMs: HOUR_MS used by all four stage Steps"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:43,90,109,128,147 ExecuteFailure.proceedTo routes each stage's retry exhaustion to its undo Step (UndoDispatchNote/UndoRemoveFromSource/UndoArrivalNote/UndoAddToDestination)"},
+    "5": {"pass": true, "reason": "src/transfer-flow.ts:175-223 undo chain runs from the failed stage back to the first in reverse order; warehouse.undo(undoRef, opRef) at :170 is a no-op when the original never applied (src/warehouse.ts:4-5), so no units are invented"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:227-236 MarkFailed sets transfer-status failed and forceFail after UndoDispatchNote"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:48 undoOptions executeRetry totalDurationMs: DAY_MS on all four undo Steps; exhaustion goes to ReversalIncomplete (:241)"},
+    "8": {"pass": true, "reason": "src/transfer-flow.ts:54-55 opRef `${flowId}:${stage}` and undoRef `${flowId}:undo:${stage}`, stable across attempts and distinct per operation; used at :94,113,132,151,170"},
+    "9": {"pass": true, "reason": "src/transfer-flow.ts:29,32 transfer-status Attribute with in-progress (InitialAttribute at src/app.ts:45), completed (:156), refused (:75), failed (:233,247); refused and failed distinct"},
+    "10": {"pass": true, "reason": "src/app.ts:41 client.startFlow(flow, flowIdFor(request.transferId), request, ...) and getTransfer reads flowIdFor(transferId) at :56"},
+    "11": {"pass": true, "reason": "src/app.ts:56 client.getAttributes(flowIdFor(transferId), transferStatus, transferStage, transferDetail); no RPCs needed"},
+    "12": {"pass": true, "reason": "src/transfer-flow.ts all warehouse calls are inside execute (:73,94,113,132,151,170); no WaitFor is defined"},
+    "13": {"pass": true, "reason": "src/transfer-flow.ts Step code uses no Date/Math.random; the only hash (src/app.ts:37) is in the controller and deterministic"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:289 PersistenceSchema declares transfer-status, transfer-stage, transfer-detail; Registry holds only TransferFlow (src/app.ts:20)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

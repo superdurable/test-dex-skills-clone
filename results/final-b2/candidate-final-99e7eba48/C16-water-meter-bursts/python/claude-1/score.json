@@ -1,0 +1,17 @@
+{
+  "run_id": "b19c0a77",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter_app/controller.py:34-35 Flow ID meter-<meter_id>; flow.py:53-58 AwaitReading is the only READINGS consumer via for_one; start reading goes to AddConsumption"},
+    "2": {"pass": true, "reason": "flow.py:105-109 CheckLeak and flow.py:119-123 ParkFailedReading return force_complete_if_channels_empty(READINGS) with fallback AwaitReading"},
+    "3": {"pass": true, "reason": "flow.py:76-80 AddConsumption.execute calls add_reading(reading_reference = meter_id:sequence), then CheckLeak.execute calls check_for_leak (flow.py:98-101); RPC does neither"},
+    "4": {"pass": true, "reason": "controller.py:80-94 invoke_rpc first; on FlowNotActiveOrNotFound/NotFound start_flow with reading input, ALLOW_IF_NOT_RUNNING, request_id reading-<meter>-<seq>, ignore_already_started; FlowAlreadyStarted -> retry RPC; Closing/lock conflict -> backoff"},
+    "5": {"pass": true, "reason": "consumption reference meter_id:sequence (flow.py:47-48,77) plus ACCEPTED_SEQUENCES duplicate guard in the RPC (flow.py:146-149) and start request ID"},
+    "6": {"pass": true, "reason": "HANDLED written by CheckLeak (flow.py:102-103); controller.get_progress reads it via client.get_attributes (controller.py:96-106)"},
+    "7": {"pass": false, "reason": "flow.py:143-152 accept_reading locks RECEIVED and writes RECEIVED and ACCEPTED_SEQUENCES besides publishing; RECEIVED is read by the processing Steps CheckLeak (flow.py:106) and ParkFailedReading (flow.py:120), so the RPC writes an Attribute the consuming Steps read"},
+    "8": {"pass": true, "reason": "flow.py:138-141 PersistenceSchema.of declares READINGS and all 5 Attributes/AttributeMap; domain names (readings, accepted-sequences, handled)"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 8
+}

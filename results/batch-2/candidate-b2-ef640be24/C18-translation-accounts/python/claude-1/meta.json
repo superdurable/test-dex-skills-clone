@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C18-translation-accounts/PROMPT.python.md",
+  "started_at": "2026-11-24T22:36:25Z",
+  "finished_at": "2026-11-24T22:48:00Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation service is built and runs end to end against a local `dexcli dev`. `demo.py` passed, and all 31 translation jobs it started completed. I did not test the 500-document waiting limit, a server restart, or the controller's command-line commands. Nothing was committed.\n\n## What's in `/private/tmp/dexskills-claude.BcMHP3/run`\nIt uses Python with `dex-python-sdk` 1.45.17 and `dexcli` 1.48. There are three Flows in `translation_service/`:\n\n| Flow | Flow ID | What it does |\n|---|---|---|\n| `DocumentSubmissionFlow` | The submission number (`sub-…`) | Keeps a document alive until its account accepts it. If the account refuses, it waits 5 minutes and offers again, with no limit on attempts, so nothing is lost across restarts. |\n| `VendorAccountFlow` | `vendor-account-1` to `-4` | Enforces 25 running and 500 waiting per account. It refuses new documents when the waiting list is full. |\n| `TranslationJobFlow` | `translation-<submission number>` | Translates one document: it calls the vendor, polls with heartbeats, then frees its account slot. Operators use this ID as the translation number. |\n\n- **Account choice:** a customer always goes to the same account, chosen by a stable hash (`sha256(customer_id) % 4 + 1`).\n- **Controller:** `controller.py` starts the Worker and has submit, close intake, per-account counts and submission status. It works as a Python class and as command-line subcommands.\n- **Vendor:** `vendor.py` is a stub with fixed results.\n- **Demo:** `demo.py` fills one account, closes its intake, drains it and reopens it.\n- **Docs:** `README.md` has the run commands.\n\n## Decisions for you\n- **Waiting documents at close:** I read \"close intake\" as \"no new starts, running ones finish\". Documents already waiting are kept, not dropped. If any are waiting, the account pauses and stays open as a Flow. The next document sent to it reopens it, and the waiting ones then start. If nothing is waiting, the account shuts down completely. If you want waiting documents to be sent elsewhere or rejected instead, say so.\n- **During the drain:** documents sent while running jobs finish are refused and retried 5 minutes later, so they can reopen the account after it shuts down. The 5-minute retry delay is my choice (`REOFFER_DELAY`).\n- **Worker size:** each running translation holds a Worker slot while it polls the vendor. My first run stalled at 16 slots. `app.py` now sizes for 4 × 25 plus headroom, so deploy Workers with at least that.\n- **Stopped jobs:** if an operator stops a job, it can't report back to its account. A once-a-minute check frees the slot of any job that has ended, so it can't stay blocked.\n\n## Known limits\n- If a submission step crashes right after an account accepts the document, the offer is repeated. The account recognises the repeat from its last 200 finished documents, but only within that window.\n- `dexcli visualize` is valid for all three Flows. Its only diagnostics are warnings that the start-form types are defined in another file, which doesn't matter because starts go through the controller."
+}

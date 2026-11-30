@@ -1,0 +1,20 @@
+{
+  "run_id": "d16f309c",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "objective_note": "job.json reported visualize=error with no visualizeFiles; grader re-ran dexcli v1.48.0 visualize on a scratch copy: both src/marking-session.ts and src/grading-job.ts valid (warnings only: start_input_unresolved, unused_resource).",
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingJobFlow is its own Flow type (src/grading-job.ts:118-131) registered with the session in one Registry (src/main.ts:30); ScoreSheet.execute calls scoring (grading-job.ts:71-76); StartGrading.execute starts it via Client with stable Flow ID gradeFlowId + requestId (marking-session.ts:93-98) and waits durably via reportGrade RPC plus CheckGrading reconcile Timer (marking-session.ts:180-190, 329-335): the allowed top-level variant, limit and ending rule hold."},
+    "2": {"pass": true, "reason": "One Flow per session, ID dispatcherId(sessionNumber) (model.ts:37-39, controller.ts:142); first batch stored atomically at start as InitialAttributes (marking-session.ts:42-57) and OpenSession starts its gradings (marking-session.ts:127-130); controller refuses empty and >10+2,000 batches before start (controller.ts:127-132), waiting never exceeds 2,000."},
+    "3": {"pass": true, "reason": "Equivalent durable bound: admitSheet admits to activeSheets only while beingGraded < GRADING_SLOTS=10 under sessionLock (marking-session.ts:313-321), FinishGrading frees a slot and promotes the next waiting sheet under the same lock (marking-session.ts:224-251), so <=10 run and all slots fill while sheets wait."},
+    "4": {"pass": true, "reason": "admitSheet RPC locks progress (sessionLock) which FinishGrading also locks, refuses at waiting==2,000 with full slots (marking-session.ts:300,313-315); controller maps full to 429 + Retry-After and lock conflicts to retry/503 'send again' (controller.ts:57-72,78-79). Attribute queue, so no Channel 1,000 limit issue."},
+    "5": {"pass": true, "reason": "Equivalent atomic rule: beingGraded/activeSheets +1 in admitSheet or FinishGrading promotion and -1 in FinishGrading, all under sessionLock (marking-session.ts:219-221,242-248); when nothing is active it commits status=ended in the same locked commit, later RPCs see 'closed' (marking-session.ts:303-305) and ArchiveSession forceCompletes (265-268); no sheet accepted in between is lost."},
+    "6": {"pass": true, "reason": "admit maps FlowNotActiveOrNotFoundError/FlowClosingError and RPC status 'closed' to 410 session_ended (controller.ts:80-81,163-170); the send path never starts a session, and startSession refuses an archived session (controller.ts:138-140)."},
+    "7": {"pass": true, "reason": "progress Attribute holds graded, beingGraded, waiting under lock (marking-session.ts:14-27,242-248), read through client.getAttributes (controller.ts:112-124,222-225); waiting from the Attribute queue count is equivalent to a Channel size here."},
+    "8": {"pass": true, "reason": "Controller routes start session with first batch (controller.ts:219-221), send sheet via admitSheet RPC (230-233), read counts (222-225)."},
+    "9": {"pass": true, "reason": "No SubFlow-starting Steps; Step types have no '-'; RPCs admitSheet/reportGrade make no external calls and only validate, read counts, append to the queue, and start Steps (marking-session.ts:300-335); all Attributes declared in schemas (marking-session.ts:296-298, grading-job.ts:134-136); Flow types MarkingSessionFlow/GradingJobFlow unique; only FinishGrading consumes waitingSheets."},
+    "10": {"pass": true, "reason": "ScoreSheet sets executeMethodTimeoutMs and heartbeatTimeoutMs to 1h+1m and maximumAttempts 1 with a failure route (grading-job.ts:62-69); context.cancellationSignal passed to the HTTP call (grading-job.ts:72-73, scoring.ts:27) plus a 1h+10s client timeout."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

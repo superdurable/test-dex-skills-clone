@@ -1,0 +1,19 @@
+{
+  "run_id": "b179f66e",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/incident.rs:102-161 用 LOCATIONS Join for_first_branch + AcceptLocation cancel_sibling_step(&Geocode) 做 first-win（机制可接受），但 Geocode::execute:125-126 先调用 fake_geocode(b.index,&b.address) 不传取消信号，事后才查 ctx.is_cancelled()，被取消的 lookup 无法结束计费中的请求"},
+    "2": {"pass": true, "reason": "src/incident.rs:115-123 Geocode maximum_attempts(3) + on_execute_failure_proceed_to(&GeocodeFailed)，GeocodeFailed:138 dead_end 只结束该分支"},
+    "3": {"pass": true, "reason": "src/incident.rs:158-161 只有 AcceptLocation 写 LOCATION（含 provider），与 cancel_sibling_step(&Geocode) 同一决策提交；由 join Step 而非获胜 Execute 写，单写者保证相同"},
+    "4": {"pass": true, "reason": "src/incident.rs:170-191 CREWS.fork 五个 RequestCrew 分支 + SelectCrews；RequestCrew:228 end_branch 携带 crew 与 eta_minutes"},
+    "5": {"pass": false, "reason": "src/incident.rs:238-244 for_branches(&r,2) + cancel_sibling_step(&RequestCrew) 正确，但 RequestCrew::execute:219-226 的站点请求不接收取消信号，只在调用后查 ctx.is_cancelled()，被撤回的请求无法真正撤回"},
+    "6": {"pass": true, "reason": "src/incident.rs 无 for_remaining_branches 或 reset；SelectCrews 之后无 Step 再等待 CREWS"},
+    "7": {"pass": true, "reason": "src/incident.rs:265 reference = flow_id:station，在 DispatchCrew::execute 内，每个 crew 一次执行，跨重试稳定"},
+    "8": {"pass": true, "reason": "src/incident.rs:44-46,75-76 LOCATION（含 provider）与 DISPATCHES Attribute 已声明；main.rs:41,72 client.get_attributes 读取"},
+    "9": {"pass": true, "reason": "src/main.rs:27-28,66-72 Flow ID incident-<number>，request_id 由 number+address 哈希，start_flow_with_options 后 get_attributes 读取"},
+    "10": {"pass": false, "reason": "src/incident.rs:115-123 Geocode 无 execute_method_timeout/heartbeat_timeout，RequestCrew:216-230 无任何 options；默认 1 分钟 heartbeat 会误杀几分钟才回复的 provider/站点，且外部调用没有自己的超时"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 10
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-27T22:21:57Z",
+  "finished_at": "2026-11-27T22:24:35Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the print order process in Rust on the released `dex-sdk` 1.45.8 crate. I ran it against my own local `dexcli dev` server. A 200-photo order rendered all 200 photos and ended `ready` with a 200-entry packing summary. `dexcli visualize` reports no errors. I also ran the three paths below. I did not run the 1-hour retry path or a permanent photo failure.\n\n**How it works** (`PrintOrderFlow`, one Dex run per order, Flow ID `print-order-<id>`):\n- **Parallel rendering:** the first Step starts one render Step per photo, so an order takes about as long as its slowest photo. The Worker has 216 slots so a full 200-photo order renders at once.\n- **Retries:** each photo's render retries only itself, with backoff, for up to 1 hour. It never re-renders the other photos or holds them up.\n- **Ready:** a final Step waits for every photo's result. It then writes the packing summary (photo count plus each photo's result once), sets the status to `ready`, and finishes the order with the summary.\n- **Reading state:** the status is `rendering` from the moment the order starts, then `ready` once packed. The packing summary is readable once the order is ready.\n- **Controller** (`src/main.rs`, subcommands):\n  - `worker`\n  - `submit <file>`\n  - `sample <id> <n>`\n  - `status <id>`\n  - `wait <id>`\n  - `demo [n]`\n- **Fake service:** `src/services.rs` returns a fixed result at once.\n- **Duplicate submits:** sending the same order twice attached to the same run instead of starting a second one.\n\n**Assumptions I made:**\n- If a photo still fails after the hour, it is recorded as failed. The order is then not ready: its status becomes `failed`, the run fails, and there is no packing summary. You didn't say what should happen here.\n- Photos are tracked by position in the order, so a repeated photo ID gets its own result.\n- Orders with fewer than 1 or more than 200 photos are rejected with status `rejected`.\n- The server address comes from `DEX_SERVER`. Start `dexcli dev` yourself and pass the address it prints.\n\nI started one `dexcli dev` process (PID 26710) and stopped it by that PID. I didn't touch the harness's `dexcli dev` or anything else.\n\nThe design and run steps are in `docs/model.md`. The Flow code is in `src/orders.rs`.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 74340,
+    "cache_read_input_tokens": 1390891,
+    "output_tokens": 16181,
+    "output_tokens_details": {
+      "thinking_tokens": 3379
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 74340,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 816,
+        "cache_read_input_tokens": 92572,
+        "cache_creation_input_tokens": 980,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 980
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5983510999999998,
+  "num_turns": 24
+}

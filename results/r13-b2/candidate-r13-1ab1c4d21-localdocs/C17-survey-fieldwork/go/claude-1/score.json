@@ -1,0 +1,18 @@
+{
+  "run_id": "87762015",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level (Flow ID = FW-<study>-<panel>, IDReuseAllowIfNotRunning, stable Request ID, started in startStudyFieldwork.Execute), but on FlowAlreadyStartedError study.go:187-191 silently joins any existing run with no persisted business-identity check and no rejected-admission state, so another request's run is tracked, counted and stopped"},
+    "2": {"pass": true, "reason": "Same Registry (app.go:31); startFieldwork sends reference FlowID/RunID (fieldwork.go:158), awaitFieldwork loops on a durable Timer and Status until it ends, recording completed with response_count or failed (fieldwork.go:179-207); recording a failed result instead of failing the Flow meets the business requirement"},
+    "3": {"pass": true, "reason": "FieldworkStartOptions sets a 30-day Timeout with TimeoutHandler (fieldwork.go:121-131), used by every starter; HandleTimeout stops the panel and ForceCompletes (fieldwork.go:90-107)"},
+    "4": {"pass": false, "reason": "The awaitPanels reconcile only reads the child's FieldworkResultAttr (study.go:244-253) and never the Flow's terminal status; a fieldwork closed by StopFlow, or failed after recordFieldworkFailure exhausts its retries, never writes it, so the full study stays open forever"},
+    "5": {"pass": false, "reason": "The quorum counts only panels whose FieldworkResultAttr is set (study.go:251-269); a manual StopFlow or a failed child Flow without that Attribute never counts, so the quick study's quorum can stall"},
+    "6": {"pass": true, "reason": "stopRemainingFieldwork invokes the RequestStop RPC (the child ends through awaitFieldwork's stop path) and calls panel Stop for each unrecorded fieldwork, records the stopped numbers, then closes (study.go:322-362); the Client provider comes in through NewStudyFlow"},
+    "7": {"pass": true, "reason": "The report is the GracefulComplete output and ReportAttr (study.go:299-308), readable through the Client"},
+    "8": {"pass": true, "reason": "Controller starts the study with Flow ID study-<number> (main.go:117-119) and reads the report through the read-only GetStudy RPC, which a retained terminal run can serve (main.go:132-169)"},
+    "9": {"pass": true, "reason": "Both WaitFors return only Timer/Channel conditions (fieldwork.go:179-181, study.go:217-219); no locks are declared, so no Client or panel call runs under an RPC lock; all Attributes and the Channel are in the schemas; FieldworkFlow and StudyFlow are unique"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 9
+}

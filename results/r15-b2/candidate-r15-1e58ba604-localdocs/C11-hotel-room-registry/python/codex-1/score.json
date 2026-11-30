@@ -1,0 +1,19 @@
+{
+  "run_id": "53edf13a",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "room_models.py:31-34 RoomId.flow_id = 'room-' + sha256(json.dumps([hotel, room])), an unambiguous encoding; one long-lived RoomFlow per room (SaveKeyCards returns dead_end at room_flow.py:209); changes go through the update_room RPC (room_flow.py:240-259), which writes Attributes; no code writes room_states."},
+    "2": {"pass": true, "reason": "room_flow.py:39-47 status/rate_class/housekeeping_notes/last_cleaned_at/key_card_setup (plus registration_number, revision) use sync_to_attribute_store=True; controller.py:74-77 start selects FlowConfig(attribute_store_names=['room_states']); attribute-store.yaml maps room_states to postgres public.room_states, and sql/schema.sql creates the table."},
+    "3": {"pass": true, "reason": "No SQL access in room_flow.py/controller.py; the screen reads through client.get_attributes (controller.py:104-113)."},
+    "4": {"pass": true, "reason": "room_flow.py:128-145 unlocked GetRegistrationNumber.execute calls POST /pms/registration-numbers with reference '{flow_id}:pms'; SaveRegistration (revision lock, :150-161) writes registration_number and revision=1 in one commit, then go_to(SetupKeyCards); controller.py:96-100 waits with wait_for_attribute_match(revision > 0), which the rubric accepts as the same-commit Attribute, then reads."},
+    "5": {"pass": false, "reason": "room_flow.py:180-195 meets the timeouts (heartbeat 9m, method 9m, asyncio.timeout/httpx 510s) and uses reference '{flow_id}:key-cards', but on_execute_failure_proceed_to(RetryKeyCards) at :185 plus RetryKeyCards :214-219 (1-minute Timer, then go_to(SetupKeyCards)) forms an endless retry cycle with no counter or give-up, so the effective retry budget is unbounded (never gives up)."},
+    "6": {"pass": true, "reason": "controller.py:73-89 Flow ID from the room, IdReusePolicy.DISALLOW, full Registration as an initial Attribute (ORIGINAL) atomic with StartFlow; on FlowAlreadyStartedError it reads ORIGINAL in the error branch and returns existing or raises RegistrationConflict. This alternative to a Request ID is the skill's AlreadyStarted reconciliation inside Dex, with the same guarantee of one run and one key-card setup."},
+    "7": {"pass": true, "reason": "room_flow.py:240 update_room declares lock_attributes=(REVISION.lock(),) and checks expected_revision; controller.py:124-133 maps RpcLockConflictError and stale revisions to RevisionConflict 'Refresh and try again'."},
+    "8": {"pass": true, "reason": "revision is written as 1 in SaveRegistration (:159), +1 in SaveKeyCards under the revision lock (:208), and +1 in update_room (:257); controller.py:136-147 watch waits with wait_for_attribute_match(REVISION greater_than(seen)), then reads."},
+    "9": {"pass": true, "reason": "update_room and refresh_projection (room_flow.py:240-266) only read, validate, and write Attributes, then return; HTTP calls appear only in Step execute methods."},
+    "10": {"pass": true, "reason": "room_flow.py:237-238 PersistenceSchema.of(ORIGINAL, *ROOM_ATTRIBUTES) declares every Attribute; Registry([RoomFlow]) has one Flow type (controller.py:178)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

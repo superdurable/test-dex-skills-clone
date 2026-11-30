@@ -1,0 +1,21 @@
+{
+  "run_id": "13075ef6",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/parking-agreement.ts:143-156,172-178,185: one ParkingTreasuryAgreement Flow per agreement, durable Timer.byDuration in AwaitExportSlot.waitFor, exportCount from start input validated positive (validateAgreementInput:17-21) and bounds the schedule (next=null at last)"},
+    "2": {"pass": true, "reason": "src/parking-agreement.ts:185-188,210: anchored schedule (dueAtMs = cutoff + 6h) and goToMany(PrepareExport, AwaitExportSlot(next)) in one decision, so export time never shifts the rhythm"},
+    "3": {"pass": true, "reason": "src/parking-agreement.ts:175-178,355-371,184-200: alternative mechanism - one locked RPC changeNextExport records run-now/skip-next under the schedule lock and publishes to ChannelMap schedule-commands[n]; wait is anyOf(command, Timer); deciding Execute shares the schedule lock; run-now exports, skip counts it, and the next due time is atMs+6h - same guarantees as two Channels"},
+    "4": {"pass": true, "reason": "src/parking-agreement.ts:199,209,317-318: last occurrence starts no next wait; SettleExport returns gracefulComplete only when booked+skipped equals exportCount, so a pending failed export keeps the agreement open; no forceComplete"},
+    "5": {"pass": true, "reason": "src/parking-agreement.ts:204,255 and services.ts:25-31: reference `${flowId}:export:${n}` fixed before booking and reused by every attempt and operator retry round; booking call is in BookExport.execute"},
+    "6": {"pass": true, "reason": "src/parking-agreement.ts:239-251,268-273: maximumAttempts 3, method timeout 2h, totalDurationMs 3*2h+60s set explicitly (default is 4h), ExecuteFailure.proceedTo(RecordRejectedExport) records export number and recoveryError.detail in AttributeMap rejected-exports"},
+    "7": {"pass": true, "reason": "src/parking-agreement.ts:285-297: alternative - one keyed ChannelMap message carries retry|skip (equivalent to AnyOf(retry, skip)); retry goes back to BookExport with the same reference, skip settles the export as skipped and ends only that branch"},
+    "8": {"pass": true, "reason": "src/parking-agreement.ts:117-119,373-383, controller.ts:96-104: ChannelMap keyed by export:round, RPC takes export number and round, checks the loaded rejected-exports/<n> entry and deletes+publishes in one commit under a shared progress lock (concurrent decisions conflict and the retry sees the deletion); round key means a leftover message can never release a later failure; schedule branch independent"},
+    "9": {"pass": true, "reason": "src/parking-agreement.ts:302-314,385-393: done count in progress Attribute updated only by SettleExport with executeLockAttributes progress; waiting exports with reasons in AttributeMap rejected-exports, exposed by read-only RPC readAgreement"},
+    "10": {"pass": true, "reason": "src/controller.ts:28-33,52-105: Flow ID parking-treasury-<agreementId>, start with exportCount, run-now/skip-next via invokeRPCWithOptions(changeNextExport), retry/skip via resolveRejectedExport(n, round), state via readAgreement RPC with getAttributes fallback after close"},
+    "11": {"pass": true, "reason": "src/parking-agreement.ts:9,172-178,285-287,333: WaitFor methods only build Conditions, no external calls; production cadence default SIX_HOURS_MS, controller.ts:13 uses the default"},
+    "12": {"pass": true, "reason": "src/parking-agreement.ts:348-353: schedule, progress, rejected-exports, schedule-commands, recovery-commands all declared; single Flow type ParkingTreasuryAgreement in the Registry"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

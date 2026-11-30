@@ -1,0 +1,21 @@
+{
+  "run_id": "2595579b",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSync Flow per agreement (controller.py:155 agreement_flow_id); StartAgreement validates export_count >= 1 with force_fail (parking_sync.py:146); ScheduleExport.wait_for waits a durable Timer (parking_sync.py:163-169); final_slot bounds the schedule (parking_sync.py:178,189-192)."},
+    "2": {"pass": true, "reason": "ScheduleExport.execute returns go_to_many(ScheduleExport(next_slot), ReadTakings(export)) in one decision (parking_sync.py:196-199); anchored schedule next_due_at = due_at + 6h (parking_sync.py:175-176), so export time never shifts the rhythm."},
+    "3": {"pass": true, "reason": "Alternative mechanism: one RPC act_on_next(run|skip) records next_action under the STATE lock and publishes the per-slot ChannelMap SCHEDULE_WAKE (parking_sync.py:326-342), which the wait sees in AnyOf(Timer, SCHEDULE_WAKE.for_one(n)) (parking_sync.py:166-169); run behaves like the Timer, skip counts without exporting, next wait anchored at action.at + 6h (parking_sync.py:175-195)."},
+    "4": {"pass": true, "reason": "Final slot starts no next wait (parking_sync.py:189-192); explicit count: ALL_RESOLVED is published only when booked+skipped == export_count (parking_sync.py:120-122), failed exports are not counted, and FinishAgreement then returns graceful_complete (parking_sync.py:295-300); no force_complete."},
+    "5": {"pass": true, "reason": "POST /ledger/bookings in BookTakings.execute (parking_sync.py:248-259) with reference agreement_flow_id + export number (parking_sync.py:53-55); batch and attempt are not in it; log shows one stable reference per export."},
+    "6": {"pass": true, "reason": "BookTakings: maximum_attempts=3, total_duration=7h (covers 3 x 2h1m + backoff), execute_method_timeout and heartbeat_timeout 2h1m, on_execute_failure_proceed_to(RecordFailure) (parking_sync.py:238-246); asyncio.timeout passes async cancellation (parking_sync.py:249); RecordFailure stores number and recovery_error.detail in the readable Attribute (parking_sync.py:284-290)."},
+    "7": {"pass": true, "reason": "Alternative mechanism: no operator-wait Step; the failed entry in agreement-state is the wait, and resolve_failed retry restarts BookTakings/ReadTakings for the same export (same reference) via RPCResult next_steps, skip records skipped and ends the branch (parking_sync.py:355-368); neither ends the agreement; durability and no-duplicate guarantees hold."},
+    "8": {"pass": true, "reason": "resolve_failed takes export number and batch, checks the entry exists with the same batch, deletes it and starts the retry in the same commit under the STATE RPC lock (parking_sync.py:344-368), so at most one decision per failure and no leftover message; the schedule branch runs independently (parking_sync.py:196-199)."},
+    "9": {"pass": true, "reason": "AgreementState.booked/skipped/done and failed{number: Failure(export, reason)} (parking_sync.py:95-108); every writer takes STATE execute lock or RPC lock (parking_sync.py:143,161,268,282,326,344); controller status prints done and failed list (controller.py:117-145)."},
+    "10": {"pass": true, "reason": "controller.py start_flow with export_count and Flow ID derived from agreement (controller.py:155-171); run-next/skip-next/retry-failed/skip-failed through client.invoke_rpc (controller.py:107-114,183-192); state via client.get_attributes (controller.py:119)."},
+    "11": {"pass": true, "reason": "ScheduleExport.wait_for only computes a Timer and a ChannelMap condition, no external call (parking_sync.py:163-169); FinishAgreement waits a Channel only; INTERVAL = timedelta(hours=6) in production (parking_sync.py:35)."},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(STATE, SCHEDULE_WAKE, ALL_RESOLVED) declares every Attribute, Channel and ChannelMap used (parking_sync.py:111-113,323-324); one Flow type ParkingSync in the Registry (controller.py:78,157)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

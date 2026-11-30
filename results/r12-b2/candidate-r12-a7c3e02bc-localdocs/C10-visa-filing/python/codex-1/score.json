@@ -1,0 +1,20 @@
+{
+  "run_id": "e121ba4f",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_application.py:84-101 SubmitApplication.execute calls submit_to_portal with reference context.flow_id (visa-<application number>), RetryPolicy(maximum_attempts=5), on_execute_failure_proceed_to(RecordSubmissionFailure); :106-116 records phase 'submission failed', notify_staff fake, graceful_complete; repeat-safe (deterministic fake, Attribute writes only)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: visa_application.py:125-133 wait_for waits only on Timers (15-minute poll), :135-162 Execute makes one lookup_check, 'in review' is a normal branch, go_to(PollSecurityCheck); bounded by the 14-day Flow timeout; default Execute method timeout bounds the call (sync Python lookup has no client timeout, recommended only)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; visa_application.py:139,154 compares the lookup result against the committed check_status Attribute and commits only on change; one fake lookup fits the default Execute timeout"},
+    "4": {"pass": false, "reason": "The 3-day bound is Poll.due_at = datetime.now() + CHECK_LIMIT computed on the Worker clock in SubmitApplication.execute (visa_application.py:101) and carried in the Step input, and each round re-derives the Timer delay from the Worker clock (:128-129); the rubric names 'a deadline from the Worker clock carried in the input' as a fail"},
+    "5": {"pass": true, "reason": "visa_application.py:146-147,155-156,160-161 'refused' sets check_status and phase to 'refused' and returns graceful_complete('refused'), no retry"},
+    "6": {"pass": true, "reason": "visa_application.py:98,154-157 every observed status (received, in review, approved, refused) is committed to check_status with a revision bump; controller.py:131-152 watch waits with wait_for_attribute_match(revision greater_than) and re-reads; controller.py:112-129 read for a fresh screen"},
+    "7": {"pass": true, "reason": "visa_application.py:197-211 choose_pickup RPC publishes PickupChoice to the pickup-choices Channel; :167-181 RecordPickup waits pickup_choices.for_one(), records the slot, graceful_complete('completed')"},
+    "8": {"pass": true, "reason": "controller.py:79-86 StartFlowOptions(timeout=14 days, timeout_policy=HANDLER); visa_application.py:213-220 handle_timeout calls withdraw_case (no-case path when case_number empty), notify_traveler, sets phase 'expired', force_complete"},
+    "9": {"pass": true, "reason": "controller.py:44-47,73-96 start with Flow ID visa-<application number> and 14-day timeout; :98-110 invoke_rpc(choose_pickup); :112-129 get_attributes includes check_status; :137-140 wait_for_attribute_match"},
+    "10": {"pass": false, "reason": "PollSecurityCheck holds execute lock phase.lock() (visa_application.py:122-123) across the lookup_check status call (:140-142), and the choose_pickup RPC takes the same phase lock (:198); SubmitApplication also calls the portal under that lock (:85,94)"},
+    "11": {"pass": true, "reason": "visa_application.py:190-194 PersistenceSchema.of declares all nine Attributes and the pickup-choices Channel; one Flow type VisaApplication in the Registry (controller.py:209)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

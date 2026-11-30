@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C14-ambulance-dispatch/PROMPT.python.md",
+  "started_at": "2026-11-27T20:26:18Z",
+  "finished_at": "2026-11-27T20:30:41Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The ambulance dispatch process is built in Python on `dex-python-sdk` 1.45.17, with a controller and fixed-result fake services. Four scenario tests passed against a local `dexcli dev`, and `dexcli visualize` reports the flow valid.\n\n- **Locating the address:** the three providers are asked in parallel. The first location returned is kept, and the other lookups are cancelled and closed. A provider that fails three attempts is given up on. The incident fails only if all three give up.\n- **Asking stations:** the five nearest stations are each asked for a crew. When two have answered, both crews are accepted and the other requests are cancelled and withdrawn. A crew answer that arrives after that is ignored and its request withdrawn, so the crew stays free. A station that keeps failing is given up on. The incident fails if fewer than two stations can still answer.\n- **Dispatching:** both crews are sent with a stable reference per incident and crew. A dispatch retry after a timeout reuses it, so no crew goes out twice. The test fake times out after dispatching on purpose, and each crew still shows one dispatch.\n- **What dispatchers see:** `get_incident` in `dispatch/controller.py` returns the location, the provider that found it, the status, and the accepted and dispatched crews. The controller's `start_incident` starts the process. Repeating it with the same number and address attaches to the same run.\n\nI assumed that:\n\n- **Flow ID:** it is `ambulance-dispatch-<incident number>`.\n- **Retries:** a provider or station gets 3 attempts, and dispatch gets 10.\n- **Fake timings:** station and provider delays are set in the fakes so the winners are predictable.\n- **Failed dispatch:** if dispatch cannot be confirmed after all retries, the incident is marked failed for manual follow-up.\n- **No Summary or Display views:** I found no Python support for Dex Web Summary/Display views in the installed SDK, so state is read through `get_incident`.\n\nOnly the `dexcli dev` I started (PID 39671, ports 58801/58802, state in `.local/`) was stopped. No other processes were touched.\n\nTo run it, start `dexcli dev` as in `README.md`, then use `python demo.py 127.0.0.1:58801`. The tests run with `DEX_ADDRESS=127.0.0.1:58801 pytest`.\n\nEverything is in `/private/tmp/dexskills-claude.KBCpD8/run`; the flow is `dispatch/flow.py`.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 79191,
+    "cache_read_input_tokens": 1748411,
+    "output_tokens": 24459,
+    "output_tokens_details": {
+      "thinking_tokens": 7629
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79191,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 831,
+        "cache_read_input_tokens": 97288,
+        "cache_creation_input_tokens": 1115,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1115
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7362991,
+  "num_turns": 26
+}

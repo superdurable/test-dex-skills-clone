@@ -1,0 +1,25 @@
+{
+  "run_id": "af4f396c",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense.py:101 SubmitClaim `amount_cents <= 50000` goes to ReimburseClaim, otherwise AwaitManagerDeadline while the run waits for the decision RPC"},
+    "2": {"pass": false, "reason": "expense.py:60 Timer duration computed from datetime.now() in wait_for, the RPC escalates from the Worker clock (line 132), and test_integration.py:16 shortens DEADLINE to 3 seconds"},
+    "3": {"pass": true, "reason": "expense.py:70 dead_end after escalation; the director decides through decide_claim with no Timer (DeadEnd keeps the Flow open, step.md:83)"},
+    "4": {"pass": true, "reason": "expense.py:135-138 RPC requires (source, actor) to match the awaiting status in STATE and returns accepted=False otherwise; ClaimState.decision_source records the role"},
+    "5": {"pass": true, "reason": "expense.py:128-146 RPC locks STATE, checks, sets approved/rejected; the second caller gets accepted=False (lock conflict retried in controller.py:42)"},
+    "6": {"pass": true, "reason": "expense.py:34 Decision.comment optional; ClaimState.decision_comment (line 142) keeps it on rejection"},
+    "7": {"pass": true, "reason": "expense.py:84 payroll call in ReimburseClaim.execute with reference \"expense-\" + claim_number"},
+    "8": {"pass": true, "reason": "expense.py:80-81 retry total_duration 24 hours, then on_execute_failure_proceed_to RetryReimbursement which goes back to ReimburseClaim"},
+    "9": {"pass": true, "reason": "expense.py:102 auto path and RPC next_steps self.reimburse (line 143-145) on approve; reject goes to CloseRejectedClaim"},
+    "10": {"pass": false, "reason": "controller.py:28-30 the controller writes the initial ClaimState status (approved / awaiting_manager) from its own 50000 check; SubmitClaim never sets it"},
+    "11": {"pass": true, "reason": "controller.py:29-31 start_flow with Flow ID expense-claim-<number>, request_id, ignore_already_started, IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "controller.py:40 invoke_rpc(decide_claim) with source and comment; refusal returned as DecisionResult(accepted=False)"},
+    "13": {"pass": true, "reason": "controller.py:51 client.get_attributes(flow_id, STATE)"},
+    "14": {"pass": false, "reason": "expense.py:60 wait_for and expense.py:132 RPC take decisions from datetime.now(); WaitFor must be deterministic (step.md:28, python primitives.md:289)"},
+    "15": {"pass": true, "reason": "expense.py:128-146 RPC validates, writes STATE, and returns Step movements; no payroll call"},
+    "16": {"pass": true, "reason": "expense.py:126 schema declares STATE (the only Attribute, no Channels); Flow type ExpenseClaim and Step names are domain names"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

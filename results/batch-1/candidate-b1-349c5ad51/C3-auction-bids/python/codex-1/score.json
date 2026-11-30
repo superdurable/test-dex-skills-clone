@@ -1,0 +1,25 @@
+{
+  "run_id": "cfface5b",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:133-137 place_bid returns BidResult(False, reason) for missing bidder or non-positive amount before BIDS.publish"},
+    "2": {"pass": true, "reason": "auction.py:132-139 @rpc without lock; only publishes to BIDS"},
+    "3": {"pass": true, "reason": "auction.py:44-81 AwaitAuction consumes BIDS one at a time and hands each to RecordBid (sole chunk writer), which returns to AwaitAuction; DrainOne consumes only after close, all sequential, Channel order kept (alternative mechanism, same guarantees)"},
+    "4": {"pass": true, "reason": "auction.py:141-143 end_auction publishes the note to CLOSE; AwaitAuction stores seller_closed + note (line 55) and DrainBids completes"},
+    "5": {"pass": true, "reason": "auction.py:46 BIDS declared before CLOSE; auction.py:90 DrainBids force_complete_if_channels_empty(BIDS) with fallback DrainOne->RecordBid->DrainBids"},
+    "6": {"pass": true, "reason": "auction.py:46 any_of(BIDS, CLOSE, Timer 30 days); RecordBid loops back to AwaitAuction (new Timer); timer path goes to ExpireAuction (line 57) guarded by force_complete_if_channels_empty"},
+    "7": {"pass": true, "reason": "auction.py:62-77 AttributeMap chunks of 50; RecordBid loads only the 'current' instance"},
+    "8": {"pass": false, "reason": "auction.py:68-69 when 'current' is empty and next_sequence>2000 it deletes chunk (n-1)//50-40, e.g. bid 2001 deletes page 0 while pages 1..39 + current hold only 1951 bids, so part of the newest 2,000 bids is dropped; no oldest-kept state field (derived in controller.py:41)"},
+    "9": {"pass": true, "reason": "controller.py:32-51 reads STATE then one chunk instance via Client get_attributes, reversed newest first, token for next older page; dropped/expired page raises 'page expired or not found'"},
+    "10": {"pass": true, "reason": "auction.py:26-30,55,106 AuctionState.outcome open/seller_closed/unsold with closing_note; controller.py:29-30"},
+    "11": {"pass": true, "reason": "controller.py:18-21 start_flow with Flow ID = auction_id, request_id, ignore_already_started=True, IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "controller.py:23-27 invoke_rpc place_bid / end_auction on the lot Flow ID; BidResult refusal returned to the caller"},
+    "13": {"pass": true, "reason": "controller.py:29-51 status and pages read through client.get_attributes"},
+    "14": {"pass": true, "reason": "auction.py:68-75 archived chunks capped at 40 + current; AuctionState is small"},
+    "15": {"pass": true, "reason": "auction.py:45-46 static WaitFor; sequence from AuctionState.next_sequence (line 70)"},
+    "16": {"pass": true, "reason": "auction.py:130 PersistenceSchema.of(BIDS, CLOSE, STATE, CHUNKS)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

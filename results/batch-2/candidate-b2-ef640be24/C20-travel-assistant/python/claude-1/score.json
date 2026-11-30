@@ -1,0 +1,19 @@
+{
+  "run_id": "1ce84c6c",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:43 flow_id_for = travel-<employee_id>; start_flow with request_id, DISALLOW reuse, no Flow timeout (controller.py:67-74); CallModel rebuilds input from SUMMARY + history.unsummarized() each call (flow.py:370-375)"},
+    "2": {"pass": true, "reason": "Chunked AttributeMap history-chunks, archives keyed by zero-padded first seq, never deleted (flow.py:225-248); history_page reads exactly one chunk via get_attributes(CHUNKS.instance(token)) (controller.py:117-134); summary_through records the summarized range (flow.py:341-343)"},
+    "3": {"pass": true, "reason": "MODEL_CHOICE Attribute set by typed set_model RPC (flow.py:650-655); AwaitMessage copies it into Turn.model (flow.py:366-367)"},
+    "4": {"pass": true, "reason": "Tool call with call_id appended to history and stored in TURN.open_call before waiting (flow.py:389-399); decide_approval checks call_id (flow.py:636-648); AwaitApproval re-checks decision.call_id and runs the stored call (flow.py:452-458); read tools run without approval (flow.py:390-393)"},
+    "5": {"pass": true, "reason": "ExecuteWriteTool own Step, reference f\"{flow_id}:{call_id}\" (flow.py:562) same on all 5 retries; exhausted retries -> RecordToolFailure looks the reference up and records the real result (flow.py:525-555)"},
+    "6": {"pass": true, "reason": "send_message only publishes to USER_MESSAGES (flow.py:614-620); AwaitMessage takes one message per turn, FIFO, after the turn ends (flow.py:296-315)"},
+    "7": {"pass": false, "reason": "stop_answer (flow.py:622-634) declares no TURN lock; between its snapshot and commit turn A can finish and AwaitMessage start turn B, then the commit-time cancel set (CallModel, CompactHistory, ...) cancels turn B while ResolveStoppedTurn(A) dead-ends (flow.py:566-568), leaving turn B running with no Step: conversation stuck"},
+    "8": {"pass": true, "reason": "CallModel streams via ANSWER_TEXT.buffered_text (flow.py:369-375) and commits the assistant message; get_conversation_snapshot returns recent messages, pending approval, queued messages (flow.py:658-692)"},
+    "9": {"pass": true, "reason": "controller.py: start_conversation, send_message, approve/reject, stop, set_model, snapshot, history_page, read_answer_text with resume token"},
+    "10": {"pass": true, "reason": "Model/tools called only in Execute; wait_for only returns Channel conditions; every Attribute/Map/Channel/Stream in get_persistence_schema (flow.py:607-611); start input holds only sizes, services injected"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

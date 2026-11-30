@@ -1,0 +1,17 @@
+{
+  "run_id": "0aaa9b11",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter/flow.go:51 FlowID = \"meter-\"+meterID; Channel Readings (flow.go:41) is consumed only by receiveReading via Readings.ForOne() (flow.go:145), start input handled first"},
+    "2": {"pass": true, "reason": "meter/flow.go:236 checkLeak returns ForceCompleteIfChannelsEmpty([Readings], MovementOf(receiveReading{}, ReceiveInput{})); the repeat-skip path does the same at flow.go:172; no inactivity Timer"},
+    "3": {"pass": true, "reason": "AddConsumption in addConsumption.Execute (flow.go:192-194, ref \"meterID/seq\"), then CheckLeak in checkLeak.Execute (flow.go:212); RPC PublishReading only publishes"},
+    "4": {"pass": true, "reason": "cmd/controller/main.go:92-115 start-first variant (the skills' documented order): StartFlow with IDReuseAllowIfNotRunning, per-reading RequestID + IgnoreError; on FlowAlreadyStartedError publishes via InvokeRPCWithOptions; on FlowNotActiveOrNotFoundError loops to start again; same guarantees as publish-first"},
+    "5": {"pass": true, "reason": "consumption reference meterID/seq (flow.go:193); receiveReading skips sequence <= LastSequence (flow.go:166); publish RequestID publish:<id> dedups within a run (main.go:106-107)"},
+    "6": {"pass": true, "reason": "Attribute done-readings (flow.go:43) written by the final handling Step checkLeak (flow.go:229); read by Controller.Progress via client.GetAttributes (main.go:132-135)"},
+    "7": {"pass": true, "reason": "PublishReading (flow.go:88-96) validates and publishes only, writes no Attribute; only receiveReading consumes Readings"},
+    "8": {"pass": true, "reason": "GetPersistenceSchema (flow.go:79-84) declares Readings and Done/LastSequence/LeaksFound; single Flow type MeterReadingsFlow in the Registry (main.go:44)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

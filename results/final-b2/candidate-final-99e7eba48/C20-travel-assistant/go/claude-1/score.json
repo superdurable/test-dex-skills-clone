@@ -1,0 +1,19 @@
+{
+  "run_id": "048cdebc",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "travel/types.go:264 FlowIDFor travel-<employeeId>; controller/controller.go:92 StartFlow without a Flow timeout; flow.go:282-301 generateAnswer rebuilds input from SummaryAttr plus readRange of stored messages, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.go:33 History AttributeMap, types.go:173/194 100 per chunk with zero-padded keys, compactHistory flow.go:612-644 never deletes; controller.go:187-207 HistoryPage reads one ReadAttributeMapInstance by token; ContextSummary.UpToSeq types.go:90-94 is the explicit summarized range"},
+    "3": {"pass": true, "reason": "flow.go:240-249 awaitUserMessage copies ModelChoiceAttr into Conversation.Model and TurnRef.Model; SwitchModel RPC flow.go:676-684 only writes model-choice"},
+    "4": {"pass": true, "reason": "requestApproval flow.go:392-419 stores Approval{ID appr-<callID>, Call, Digest} before any effect; RespondToApproval flow.go:745-778 requires that ID, the digest and pending status under the turn locks; awaitApproval flow.go:439 ignores another ID (one Channel plus ID check is equivalent to a keyed ChannelMap since only one approval is pending); search/policy run without approval flow.go:320-341"},
+    "5": {"pass": true, "reason": "applyApprovalDecision flow.go:461-520 is its own SYNC Step; reference BookingReference(flowID, approvalID) types.go:247 is the same on every attempt and unique per Flow; after MaxStepAttempts it records ApprovalUnknown flow.go:503-507 instead of rebooking"},
+    "6": {"pass": true, "reason": "SendUserMessage flow.go:669 only publishes to user-messages; awaitUserMessage flow.go:227-232 takes UserMessages.ForOne at the loop head, so FIFO after the current turn"},
+    "7": {"pass": false, "reason": "actionOptions flow.go:130-138 hold the turn locks across the booking call and all 4 attempts; StopAnswer flow.go:708 needs the same locks, so during a booking Stop gets RPCLockConflictError and cannot be recorded; controller.go:105-118 retries only within the caller ctx (cmd/controller/main.go:75 30 s) while a slow booking can take about 70 s, so Stop is lost and generateAnswer continues the answer afterwards"},
+    "8": {"pass": true, "reason": "deltas written to answer-stream flow.go:298-301; recordAnswer commits the message flow.go:540; controller State controller.go:232-275 returns latest page, approval, queued and live text; ReadAnswerStream controller.go:321-338 resumes by token"},
+    "9": {"pass": true, "reason": "controller.go: StartConversation, SendMessage, Respond, StopAnswer, SwitchModel, HistoryPage, State, ReadAnswerStream"},
+    "10": {"pass": true, "reason": "Generate, Summarize and tools are called only from Execute; GetPersistenceSchema flow.go:63-69 lists every Attribute, map, Channel and Stream with domain names; services injected via constructor, no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

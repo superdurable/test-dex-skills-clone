@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-24T18:41:48Z",
+  "finished_at": "2026-11-24T18:46:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as a single Dex Flow in TypeScript, with a minimal controller and a demo driver. I ran it against a local `dexcli dev` server, and `tsc` compiles cleanly. I did not write automated tests. The checks were `src/main.ts` and two throwaway scripts in `/tmp`.\n\n**How it works** (`src/auction-lot-flow.ts`, one Flow per lot, ID `auction-lot-<lotId>`)\n- **Bids:** The `placeBid` RPC validates the bid and queues it. A bid with no bidder, or an amount that isn't a positive number, is refused at once with a reason. The RPC takes no lock, so simultaneous bidders never conflict.\n- **Order:** One Step is the only thing that writes the bid history. It records each batch of queued bids in the order they were accepted, then restarts the 30-day Timer.\n- **Retention:** Bids are stored in chunks of 50. Chunks older than the newest 2,000 bids are deleted, so up to 2,049 bids stay in storage.\n- **Seller close:** `closeAuction` needs a non-empty closing note. Bids accepted before the close are recorded first. The lot then ends as `closed_by_seller` and keeps the note.\n- **Inactivity:** After 30 days with no bid, the lot ends as `unsold`. A bid that arrives during the end cancels the unsold ending.\n- **Reads:** `getLot` returns open or ended and how it ended. `getBids(lotId, before?)` returns 50 bids per page, newest first, with an `olderPageToken` to go back. Reads use stored state, so they work after the lot ends.\n\n**What I ran**\n- **Bid checks:** A bid with no bidder and a bid with amount 0 were refused with a reason.\n- **Retention:** 2,300 simultaneous bids were all accepted. Exactly 2,000 were kept, as 40 pages of 50, with the newest at sequence 2299 and the oldest at 300.\n- **Close:** The seller close worked, and a later bid was refused as \"The auction has ended.\"\n- **Inactivity:** I skipped the Timer by hand with `dexcli flow skip-timer`, and the lot ended as `unsold`. I did not wait out the real 30 days.\n- **Flow analyzer:** `dexcli visualize` reports no diagnostics.\n\n- **TypeScript 5:** The Flow analyzer crashed on TypeScript 7, so the project uses TypeScript 5.\n- **Loop cost:** A lot that runs for years and takes hundreds of thousands of bids adds a loop iteration to the Flow's history for each batch of bids.\n\nNo external services appear in the requirements, so there was nothing to stub.\n\nTo run it, start `dexcli dev` and run `npm run build && node dist/main.js <server address> <suffix>`. `README.md` has a short layout."
+}

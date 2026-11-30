@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-30T04:24:54Z",
+  "finished_at": "2026-11-30T04:28:45Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction is built and runs end to end on Dex. I tested it against my own local `dexcli dev` (not the harness's) on ports 28801 and 28802. That server is now stopped, using only the PID I started (58071). Its two child processes, 58076 and 58141, also exited, which I confirmed with `ps`.\n\nIn the local run, the controller:\n- Refused invalid bids with a reason.\n- Accepted 300 concurrent bids with none refused.\n- Paged newest first, 50 per page.\n- Trimmed to the newest 2,000 bids after 2,700 were placed.\n- Ended the lot with a seller note, and refused a second end and later bids.\n- Ended a lot as unsold when I skipped its 30-day timer. I did not wait out a real 30 days.\n\nI did not run `dexcli visualize` or add Dex Web metadata.\n\n## How it works\n- **Bids:** The bid RPC takes no lock, so concurrent bids never conflict. It checks that the bidder is non-blank and the amount is a positive number, then queues the bid. A single Step records queued bids in order and numbers them 1, 2, 3 and so on. A bid that fails the check comes back as `accepted=False` with the reason.\n- **30-day idle end:** The same Step races the queue against a 30-day timer that restarts after every bid. If the timer wins, the lot ends as `unsold_no_bids_30_days`.\n- **Seller end:** `end_auction` takes the closing note and ends the lot as `ended_by_seller`. Bids already accepted still count.\n- **History:** Bids are kept in 50-bid chunks, and chunks older than the newest 2,000 bids are deleted.\n- **Reading:** `status` shows open or ended, how it ended, the closing note, the end time and the total bid count. `bids` pages newest first.\n\n## Files\n- `auction/flow.py` holds the Flow, Step and RPCs.\n- `controller.py` has `worker`, `start`, `bid`, `end`, `status` and `bids` commands, run as `python controller.py --address HOST:PORT <command>`. It also has an importable `AuctionController`.\n- `pyproject.toml` declares `dex-python-sdk==1.45.18`.\n- `README.md` records the design and assumptions.\n\n## Assumptions\n- **Paging:** I used a cursor instead of page numbers. `bids` returns `next_before`, which you pass back as `--before` to get the next older page, and it stays stable while new bids arrive.\n- **Ended lots stay readable:** An ended lot stays a running Flow marked ended, because Dex purges closed runs after 7 days by default.\n- **Amounts:** Amounts are kept exactly as given, with no rounding to cents.\n- **Late bids:** A bid acknowledged at the instant the lot ends is still recorded.\n- **Bursts over 1,000 queued bids:** Dex would refuse the extra bid, and the controller retries it with the same request ID.\n- **Sold lots:** There is no \"sold\" or winner concept, since you didn't ask for one.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 93703,
+    "cache_read_input_tokens": 2434078,
+    "output_tokens": 23893,
+    "output_tokens_details": {
+      "thinking_tokens": 9500
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93703,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1016,
+        "cache_read_input_tokens": 111709,
+        "cache_creation_input_tokens": 1206,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1206
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8572618000000002,
+  "num_turns": 28
+}

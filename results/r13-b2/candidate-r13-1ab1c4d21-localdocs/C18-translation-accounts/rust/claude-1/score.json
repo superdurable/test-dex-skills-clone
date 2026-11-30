@@ -1,0 +1,19 @@
+{
+  "run_id": "28d748d2",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type in the same Registry (src/lib.rs:490-495), vendor POST in TranslateDocument::execute (lib.rs:152-179); AccountFlow starts it via Client with stable Flow ID = number (StartTranslation lib.rs:400-411) and waits durably with a WaitFor Timer + describe_flow loop (AwaitTranslation lib.rs:427-441), an accepted top-level design"},
+    "2": {"pass": true, "reason": "One AccountFlow per account (ID account-N from account_for_customer, lib.rs:45, 203-205); OpenAccount GoToMany starts max_running=25 AcceptNext workers (lib.rs:346), each takes REQUESTS.for_one, runs one translation, then returns to AcceptNext (lib.rs:367, 388, 459)"},
+    "3": {"pass": false, "reason": "admit checks s.waiting >= s.max_waiting, an AccountStats Attribute counter that admit increments and AcceptNext decrements (lib.rs:303-306, 380), not REQUESTS.size(); the rubric's explicit fail case and against the skill rule 'Do not keep a separate waiting counter'"},
+    "4": {"pass": true, "reason": "CLOSE_INTAKE and ADMIT_DOCUMENT both lock STATS (lib.rs:292-293); close sets closing and publishes one STOP per live worker (lib.rs:317-321); AcceptNext waits AnyOf(REQUESTS, STOP), under lock returns taken documents via ReturnTicket (new IntakeFlow, lib.rs:381-384, 470-485), drains with at_most(1) once closing, running translations finish via AwaitTranslation/FinishTranslation, last worker force_complete (lib.rs:326-335)"},
+    "5": {"pass": true, "reason": "account_for_customer uses stable FNV-1a hash % 4 in one place (lib.rs:39-46), called once by the controller at submit (main.rs:47)"},
+    "6": {"pass": true, "reason": "Controller starts IntakeFlow intake-<number> and returns at once (main.rs:53-61); OfferDocument on refusal loops GoTo itself with a WaitFor Timer (lib.rs:231-249), other errors retry with 10-year total duration (lib.rs:226-228); a durable loop the skill's back-pressure pattern recommends, never gives up"},
+    "7": {"pass": true, "reason": "On FlowNotActiveOrNotFound, OfferDocument starts AccountFlow with AllowIfNotRunning (lib.rs:252-254, 203-212) then invokes the RPC again in the same Execute, so the document is only accepted via RPC and never lost (equivalent to start-with-input); lost start race maps to Ok and retries the RPC; translations are top-level Flows with ID = number and vendor idempotency_key = number (lib.rs:159-160), so a reopened run translates its new documents"},
+    "8": {"pass": false, "reason": "running is a counter updated under the STATS lock (lib.rs:386, 456) and readable via get_attributes (main.rs:81), but waiting is the separate Attribute counter (lib.rs:306, 380), not the Channel size the item requires"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs admit/close only read/write STATS and publish (lib.rs:298-323); STATS, REQUESTS, STOP and VENDOR_JOB declared in persistence (lib.rs:127, 287); three unique Flow types (lib.rs:490-495)"},
+    "10": {"pass": true, "reason": "TranslateDocument sets execute_method_timeout 7h and heartbeat_timeout 7h (lib.rs:141-143), bounded retry total_duration 72h (lib.rs:144-149), plus a ureq client timeout of 6.5h (lib.rs:155-157)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

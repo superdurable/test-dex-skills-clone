@@ -1,0 +1,18 @@
+{
+  "run_id": "7c2b8688",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:161-189 ScheduleFirstReminder computes delay to the parsed instant (wall clock to compute a schedule is allowed); AwaitNextReminder wait_for:202-206 uses Timer::by_duration, later waits use REMINDER_INTERVAL (3 days, :265); one SendReminder execution per reminder goes back to AwaitNextReminder; no sleep or external scheduler"},
+    "2": {"pass": true, "reason": "flow.rs:94-100,131-135 two RPCs set END_REASON and publish END_SIGNAL (single Channel, accepted alternative); every wait is AnyOf(END_SIGNAL.for_one, Timer) :203; Execute checks END_REASON then has_any_timer_fired :210-218; SMS call in SendReminder holds no lock the RPCs take (design 1)"},
+    "3": {"pass": true, "reason": "flow.rs:251 reference = flow_id + '-reminder-' + input.occurrence, stable across retries; SMS call in Execute :256"},
+    "4": {"pass": true, "reason": "flow.rs:259-260 SendReminder increments REMINDERS_SENT after each send; END_REASON readable via controller.rs:111-112 get_attributes"},
+    "5": {"pass": true, "reason": "flow.rs:170-177 parse error gives FIRST_REMINDER.readable=false and delay 0, so the first reminder sends at once, then 3-day waits; no failure or unbounded retry (accepted alternative: Execute parses and branches)"},
+    "6": {"pass": true, "reason": "schedule.rs:19-24 parses the IANA zone with chrono-tz and converts via zone.from_local_datetime to a UTC instant; pure, no external call"},
+    "7": {"pass": true, "reason": "controller.rs:44-46 flow_id_for(prescription_id), :65-72 start, :76-83 refill/reply_stop RPCs, :109-119 status reads END_REASON, REMINDERS_SENT, FIRST_REMINDER through the Client"},
+    "8": {"pass": true, "reason": "flow.rs:202-206 WaitFor only builds Channel and Timer conditions; REMINDER_INTERVAL = 3*24*3600 s at flow.rs:17; tests skip the Timer by condition ID instead of shortening it"},
+    "9": {"pass": true, "reason": "flow.rs:122-129 declares all four Attributes and END_SIGNAL; runtime.rs:14 registers one Flow type ReminderFlow"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

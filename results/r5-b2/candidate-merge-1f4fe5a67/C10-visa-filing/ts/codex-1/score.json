@@ -1,0 +1,20 @@
+{
+  "run_id": "97f0f656",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.ts:29-34 SubmitApplication reference = applicationNumber (L31), maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailure); L43-46 notifies staff with key <flowId>:submission-failed and sets submission failed"},
+    "2": {"pass": true, "reason": "PollSecurityCheck.execute L55-70 loops in one Execute, lookup with AbortSignal.timeout(10 s) (L18, L58), unchanged is a normal branch, sleeps 30 s, ends on approved/refused"},
+    "3": {"pass": true, "reason": "recordHeartbeat(status) each round (L65), checkpoint read via getLastHeartbeatValue (L56); 30 s + 10 s <= 60 s heartbeat timeout (L54) - 10 s"},
+    "4": {"pass": true, "reason": "AwaitCheckDeadline (L74-88) Timer 3 days from submission, locks the application snapshot shared with the recordCheckStatus RPC (L113), reads checkStatus under lock and records check overdue only when not approved/refused (L82-86)"},
+    "5": {"pass": true, "reason": "recordCheckStatus sets status refused (L104); poll returns forceComplete('refused') canceling the watchdog (L67)"},
+    "6": {"pass": true, "reason": "on change only (L59-63): status committed through the locked recordCheckStatus RPC (every status, L104), then Stream write; controller.ts:26-27 reads the snapshot Attribute and readStream with resumeToken"},
+    "7": {"pass": true, "reason": "RPC selectPickupSlot (L105, L114) checks awaiting pickup under lock and publishes to pickup Channel; AwaitPickup (L91-97) waits forOne and completes"},
+    "8": {"pass": true, "reason": "controller.ts:20 timeoutMs 14 days with timeoutHandlerOptions; policy resolves to HANDLER because the Flow implements handleTimeout (SDK 1.45.16 client.js:1607, options.d.ts:503 'defaults from the Flow's hook'); handleTimeout (L106-111) withdraws by reference with key, notifies traveler with key, sets expired, forceComplete"},
+    "9": {"pass": true, "reason": "Flow ID visa-<sha256(applicationNumber)> (controller.ts:16), 14-day timeout (L20), invokeRPCWithOptions selectPickupSlot (L24), getAttributes snapshot (L26), readStream with resume token (L27)"},
+    "10": {"pass": true, "reason": "WaitFor only Timer (L79) and Channel (L95); polling Step declares no Execute lock (L54); the RPC lock is per call"},
+    "11": {"pass": true, "reason": "getPersistenceSchema (L103) declares the application Attribute, pickup Channel, check-updates Stream; domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

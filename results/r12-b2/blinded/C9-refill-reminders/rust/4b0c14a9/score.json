@@ -1,0 +1,18 @@
+{
+  "run_id": "4b0c14a9",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.rs:109 refill-<id>); AwaitReminderOrEnd.wait_for (flow.rs:155-167) returns a durable Timer whose delay reaches next_reminder_at (parsed instant first, then send time + 72h at flow.rs:223); Await->SendReminder->Await loop, no sleep or external scheduler; worker clock in WaitFor is allowed by the skill (compute a schedule) and lateness is tolerated"},
+    "2": {"pass": true, "reason": "RecordRefill/RecordStopReply set end-reason and publish reminders-ended (flow.rs:84-91); wait is AnyOf(Timer, REMINDERS_ENDED.for_one()) (flow.rs:164-167, one-Channel alternative not scored); Execute checks END_REASON then has_any_timer_fired (flow.rs:175-183) under execute_lock(END_REASON) shared with the RPCs, and the SMS call runs in the unlocked SendReminder (flow.rs:196-226): design (2)"},
+    "3": {"pass": true, "reason": "send_sms in SendReminder.execute with reference format!(\"{}:sms:{occurrence}\", flow_id) where occurrence = reminders_sent+1 from the committed Attribute (flow.rs:213-215), stable across retries since failed attempts commit nothing"},
+    "4": {"pass": true, "reason": "SendReminder writes SCHEDULE.reminders_sent after each acknowledged send (flow.rs:222-224); END_REASON holds the ending reason; both read via client.get_attributes (controller.rs:85-99)"},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute parses and on failure sets chosen_time_unreadable=true with next_reminder_at=flow_started_at (flow.rs:126-135), giving a zero-delay Timer and an immediate send, then normal 72h reminders; no failure or retry path"},
+    "6": {"pass": true, "reason": "parse_partner_time uses chrono-tz Tz from the input and zone.from_local_datetime(...).single() to get UTC (flow.rs:94-106); deterministic, no external call, no Worker local zone"},
+    "7": {"pass": true, "reason": "Controller.start uses flow_id refill-<id>, a Request ID hashed from the whole start request and ignore_already_started with default rejecting reuse (controller.rs:27-46); refill/stop invoke RPCs (controller.rs:48-69); status reads reminders_sent, end_reason, chosen_time_unreadable via get_attributes (controller.rs:83-105)"},
+    "8": {"pass": true, "reason": "WaitFor only reads SCHEDULE, the clock, and writes a Step execution local (flow.rs:155-167), no external call; REMINDER_INTERVAL = TimeDelta::hours(72) constant (flow.rs:11)"},
+    "9": {"pass": true, "reason": "persistence() declares schedule, end-reason, reminders-ended (flow.rs:60-65); single Flow RefillReminders registered (main.rs:76)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

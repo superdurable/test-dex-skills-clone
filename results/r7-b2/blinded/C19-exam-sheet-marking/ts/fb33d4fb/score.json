@@ -1,0 +1,18 @@
+{
+  "run_id": "fb33d4fb",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow (src/flows.ts:47-54) is its own Flow type in the same Registry (src/main.ts:10); ScoreSheet.execute calls the scoring service (flows.ts:26-31); started by CoordinateSession through the Client with stable ID gradingId + Request ID (flows.ts:87) and received durably via recordGrade -> reports Channel plus describeFlow reconcile: the accepted top-level alternative"},
+    "2": {"pass": true, "reason": "Flow ID session-<n> (flows.ts:18, main.ts:26); OpenSession publishes the batch to the sheets Channel then goes to CoordinateSession (flows.ts:61-65); controller refuses an empty or >2,000 first batch before start (main.ts:23)"},
+    "3": {"pass": true, "reason": "Single coordinator with durable active map: waitFor stops taking sheets at 10 (flows.ts:77) and takes one per round below 10 (flows.ts:78, 83-90), so at most 10 run and free slots refill while sheets wait; equivalent bounded mechanism, not one fork per sheet"},
+    "4": {"pass": true, "reason": "submitSheet locks the coordination Attribute that OpenSession and CoordinateSession also lock, checks queue.size >= 2000 -> 'full', else publishes (flows.ts:110-115); controller reports 'full', and maps RpcLockConflictError to 'retry-later' (main.ts:31-34)"},
+    "5": {"pass": false, "reason": "Locked bookkeeping + forceCompleteIfChannelsEmpty with fallback is present (flows.ts:99), but finishing only counts status 'completed' (flows.ts:96); a failed or timed-out grading stays in active forever, so the session never ends though none is being graded and keeps a 1s Timer reconcile loop (flows.ts:77-78); README Known limitations admits it"},
+    "6": {"pass": true, "reason": "submit maps FlowClosingError and FlowNotActiveOrNotFoundError to 'closed-or-not-found' (main.ts:33); sessions start with IdReusePolicy.DISALLOW and are never restarted (main.ts:26)"},
+    "7": {"pass": true, "reason": "graded Attribute and active map Attribute (count = being graded) plus queue.size via read-only RPC getSession (flows.ts:118-121), read through the Client in main.ts:40; note the controller reports 'not-found' after the session ends instead of the final Attribute counts"},
+    "8": {"pass": true, "reason": "main.ts commands: start (main.ts:21-28), submit via submitSheet RPC (main.ts:29-37), session counts (main.ts:38-42)"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types ScoreSheet/ReportGrade/OpenSession/CoordinateSession; RPCs only validate/size-check/publish or read (flows.ts:110-121); all Attributes and Channels declared (flows.ts:53, 109); only CoordinateSession consumes the sheets Channel"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

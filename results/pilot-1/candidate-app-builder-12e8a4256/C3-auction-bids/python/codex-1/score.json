@@ -1,0 +1,25 @@
+{
+  "run_id": "21c9273d",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:99-102 place_bid returns RPCResult(BidResult(False, reason)) for an empty bidder or a non-positive amount before any write or publish; controller.py:58-61 also pre-checks."},
+    "2": {"pass": false, "reason": "auction.py:97 @rpc(lock_attributes=(STATUS.lock(),)) and auction.py:105-109 read-modify-write the BIDS Attribute in the RPC; concurrent bids get RpcLockConflictError (controller.py:53 retries it)."},
+    "3": {"pass": true, "reason": "Different mechanism: auction.py:105-108 appends each bid with a SEQUENCE number inside the locked RPC commit, so order and durability hold; the concurrency cost is scored in item 2."},
+    "4": {"pass": true, "reason": "Different mechanism: auction.py:113-121 close_auction records NOTE/ENDING under the lock, cancels AwaitActivity and moves to FinishAuction, which completes the run (auction.py:82-84)."},
+    "5": {"pass": true, "reason": "Different mechanism: bids are committed synchronously under the same STATUS lock as close_auction (auction.py:97,113), so every bid accepted before the end is already recorded; no queue to drain."},
+    "6": {"pass": false, "reason": "auction.py:73-78 compares a DEADLINE timestamp with now() (wall clock) and re-arms a Timer for the remaining seconds; the rubric fails a last-bid timestamp compared with the clock."},
+    "7": {"pass": false, "reason": "auction.py:55,107 keep all bids in one Attribute BIDS (rolling window of 2,000) rewritten on every bid; no chunked AttributeMap."},
+    "8": {"pass": true, "reason": "auction.py:107 trims the list to the newest LIMIT=2000 bids, so the total is bounded (rubric allows a rolling window for this item)."},
+    "9": {"pass": false, "reason": "auction.py:124-129 get_auction pages newest first with a before_sequence cursor, but every page reads the whole 2,000-bid BIDS value; it does not read only the chunks it needs."},
+    "10": {"pass": true, "reason": "auction.py:50-52 STATUS, ENDING (seller_closed / unsold_inactivity) and closing-note Attributes, returned by get_auction (auction.py:129)."},
+    "11": {"pass": true, "reason": "controller.py:39-45 start_flow with the auction ID as Flow ID, ignore_already_started=True and IdReusePolicy.DISALLOW."},
+    "12": {"pass": true, "reason": "controller.py:57-75 invoke_rpc for place_bid and close_auction on the auction ID; the BidResult refusal reason is returned to the caller."},
+    "13": {"pass": true, "reason": "controller.py:77-78 reads the page and status through Client invoke_rpc(get_auction), not a local copy."},
+    "14": {"pass": true, "reason": "Total state is bounded by the 2,000-bid window (auction.py:107) plus small scalar Attributes; the per-bid rewrite cost is scored in item 7."},
+    "15": {"pass": true, "reason": "auction.py:64-65 WaitFor only builds Timer/Channel conditions; sequence numbers come from the SEQUENCE Attribute (auction.py:105). Execute reading the clock is scored in item 6."},
+    "16": {"pass": true, "reason": "auction.py:95 declares STATUS, ENDING, NOTE, DEADLINE, SEQUENCE, BIDS and the only Channel ACTIVITY."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 16
+}

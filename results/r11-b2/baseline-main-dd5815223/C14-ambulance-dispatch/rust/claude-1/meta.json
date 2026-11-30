@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C14-ambulance-dispatch/PROMPT.rust.md",
+  "started_at": "2026-11-27T09:32:44Z",
+  "finished_at": "2026-11-27T09:38:35Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the incident dispatch process in Rust as one Dex Flow per incident, using `dex-sdk` 1.45.8. It also has a CLI controller. The demo and one integration test pass against my own `dexcli dev` server, and `dexcli visualize` reports no diagnostics.\n\n**What the Flow does**\n- **Locating:** The three geocoding providers are asked at once. The first location to commit is kept, and the other lookups are cancelled right away. A provider that fails three times, or confirms it can't find the address, is given up on. If all three are given up, the Flow fails with status `location-failed`.\n- **Crews:** The five nearest stations are asked at once. When the second answer arrives, both of those crews are dispatched and the open requests are cancelled. A withdrawal is sent to each of the other three stations, including any that had already answered. Answers after that are ignored.\n- **Dispatch:** The dispatch reference is `<flow-id>:<station>` and is the same on every attempt. A timeout after dispatching therefore can't dispatch a crew twice. The integration test checks this by making the first call per reference time out after dispatching. It saw exactly two dispatch effects.\n- **Dispatcher view:** `IncidentView` shows the status, the location and which provider found it, the providers given up on, the stations asked, the answers received, the crews dispatched and each station's outcome.\n\n**Where things are**\n- **Flow code:** `src/flow.rs`.\n- **Fake services:** `src/services.rs`, fixed-result functions that tests can swap.\n- **Controller:** `src/controller.rs`, with a CLI in `src/main.rs`.\n  - `serve` runs the Worker.\n  - `report <number> <address>` starts an incident. Repeating the same request attaches to the same run. The same number with a different address is rejected as a conflict.\n  - `state <number>` prints the view as JSON.\n  - `demo` does all of it in one process.\n- **Test:** `tests/dispatch.rs`, an ignored real-server test. It uses two failing providers and dispatch calls that time out after dispatching. Run it with `cargo test -- --ignored --test-threads=1`.\n- **README:** `README.md` has the run steps and the Flow model.\n\n**Assumptions**\n- **Crew shortage:** If four or more stations can't be reached, fewer than two crews can ever answer. The Flow then withdraws all requests and ends with status `crew-shortage`, and a dispatcher has to follow up. It does not dispatch a single crew.\n- **Dispatch failure:** If a dispatch can't be confirmed after the retries, that crew is marked `dispatch-failed` for a dispatcher. It is never re-dispatched under a new reference.\n- **Request timeouts:** Each geocoding or station request has a 5-minute attempt limit and 3 attempts. The fixed fakes return instantly, so these limits were never hit.\n- **User actions:** The only user action is reporting an incident. I did not add cancel or edit.\n- **Cancelled requests:** A cancelled request's blocking call can't be interrupted from inside Dex. A real client needs its own call timeout, and the withdrawal step is what frees the station's crew.\n\nI started one `dexcli dev` (PID 82533, ports 18801/18802) and stopped it by that PID. Nothing else was touched.",
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 105420,
+    "cache_read_input_tokens": 2933567,
+    "output_tokens": 42196,
+    "output_tokens_details": {
+      "thinking_tokens": 14085
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 105420,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1109,
+        "cache_read_input_tokens": 123472,
+        "cache_creation_input_tokens": 1160,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1160
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1371247,
+  "num_turns": 32
+}

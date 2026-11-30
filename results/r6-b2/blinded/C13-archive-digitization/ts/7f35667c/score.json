@@ -1,0 +1,20 @@
+{
+  "run_id": "7f35667c",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.ts:28-31 BeginDigitization returns goToMany(finished.fork(...)) with AdmitOcrBox and AdmitColorBox, each with its own Work input, plus the AwaitDigitization waiter; branches advance independently"},
+    "2": {"pass": true, "reason": "src/digitization.ts:53-58,88-93 one box per RecognizeBox/CorrectBoxColor execution; box+1 goes through Pause*->Admit* (a per-box cycle instead of a self-move, equivalent guarantees), no loop over all boxes"},
+    "3": {"pass": true, "reason": "src/digitization.ts:66,101 PauseOcr/PauseColor waitFor uses Timer.byDuration(60_000) (durable), any-of with the stop Channel; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization.ts:124-132 RPC requestStop durably sets stop-requested Attribute and publishes ocr-stop/color-stop Channels; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "src/digitization.ts:36-46,71-81 Admit* Steps check stopRequested under the same lock as the RPC before the box Step, set stoppedEarly and endBranch; running box Execute is never canceled (stronger admission boundary)"},
+    "6": {"pass": true, "reason": "src/digitization.ts:106-111 AwaitDigitization waits Wait.until(finished.forAllBranches(round)) then gracefulComplete; both branches end via finished.endBranch"},
+    "7": {"pass": true, "reason": "src/digitization.ts:54,89 box number in committed Step input; reference `${work.id}:ocr|color:${box}` where work.id is the Flow ID (main.ts:25 startFlow(flow, input.id))"},
+    "8": {"pass": true, "reason": "src/digitization.ts:9-10,56,91 per-kind ocr-progress/color-progress Attributes {done, finished, stoppedEarly}, each written only by its own branch (start Step initializes both)"},
+    "9": {"pass": true, "reason": "src/main.ts:25 startFlow with id/customerId/boxCount; :37 invokeRPC(flow.requestStop); :32 getAttributes(ocrProgress, colorProgress, stopRequested)"},
+    "10": {"pass": true, "reason": "src/digitization.ts:66,101,109 WaitFor only uses Timer/Channel/Join; :123 schema declares all 3 Attributes and the Channels/Join; DigitizationFlow and Step types are domain names"},
+    "11": {"pass": false, "reason": "src/digitization.ts:50-60,85-95 RecognizeBox/CorrectBoxColor have no getStepOptions: default short heartbeat timeout with silent 5-20 minute calls and no retry budget (README admits 'retries use Dex defaults')"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

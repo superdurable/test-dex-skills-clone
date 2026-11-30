@@ -1,0 +1,17 @@
+{
+  "run_id": "48694869",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID = meter_id (controller.py:34,46); readings go to Channel READINGS (flow.py:44) consumed only by ReceiveReading via READINGS.for_one() (flow.py:61), start input handled first via skip_immediately (flow.py:59-60)"},
+    "2": {"pass": true, "reason": "CheckLeak returns force_complete_if_channels_empty(RunSummary, StepMovement.of(ReceiveReading, EMPTY), READINGS) (flow.py:96-98); fallback returns to the consumer Step, split-Step chain is an accepted alternative; no timer, no size check in code"},
+    "3": {"pass": true, "reason": "AddConsumption.execute calls add(meter_id, sequence, volume) (flow.py:78) then CheckLeak.execute calls check (flow.py:92); RPC publish_reading makes no service call (flow.py:120-122)"},
+    "4": {"pass": true, "reason": "Start-first variant with same guarantees: start_flow with ALLOW_IF_NOT_RUNNING + request_id start:<meter>:<seq> + ignore_already_started (controller.py:33-41); different-request AlreadyStarted -> publish RPC (controller.py:42-49); FlowNotActiveOrNotFound -> loop to start again, bounded, raises instead of swallowing (controller.py:50-52); SDK doc confirms a different request ID still raises FlowAlreadyStartedError"},
+    "5": {"pass": true, "reason": "Consumption reference is meter_id + sequence (flow.py:78, services.py:10-12, service ignores repeats); publish RPC also carries request_id publish:<meter>:<seq> (controller.py:47)"},
+    "6": {"pass": true, "reason": "Attribute DONE (done-count) incremented by CheckLeak (flow.py:93-94), read through Client.get_attributes (controller.py:101) and RPC get_progress (flow.py:124-130, controller.py:54-59)"},
+    "7": {"pass": true, "reason": "publish_reading only publishes to READINGS, writes no Attribute (flow.py:119-122); get_progress is read-only; only ReceiveReading consumes READINGS (flow.py:61,64)"},
+    "8": {"pass": true, "reason": "PersistenceSchema.of(READINGS, DONE, LAST_SEQUENCE) declares every Channel and Attribute (flow.py:117); Registry holds one domain-named MeterReadingsFlow (controller.py:75)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "950bff8a",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense/flow.py:65 ReviewClaim compares amount_cents <= 50000 (so > 500 USD waits); go_to ReimburseClaim at :68, go_to AwaitManagerDecision at :70"},
+    "2": {"pass": true, "reason": "expense/flow.py:81-84 Wait.any_of(DECISIONS.for_one(), Timer.by_duration(MANAGER_DEADLINE)); MANAGER_DEADLINE=timedelta(days=3) at :34; execute checks has_timer_fired at :90 and escalates at :92-93"},
+    "3": {"pass": true, "reason": "expense/flow.py:115-116 AwaitFinanceDirectorDecision waits on Wait.until(DECISIONS.for_one()) only, no Timer"},
+    "4": {"pass": true, "reason": "expense/flow.py:193-206 decide_claim compares request.role with STATUS (awaiting_manager vs awaiting_finance_director) and returns accepted=False with a reason; escalation commits under the same STATUS lock (:78, :91-92)"},
+    "5": {"pass": true, "reason": "expense/flow.py:189-213 decide_claim locks STATUS, checks the awaiting value, publishes, and sets approved/rejected in one transactional RPC; the second caller gets accepted=False or RpcLockConflictError (controller.py:63-72)"},
+    "6": {"pass": true, "reason": "expense/models.py:34 DecisionRequest.comment defaults to \"\"; flow.py:209-211 stores it in FINAL_DECISION, which the rejection path keeps"},
+    "7": {"pass": true, "reason": "expense/flow.py:143-144 payroll call in ReimburseClaim.execute with payroll_reference(claim_number) = expense-claim-<claim_number> (flow.py:47-49); no UUID, clock, or attempt in the reference"},
+    "8": {"pass": true, "reason": "expense/flow.py:147-150 on timeout or outage go_to WaitBeforePayrollRetry, a durable 5-minute Timer (:158-163) that loops back indefinitely; covers hours and never marks paid without a payment number"},
+    "9": {"pass": true, "reason": "expense/flow.py:68, :54, :108, :121 auto, manager, late-manager, and director approvals all go_to ReimburseClaim; rejections graceful_complete with REJECTED (:55, :109, :122)"},
+    "10": {"pass": true, "reason": "expense/models.py:8-12 distinct awaiting_manager/awaiting_finance_director/approved/rejected/paid; STATUS set by the causing Step or RPC (flow.py:66,69,92,152,213); PAYMENT_NUMBER set at flow.py:151"},
+    "11": {"pass": true, "reason": "expense/controller.py:45-51 start_flow with flow_id_for(claim_number), request_id from the claim content, ignore_already_started=True, IdReusePolicy.DISALLOW; FlowAlreadyStartedError mapped to DuplicateClaimError"},
+    "12": {"pass": true, "reason": "expense/controller.py:61-62 invoke_rpc(decide_claim, flow_id_for(claim_number), DecisionRequest(role, actor, approve, comment)); returns DecisionResult(accepted=False, reason) to the caller instead of swallowing (:63-72)"},
+    "13": {"pass": true, "reason": "expense/controller.py:86-87 get_attributes on the claim Flow ID for CLAIM, STATUS, FINAL_DECISION, PAYMENT_NUMBER"},
+    "14": {"pass": true, "reason": "expense/flow.py:80-84, :102-103, :115-116, :159-160 WaitFor only builds Conditions; no wall-clock or random decision in Step code (asyncio.wait_for at :143 is only a call timeout)"},
+    "15": {"pass": true, "reason": "expense/flow.py:189-214 decide_claim only validates, writes Attributes, and publishes to DECISIONS; payroll call only in ReimburseClaim"},
+    "16": {"pass": true, "reason": "expense/flow.py:184-187 PersistenceSchema.of declares CLAIM, STATUS, FINAL_DECISION, PAYMENT_NUMBER, PAYMENT_ATTEMPTS, DECISIONS; one Flow ExpenseClaimFlow in Registry (app.py:20)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C12-climbing-gym-members/PROMPT.ts.md",
+  "started_at": "2026-11-24T22:11:06Z",
+  "finished_at": "2026-11-24T22:16:49Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The gym directory and check-in log are built with Dex in TypeScript and run correctly against a local Dex server on `127.0.0.1:8801`. I ran `src/main.ts`, which exercises every user action, and `src/concurrency-check.ts`. `tsc` is clean and `dexcli visualize` reports no diagnostics. I wrote no automated tests.\n\n**What it does**\n- **One process per gym:** each gym is a single Dex Flow, `gym-<id>`. It opens when the gym joins the chain and closes when it leaves. After that, the controller returns `gymClosed` for every read and write. The Flow is `GymFlow` in `src/gym-flow.ts`.\n- **Card numbers:** whitespace is removed and letters are upper-cased, so `\" abc-12345\"` and `\"ABC-12345\"` are the same member.\n- **Member directory:** members are split across 4096 buckets by a hash of the card number, which is about 75 members per bucket at 300,000. A lookup or update loads only its own bucket.\n- **Concurrent updates:**\n  - **Different buckets:** each call locks only its own bucket, so front desks working on different members don't block each other.\n  - **Same member:** the lock makes sure neither change is lost. The controller retries a conflicting call up to 6 times, then tells the caller to try again.\n  - **Concurrency run:** 60 simultaneous registrations all succeeded. Of 20 simultaneous updates to one member, 11 were rejected as conflicts after retries. The final record kept both a name change and the belay flag.\n- **Check-ins:** each check-in is validated and queued. A single writer appends them to the log in 100-entry pages, and 250 check-ins gave pages of 50, 100 and 100.\n- **Paging:** pages run newest first. Older pages never change, so rereading one gives the same entries. Only the newest page can grow, because new check-ins land there.\n- **Leaving the chain:** queued check-ins are written to the log first. Then the gym's directory and log close together.\n\n**Things to know**\n- **Check-in time:** the caller supplies it, and `main.ts` uses a fixed clock. No external services are involved.\n- **Check-in validation:** a check-in is not checked against the directory, so a card number that isn't registered is still logged. That avoids loading a bucket on every check-in.\n- **TypeScript version:** `dexcli visualize` fails on TypeScript 7, so the project pins TypeScript 5.9.3.\n- **SDK version:** it uses `@superdurable/dex` 1.45.16, while the installed `dexcli` is 1.48.0.\n\nTo run it, start `dexcli dev`, then run `DEX_FLOW_SERVICE_ADDRESS=<printed address> npm start`. `README.md` has the design notes.\n\nFiles are in `/private/tmp/dexskills-claude.9TrqKa/run`:\n- `src/gym-flow.ts`\n- `src/controller.ts`\n- `src/main.ts`\n- `src/concurrency-check.ts`\n- `README.md`"
+}

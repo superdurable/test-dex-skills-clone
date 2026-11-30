@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-24T18:25:38Z",
+  "finished_at": "2026-11-24T18:32:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built in Python on Dex SDK `dex-python-sdk` 1.45.17, and it works end to end against a real local server. All 5 integration tests passed on `dexcli dev` v1.47.20, and `dexcli visualize` reports the flow as valid with no diagnostics.\n\n## What I built\n\nEverything is in the current directory:\n\n- `expense_claims/flow.py` is the process. There is one `ExpenseClaimFlow` per claim, and its Flow ID is derived from the claim number.\n- `expense_claims/controller.py` is the minimal controller. It starts the Worker and Client, and it exposes these actions:\n  - `submit_claim`\n  - `decide_as_manager`\n  - `decide_as_finance_director`\n  - `retry_payroll`\n  - `get_claim`\n- `expense_claims/payroll.py` is the payroll stub. It always returns payment number `PAY-100200`.\n- `tests/test_claims.py` holds the integration tests.\n- `run_demo.py` is a short demo that runs the controller.\n\n## How it behaves\n\n- **Auto-approval:** The Flow's first Step sets the initial status. Claims up to $500.00 are approved automatically and go straight to payment. Larger claims wait for the manager.\n- **Escalation:** The manager's decision races a 3-day timer. If the timer wins, the claim moves to the finance director, who has no deadline. After that, the manager's late decision is refused.\n- **Two decisions at once:** The decision calls lock the claim state. Only the first is recorded, and the other caller gets `accepted=False` with a reason. Callers who aren't the claim's manager, or who decide at the wrong stage, are refused the same way. The finance director's identity is a constructor argument, `finance_director`, which defaults to `\"finance-director\"` in the controller.\n- **Payment:** The payroll reference is `expense-claim-<claim number>`, so every retry is the same payment. The Step retries with backoff for up to 24 hours. If payroll is still down after that, the claim is flagged `payroll_attention` and waits for `retry_payroll`. The tests simulate payroll timing out after it has already paid. The claim is paid once, after three calls with one reference.\n- **Reading state:** `get_claim` returns the status (`awaiting_manager`, `awaiting_finance_director`, `approved`, `rejected` or `paid`). It also returns who must decide, the decisions with their role and comment, and the payroll payment number once paid. It works while the claim is open and after it closes.\n\n## Things to know\n\n- **Tests:** The tests need a running server. I used `dexcli dev -dex-port 8811 -web-port 8813` and ran `DEX_SERVER_ADDRESS=127.0.0.1:8811 uv run pytest`. They take about 90 seconds because the payroll retry backoff is real time.\n- **Escalation test:** It skips the real 3-day timer through the Client rather than shortening it.\n- **Port clash:** Another session's server was on the default port 8801 during this work, so I used 8811 for mine. The server address comes from `DEX_SERVER_ADDRESS`.\n- **Added beyond the brief:** I added the finance-director identity check, the manual payroll-retry step and the `payroll_attention` flag.\n- **Not added:** There is no authentication in front of the controller. Proving who a caller is would sit at your API boundary."
+}

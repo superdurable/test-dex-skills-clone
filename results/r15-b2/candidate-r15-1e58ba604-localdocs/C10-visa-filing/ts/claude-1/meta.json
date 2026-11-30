@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-29T01:51:37Z",
+  "finished_at": "2026-11-29T02:02:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built with Dex in TypeScript, and the main paths ran end to end against my own `dexcli dev` and the provided test services. I didn't run the overdue path or a Worker restart. I stopped the processes I started (the app and my `dexcli dev`) by PID and left the harness processes alone.\n\n**What I ran**\n- **Approved:** submit, then the check status changes, the traveler picks a pickup slot, and the application finishes as \"pickup scheduled\".\n- **Refused:** a refused check is recorded as refused.\n- **Submission failed:** after 5 refused tries it is recorded as \"submission failed\" and staff are notified.\n- **Expired:** I shortened the 14-day limit to 60 seconds using `VISA_FLOW_LIMIT_MS`. The application closed as \"expired\", withdrew the case and notified the traveler.\n\n**Not run:** the 3-day \"check overdue\" path, and a Worker restart mid-process. I also didn't run `dexcli visualize`. I never confirmed in the Dex or test-service logs that staff were actually notified on submission failure.\n\n**How it works**\n- **Submission:** it uses the reference `visa-<applicationNumber>`, so repeats count as one submission. It gets 5 attempts before failing.\n- **Security check:** it waits on a durable timer and looks the status up each round, starting at 30 seconds and doubling to 15 minutes.\n- **Overdue:** I count the 3 days from the timer durations. After 3 days it records \"check overdue\" and notifies staff.\n- **Expiry:** the 14-day limit is the Flow timeout.\n- **Pickup slot:** an RPC accepts the slot only while the application is awaiting one. It is refused before approval and after the process finishes.\n\n**Controller**\n- **Code:** `src/controller.ts` has `start`, `selectPickupSlot` and `getState`, plus a small HTTP wrapper.\n- **Endpoints:** `POST /applications`, `POST /applications/:n/pickup-slot`, `GET /applications/:n` and `GET /applications/:n/events`.\n- **Live updates:** the events endpoint sends the current state first, then every change. It reads the state once a second, so very fast intermediate statuses can be skipped. State stays readable after the application closes.\n- **Running it:** `npm start` with `DEX_FLOW_SERVICE_ADDRESS`, `DEX_TEST_SERVICES_URL` and `PORT` set. The main files are `src/visa-flow.ts` and `src/controller.ts`, and `README.md` has the run notes.\n\n**Assumptions**\n- Expiry only withdraws a case if one exists. If expiry hits while submission is still retrying, nothing is withdrawn.\n- A refused check records \"refused\" but notifies no one. The spec didn't ask for a notice.\n- The notification service has no idempotency key, so a retried step could send a duplicate message.\n- `VISA_FLOW_LIMIT_MS` is only for testing and should stay unset in production.\n\nPorts 18080 and 28080 were taken by other processes on this machine, one of which answered my test requests with its own responses, so the controller binds to 127.0.0.1 and I tested on port 39517.",
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 93008,
+    "cache_read_input_tokens": 2818419,
+    "output_tokens": 20685,
+    "output_tokens_details": {
+      "thinking_tokens": 5184
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93008,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1074,
+        "cache_read_input_tokens": 111383,
+        "cache_creation_input_tokens": 837,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 837
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8608519000000001,
+  "num_turns": 33
+}

@@ -1,0 +1,14 @@
+- 总体：结构正确。`FieldworkFlow` 是独立的 top-level Flow，Flow ID 就是 fieldwork number；有 30 天 Flow timeout 和 timeout handler，handler 会停掉 panel；启动 reference 用 `FlowID/RunID`，同一次启动的重试不会改变它；用 durable Timer 轮询状态；quick study 停止剩余 fieldwork 时既走 stop RPC，也调用 panel stop。能编译。
+- 最严重的 Dex 规则违反：study 的 reconcile 只读子 Flow 的 `FieldworkResultAttr`（study.go:244-253），不读 Flow 的终态。子 Flow 可以不经自己的上报代码就关闭，例如 StopFlow cancel/terminate，或 `recordFieldworkFailure` 重试用尽后失败。这时 full study 永远不会关闭，quick study 的 quorum 也可能卡住（item 4、5 不通过）。
+- 第二个问题：遇到 `FlowAlreadyStartedError` 时，study 直接 "join" 已有的 run（study.go:187-191），不检查持久化的业务身份，也没有 rejected admission 状态。别的请求占用的 fieldwork 会被计数，还会被停掉（item 1 不通过）。
+- rubric 没覆盖的问题：
+  - visualize 失败：`dex:group` 没用 name:value 格式，缺 `GetDexDisplay`/`GetDexSummary`，还有 `hidden_dex_decision`（`closeStudy` helper）。
+  - `startStudyFieldwork`、`awaitPanels`、`stopRemainingFieldwork` 在 goroutine 里并发使用 `dex.Context`（Client 调用和 `RecordHeartbeat`）。
+  - panel 对 stop-before-start 回 pending，study 把它当成 ended panel 写进报告（status stopped），没有放进 `StoppedFieldwork`。
+  - 子 Flow 自己走 stop 路径时，如果 fieldwork 已经 completed，stop 的应答不带 `response_count`，会记成 0。
+  - 状态由 study 每 5s 到 2min 轮询全部子 Flow；没有 report RPC 通知 study。
+- 能避免这些失败的 skill 指引：
+  - `SKILL.md` 的 "A child can close without running its own reporting code ... the parent of a top-level child must read it"：reconcile 必须读子 Flow 的终态（DescribeFlow/Search），不能只读子 Flow 自己写的 Attribute。这条能避免 item 4、5 的失败。
+  - `references/core/flow.md#child-jobs-with-their-own-identity` 的伪代码 "if a stored business identity read from one run matches job: claim that run ID, else ... record it"：能避免 item 1 的失败。
+  - `references/go/go.md` 的 `dex:group` 格式：能避免 visualize 失败。
+- rubric_passed/rubric_total: 6/9

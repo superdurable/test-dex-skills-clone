@@ -1,0 +1,18 @@
+{
+  "run_id": "f3c2111f",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "MigrationFlow.java:85 StartMigration returns goToMany(ReadExportPage, AwaitExportPage); reader publishes to Channel export-pages (:119), writer consumes it (:139), reading never waits for writing"},
+    "2": {"pass": true, "reason": "MigrationFlow.java:116-125 ReadExportPage fetches one page per Execute and goTo itself with Cursor(pageNumber+1) in Step input; executeMethodTimeout 2 min (:102), heartbeatTimeout 3 min (:103)"},
+    "3": {"pass": true, "reason": "Single writer chain AwaitExportPage(forOne, :139) -> WritePage -> AwaitExportPage (:195); one message per page published in export order (:119), records written in list order (:178)"},
+    "4": {"pass": true, "reason": "MigrationFlow.java:181 WritePage.execute calls newCatalog.writeRecord(recordNumber, record); heartbeat checkpoint resume (:177,:183) makes retries harmless"},
+    "5": {"pass": true, "reason": "End marker is the last page's last flag on the same Channel (accepted alternative: message with end flag); reader deadEnd on last page (:123), writer gracefulComplete only after writing the last page (:189-193)"},
+    "6": {"pass": true, "reason": "MigrationFlow.java:192 completion output Report(migrationNumber, recordsRead, recordsWritten); recordsRead is final because the last publish and its counter update commit together before the writer consumes it"},
+    "7": {"pass": true, "reason": "records-read written only by ReadExportPage (:121), records-written only by WritePage (:188) (both zeroed once in StartMigration before branches); MigrationController.getProgress reads them via client.getAttributes (:53)"},
+    "8": {"pass": true, "reason": "MigrationController.java:47,77 startFlow with Flow ID migration-<number>; getProgress reads both counts (:53); awaitResult waitForFlow + getSingleOutput(Report) (:64-67)"},
+    "9": {"pass": true, "reason": "Only WaitFor is exportPages.forOne() (:139), no external calls in WaitFor; PersistenceSchema.of declares all Attributes and the Channel (:53); Step/Flow names are domain names (ReadExportPage, WritePage, MigrationFlow)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

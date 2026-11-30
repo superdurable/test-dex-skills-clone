@@ -1,0 +1,25 @@
+{
+  "run_id": "04816891",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.rs:216-219 place_bid checks BidRequest::rejection (auction.rs:37-49, missing or blank bidder, amount_cents <= 0) and returns BidReply::Refused before any read or write; the controller also pre-checks (controller.rs:37-41)."},
+    "2": {"pass": true, "reason": "Locked RPC PLACE_BID.lock(STATE.lock()) (auction.rs:194-197); AuctionController::mutate (controller.rs:85-110) retries SdkError::RpcLockConflict (expired lock wait or full queue) without a bound, with backoff and the same request ID, so a contention refusal never reaches the bidder and a retry is not admitted twice."},
+    "3": {"pass": true, "reason": "Direct locked append: place_bid takes sequence = total_accepted + 1 from STATE, writes BIDS[sequence] and the new STATE in one RPC commit under the STATE lock (auction.rs:227-240), so bids are recorded in admission order and none is lost."},
+    "4": {"pass": true, "reason": "CLOSE_AUCTION RPC (auction.rs:244-259) stores Outcome::SellerClosed{note} in STATE and publishes SELLER_CLOSED; AwaitClose waits on SELLER_CLOSED.for_one() (auction.rs:309) and ends with StepDecision::force_complete(outcome) carrying the note (auction.rs:316-319)."},
+    "5": {"pass": true, "reason": "Close and bid serialize on the STATE lock (auction.rs:195, 201); each bid is already committed when accepted, and after close place_bid sees the outcome and returns AuctionEnded (auction.rs:223-225), so every bid admitted before the close counts."},
+    "6": {"pass": false, "reason": "The unsold end is decided by a clock comparison, not has_timer_fired: AwaitClose::execute calls state.status(context, now_ms()) and ends unsold when now >= next_idle_deadline_ms (auction.rs:145-147, 316-319); the Timer duration is computed from a stored timestamp minus the Worker clock (auction.rs:306-307). The rubric lists both as fail."},
+    "7": {"pass": true, "reason": "Equivalent partitioned layout: each bid is its own AttributeMap instance keyed by sequence (auction.rs:17-18, 234); an append writes only that instance and deletes one old instance, loading no whole collection."},
+    "8": {"pass": true, "reason": "Retention: when sequence > 2000, BIDS.delete(sequence - 2000) in the same commit (auction.rs:235-237); the oldest kept sequence is derived from STATE.total_accepted (auction.rs:269), bounding the map at 2,000 instances."},
+    "9": {"pass": true, "reason": "Read-only GET_BIDS RPC (auction.rs:267-285) returns up to 50 bids newest first with next_before as the older-page token; the controller loads only that page's 50 instances via load_attribute_map_instance (controller.rs:65-74); a token below the retained range yields an empty page (auction.rs:270-273)."},
+    "10": {"pass": true, "reason": "Read-only GET_STATUS RPC returns Status::Open or Status::Ended with Outcome SellerClosed{note} or InactivityUnsold (auction.rs:68-93, 261-265); the clock-derived unsold status matches place_bid, which refuses bids by the same check, so it never reads unsold while bidding continues."},
+    "11": {"pass": true, "reason": "controller.rs:23-34 start_flow_with_options with Flow ID = lot_id, IdReusePolicy::Disallow and ignore_already_started(true), plus the initial STATE, so a second start does not open a second auction."},
+    "12": {"pass": true, "reason": "controller.rs:36-59 calls PLACE_BID and CLOSE_AUCTION on the lot's Flow ID via invoke_rpc_with_options; main.rs:108-118 prints the BidReply::Refused reason to the caller."},
+    "13": {"pass": true, "reason": "controller.rs:61-74 reads status and pages through Client RPCs (read-only, no locks, also served on a retained closed run), not from a local copy."},
+    "14": {"pass": true, "reason": "State is AuctionState (four small fields, auction.rs:120-125) plus at most 2,000 one-bid map instances and at most one SELLER_CLOSED message; total stays bounded by the retention window."},
+    "15": {"pass": true, "reason": "AwaitClose::wait_for only reads STATE and the clock to size a Timer (auction.rs:304-312), calling no external system; sequence numbers come from STATE.total_accepted (auction.rs:227), not the clock or randomness."},
+    "16": {"pass": true, "reason": "AuctionFlow::persistence declares STATE, BIDS and SELLER_CLOSED (auction.rs:184-189), every Attribute, AttributeMap and Channel the code uses."}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

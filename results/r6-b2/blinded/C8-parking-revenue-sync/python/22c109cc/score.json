@@ -1,0 +1,21 @@
+{
+  "run_id": "22c109cc",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreement Flow per agreement; StartAgreement validates count 1..1000 (parking.py:62); WaitForExport waits on a durable Timer in wait_for (parking.py:74-77); next_number bounds the schedule (parking.py:92)."},
+    "2": {"pass": true, "reason": "Timer firing returns go_to_many(WaitForExport, BookExport) in one decision (parking.py:93); anchored schedule boundary = anchor + 6h (parking.py:76,84), so export time never shifts the rhythm."},
+    "3": {"pass": true, "reason": "Equivalent design: one RPC request_export('now'|'skip') publishes to Channel COMMANDS (parking.py:143-149); wait is any_of(COMMANDS.for_one(), Timer) (parking.py:77); now exports like a Timer firing, skip counts as skipped, anchor resets to now() (parking.py:84-88)."},
+    "4": {"pass": false, "reason": "Operator skip of the last occurrence while an earlier export is still booking or failed returns go_to(WaitForExport) (parking.py:90-96); 6h later that wait creates and books an extra export count+1 under a new reference, even after GracefulComplete was requested (it waits for this active Step)."},
+    "5": {"pass": true, "reason": "BookExport.execute books with reference f\"{context.flow_id}:{input.number}\" (parking.py:107); operator retry passes the same Export item (parking.py:160)."},
+    "6": {"pass": true, "reason": "RetryPolicy(maximum_attempts=3, total_duration=7h) with 2h method and heartbeat timeouts and on_execute_failure_proceed_to(RecordFailure) (parking.py:102-103); RecordFailure stores number and recovery_error.detail in STATE (parking.py:126-128)."},
+    "7": {"pass": true, "reason": "Equivalent design: RecordFailure dead-ends and the Flow stays open; resolve_export retry returns next_steps BookExport with the same export (parking.py:159-160), skip marks it skipped and ends that branch (parking.py:156,161-163); neither ends the agreement."},
+    "8": {"pass": true, "reason": "resolve_export takes Decision.number, checks status=='failed' and flips it under rpc lock_attributes STATE.lock() in the same commit (parking.py:150-158); a second decision finds no failed entry; schedule branch is independent."},
+    "9": {"pass": true, "reason": "STATE holds each export's status and reason; controller state command derives done count and failed list (controller.py:58-61); all concurrent writers take STATE Execute/RPC lock (parking.py:72,114,124,143,150)."},
+    "10": {"pass": true, "reason": "controller.py:47 start_flow with Agreement(count) and Flow ID = agreement ID; invoke_rpc for now/skip and retry/skip-failed (controller.py:52-55); get_attributes reads STATE (controller.py:57)."},
+    "11": {"pass": true, "reason": "wait_for only reads STATE and the clock (parking.py:74-77); INTERVAL is 6h (parking.py:10), not shortened."},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(STATE, COMMANDS) (parking.py:142); names agreement-state and schedule-commands are domain names (dataclass names State and Decision are generic, noted)."}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

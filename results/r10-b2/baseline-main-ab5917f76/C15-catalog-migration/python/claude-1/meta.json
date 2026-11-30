@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C15-catalog-migration/PROMPT.python.md",
+  "started_at": "2026-11-27T03:07:17Z",
+  "finished_at": "2026-11-27T03:08:59Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration is built as one Dex Flow per migration, in Python, and it works end to end against a local `dexcli dev` I started. A run with fake services migrated 1,250 records. The report said 1,250 read and 1,250 written, and the new catalog received the records in export order. The Flow ID is `catalog-migration-<number>`. I didn't test failures, retries or worker crashes, or a full-size run (2 million records, 1-minute fetches).\n\n- **Reading:** `ReadPage` fetches one export page per Execute, keeps the page in Dex, and goes straight on to the next page. It never waits for writing. Its heartbeat timeout is 3 minutes, so a fetch that takes up to a minute is fine.\n- **Writing:** `WritePages` takes pages in the order they were read and writes one record per call, using the record number as the reference. If a write is retried, it resumes inside the page, and a repeated write is ignored anyway.\n- **Finish:** after the last page is written, the Flow completes with the report of records read and written.\n- **Visibility:** `progress()` in the controller reads the two live counters (read, written).\n- **Controller:** `migration/controller.py` starts the migration, which is the only user action. It also reads progress and waits for the report. A retried start attaches to the same run instead of starting a second one.\n- **Fake services:** the old export and the new catalog are in `migration/fakes.py` and return fixed results.\n- **Analyzer check:** `dexcli visualize` reports the Flow as valid, with one warning that it can't resolve the start-input type because it lives in a separate file.\n\nI made these assumptions:\n- The written count updates once per 500-record page, not per record.\n- The export cursor is an opaque string, and an empty cursor means the last page.\n- A step retries up to 1,000 times and then the Flow fails. No record is ever skipped.\n- Pages that have been read but not yet written stay buffered in Dex, because there is no throttle on reading.\n- The Flow has no cancel action, since you didn't ask for one.\n\nI stopped only my own `dexcli dev` by its PID. The harness processes are untouched.\n\nTo run it, start `dexcli dev` on your own ports, then run `.venv/bin/python -m migration.controller <host:port>`. The Flow is in `migration/flow.py`, and `README.md` has the design notes.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 48463,
+    "cache_read_input_tokens": 806861,
+    "output_tokens": 11708,
+    "output_tokens_details": {
+      "thinking_tokens": 3397
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 48463,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 772,
+        "cache_read_input_tokens": 67028,
+        "cache_creation_input_tokens": 647,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 647
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.3916820999999999,
+  "num_turns": 16
+}

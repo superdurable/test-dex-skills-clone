@@ -1,0 +1,25 @@
+{
+  "run_id": "500f733c",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:39-46 place_bid returns HandlerError InvalidBid for blank bidder or amount_cents<=0 before BIDS.publish"},
+    "2": {"pass": true, "reason": "src/flow.rs:68 BID registered with no lock/load; place_bid only publishes to Channel bids (flow.rs:46), no Attribute read-modify-write"},
+    "3": {"pass": true, "reason": "flow.rs:80,89-112 AwaitAuction consumes bids (ForOne, acceptable) in Channel order, appends to chunks, go_to self; DrainAuction (flow.rs:155-186) is a second appender but only runs sequentially after close, so no concurrent writer, order preserved (equivalent guarantee)"},
+    "4": {"pass": true, "reason": "flow.rs:48-50 CloseAuction publishes note to Channel closes; AwaitAuction go_to EndAuction (flow.rs:115-116), EndAuction records state.ended and completes (flow.rs:133-148)"},
+    "5": {"pass": true, "reason": "flow.rs:80-81 bids declared before closes in any_of; EndAuction uses force_complete_if_channels_empty([BIDS.when_empty()]) with fallback DrainAuction (flow.rs:144-148)"},
+    "6": {"pass": true, "reason": "flow.rs:79-83 any_of(bids, closes, Timer::by_duration(30d)); each go_to(&AwaitAuction) registers a new Timer; has_any_timer_fired -> EndAuction unsold (flow.rs:118-122)"},
+    "7": {"pass": true, "reason": "flow.rs:14,86,93-110 AttributeMap chunks of 50, execute loads only instance current, full chunk archived to key {first}"},
+    "8": {"pass": true, "reason": "flow.rs:98-100 on archive deletes chunk first-2000 (oldest whole chunk); oldest kept chunk derived deterministically from state.count rather than a separate field, same bound"},
+    "9": {"pass": true, "reason": "main.rs:91-118 Client get_attributes reads state+current then per-chunk instances, newest first, max 50, exclusive sequence cursor BEFORE; below count-2000 returns empty; inefficient (one read per bid) but only needed chunks"},
+    "10": {"pass": true, "reason": "flow.rs:30,135-136 AuctionState.ended None=open, 'seller: <note>' or 'unsold: inactivity'; read via main.rs:84-89"},
+    "11": {"pass": true, "reason": "main.rs:57-64 start_flow_with_options with Flow ID = lot, request_id auction:{lot}, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "main.rs:70-81 client.invoke_rpc for BID and CLOSE on lot; InvalidBid error propagates via ? and is returned/printed by main"},
+    "13": {"pass": true, "reason": "main.rs:85,92-93,109-110 status and pages read via client.get_attributes on STATE and CHUNKS instances"},
+    "14": {"pass": true, "reason": "flow.rs:95-101 at most 40 archived chunks + current (<=50 bids); AuctionState is count + ended string"},
+    "15": {"pass": true, "reason": "flow.rs:78-84 wait_for builds conditions only; sequence = state.count+1 from Flow state (flow.rs:103-105), no clock or randomness"},
+    "16": {"pass": true, "reason": "flow.rs:59-65 persistence declares STATE, CHUNKS, BIDS, CLOSES"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

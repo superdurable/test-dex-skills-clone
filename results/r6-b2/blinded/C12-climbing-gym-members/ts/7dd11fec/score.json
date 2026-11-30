@@ -1,0 +1,18 @@
+{
+  "run_id": "7dd11fec",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<gym> (controller.ts:12), started by openGym with no timeout (controller.ts:15); close publishes {kind:'close'} and RecordCheckIns returns gracefulComplete (gym-flow.ts:42); members and check-ins are AttributeMap data written by RPCs/Step."},
+    "2": {"pass": true, "reason": "member_partitions AttributeMap of Record<card, Member> (gym-flow.ts:11), instance p<FNV-1a 32 % 1000> (gym-flow.ts:25-29); controller loads only that instance (controller.ts:13,18) and RPCs read only directory.get(ctx, key) (gym-flow.ts:66,73,82)."},
+    "3": {"pass": true, "reason": "canonicalCard trims and upper-cases (gym-flow.ts:19-24); partition() canonicalizes before hashing and every RPC uses the canonical card as dictionary key (gym-flow.ts:65,73,82); controller hashes through the same partition()."},
+    "4": {"pass": true, "reason": "registerMember/updateMember invoked with lockAttributeMapInstances + load of only the target partition (controller.ts:13,16-17); lock conflict propagates to the caller; updateMember also rejects a stale expectedRevision (gym-flow.ts:75) so neither change is silently lost."},
+    "5": {"pass": false, "reason": "Partition count is an inline literal `hash % 1000` (gym-flow.ts:28) with no named constant and no code comment that it must never change; only README mentions 1,000 partitions."},
+    "6": {"pass": true, "reason": "Different mechanism, same guarantees: submitCheckIn RPC publishes to Channel checkin_commands, single RecordCheckIns Step appends to checkin_state + chunks 'current' and archives a full 100-entry chunk to chunk-N in the same execute (gym-flow.ts:43-52); Channel consume and writes commit atomically."},
+    "7": {"pass": true, "reason": "getCheckInPage takes a sequence token high:oldest, loads at most chunk(high), chunk(low) and current (controller.ts:26-29), returns entries newest first and nextToken low-1 (gym-flow.ts:96-100); ranges are absolute sequences so a repeated token gives the same entries; no map enumeration or mutable offset."},
+    "8": {"pass": true, "reason": "controller.ts starts the Flow (15), invokes register/update/get with partition load(+lock) options (16-18), checkIn (19), page with chunk load options (22-30), and closes the gym (20-21)."},
+    "9": {"pass": true, "reason": "getPersistenceSchema declares member_partitions, checkin_chunks, checkin_state and Channel checkin_commands (gym-flow.ts:62); names GymFlow, RecordCheckIns and the attribute names are domain names."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "f625cec7",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradeSheetFlow is its own top-level Flow (Flow ID = grading number), registered with MarkingSessionFlow in one Registry (Main.java:17, DexRuntime.java:32); StartGrading starts it via Client with stable requestId/ignoreAlreadyStarted (MarkingSessionFlow.java:152-158), AwaitGrading waits durably on the ChannelMap report plus a reconcile Timer (:187-228); scoring is called in ScoreSheet.execute (GradeSheetFlow.java:86). The allowed top-level alternative, and the limit of 10 and the ending rule hold"},
+    "2": {"pass": true, "reason": "One Flow per session, flowId = marking-session-<number> (MarkingSessionFlow.java:31); OpenSession publishes the first batch and does goToMany of 10 HandleSheet (:101-105); the controller refuses an empty batch or one over 2,000 before the start (SessionController.java:40)"},
+    "3": {"pass": true, "reason": "A fixed pool of MAX_CONCURRENT_GRADINGS=10 HandleSheet workers each takes requests.forOne() (MarkingSessionFlow.java:104,122) and FinishSheet goes back to HandleSheet (:258), so at most 10 gradings run and all 10 slots stay in use"},
+    "4": {"pass": false, "reason": "submitSheet is serialized by lockAttributes session-counts with a hard check at 2,000 (MarkingSessionFlow.java:65-72), but everything waits in the single Channel sheet-requests (:34) and the limit is never raised. Under the default limits.maxChannelMessages=1000 the 1,001st publish gets RESOURCE_EXHAUSTED (OpenSession publishing a first batch of more than 1,000 sheets also fails its Step), so the 2,000 waiting capacity cannot be met"},
+    "5": {"pass": true, "reason": "SessionCounts.grading is +1 in HandleSheet and -1 in FinishSheet, both under AttributeLock(counts) (MarkingSessionFlow.java:117,129,239,251); at zero FinishSheet returns forceCompleteIfChannelsEmpty(next, HandleSheet fallback, requests) (:253-256)"},
+    "6": {"pass": true, "reason": "admit() catches FlowNotActiveOrNotFoundException/FlowNotFoundException/FlowClosingException and returns SESSION_ENDED (SessionController.java:80-82); startSession uses IdReusePolicy.DISALLOW, so no new run is started under the same session number (:54)"},
+    "7": {"pass": true, "reason": "session-counts holds graded, grading and waiting, read with client.getAttributes (SessionController.java:92). waiting is a counter kept in the same locked commit as each publish and take, not the Channel size. Equivalent and exact, though it goes against the skill's 'no separate waiting counter'"},
+    "8": {"pass": true, "reason": "SessionController.startSession / submitSheet / getSession (SessionController.java:39,64,89), run end to end by Main.java:24-33"},
+    "9": {"pass": true, "reason": "No SubFlow; Step types are Java class names without '-'; submitSheet only reads and writes Flow state and publishes, reportGrading only publishes (:65-79); PersistenceSchema declares counts/requests/results (:59) and request/status/score (GradeSheetFlow.java:45); the Flow types are unique; only HandleSheet consumes sheet-requests. The visualize locked_method_external_call warnings are false positives on record accessors"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

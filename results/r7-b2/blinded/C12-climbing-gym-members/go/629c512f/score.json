@@ -1,0 +1,18 @@
+{
+  "run_id": "629c512f",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GymFlow per gym, Flow ID gym-<gymid> (gym/service.go:78-83), started in OpenGym with no Flow timeout (service.go:95), closed as one unit by StopFlow in CloseGym (service.go:124); members and check-ins are its Attributes written through RPCs/Step (gym/flow.go:46-53)"},
+    "2": {"pass": true, "reason": "member-partitions AttributeMap of map[card]Member, instance = FNV-1a 64 % 1024 (gym/card.go:40-44, flow.go:48); controller loads only that instance via RPCInvokeOptions.LoadAttributeMapInstances (service.go:178-179) and RPCs Get only memberPartition(card) (flow.go:186,209,246)"},
+    "3": {"pass": true, "reason": "CanonicalCard removes all whitespace and upper-cases (card.go:24-36); used by controller before hashing (service.go:174) and by every RPC as the dictionary key (flow.go:178,205,242,258)"},
+    "4": {"pass": true, "reason": "writes lock only LockAttributeMap(memberPartitions, part) (service.go:180-182); RPCLockConflictError retried with jitter up to 12 times then ErrTryAgain/503 (service.go:183-204); UpdateMember applies a field patch under the lock so neither change is lost (flow.go:204-238)"},
+    "5": {"pass": true, "reason": "const MemberPartitionCount = 1024 documented as persisted layout that moves keys if changed (card.go:11-15)"},
+    "6": {"pass": true, "reason": "check-in-state (NextSequence) + check-in-chunks current + immutable chunks c%012d archived at 100 in the same Step execution (flow.go:134-169); different mechanism (RPC publishes to Channel check-in-queue, single-writer Step appendCheckIns appends) keeps durability and atomic consume+write with no lock contention"},
+    "7": {"pass": true, "reason": "GetCheckInPage returns sequences [Before-100,Before) newest first with NextBefore (flow.go:275-306); controller anchors the newest page to a NextSequence snapshot and loads only current plus the <=2 chunks the range spans (service.go:292-306); entries by sequence are immutable so a repeated token returns the same page"},
+    "8": {"pass": true, "reason": "Service: OpenGym StartFlow, Register/Update/GetMember with partition load (and lock) options, RecordCheckIn, GetCheckInPage with chunk load options, CloseGym StopFlow (service.go:87-314); exposed over HTTP in cmd/controller/main.go:66-109"},
+    "9": {"pass": true, "reason": "PersistenceSchema declares member-partitions, check-in-chunks, check-in-state and Channel check-in-queue (flow.go:94-99); all domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

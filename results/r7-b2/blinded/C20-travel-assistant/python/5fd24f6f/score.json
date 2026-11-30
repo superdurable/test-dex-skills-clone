@@ -1,0 +1,19 @@
+{
+  "run_id": "5fd24f6f",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:60-133 Flow ID travel-<employee>，StartFlowOptions 无 timeout（SDK 默认无 Flow 超时）；flow.py:261-266 CallModel 每次从 SUMMARY+RECENT 重建 ModelRequest，不依赖 provider 会话 ID"},
+    "2": {"pass": true, "reason": "flow.py:81,106-122 HISTORY 按 50 条分块（current + 零填充归档键），归档块永不删除；controller.py:179-207 分页只读 META + current + 至多两个已知键的块；flow.py:204-236 Summary(text, through_seq) 覆盖显式范围，模型只收 summary + recent"},
+    "3": {"pass": true, "reason": "flow.py:77,486-491 MODEL_SETTING Attribute 由类型化 RPC set_model_choice 修改；flow.py:196-198 AwaitUserMessage 在回合开始时复制到 TurnState.model，CallModel 用 turn.model"},
+    "4": {"pass": true, "reason": "flow.py:282-285 CommitModelResponse 先持久化带稳定 call_id 的工具调用；flow.py:143-158 PendingApproval（ap-<call_id>、tool、args）存于 turn-state，reload 可见；flow.py:493-502 与 329-336 RPC 和 Step 都按 approval_id 校验，approved 是严格 bool；用单个 Channel 而非 ChannelMap，但按 ID 绑定，过期或重复决定被忽略，保证等价；RunReadTool 无需审批"},
+    "5": {"pass": true, "reason": "flow.py:346 reference = bk-/cx-<flow_id>-<call_id>，跨会话唯一且每次尝试相同；flow.py:359-407 ExecuteWrite 独立 Step、SYNC，重试复用同一 reference，耗尽后 ReconcileWrite 同 reference 再查一次，仍失败记录 status=unknown"},
+    "6": {"pass": true, "reason": "flow.py:479-484 send_user_message 只向 user-messages Channel publish；flow.py:180-199 只有回合结束后回到 AwaitUserMessage 才 for_one 取下一条，FIFO，不会并发开第二个回合"},
+    "7": {"pass": true, "reason": "flow.py:504-518 stop_answer 持 turn-state 锁，只取消 CompactContext/CallModel/RunReadTool/AwaitApproval 并调度 ResolveStoppedTurn，不 StopFlow；write_in_flight 时不取消，ExecuteWrite 跑完由 RecordToolResult(411-432) 保留结果后结束回合；_resolve_stopped(165-174) 给未完成调用写 canceled 结果、清除待审批、写入停止的 system 消息；所有写 turn-state 的 Step 共用 TURN.lock()"},
+    "8": {"pass": true, "reason": "flow.py:264-267 CallModel 用 ANSWER_TEXT.buffered_text 边生成边写 Stream；flow.py:282-284 CommitModelResponse 提交完整 assistant 消息；controller.py:164-177 get_view 读 turn-state（待审批）、只读 RPC get_queued_messages（flow.py:520-523）和最新历史页"},
+    "9": {"pass": true, "reason": "controller.py:127-227 start_conversation、send_message、approve/deny、stop、set_model、get_history_page、get_view、read_answer_text(resume_token) 全部具备"},
+    "10": {"pass": true, "reason": "模型、摘要和工具只在 execute 中调用（flow.py:220,265,312-314,376,400），wait_for 只返回 Channel 条件；flow.py:473-476 PersistenceSchema 包含全部 10 个 Attribute/AttributeMap/Channel/Stream；类型名均为领域名；无凭据来自 Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

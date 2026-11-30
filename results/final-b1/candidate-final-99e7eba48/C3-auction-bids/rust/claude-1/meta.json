@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-25T02:49:48Z",
+  "finished_at": "2026-11-25T02:55:33Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction is built in Rust on Dex SDK 1.45.8 and runs against a local `dexcli dev` server. I never got a result from `dexcli visualize`, so the flow graph is unchecked. The first run, with the paging cursor, passed; the final run (after the last fix) showed the ended and unsold results below.\n\n**Demo results**\n- **Concurrent bids:** 8 threads placed 320 bids at once. All 320 were accepted and recorded, with no refusals.\n- **Invalid bids:** a bid with no bidder, and a bid with a zero amount, were each refused right away with a reason.\n- **Paging:** newest-first pages of 50 worked all the way back (the last page had 20 bids).\n- **Ending the auction:** after the seller ended it, the lot showed as ended with its closing note.\n- **Late bid:** a bid placed after the end was refused as \"auction not open\".\n- **Unsold:** a lot nobody bid on ended as unsold. I got there by firing the 30-day timer early with a demo hook (`skip_first_inactivity_wait`). That hook only works on a lot's first wait.\n\n**Not checked**\n- **`dexcli visualize`:** it hung for over two minutes, probably still compiling. I stopped it, so the flow graph is unchecked. The `dex:group` and `dex:explanation` directives are in place.\n- **2,000-bid retention:** the demo only reached 320 bids, so deleting old chunks was never exercised. The code keeps the newest 2,000 to 2,049 bids.\n- **Real 30-day timer:** only the skipped timer was exercised.\n\n**How it works**\n- Each lot is one Dex Flow, and the lot ID is the Flow ID. It is in `src/auction/flow.rs`.\n- Placing a bid checks the bid and queues it without any lock, so concurrent bidders never block each other.\n- One step records bids in the order accepted, then waits again. Each new bid restarts the 30-day timer.\n- When the seller ends the auction, bids already accepted are recorded first. The Flow then completes with the outcome, and the lot status stays readable.\n- Bids are stored in chunks of 50, with the oldest chunks deleted. A page is built from one or two chunks, so reads never load the whole history.\n- `src/auction/controller.rs` starts the lot, places bids, ends the auction, and reads the lot status and bid pages. `src/main.rs` is the demo.\n- Run it with `dexcli dev` in one shell and `cargo run` in another. `README.md` has the design notes.\n\n**Assumptions**\n- **Amounts:** they are whole US cents, so the field is `amount_cents`.\n- **Seller authorization:** it is left to the caller of `end_auction`, not built here.\n- **Purge:** once Dex purges the closed Flow, a lot's final status and bids can no longer be read. I did not keep a separate record of ended lots.\n- **External services:** none were needed, so nothing is stubbed."
+}

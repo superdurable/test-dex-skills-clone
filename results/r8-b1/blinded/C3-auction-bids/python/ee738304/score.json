@@ -1,0 +1,25 @@
+{
+  "run_id": "ee738304",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/lot_flow.py:201-203 place_bid calls validate_bid (bidder blank, non-finite or <=0 amount) and returns BidReceipt(False, reason) before BIDS.publish"},
+    "2": {"pass": true, "reason": "auction/lot_flow.py:199-208 place_bid has no lock option, only reads lot-state and publishes to BIDS; no history write"},
+    "3": {"pass": true, "reason": "auction/lot_flow.py:148-151,155-170 WatchLot is the only BIDS consumer and only writer of bid-chunks/bid-ledger, appends in Channel order with seq from ledger, go_to(WatchLot); for_range at_most=500 leaves later bids queued"},
+    "4": {"pass": true, "reason": "auction/lot_flow.py:210-217 close_auction publishes CloseRequest to close-requests; FinishLot (175-185) writes LotState(ENDED, closed_by_seller, note) and completes with LotResult carrying the note"},
+    "5": {"pass": true, "reason": "auction/lot_flow.py:134 BIDS condition declared before CLOSE in any_of; FinishLot:181-185 force_complete_if_channels_empty on BIDS falling back to WatchLot drain path (131-142)"},
+    "6": {"pass": true, "reason": "auction/lot_flow.py:133-137 any_of(BIDS, CLOSE, Timer.by_duration(30 days)); each go_to(WatchLot) registers a new Timer; has_timer_fired leads to FinishLot UNSOLD (143-147)"},
+    "7": {"pass": true, "reason": "auction/lot_flow.py:102,128,158-169 AttributeMap bid-chunks of 50 bids; Execute loads only the current instance and writes current plus the archived chunk"},
+    "8": {"pass": true, "reason": "auction/lot_flow.py:165-168 deletes the oldest archived chunk once more than 40 are kept; BidLedger.oldest_retained (55) tracks the oldest kept bid"},
+    "9": {"pass": true, "reason": "auction/house.py:105-128 Client get_attributes reads ledger then only the 1-2 chunks a page needs, newest first, 50 per page, page index as the older-page token; past retention lo>hi returns empty page (offset token shifts when new bids arrive)"},
+    "10": {"pass": true, "reason": "auction/lot_flow.py:60-64 lot-state Attribute status open/ended plus outcome closed_by_seller/unsold and note; read in house.py:99-103"},
+    "11": {"pass": true, "reason": "auction/house.py:74-82 start_flow with Flow ID = lot_id, IdReusePolicy.DISALLOW, ignore_already_started and FlowAlreadyStartedError handled"},
+    "12": {"pass": true, "reason": "auction/house.py:84-96 invoke_rpc place_bid/close_auction on lot_id return Refusal(accepted, reason); controller.py:31-32,42-43 prints refusals"},
+    "13": {"pass": true, "reason": "auction/house.py:99-128 status and pages both read via client.get_attributes (lot-state, bid-ledger, bid-chunks instances), no local copy"},
+    "14": {"pass": true, "reason": "auction/lot_flow.py:24-25,165-168 at most 40 archived chunks + current (<=50 bids each); BidLedger and LotState are small"},
+    "15": {"pass": true, "reason": "auction/lot_flow.py:130-137 WaitFor only builds conditions from input; seq comes from BidLedger.total (156-161), not clock or randomness"},
+    "16": {"pass": true, "reason": "auction/lot_flow.py:196-197 PersistenceSchema.of(BIDS, CLOSE, LOT_STATE, LEDGER, CHUNKS)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

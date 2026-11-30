@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C12-climbing-gym-members/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:24:35Z",
+  "finished_at": "2026-11-25T02:30:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The gym app is built with Dex and runs against a local `dexcli dev` server. The demo run (one member registered, updated and read back, 230 check-ins, then a page read) worked. The FDG analyzer reports no diagnostics. I haven't tested two desks writing at once, so concurrent updates are untested.\n\n**What the demo checked**\n- A member registered as `\" abc-12345\"` was read back as `\"abc-12345 \"` and updated as `\"ABC-12345\"`, which confirms all three spellings reach the same record.\n- The newest log page returned 30 entries. Its older-page token led to a page of 100.\n\n**How it works**\n- **One Flow per gym** (`GymFlow`, Flow ID `gym-<id>`). Joining the chain starts it and leaving force-completes it. The directory and log live only inside that Flow, so closing the Flow closes both.\n- **Member directory**\n  - Records sit in 1024 partitions chosen by a hash of the card number. Lookups and updates touch only that one partition.\n  - Card numbers are normalised by removing all whitespace and uppercasing.\n  - Updates lock and load just that partition. A lock conflict is retried 5 times with short waits, then surfaces to the caller as \"try again\", so same-member updates never lose a change.\n  - Two different members can briefly collide if they hash to the same partition. That is handled by the same retry.\n- **Check-in log**\n  - A check-in is queued by an RPC and appended by a single writer Step. Desks never contend on the log.\n  - Pages hold 100 entries, newest first. A full page is archived and never changes, so re-reading it gives the same entries.\n  - The newest page is still filling, so re-reading it shows new check-ins until it reaches 100.\n- **Files**\n  - `src/gym-flow.ts` holds the Flow.\n  - `src/controller.ts` holds the actions `joinGym`, `leaveGym`, `registerMember`, `updateMember`, `getMember`, `recordCheckIn` and `getCheckInPage`.\n  - `src/main.ts` starts the Worker and Client, and runs the demo.\n  - `README.md` holds the layout and these assumptions.\n- No external services were needed, so nothing was stubbed.\n\n**Assumptions**\n- Tiers are free text.\n- Waiver dates are `YYYY-MM-DD`.\n- The check-in time is supplied by the front desk, not read from a clock inside the Flow.\n- Leaving a gym drops any check-ins still queued.\n- The partition count (1024) and page size (100) are fixed for an open gym.\n- TypeScript is pinned to 5.x, because the FDG analyzer fails on TypeScript 7.\n\nTo rerun: start `dexcli dev`, then `npm run build && node dist/main.js`. Set `DEX_FLOW_SERVICE_ADDRESS` if the server isn't on `127.0.0.1:8801`."
+}

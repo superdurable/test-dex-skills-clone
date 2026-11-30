@@ -1,0 +1,18 @@
+{
+  "run_id": "59a53569",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "MigrationFlow.java:102-104 StartMigration goToMany(ReadPage, AwaitPage); ReadPage publishes the page index on page-ready (:160) in the same commit that parks the page in the pages AttributeMap (:156), AwaitPage consumes it (:179); a reference to Dex-held page data, same guarantees"},
+    "2": {"pass": true, "reason": "MigrationFlow.java:142,165 one export page per Execute with next cursor in ReadInput; :119-121 executeMethodTimeout 5m, heartbeatTimeout 5m, retry totalDuration 30d (bounded); CatalogGateway.java:36 client timeout 150s"},
+    "3": {"pass": true, "reason": "MigrationFlow.java:179 single AwaitPage chain with pageReady.forOne(); WritePage :217-222 writes a page's records sequentially in export order, chunks chained by offset (:234), one writer branch only"},
+    "4": {"pass": true, "reason": "MigrationFlow.java:222 write in WritePage.execute; CatalogGateway.java:56 sends record_number; services-summary.json: 1200 applied, applied_more_than_once empty"},
+    "5": {"pass": true, "reason": "PageData.last flag on the final page (MigrationFlow.java:149,156) arrives last on page-ready; writer completes only after writing that page (:240-243), reader just DeadEnds (:163); end-flag message is an accepted sentinel alternative, ForceComplete is from the writer"},
+    "6": {"pass": true, "reason": "MigrationFlow.java:243 forceComplete(new Report(recordsRead, written)); Dtos.java:20 Report(recordsRead, recordsWritten)"},
+    "7": {"pass": true, "reason": "records-read written only by ReadPage (:157) and records-written only by WritePage (:232), besides start initialization; Main.java:137-145 reads them via client.getAttributes during the run"},
+    "8": {"pass": true, "reason": "Main.java:83,101 startFlow with Flow ID migration-<number>; Main.java:136-145 describeFlow status then getAttributes counts, so final counts are read after the Client reports completion"},
+    "9": {"pass": true, "reason": "ReadPage.waitFor (:126-135) reads only Flow Attributes and waits on page-freed, no external call; all Attributes, the map and both Channels in getPersistenceSchema (:63-64); one Flow type in the Registry (Main.java:41)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

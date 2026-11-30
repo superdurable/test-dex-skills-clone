@@ -1,0 +1,25 @@
+{
+  "run_id": "580b8f4a",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot/flow.rs:188-193 place_bid checks empty bidder and non-positive amount and returns BidReceipt::Refused{reason} before INTAKE.publish at :197"},
+    "2": {"pass": true, "reason": "src/lot/flow.rs:180 PLACE_BID registered with no lock; place_bid only reads ENDED and publishes to INTAKE (:194-197), no history read-modify-write"},
+    "3": {"pass": true, "reason": "src/lot/flow.rs:226-277 RecordBids is the only consumer of lot-intake (range 1..100) and the only writer of bid-ledger/bid-chunks; appends in Channel order and go_to(RecordBids)"},
+    "4": {"pass": false, "reason": "src/lot/flow.rs:269-277 normal path ends via force_complete(OUTPUT_ENDED), but the drain fallback StepMovement::to(RecordBids, input) carries no end state: if a bid commits after the EndMarker (unlocked ENDED read at :194 can be stale), the next round sees no marker, go_to(RecordBids) at :277, and the run stays open until the 30-day Timer completes it with OUTPUT_UNSOLD"},
+    "5": {"pass": true, "reason": "Different mechanism: bids and EndMarker share one ordered Channel (flow.rs:197,207), so bids accepted before the end are recorded first; end completes with force_complete_if_channels_empty([INTAKE.when_empty()]) at :271-275, so late bids are recorded, not dropped"},
+    "6": {"pass": true, "reason": "src/lot/flow.rs:232-235 Wait::any_of(INTAKE.range, Timer::by_duration(30 days)); each go_to(RecordBids) registers a new Timer; has_any_timer_fired -> force_complete_if_channels_empty(OUTPUT_UNSOLD) at :239-245"},
+    "7": {"pass": true, "reason": "src/lot/flow.rs:227,249,255-260 50-bid chunks in AttributeMap bid-chunks; Execute loads only the 'current' instance and archives full chunks under a zero-padded index key"},
+    "8": {"pass": true, "reason": "src/lot/flow.rs:258-259 deletes chunk index-40 on each archive (2,000 bids kept); oldest kept chunk is derived deterministically from bid-ledger.next_sequence (oldest_retained_chunk :140), equivalent to a state field"},
+    "9": {"pass": true, "reason": "src/lot/controller.rs:161-196 list_bids uses Client get_attributes on bid-ledger and only the 1-2 needed chunk instances, newest first, next_before_sequence token; token older than oldest retained returns an empty page (:172-174)"},
+    "10": {"pass": true, "reason": "src/lot/controller.rs:146-157 status from the ended-by-seller Attribute (with note) plus describe_flow Running -> Open, else Unsold; completion outputs OUTPUT_UNSOLD/OUTPUT_ENDED at flow.rs:122-124"},
+    "11": {"pass": true, "reason": "src/lot/controller.rs:82-91 start_flow_with_options with Flow ID lot-<lotId>, request_id open-<lotId>, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/lot/controller.rs:109-118,132 invoke_rpc_with_options(PLACE_BID) with a stable request ID and invoke_rpc(END_AUCTION) on flow_id(lot); the RPC's BidReceipt::Refused is returned to the caller"},
+    "13": {"pass": true, "reason": "src/lot/controller.rs:148,152,164,180 page and status come from client.get_attributes and client.describe_flow, not a local copy"},
+    "14": {"pass": true, "reason": "src/lot/flow.rs:24,258-259 map holds at most 40 archived chunks plus current (<=50 bids each); bid-ledger and ended-by-seller are tiny; MAX_BATCH bounds one execution"},
+    "15": {"pass": true, "reason": "src/lot/flow.rs:230-236 WaitFor only builds Conditions; sequence numbers from bid-ledger.next_sequence (:262-263), no clock or randomness in Flow code"},
+    "16": {"pass": true, "reason": "src/lot/flow.rs:169-175 PersistenceSchema declares bid-ledger, ended-by-seller, bid-chunks AttributeMap and the single lot-intake Channel (the design uses one Channel instead of two)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

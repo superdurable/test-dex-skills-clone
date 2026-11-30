@@ -1,0 +1,20 @@
+{
+  "run_id": "1c6bb58a",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization-flow.ts:86 StartDigitization returns goToMany(StepMovement.of(RecognizeBox, first), StepMovement.of(CorrectBox, first)); two Step types with separate progress Attributes, idempotency keys, and stop checks per kind"},
+    "2": {"pass": true, "reason": "src/digitization-flow.ts:115-124 and 166-175: one box per Execute, then goTo(self, nextBox: done)"},
+    "3": {"pass": true, "reason": "src/digitization-flow.ts:105-108 and 156-159: WaitFor from box 2 on is a durable Timer.byDuration(pauseMs) raced with the per-kind stop signal; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization-flow.ts:218-227 @rpc stopDigitization sets the stop-requested Attribute and publishes a ChannelMap signal per kind; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "src/digitization-flow.ts:111-114 and 162-165: Execute checks stopRequested before the service call, sets <kind>-state=stopped, returns gracefulComplete; the running box is never canceled"},
+    "6": {"pass": true, "reason": "src/digitization-flow.ts:113,122,137 etc.: every branch end uses gracefulComplete, so the run ends only after both branches end; no forceComplete"},
+    "7": {"pass": true, "reason": "src/digitization-flow.ts:116,167: box number carried in BoxInput.nextBox, service reference `${context.flowId}:<kind>:${nextBox}`; done counter commits with the box decision"},
+    "8": {"pass": true, "reason": "src/digitization-flow.ts:55-58 text-state/text-boxes-done and color-state/color-boxes-done, each written only by its own kind's Step; controller.ts:77-93 reads them and derives stoppedEarly"},
+    "9": {"pass": true, "reason": "src/controller.ts:58-65 start(collectionId, boxCount), 68-75 stop via invokeRPC(stopDigitization), 77-93 getState via getAttributes for both kinds"},
+    "10": {"pass": true, "reason": "src/digitization-flow.ts:105-108 WaitFor only builds Timer/Channel waits; :210-215 schema declares all six Attributes and the stop-signals ChannelMap; controller.ts:41 Registry holds one DigitizationFlow"},
+    "11": {"pass": true, "reason": "src/digitization-flow.ts:64-69 executeMethodTimeoutMs and heartbeatTimeoutMs = 40 min (>20 min), executeRetry maximumAttempts 5 / totalDurationMs 200 min; context.cancellationSignal passed to service calls (:116,167)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

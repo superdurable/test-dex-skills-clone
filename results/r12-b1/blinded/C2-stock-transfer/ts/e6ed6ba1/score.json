@@ -1,0 +1,23 @@
+{
+  "run_id": "e6ed6ba1",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:67-74 CheckSourceStock reads stock first; on shortage sets transfer-status=refused and gracefulComplete(\"refused\") before any write or reversal"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:82-151 four separate Steps WriteDispatchNote -> RemoveSourceUnits -> WriteArrivalNote -> AddDestinationUnits chained by goTo, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:44,56 retryOptions(stageRetryMs=3_600_000) gives each stage executeRetry.totalDurationMs of 1 hour"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:86,103,125,142 each stage sets executeFailure: ExecuteFailure.proceedTo(<its Undo Step>), no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "src/transfer-flow.ts:158-222 undo chain runs newest-first starting at the failed stage (UndoAdd -> UndoArrival -> UndoRemove -> UndoDispatch); warehouse.reverse is a no-op for an operation never applied (src/warehouse.ts:21), same design as the reference"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:229-234 FailTransfer sets transfer-status=failed and forceFail; RollbackIncomplete:242-247 also ends failed"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:44,162,179,196,213 every undo Step uses retryOptions(reversalRetryMs=86_400_000), 1 day (per-undo split is an accepted alternative)"},
+    "8": {"pass": true, "reason": "src/transfer-flow.ts:49 ref = `${flowId}:${operation}`, distinct per stage and undo (dispatch-note, remove-units, ..., undo-dispatch-note), Flow ID derived from transferId with IdReusePolicy.DISALLOW (controller.ts:28,69); no clock/random/attempt"},
+    "9": {"pass": true, "reason": "src/transfer-flow.ts:16,34 transfer-status Attribute with in_progress (initial, controller.ts:71), completed (:147), refused (:70), failed (:231,:244)"},
+    "10": {"pass": true, "reason": "src/controller.ts:66-74 client.startFlow(this.flow, flowIdOf(transferId), request, {...}); getTransfer reads the same flowIdOf(transferId)"},
+    "11": {"pass": true, "reason": "src/controller.ts:86-88 client.getAttributes(flowIdOf(transferId), transferStatus, transferProgress, transferDetail)"},
+    "12": {"pass": true, "reason": "all warehouse calls are inside execute() of each Step (src/transfer-flow.ts:68,88,105,127,144,166,183,200,217); no WaitFor used"},
+    "13": {"pass": true, "reason": "no Date/clock/random in src/transfer-flow.ts; retry budget is only executeRetry.totalDurationMs plus failure route"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:285-287 persistence schema declares transfer-status, transfer-progress, transfer-detail; single TransferFlow in Registry (controller.ts:39)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

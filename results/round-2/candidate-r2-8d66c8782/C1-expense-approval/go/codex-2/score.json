@@ -1,0 +1,25 @@
+{
+  "run_id": "85c466ef",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claim/flow.go:119 AmountCents <= 50000 GoTo pay, else awaiting_manager and GoTo awaitManager (:126-130)"},
+    "2": {"pass": true, "reason": "claim/flow.go:141 AnyOf(ManagerSignal.ForOne(), Timer(72h)); Execute :154 HasTimerFired sets awaiting_finance_director and GoTo awaitDirector; 72h constant, README only uses skip-timer"},
+    "3": {"pass": true, "reason": "claim/flow.go:169 awaitDirector WaitFor is Until(DirectorSignal.ForOne()) with no Timer"},
+    "4": {"pass": true, "reason": "claim/flow.go:77-86 expected role derived from status (manager vs finance_director) and actor checked; mismatch returns Accepted=false with reason"},
+    "5": {"pass": true, "reason": "claim/flow.go:56 RPC locks claim-state, :85 checks awaiting status, :89-94 sets approved/rejected, :101 publishes; loser gets Accepted=false (atomic check-and-record alternative)"},
+    "6": {"pass": true, "reason": "claim/flow.go:23 Decision.Comment omitempty; :88 stored in State.Decision for approve and reject"},
+    "7": {"pass": true, "reason": "claim/flow.go:198 payroll.Pay in pay.Execute with reference expense/<FlowID>, stable across attempts"},
+    "8": {"pass": true, "reason": "claim/flow.go:193 ExecuteRetry TotalDuration 4h then ProceedTo retryPayment which GoTo pay (:223); errors never marked paid"},
+    "9": {"pass": true, "reason": "claim/flow.go:124,149,177 auto, manager and director approvals GoTo pay; rejected GracefulComplete (:152,:180)"},
+    "10": {"pass": true, "reason": "claim/flow.go:25-30 State with status awaiting_manager/awaiting_finance_director/approved/rejected/paid and PaymentNumber; set by the RPC (:94) or Step causing each change (:127,:156,:211)"},
+    "11": {"pass": true, "reason": "cmd/controller/main.go:98 StartFlow with Flow ID claim-<number>, RequestID = hash of claim, AlreadyStarted.IgnoreError, IDReuseDisallow"},
+    "12": {"pass": true, "reason": "cmd/controller/main.go:103 InvokeRPC SubmitDecision with role/comment; :121 returns DecisionResult incl. accepted=false reason; lock conflicts retried"},
+    "13": {"pass": true, "reason": "cmd/controller/main.go:124 read-only RPC GetClaim (claim/flow.go:58) over claim-state on the same Flow ID"},
+    "14": {"pass": true, "reason": "claim/flow.go:140,168 WaitFor only builds Conditions; no clock or random value drives a decision"},
+    "15": {"pass": true, "reason": "claim/flow.go:70-105 SubmitDecision only validates, sets claim-state, publishes; no payroll call"},
+    "16": {"pass": false, "reason": "claim/flow.go:110 start Step type is named `initialize`, a generic lifecycle name, not a domain name (rubric: Flow and Step type names are domain names); schema :53 is complete"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

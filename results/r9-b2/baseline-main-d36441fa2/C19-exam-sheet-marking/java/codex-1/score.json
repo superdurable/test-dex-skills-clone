@@ -1,0 +1,18 @@
+{
+  "run_id": "f1462125",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingJob is its own Flow type (GradingJob.java:14) calling scoring in ScoreSheet.execute (GradingJob.java:73), registered with MarkingSession in one Registry (Main.java:36); the session starts it top-level via Client with stable ID session~sheet + requestId (MarkingSession.java:254-260) and waits durably by Timer polling in ObserveGrading (MarkingSession.java:274-294), the allowed top-level alternative"},
+    "2": {"pass": true, "reason": "Flow ID marking-<session> (MarkingSession.java:85-87); AdmitFirstBatch publishes the batch to waiting and goes to the dispatcher (MarkingSession.java:136-149); controller refuses empty, >2000 or duplicate batches before start (MarkingController.java:51-54); RPCs before the first Step get STARTING and are not lost"},
+    "3": {"pass": true, "reason": "Single dispatcher DispatchSheets counts in-progress under the counts lock, waits only on finished when inProgress==SLOTS(10) and takes the next sheet otherwise (MarkingSession.java:193-224); slot held until ObserveGrading sees the exact run terminal; a durable bounded mechanism equivalent to 10 workers"},
+    "4": {"pass": true, "reason": "submitSheet RPC locks counts and refuses at waiting>=2000 before publishing (MarkingSession.java:97-117); the waiting counter is changed under the same lock by the dispatcher, so concurrent sends cannot overrun; controller returns RETRY_LATER and retries lock conflicts within a budget (MarkingController.java:156-182)"},
+    "5": {"pass": true, "reason": "Different mechanism with same guarantee: DispatchSheets updates grading +1/-1 under the counts Execute lock and forceCompletes only when grading==0 and waiting==0, setting ended (MarkingSession.java:214-222); submitSheet takes the same lock, so a sheet is either counted before the decision or refused by ended==true (MarkingSession.java:103-104); no Channel-size check, no silence Timer"},
+    "6": {"pass": true, "reason": "Controller maps FlowClosing/FlowNotActiveOrNotFound (and RPC SESSION_ENDED) to SESSION_ENDED (MarkingController.java:169-179) and never starts a session from submit; startSession uses IdReusePolicy.DISALLOW (MarkingController.java:60)"},
+    "7": {"pass": true, "reason": "Counts Attribute holds graded, grading, waiting (plus failed) maintained under lock (MarkingSession.java:38,53) and is read via client.getAttributes in sessionCounts (MarkingController.java:72-79); waiting from a locked counter instead of Channel size is an equivalent read"},
+    "8": {"pass": true, "reason": "MarkingController.startSession, submitSheet, sessionCounts (MarkingController.java:49-79), wired to CLI commands in Main.runCommand (Main.java:73-82)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPC only validates, checks the size counter and publishes, writing admission bookkeeping in one locked commit (the skill's locked-reservation hard limit); schema declares ready, counts, admitted, waiting, tail, finished (MarkingSession.java:76) and grading-state (GradingJob.java:42); Flow types MarkingSession/GradingJob unique; only DispatchSheets consumes waiting"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

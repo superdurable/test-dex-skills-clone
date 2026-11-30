@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.ts.md",
+  "started_at": "2026-11-24T18:27:17Z",
+  "finished_at": "2026-11-24T18:30:32Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the expense-claim process as a Dex Flow in TypeScript, with a controller that starts it, triggers every user action, and reads its state. I ran it against a local `dexcli dev` server and the end-to-end checks passed. That run uses fixed-result stand-ins for payroll, so the retry behaviour against a slow or down payroll service is untested. `dexcli visualize` reports the Flow graph as valid.\n\nThe Flow is in `src/expense-claim-flow.ts` and runs once per claim, with the ID `expense-claim-<claimNumber>`.\n\n- **Auto-approval:** the first Step approves claims of 500 USD or less and goes straight to payment. Larger claims wait for the manager. Amounts are in whole or fractional USD.\n- **Escalation:** the manager's wait is raced against a durable 3-day timer. After that the claim moves to the finance director, who has no deadline.\n- **Decisions:** each decision is recorded as made by the manager, the finance director, or \"automatic\". After escalation, a manager's decision is rejected as `not-your-turn`.\n- **Concurrent decisions:** `decideClaim` locks the claim's decision state. The first valid decision counts, and any other caller gets `accepted: false` with a reason (`not-your-turn`, `not-authorized` or `already-decided`). In the demo, two simultaneous manager decisions produced exactly one accepted. Decisions submitted before the claim has been taken in are also rejected as `not-your-turn`.\n- **Payment:** the reimbursement Step calls payroll with a fixed reference, `expense-claim-<flowId>`. Each attempt has a 30-second timeout and retries with backoff for up to 30 days. A timeout after payroll has already paid, or hours of downtime, therefore can't pay twice. If the 30 days run out, the Flow fails visibly and the claim stays \"approved\".\n- **State:** `getClaimState` returns the status (`submitted`, `awaiting-decision`, `approved`, `rejected` or `paid`), who has to decide, the decision that counted and who made it, and the payroll payment number once paid.\n\n`src/controller.ts` has `submitClaim`, `managerDecide`, `financeDirectorDecide` and `getClaimState`. Resubmitting the same claim number is safe. `src/payroll.ts` is the payroll stand-in and always returns `PAY-0001`. `src/main.ts` wires the Worker and Client and runs a demo. `src/e2e.ts` checks auto-approval, manager approval, escalation by skipping the timer, and the finance director's rejection against a real server.\n\n**To run it:**\n- Build with `npm run build`, start `dexcli dev`, then run `node dist/main.js <server address>` or `node dist/e2e.js <server address>`.\n- The graph analyzer needs the TypeScript 5 compiler API, because the TypeScript 7 in this project has none. I used a separate copy in `/tmp/ts-analyzer`; the command is in the README.\n\n**Not built:** the finance director's identity is a constant in `src/main.ts`, and the controller trusts the `actorId` it is given. A real service would need to take that from authentication.\n\nI also did not add Dex Web summary or display views."
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-26T22:27:21Z",
+  "finished_at": "2026-11-26T22:31:25Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built with Dex in TypeScript, and it ran end to end against a local Dex Server. The scenarios in `src/e2e.ts` passed, and I made a few HTTP calls against the running app. I did not run the lost-result or static lock checks.\n\n**What it does**\n- **Flow:** each claim is one Dex Flow, `ExpenseClaimFlow`, with Flow ID `expense-claim-<claimNumber>`.\n- **Auto-approval:** claims of 500 USD or less are approved automatically and paid. 500.00 is auto-approved and 500.01 goes to the manager.\n- **Decisions:** the manager decides within 3 days. If they haven't, the claim moves to the finance director, who has no deadline. After that move, manager decisions are refused as `superseded-by-finance-director`. Each decision records whether it came from the manager or the finance director, plus the optional comment.\n- **Simultaneous decisions:** the decision call is transactional and takes a lock. Of two simultaneous callers, one gets `accepted:true` and the other gets `accepted:false` with a reason. The 3-day deadline check takes the same lock. A manager decision accepted just before escalation still counts.\n- **Payment:** the payroll reference is `expense-claim-<claimNumber>`, so every retry is the same payment. After 5 failed attempts the claim shows payment as `delayed`. It then waits 15 minutes and retries with the same reference, for as long as payroll stays down. The e2e run covers a payroll that pays and then times out, and the claim was paid once.\n- **State:** `getClaim` returns the current state: who must decide, approved, rejected or paid, and the payroll payment number once paid. It also works after the claim closes.\n\n**Controller and checks**\n- **Controller (`src/controller.ts`):** it has `submitClaim`, `decideAsManager`, `decideAsFinanceDirector` and `getClaim`. It also has two operator aids, `expireManagerDeadline` and `skipPayrollRetryWait`, which skip the 3-day and 15-minute waits.\n- **HTTP front (`src/main.ts`):** it exposes the controller. The caller's identity comes from an `x-user-id` header, which a trusted gateway would set.\n- **Flow graph:** `dexcli visualize` with the app lint produces a valid graph, saved in `fdg/`.\n\n**Assumptions**\n- The finance director is a single user, set by `FINANCE_DIRECTOR_ID` (default `finance-director`).\n- The submitter in the HTTP front is the employee.\n- A decision is accepted only from the claim's named manager or that finance director. Anyone else gets `not-authorized`.\n- A claim needs a positive amount and a unique claim number. Resubmitting identical details attaches to the same claim, and different details under the same number return a conflict.\n- The payroll stand-in is `fixedPayrollService` in `src/services.ts`. It always succeeds with `PAY-<reference>`.\n- A decision sent in the first instant after a claim is submitted, before it reaches the manager step, is refused as `not-awaiting-decision`. The caller can retry.\n\nTypeScript is pinned to 5.x because the Dex flow analyzer crashes on TypeScript 7. I started a local `dexcli dev` (PID 44470) and my own app instance (PIDs 45488 and 45503), and I stopped all three by PID. The `.dev/` directory holds their state and logs. `README.md` has the commands to start `dexcli dev`, the app and the e2e run.",
+  "usage": {
+    "input_tokens": 60,
+    "cache_creation_input_tokens": 89930,
+    "cache_read_input_tokens": 2344198,
+    "output_tokens": 29451,
+    "output_tokens_details": {
+      "thinking_tokens": 6901
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 89930,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1190,
+        "cache_read_input_tokens": 107767,
+        "cache_creation_input_tokens": 1375,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1375
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8887697999999997,
+  "num_turns": 31
+}

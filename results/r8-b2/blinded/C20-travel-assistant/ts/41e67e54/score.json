@@ -1,0 +1,52 @@
+{
+  "run_id": "41e67e54",
+  "case": "C20-travel-assistant",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "controller.ts:67 flowIdFor = travel-<employeeId>, startFlow at controller.ts:121 sets no Flow timeout; CallModel (travel-flow.ts:199-201) rebuilds input from conv.summary + recent Attribute on every call, no provider conversation ID"
+    },
+    "2": {
+      "pass": true,
+      "reason": "AttributeMap history-chunks (travel-flow.ts:71) with 50-message chunks archived by zero-padded start seq and never deleted (appendMessages :99-117); history() loads conv plus one chunk instance by known key (controller.ts:171-190); model gets summary + recent, summary range in ConvState.summarizedThrough (CompactHistory :640-650)"
+    },
+    "3": {
+      "pass": true,
+      "reason": "model-pref Attribute set by setModel RPC (travel-flow.ts:772-777, declared :800); AwaitUserMessage copies it into TurnState.model once per turn (:164-165), CallModel uses state.model"
+    },
+    "4": {
+      "pass": false,
+      "reason": "Call records with stable callId stored before running (CommitModelResponse :265-283), pending approval Attribute and ChannelMap keyed by callId (:334, :407) are correct, but AwaitApproval approves on any truthy value (`if (!decision.approve)` travel-flow.ts:425) from an unvalidated jsonCodec<ApprovalDecision>() (types.ts:119), so a payload like {approve:\"false\"} charges the card; only an explicit approve value must approve"
+    },
+    "5": {
+      "pass": true,
+      "reason": "RunWriteTool is its own Step (travel-flow.ts:442-487) with reference `${name}:${flowId}:${callId}` (:468) reused on every retry; retries exhausted -> RecordToolFailure records outcome \"unknown\" with the reference (:502-508), never a new reference"
+    },
+    "6": {
+      "pass": true,
+      "reason": "sendMessage RPC only publishes to the inbox Channel (travel-flow.ts:710-715); AwaitUserMessage takes inbox.forOne() only after FinishTurn/CompactHistory (:148-150, :616, :650), so FIFO and no concurrent turn"
+    },
+    "7": {
+      "pass": true,
+      "reason": "stopTurn RPC (travel-flow.ts:718-754) holds turn lock, cancels only CallModel/CommitModelResponse, RunReadTool/RecordToolResult, or AwaitApproval and schedules ResolveTurn; tool-running only sets stopRequested so RunWriteTool finishes and RecordToolResult keeps its result (:546-549); ResolveTurn records canceled results, clears approval, adds stop notice (:573-592); Flow not stopped"
+    },
+    "8": {
+      "pass": true,
+      "reason": "CallModel streams text via answerText.bufferedText (travel-flow.ts:198-206), CommitModelResponse commits the assistant message (:271-277); view() returns latest history page, pending approval and queued messages from getQueuedMessages (controller.ts:193-219)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "TravelController: openConversation, sendMessage, approve/decline, stopAnswer, setModel, history(pageToken), view, readAnswerText/readTurnEvent with resumeToken (controller.ts:119-247)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "Model and services called only in async execute (CallModel, RunReadTool, RunWriteTool, CompactHistory); waitFor only returns Wait.until (:148, :406); persistence schema lists all 6 Attributes, 2 Channels, 2 Streams (:701-707); one Flow in Registry (controller.ts:86); Flow input is only employeeId, no credentials"
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

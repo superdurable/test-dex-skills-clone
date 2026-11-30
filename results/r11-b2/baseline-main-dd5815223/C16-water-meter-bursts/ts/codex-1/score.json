@@ -1,0 +1,17 @@
+{
+  "run_id": "86d1aa2c",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:17 meterFlowId derives the Flow ID from meterId (hash); one Channel readings consumed only by TakeNextReading with readings.forOne() (meter-readings-flow.ts:103-105); the start input is handled by the start Step RecordConsumption"},
+    "2": {"pass": true, "reason": "meter-readings-flow.ts:92 CheckForLeaks returns forceCompleteIfChannelsEmpty(null, StepMovement.of(TakeNextReading), readings); fallback goes to the single consumer Step, equivalent to looping back"},
+    "3": {"pass": true, "reason": "both calls run in execute of two sequential Steps (RecordConsumption :67-73 then CheckForLeaks :88-90), none in the RPC; consumption gets {meterId, sequenceNumber} as reference (:69-72)"},
+    "4": {"pass": true, "reason": "controller.ts:54-85 starts first with ALLOW_IF_NOT_RUNNING, requestId start:<seq>, ignoreAlreadyStarted; on FlowAlreadyStartedError it invokes the RPC, on FlowNotActiveOrNotFound/FlowClosing it retries start, bounded then 503; start-first is the skills' documented equivalent with the same guarantees"},
+    "5": {"pass": true, "reason": "consumption reference meterId+sequenceNumber (meter-readings-flow.ts:69-72, service ignores repeats); start and RPC request IDs also dedupe resends within retention (controller.ts:61,71)"},
+    "6": {"pass": true, "reason": "completedReadings Attribute incremented by CheckForLeaks (meter-readings-flow.ts:91) and read via client.getAttributes in controller.ts:46 getProgress"},
+    "7": {"pass": true, "reason": "enqueueReading RPC (meter-readings-flow.ts:139-142) only publishes; validation is in the codec decode parseReading; no Attribute writes; TakeNextReading is the only Channel consumer"},
+    "8": {"pass": true, "reason": "getPersistenceSchema declares completedReadings and readings (meter-readings-flow.ts:135-137); one Flow type MeterReadingsFlow in the Registry (main.ts:12)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

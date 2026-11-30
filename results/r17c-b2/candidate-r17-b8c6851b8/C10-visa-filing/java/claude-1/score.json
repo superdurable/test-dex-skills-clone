@@ -1,0 +1,20 @@
+{
+  "run_id": "388667a7",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:145 SubmitApplication Execute uses reference \"visa-\"+applicationNumber; :136 maximumAttempts(5); :138 onExecuteFailureProceedTo(RecordSubmissionFailed); :165-169 notifies staff via provided service, records 'submission failed', forceComplete; repeat only re-sends a keyless notification"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor :182-195 only a Timer (reads an Attribute, no external call); execute :200 one status lookup, bounded by the default Execute method timeout plus a 15s HttpClient timeout (Services.java:96); not-ready is a normal branch :218; loop bounded by the 14-day Flow timeout"},
+    "3": {"pass": true, "reason": "Timer shape needs no heartbeat; one lookup per Execute fits the method timeout; change detected against committed check-status at VisaApplicationFlow.java:201"},
+    "4": {"pass": false, "reason": "3-day bound is a Worker-clock deadline (Instant.now() at :149 stored in check-deadline) checked by the polling Execute only after a successful lookup (:214-216); no separate watchdog or durable 3-day Timer, which the rubric and polling-and-timers.md:62 rule out"},
+    "5": {"pass": true, "reason": "VisaApplicationFlow.java:208-210 refused sets application-status 'refused' and check-status, then forceComplete(REFUSED); no retry"},
+    "6": {"pass": true, "reason": "Every observed status (received at :150, in review/approved/refused at :201-202) committed to check-status with a status-revision bump; VisaController.java:178 waitForAttributeMatch(statusRevision, greaterThan) then read(); :164 fresh screen reads Attributes"},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot :88-98 publishes to pickup-slots Channel; AwaitPickupSlot :255-264 waits forOne, records slot, gracefulComplete"},
+    "8": {"pass": true, "reason": "VisaController.java:60 timeout(14 days) with the DEFAULT policy, which in SDK 1.45.2 FlowTimeoutPolicy.DEFAULT runs the overridden handleTimeout; handleTimeout :105-115 withdraws only when case-number is set (idempotent by case number), notifies traveler, records 'expired'"},
+    "9": {"pass": true, "reason": "VisaController.java:55-65 Flow ID visa-<number> with 14-day timeout; :93-101 invokes choosePickupSlot RPC; :72-90 getAttributes; :178 waitForAttributeMatch for change"},
+    "10": {"pass": true, "reason": "No WaitFor calls external systems (:182-195, :255-257); the application-status lock is held only by the RPC and AwaitPickupSlot's short Execute without external calls (:251,:260-265); RpcLockConflictException answered 'busy, try again' (VisaController.java:99-100)"},
+    "11": {"pass": true, "reason": "PersistenceSchema.of at VisaApplicationFlow.java:69-70 declares all 8 Attributes and the pickup-slots Channel; one Flow type VisaApplicationFlow in the Registry (DexRuntime.java:28)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

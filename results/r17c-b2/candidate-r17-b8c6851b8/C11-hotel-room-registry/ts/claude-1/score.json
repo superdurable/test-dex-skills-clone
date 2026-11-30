@@ -1,0 +1,19 @@
+{
+  "run_id": "e4e6300d",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room; roomFlowId uses encodeURIComponent on both parts with '|' separator (escaped to %7C), so the ID is unambiguous (src/room-flow.ts:47-49); changes go through the locked updateRoom RPC (src/room-flow.ts:227-249); no code writes room_states."},
+    "2": {"pass": true, "reason": "All room Attributes incl. key-card result use syncToAttributeStore() (src/room-flow.ts:52-61); start passes configOverride.attributeStoreNames ['room_states'] (src/controller.ts:80,132) and attribute-store.yaml maps it to public.room_states. The 'unknown Attribute Store' fallback (src/controller.ts:136-145) is a sandbox affordance, noted."},
+    "3": {"pass": true, "reason": "No Step or RPC reads SQL; screen reads use client.getAttributes on the Flow (src/controller.ts:99-122)."},
+    "4": {"pass": true, "reason": "Unlocked RequestRegistration calls PMS in Execute with reference `${flowId}:registration` (src/room-flow.ts:121-126); short locked RecordRegistration writes the number and bumps version, then goTo SetUpKeyCards (src/room-flow.ts:135-139); controller waits with waitForAttributeMatch(registration_number != '') written in that commit, then reads the room (src/controller.ts:154-165); number not passed at start; refused RPCs are retried then 'try again'."},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls POST /key-cards/room-setups in Execute with reference `${flowId}:key-cards`, passes cancellationSignal, heartbeat and method timeout 10 min > 8 min, retry totalDurationMs 24 h bounded, failure route proceedTo RecordKeyCardsFailure which deadEnds without re-entry (src/room-flow.ts:148-163,184-192); RecordKeyCards writes result under lock and Flow stays open via deadEnd (src/room-flow.ts:172-179)."},
+    "6": {"pass": true, "reason": "Flow ID from room, Request ID = sha256 of all five registration fields (src/controller.ts:69-72), ignoreAlreadyStarted + IdReusePolicy.DISALLOW (src/controller.ts:127-133); FlowAlreadyStartedError becomes RoomConflictError refusal (src/controller.ts:147-149); no external dedup table."},
+    "7": {"pass": true, "reason": "updateRoom RPC declares lockAttributes [version.lock()] for its read-modify-write (src/room-flow.ts:70,227); controller retries RpcLockConflictError up to 8 times with the same request ID and backoff, then throws TryAgainError (src/controller.ts:173-194); optional expectedVersion check under the same lock (src/room-flow.ts:234-237)."},
+    "8": {"pass": true, "reason": "int64 version Attribute bumped under the same lock in the same commit by RecordRegistration, RecordKeyCards, RecordKeyCardsFailure and updateRoom (src/room-flow.ts:72-74,138,177,190,247); watchRoom waits with AttributeMatch.greaterThan(lastSeen) then reads (src/controller.ts:199-216)."},
+    "9": {"pass": true, "reason": "updateRoom only validates, writes Attributes and returns a snapshot; no external call (src/room-flow.ts:228-249). It reads the wall clock for last_cleaned_at, which is not an external call."},
+    "10": {"pass": true, "reason": "getPersistenceSchema lists all 10 Attributes used (src/room-flow.ts:213-219); single Flow type RoomFlow in the Registry (src/controller.ts:83)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

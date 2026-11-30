@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-27T22:20:40Z",
+  "finished_at": "2026-11-27T22:21:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The order process is built and works against a local Dex server. A five-photo order, one photo failing its first render, ended `ready` with all five results in the packing summary.\n\nI stopped my own `dexcli dev` (PID 24797) afterwards and left the other processes alone. I only ran `dexcli visualize`, which reported the Flow as valid. I didn't check the one-hour retry limit or the case where a photo never renders, and I wrote no automated tests.\n\n- **Parallel rendering:** each photo gets its own render step, so an order takes about as long as its slowest photo.\n- **Retries:** a failed render is retried on its own for up to an hour. It never re-renders the order's other photos, and a slow or failing photo doesn't hold up the rest.\n- **Packing summary:** when every photo has reported, the order writes a summary and finishes with it. It holds the photo count and each photo's result once, in the order's photo order.\n- **Staff reads:** `order-status` is `rendering`, `ready` or `failed`. The `packing-summary` is available once the order is done.\n\n**Assumptions I made:**\n- If a photo still fails after the hour, that photo is recorded as `render-failed`, and the order ends with status `failed`. It still gets a summary and is never marked `ready`.\n- Orders are rejected before starting if they have fewer than 1 or more than 200 photos, or repeated photo IDs.\n- The order ID names the run, so placing the same order twice attaches to the first run instead of starting a second.\n- The fake render service returns fixed results. Photo IDs starting with `flaky-` fail on their first attempt, to show the single-photo retry.\n\nThe controller starts an order, places it a second time to show it attaches to the same run, reads the status until the order is ready, then prints the summary. Run it with `.venv/bin/python controller.py localhost:48801` after starting `dexcli dev` (the README has the command). I used `dex-python-sdk` 1.45.17.\n\nEverything is in `/private/tmp/dexskills-claude.wMKQM9/run`; the process is in `printshop/order_flow.py`.",
+  "usage": {
+    "input_tokens": 24,
+    "cache_creation_input_tokens": 50014,
+    "cache_read_input_tokens": 549033,
+    "output_tokens": 8491,
+    "output_tokens_details": {
+      "thinking_tokens": 1464
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 50014,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 689,
+        "cache_read_input_tokens": 68601,
+        "cache_creation_input_tokens": 625,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 625
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.3399172999999999,
+  "num_turns": 12
+}

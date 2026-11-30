@@ -1,0 +1,18 @@
+{
+  "run_id": "fb394664",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "GymFlow per gym exists (gym/flows.py:119), but the log is split into GymLogSegmentFlow runs that the caller opens and closes step by step: open_gym does start_flow -> describe_flow -> _start_segment (gym/service.py:92-102), check_in lazily starts segments (service.py:192-199), close_gym stops each segment then the gym (service.py:115-137); the rubric fails a caller-sequenced split"},
+    "2": {"pass": true, "reason": "Equivalent alternative: one MEMBERS instance per canonical card (flows.py:35,104); controller locks and loads exactly MEMBERS[member_key(card)] (service.py:74-80); lookup reads that one instance via get_attributes (service.py:159-167); no scan"},
+    "3": {"pass": true, "reason": "normalize_card (flows.py:27) strips all whitespace and upper-cases; used by member_key in both the RPCs (flows.py:132,143) and the controller (service.py:75,142,152)"},
+    "4": {"pass": true, "reason": "Writes lock only the member's instance via RPCInvokeOptions (service.py:77); update_member merges only changed fields (flows.py:147-153); lock conflict retried with backoff then Busy 'try again' (service.py:62-72)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "COUNT state Attribute plus CHUNKS keyed by n//100 (flows.py:168-205); append under COUNT lock writes the current chunk, a full chunk is never written again; splitting into segment Flows is not scored here"},
+    "7": {"pass": true, "reason": "log_page (service.py:236-262) reads only the 1-2 chunk instances covering seqs [cursor-100, cursor), newest first, next_cursor=lo; entries below a cursor are immutable, so older pages are stable (Client Attribute read instead of an RPC, same guarantee)"},
+    "8": {"pass": true, "reason": "controller.py:61-77 with GymService: open_gym, register/update with lock+load options, get_member and log_page via single-instance reads, check_in with chunk lock/load options (service.py:203-207), close_gym"},
+    "9": {"pass": true, "reason": "GymFlow schema has MEMBERS, LOG_SEGMENT, _NEVER (flows.py:127); GymLogSegmentFlow has COUNT, CHUNKS, _NEVER (flows.py:188); Flow types GymFlow and GymLogSegmentFlow are unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

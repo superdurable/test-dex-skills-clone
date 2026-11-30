@@ -1,0 +1,20 @@
+{
+  "run_id": "c5c60690",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_flow.py:48-58 SubmitApplication reference = application_number (L54), RetryPolicy(maximum_attempts=5) with on_execute_failure_proceed_to(RecordSubmissionFailure); L62-66 notifies staff keyed by application number and sets submission failed"},
+    "2": {"pass": true, "reason": "PollSecurityCheck.execute L75-83 loops in one Execute, lookup in asyncio.wait_for(..., 10 s) (L77), unchanged is a normal branch, sleep 5 s; returns to RecordCheckStatus on change"},
+    "3": {"pass": true, "reason": "heartbeat(status) each round (L82); 5 s sleep + 10 s call <= heartbeat_timeout 45 s - 10 s (L72); resume state is the committed status carried in Observation input (L80, L100)"},
+    "4": {"pass": true, "reason": "CheckDeadline (L104-114) Timer(3 days) started at submission, locks check-status shared with RecordCheckStatus (L89), records check overdue only when the check is not approved/refused (L110), cancels polling"},
+    "5": {"pass": true, "reason": "RecordCheckStatus L94-96: refused sets application-status refused and force_complete"},
+    "6": {"pass": true, "reason": "RecordCheckStatus (L91-93) runs per changed observation, commits check-status for every status and writes the Stream; controller.py:28-40 reads Attributes and read_stream with resume_token"},
+    "7": {"pass": true, "reason": "RPC choose_pickup (L165-170) checks awaiting pickup and publishes to pickup Channel; AwaitPickup (L133-139) waits for_one and completes"},
+    "8": {"pass": false, "reason": "controller.py:20 starts with 14 days + HANDLER, but handle_timeout (L171-173) only sets expired and returns go_to(WithdrawExpired); active Steps keep running until WithdrawExpired force-completes, and RecordCheckStatus (L91-100) does not check STATUS, so a status change in that window overwrites expired (awaiting pickup) or closes as refused before the withdrawal and traveler notice run"},
+    "9": {"pass": true, "reason": "Flow ID = application number (controller.py:23), timeout 14 days (L20), invoke_rpc choose_pickup (L26), get_attributes status (L29), read_stream with resume token (L36)"},
+    "10": {"pass": true, "reason": "WaitFor only Timer (L106) and Channel (L135); polling Step declares no lock (L72-73)"},
+    "11": {"pass": true, "reason": "get_persistence_schema (L164) declares 5 Attributes, pickup Channel, check-progress Stream; domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

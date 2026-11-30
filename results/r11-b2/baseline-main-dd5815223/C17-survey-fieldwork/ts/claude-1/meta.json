@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C17-survey-fieldwork/PROMPT.ts.md",
+  "started_at": "2026-11-27T08:44:45Z",
+  "finished_at": "2026-11-27T08:51:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the study and fieldwork processes in TypeScript on Dex SDK `@superdurable/dex` 1.45.16, plus a minimal controller. My end-to-end script passes against a local `dexcli dev` I started on ports 28801/28802. `dexcli visualize` reports no errors for either Flow file; it still gives one `unused_resource` warning on `fieldwork.ts`.\n\nEverything is in `/private/tmp/dexskills-claude.tqstLt/run`. `README.md` lists the files and assumptions. I stopped only the `dexcli dev` I started, by its PID. I also deleted its state directory and log, and left the harness's processes alone. TypeScript is pinned to 5.x because the Dex analyzer fails on TypeScript 7.\n\n- **Fieldwork:** each fieldwork is its own Flow, looked up, retried and stopped by its fieldwork number. It asks the stand-in panel service for the count hourly and ends with a response count or a failure.\n- **Study:** the study number is the Flow ID. It starts fieldwork on every panel, checks hourly which have ended, then closes:\n  - A full study closes when every fieldwork has ended.\n  - A quick study closes once ceil(n/2) have ended, and stops the rest first.\n- **Report:** it lists each panel's response count or failure. For a quick study it lists only the panels that ended, plus the stopped fieldwork numbers. Researchers read it through the controller's `getStudyReport`.\n- **Controller:** it covers starting a study and starting fieldwork directly. It also covers reading the report, status and per-panel progress, looking up, retrying and stopping fieldwork by number, and two operator helpers that skip the hourly wait.\n- **What the script checks:**\n  - Input validation: a study with fewer than 2 panels, or with duplicate panels, is rejected.\n  - A full study with one failing panel, and a full study that keeps waiting while one fieldwork runs.\n  - A quick study stopping its slow fieldwork.\n  - Start, stop and retry of a fieldwork started directly.\n  - A fieldwork number already taken by someone else.\n\nAssumptions I made:\n- **Ended:** failed fieldwork counts as ended, including toward the quick-study half.\n- **Stopped or timed out:** a fieldwork stopped by someone else, or past 30 days, shows in a study report as failed.\n- **Number clash:** if a fieldwork number is already owned by a different request, the study lists it as rejected. It never waits for, counts or stops it, and a full study closes without it.\n- **Number format:** fieldwork numbers are `FW-<study>-<panel>`, so panel ids in one study must be distinct.\n- **Retry:** a retry reuses the same number and is only allowed after a failed, cancelled or terminated run.\n\nLimits to know about:\n- **30-day limit:** it is a start option, not something the Flow enforces. It applies to every start through `fieldworkStartOptions`, which the study and the controller use. Fieldwork that other teams start directly must use it too, or it has no limit.\n- **Paying respondents:** stopping fieldwork cancels its Flow. The stand-in has no call to close the panel's payments, so a real panel service needs one.",
+  "usage": {
+    "input_tokens": 70,
+    "cache_creation_input_tokens": 89489,
+    "cache_read_input_tokens": 2795752,
+    "output_tokens": 30837,
+    "output_tokens_details": {
+      "thinking_tokens": 8790
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 89489,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1079,
+        "cache_read_input_tokens": 107337,
+        "cache_creation_input_tokens": 1364,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1364
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9460412000000002,
+  "num_turns": 38
+}

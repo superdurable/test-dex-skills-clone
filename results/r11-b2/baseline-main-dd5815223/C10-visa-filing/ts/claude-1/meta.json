@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-27T09:58:59Z",
+  "finished_at": "2026-11-27T10:03:12Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built with Dex in TypeScript. I tested it against my own local `dexcli dev` server: a happy-path demo and four scenario tests all passed. The scenarios were submission failed after 5 tries, \"in review\" shown then refused, check overdue, and expired. For the check-overdue and refused scenarios I used `skipTimer` to avoid the real 3-day wait and the 15-minute poll. The 14-day expiry ran with the deadline shortened to 4 seconds. The 3-day and 14-day durations themselves were never run at full length. The graph analyzer reports no errors and one warning: `ExpireWithoutWithdrawal` is reached only through the timeout-handler failure route.\n\nMy dev server ran on ports 48801 and 48802 with its own state directory under `app/.dex`. I stopped it by its PID (1136) and touched no other processes.\n\nEverything is in `app/`:\n- `src/visa-flow.ts` is the process.\n- `src/services.ts` holds the fixed-result stand-ins for the portal and notifications.\n- `src/controller.ts` is the minimal controller. It has `startApplication`, `choosePickupSlot` (the only user action), `getStatus`, `watchStatus`, `waitUntilFinished` and `stop`.\n- `src/main.ts` is the demo and `test/scenarios.ts` holds the scenarios.\n- `README.md` has the model and assumptions.\n\n**How it behaves**\n- **Start:** the Flow ID comes from the application number. Retried starts attach to the same run.\n- **Submission:** the portal reference is our own, `visa-<number>`, so repeats count as one submission. After 5 failed tries the status becomes \"submission failed\" and staff are notified.\n- **Check:** the process looks up the status every 15 minutes, with the first look immediate. A separate 3-day timer records \"check overdue\" and notifies staff. A refusal is recorded as \"refused\".\n- **Pickup:** once approved, the traveler's slot choice completes the application.\n- **Expiry:** a 14-day Flow timeout records \"expired\" and cancels any work still running. It then withdraws the consulate case through the portal and notifies the traveler. If the withdrawal keeps failing, the traveler is still notified and staff are alerted as well.\n- **Live view:** every visible change bumps a revision counter. `watchStatus` waits for the counter to pass the last one seen and then reads the current status in one call. Quick intermediate statuses may be skipped, and opening the screen later, even after the application closed, shows the current status.\n\n**Assumptions**\n- A failed status lookup counts as \"no news\" and is retried next round. The 3-day timer bounds the whole check.\n- \"Check overdue\", \"refused\", \"submission failed\" and \"expired\" all close the application. Overdue does not withdraw the case. A refusal notifies nobody.\n- The first pickup slot wins. `choosePickupSlot` returns false unless the application is approved.\n- If expiry hits before a case number exists, there is nothing to withdraw.\n- `applicationDeadlineMs` on the controller exists only so tests can shorten the 14 days.\n\nThe poll interval (15 minutes) is a constant in `src/visa-flow.ts`.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 90891,
+    "cache_read_input_tokens": 2023296,
+    "output_tokens": 30860,
+    "output_tokens_details": {
+      "thinking_tokens": 10920
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 90891,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1072,
+        "cache_read_input_tokens": 110025,
+        "cache_creation_input_tokens": 78,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 78
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8746015999999999,
+  "num_turns": 28
+}

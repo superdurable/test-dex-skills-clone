@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C13-archive-digitization/PROMPT.rust.md",
+  "started_at": "2026-11-28T07:59:52Z",
+  "finished_at": "2026-11-28T08:07:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization process in Rust on the released `dex-sdk` 1.45.8, with a small command-line controller. I ran it against a `dexcli dev` of my own, with the provided services and a shortened timeline. I haven't verified retries after a service outage, or a restart of the Dex server itself.\n\n**What I tested**\n- A 3-box collection finished both kinds.\n- A stop on OCR while its first box was running let that box finish and started no other box. Color correction kept going and finished all 4 boxes.\n- I restarted the worker mid-run. The finished boxes were not redone and the run completed.\n\nThe Flow source passes `dexcli visualize` with two harmless \"unused attribute\" warnings.\n\n**How it works**\n- **One run per collection:** each collection gets one Dex run, `digitization-<collection>`, started by a Begin step. OCR and color correction then run as two separate chains that never wait for each other.\n- **One box per step:** each step handles one box, then moves to the next. The 1-minute pause is a Dex timer before every box after the first.\n- **Repeat safety:** each service call carries the reference `<collection>-<ocr|cc>-<box>`, so the services ignore repeats. The \"boxes done\" count is saved together with the box result, so a restart can't process a finished box again.\n- **Stop:** the stop action covers OCR, color correction or both. It cuts a pause short, and it never interrupts a box in progress.\n- **Ending:** the run ends once both kinds have finished or stopped.\n- **Status:** for each kind you see boxes done, its state (running, completed or stopped), whether it stopped early, and the reason.\n\n**Controller** (`target/debug/digitization`; `README.md` has the run steps and the settings it reads):\n- `worker` starts the worker and keeps running.\n- `start <collection> <boxes>` begins a digitization. Repeating it is harmless.\n- `stop <collection> [ocr|color|both]` stops the chosen kinds.\n- `status <collection>` prints the state.\n- `wait <collection>` polls until both kinds are done or stopped.\n\n**Assumptions**\n- **Stop reasons:** a stop request, a permanent refusal from a service (any 4xx other than 408, 409, 423, 425 or 429, for example an exhausted quota), or retries running out all stop that kind early. The reason is recorded. Those retry-listed codes and server errors are retried with backoff.\n- **Pause scope:** I treated the whole archive as one customer, and the 1-minute pause is kept only within one collection's chain. If two collections run at once, the service's own pause rule may reject a box. That is retried, but I didn't test it.\n- **Timeouts:** a box call has a 45-minute timeout against the documented 20-minute maximum, and retries stop after 12 hours.\n\nI stopped only the two processes I started, by PID, and deleted my test data directory. The harness processes were not touched.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 88886,
+    "cache_read_input_tokens": 1459651,
+    "output_tokens": 21086,
+    "output_tokens_details": {
+      "thinking_tokens": 5730
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 88886,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 961,
+        "cache_read_input_tokens": 107239,
+        "cache_creation_input_tokens": 859,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 859
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7124450999999999,
+  "num_turns": 22
+}

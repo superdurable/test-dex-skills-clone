@@ -1,0 +1,22 @@
+{
+  "run_id": "0d6463fd",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "purchase-order-flow.ts:192-198 confirm/decline RPCs only publish {note, receivedAtMs} to supplier-confirmations / supplier-declines; no external call"},
+    "2": {"pass": true, "reason": "purchase-order-flow.ts:76-81 Wait.anyOf(Timer 48h, confirmations, declines, buyerCancellations); execute checks hasTimerFired(0) first (:85), then Channel results"},
+    "3": {"pass": true, "reason": "AwaitSupplierAnswer decides once; HandOffToFulfilment/RecordHandOffFailure never read the Channels"},
+    "4": {"pass": true, "reason": "purchase-order-flow.ts:78-79 confirmations.forOne() declared before declines.forOne(); only the winning alternative consumes (core/step.md:71), so the receivedAtMs comparison at :96-101 never sees two answers, and ties go to confirmation"},
+    "5": {"pass": true, "reason": "purchase-order-flow.ts:146 fulfilment.handOff(po.poNumber, `${context.flowId}:handoff`) in HandOffToFulfilment.execute, reached only from the confirmed branch (:106)"},
+    "6": {"pass": true, "reason": "po-outcome Attributes set by the deciding Step plus completion output; read via client.getAttributes (controller.ts:46)"},
+    "7": {"pass": true, "reason": "purchase-order-flow.ts:85-88 timer branch records cancelled/supplier-timeout and gracefulComplete(\"cancelled\")"},
+    "8": {"pass": true, "reason": "controller.ts:25 startFlow with flowIdFor(poNumber) = `purchase-order-${poNumber}`"},
+    "9": {"pass": true, "reason": "controller.ts:31-36 invokeRPC confirm/decline with note; :67-69 catches FlowNotActiveOrNotFoundError/FlowClosingError and returns accepted=false with the final state"},
+    "10": {"pass": true, "reason": "controller.ts:72-78 waits with waitForFlow then reads Attributes via getPurchaseOrderState; RPC success is not the outcome"},
+    "11": {"pass": true, "reason": "cancelPurchaseOrder publishes to buyer-cancellations (:200), fourth member of the same anyOf (:80); execute moves to cancelled (:112-113); controller.ts:40-41 invokes it"},
+    "12": {"pass": true, "reason": "waitFor only builds Conditions; execute uses hasTimerFired and Channel results (receivedAtMs is message data, not a clock read)"},
+    "13": {"pass": true, "reason": "purchase-order-flow.ts:184-189 schema declares all Attributes and the three Channels; domain names"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

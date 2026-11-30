@@ -1,0 +1,18 @@
+{
+  "run_id": "d89a9a9a",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is its own top-level Flow type; StartStudyFieldwork.execute (src/study-flow.ts:51-56) starts one per panel via the Client gateway with stable Flow ID fieldworkNumberFor() and requestId (src/controller.ts:33-38); results arrive durably via the recordFieldworkOutcome RPC -> fieldworkReports Channel plus a reconcile Timer (study-flow.ts:72-99), the rubric's allowed top-level design (item 3's failure is scored on its own)"},
+    "2": {"pass": true, "reason": "new Registry([studyFlow, fieldworkFlow]) in src/controller.ts:79; study passes FieldworkInput matching the start input (study-flow.ts:55); panel call in CollectResponses.execute (src/fieldwork-flow.ts:48-49); completes with the count or a failed outcome (fieldwork-flow.ts:45,61,107)"},
+    "3": {"pass": false, "reason": "No Flow timeout on any fieldwork start (controller.ts:34-38, 114-118 pass no timeout); the 30 days is a competing Timer Step FieldworkTimeLimit (src/fieldwork-flow.ts:68-77), which the skill forbids for a whole-Flow deadline (\"The Flow timeout ..., not a competing Step\") and which, unlike a Flow timeout, cannot end a Flow whose Steps no Worker takes"},
+    "4": {"pass": true, "reason": "AwaitFieldworkEnd collects every reported outcome into studyOutcomes until all panels are in (requiredEndedFieldworks full=n, src/types.ts:47-49; study-flow.ts:75-99); failed fieldwork is kept as status failed and CloseFullStudy reports every panel (study-flow.ts:105-113); Channel-plus-reconcile wait from the allowed top-level design, not AnyOf over children"},
+    "5": {"pass": true, "reason": "Quick study closes once outcomes >= ceil(n/2) (types.ts:48, study-flow.ts:95-97); children have stable Client-started IDs so re-entering AwaitFieldworkEnd starts no new fieldwork; the 6-hour Timer only reconciles externally stopped children, the skill's documented reconcile, not count polling"},
+    "6": {"pass": true, "reason": "CloseQuickStudy.execute (study-flow.ts:125-140) StopFlow-terminates every unfinished fieldwork via the constructor-injected gateway (controller.ts:40-49), awaits all stops before gracefulComplete, lists already-ended ones as ended and the rest in stoppedFieldworkNumbers"},
+    "7": {"pass": true, "reason": "Report is the completion output and the study-report Attribute (study-flow.ts:110-112,137-139); read through client.getAttributes in getStudyReport (controller.ts:131-138)"},
+    "8": {"pass": true, "reason": "startStudy uses Flow ID study-<studyNumber> (controller.ts:92,100); getStudyReport reads the Attribute and waitForStudyReport waits for the completion output (controller.ts:131-154)"},
+    "9": {"pass": true, "reason": "No SubFlows, so no SubFlow Step type issue; waitFor methods only build Waits (fieldwork-flow.ts:71-73, study-flow.ts:72-74); all Attributes and the Channel are in the persistence schemas (fieldwork-flow.ts:128, study-flow.ts:186); domain names StudyFlow, FieldworkFlow, CollectResponses etc."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "be8f6e9b",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type in the same Registry (registry.ts:24), vendor call in Translate.execute (translation-flow.ts:30-48); top-level design: StartTranslation starts it through the Client with stable Flow ID doc.translationNumber (account-flow.ts:129) and AwaitTranslation waits durably via Timer + describeFlow (account-flow.ts:153-163)"},
+    "2": {"pass": true, "reason": "One Flow per account (accountFlowId, model.ts:56); OpenAccount goToMany 25 TakeDocument slots (account-flow.ts:51-55), each takes one document with queue.forOne() and returns to TakeDocument after ReleaseSlot (account-flow.ts:71,98,180), bound 25 with all slots used"},
+    "3": {"pass": false, "reason": "admit checks ledger.waiting >= 500 (account-flow.ts:218), a counter kept in the ledger Attribute that the worker Step TakeDocument decrements (account-flow.ts:94,89), not the waiting Channel size; this is the rubric's named Fail (Attribute counter updated by workers)"},
+    "4": {"pass": true, "reason": "closeIntake sets closed under the same ledger lock as admit and publishes one shutdown token per live slot (account-flow.ts:229-245); TakeDocument waits AnyOf(shutdown, queue) and starts nothing when closed (account-flow.ts:71,87-91); running ones finish via AwaitTranslation/ReleaseSlot; idle slots deadEnd, last slot forceComplete ends the run (account-flow.ts:75-83); waiting documents stay owned by their long-lived TranslationSubmissionFlow, which re-offers them (submission-flow.ts:116-124)"},
+    "5": {"pass": true, "reason": "accountForCustomer: sha256(customerId) readUInt32BE % 4 over fixed ACC-1..4, computed once at submit (controller.ts:21-24,40)"},
+    "6": {"pass": true, "reason": "Controller.submit starts TranslationSubmissionFlow with Flow ID = submission number and returns at once (controller.ts:34-47); a refusal loops via goTo(TrackSubmission) with a durable 30 s WaitFor Timer, unbounded, plus executeRetry 30 days (submission-flow.ts:44-51,121-123); a durable equivalent of Step retry backoff"},
+    "7": {"pass": true, "reason": "offer() starts VendorAccountFlow with ALLOW_IF_NOT_RUNNING (absorbs FlowAlreadyStartedError) then invokes admit, and a failed admit is re-offered durably (submission-flow.ts:89-109); translations are top-level Flows with IDs from the document and vendor key `${translationNumber}:${attempt}` (translation-flow.ts:37), so a reopened run translates new documents; start input is not the document, but the submission's durable re-offer covers that gap"},
+    "8": {"pass": true, "reason": "ledger.waiting and ledger.running are updated under the one ledger lock by admit/TakeDocument/ReleaseSlot and read through the Client in Controller.accountLoads (controller.ts:134-157); waiting is a lock-protected counter rather than the Channel size (scored in item 3)"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types have no '-'; RPCs admit/closeIntake only read, write the ledger Attribute, and publish (account-flow.ts:214-235); all Attributes and Channels declared in getPersistenceSchema of each Flow (account-flow.ts:209-211, submission-flow.ts:168-170, translation-flow.ts:75-77); Flow types unique"},
+    "10": {"pass": true, "reason": "Translate sets executeMethodTimeoutMs and heartbeatTimeoutMs to 7 h and bounded executeRetry totalDurationMs 14 days (translation-flow.ts:21-27), and passes context.cancellationSignal into the http request (translation-flow.ts:31, vendor.ts:34)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

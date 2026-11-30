@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C9-refill-reminders/PROMPT.python.md",
+  "started_at": "2026-11-27T03:34:44Z",
+  "finished_at": "2026-11-27T03:37:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the reminder process as one Dex Flow per prescription (Python, `dex-python-sdk` 1.45.17). Its three real-server tests pass: the time parser, the unreadable-time path, and the future-time path, which includes the 3-day repeat and a refill. I did not run the `python -m reminders.app` demo.\n\n**How the rules are met**\n- **First reminder:** a readable time such as `2026-12-01 09:00 Europe/Berlin` becomes a durable timer. Reminders then repeat every 3 days.\n- **Unreadable time:** the first reminder goes out right away and the cycle continues. The pharmacist sees `first_time_status=\"unreadable\"` plus the reason, and the Flow never fails or gets stuck.\n- **Ending:** a refill or a STOP reply ends the Flow for good. The first reason wins and `ended_by` records it as `refilled` or `stop_reply`. The send decision and the end request share a lock, and the send step re-checks on every attempt.\n- **No duplicate texts:** each reminder uses the reference `<flow id>:reminder:<n>`, the same on every retry. A gateway timeout after sending is retried with that reference. The test confirmed one delivery after a timeout.\n- **Visible counts:** `reminders_sent` and `reminders_failed` are plain counters, so a months-long run stays small. A reminder the gateway keeps failing on (6 attempts or 15 minutes) is counted as failed, and the schedule continues.\n\n**Where things are**\n- `reminders/flow.py`: the Flow. `dexcli visualize` reports no diagnostics.\n- `reminders/controller.py`: `start_reminders`, `refill`, `stop_reply` and `get_state`.\n- `reminders/app.py`: Worker and Client wiring, plus a small demo.\n- `reminders/sms.py`: the SMS gateway, replaced by a stand-in that always accepts.\n- `tests/test_reminders.py`: needs `DEX_SERVER` set to an isolated `dexcli dev` address. The test skips the 3-day timers through the Client instead of shortening them.\n- `README.md`: the Flow model, run commands and assumptions.\n\n**Assumptions I chose**\n- A time is readable only as `YYYY-MM-DD HH:MM[:SS]` (or with a `T`) plus an IANA zone name. A bad zone, a bad date, or a time more than 366 days ahead counts as unreadable.\n- A readable time that is already in the past sends the first reminder immediately.\n- Repeats are 3 days after the previous send, not anchored to the original schedule, so there are no catch-up bursts.\n- A text already in flight at the instant of a refill or STOP cannot be recalled.\n\nI started one `dexcli dev` (PID 13590, ports 18801/18802, state in `/tmp/dex-rem-state`). Its child processes were 13592 and 13613. I stopped them by PID and confirmed none are still running. I did not touch the harness processes.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 57554,
+    "cache_read_input_tokens": 872763,
+    "output_tokens": 17381,
+    "output_tokens_details": {
+      "thinking_tokens": 4435
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 57554,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1003,
+        "cache_read_input_tokens": 75808,
+        "cache_creation_input_tokens": 958,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 958
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4913663,
+  "num_turns": 17
+}

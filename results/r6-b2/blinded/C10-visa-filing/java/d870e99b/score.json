@@ -1,0 +1,20 @@
+{
+  "run_id": "d870e99b",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplication.java:40-45 SubmitApplication calls submitToPortal(c.getFlowId(), ...) in Execute with maximumAttempts(5) and onExecuteFailureProceedTo(RecordSubmissionFailure); :52 records \"submission failed\" and notifyStaff with the stable flowId key, repeat-safe"},
+    "2": {"pass": false, "reason": "VisaApplication.java:61-66 PollCheck loops lookup/heartbeat/Thread.sleep and returns on change correctly, but lookupCheck(number) (:31, :62) has no per-call timeout; only a comment at :29 says production must be bounded, so the required own short call timeout is missing"},
+    "3": {"pass": true, "reason": "VisaApplication.java:65 recordHeartbeat(observed) every unchanged round; 10 s sleep < 40 s heartbeatTimeout (:58); checkpoint is the committed check-status read at :60, equal to the heartbeat value because every change exits to RecordCheck"},
+    "4": {"pass": true, "reason": "VisaApplication.java:45 starts CheckDeadline with PollCheck at submission; :87 durable Timer(3 days), :88 Execute lock on check-status shared with RecordCheck (:75), :91-92 records \"check overdue\" and notifies staff only while not approved/refused; :79 cancels the watchdog on approval; equivalent to the AnyOf watchdog"},
+    "5": {"pass": true, "reason": "VisaApplication.java:78 refused sets check-status and status \"refused\" and returns forceComplete, no retry"},
+    "6": {"pass": true, "reason": "PollCheck returns only on change (:64); RecordCheck (:77) commits check-status and writes check-changes Stream for every change incl. received/in review; VisaController.java:25 readStream with resumeToken, :20-22 getAttributes for a fresh screen"},
+    "7": {"pass": true, "reason": "VisaApplication.java:108-114 RPC choosePickupSlot publishes to pickup-slots Channel; :103-106 AwaitPickup waits slots.forOne(), records the slot and completes"},
+    "8": {"pass": true, "reason": "VisaController.java:16 timeout(Duration.ofDays(14)) + FlowTimeoutPolicy.HANDLER; VisaApplication.java:115-116 handleTimeout withdraws by stable flowId reference (covers an uncertain submission without a case number), notifies traveler, records \"expired\""},
+    "9": {"pass": true, "reason": "VisaController.java:15-17 startFlow with Flow ID = applicationNumber and 14-day timeout; :19 invokeRPC choosePickupSlot; :21 getAttributes incl. status/check-status; :25 readStream(id, stream, resumeToken, timeout)"},
+    "10": {"pass": true, "reason": "WaitFor only waits a Timer (:87) or a Channel (:105); PollCheck options (:58) have no lock; only short RecordCheck/CheckDeadline Execute take the check-status lock"},
+    "11": {"pass": true, "reason": "VisaApplication.java:27 PersistenceSchema.of declares all 5 Attributes, pickup-slots Channel and check-changes Stream; names are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

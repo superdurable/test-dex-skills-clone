@@ -1,0 +1,18 @@
+{
+  "run_id": "f0855d31",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "refill_flow.py:94-107 one Flow per fill; SendRefillReminder.wait_for builds a durable Timer.by_duration to NEXT_REMINDER_AT (parsed instant, then now+3d at :141); execute go_to(SendRefillReminder) at :142, one send per Step execution; delay uses Worker clock datetime.now (:98) instead of first_attempt_at, a tolerated drift"},
+    "2": {"pass": true, "reason": "refill_flow.py:145-178 record_refill/record_sms_stop set STOP_REASON and publish STOP_REQUESTED in one commit; wait is AnyOf(Timer, STOP_REQUESTED.for_one()) (:101-107, one Channel with reason payload is an accepted alternative); execute checks the atomically written STOP_REASON from its snapshot (:114-118) before sending, equivalent to checking the Timer; RPC lock STOP_REASON is not held by any Step, so the send never blocks an RPC (design 1); later WaitFor skips and Execute completes (:95-96)"},
+    "3": {"pass": true, "reason": "refill_flow.py:66-68,122-131 SMS call in Execute with reference sha256(flow_id)+reminder number from REMINDERS_SENT snapshot, stable across retries; services-summary shows no key applied twice"},
+    "4": {"pass": true, "reason": "refill_flow.py:140 REMINDERS_SENT set after each confirmed send; STOP_REASON refill/stop at :149; controller.py:115-132 reads both via get_attributes"},
+    "5": {"pass": true, "reason": "refill_flow.py:74-80 earlier Execute parses; unreadable -> first_due = flow_started_at and UNREADABLE_FIRST_TIME=True; wait_for skip_immediately when due<=now (:99-100) so reminder 1 is sent at once, then 3-day loop; accepted alternative, no failure path"},
+    "6": {"pass": true, "reason": "refill_flow.py:52-63 parse_first_reminder uses ZoneInfo(zone_name) from the input, fold=0, round-trip rejects skipped local times; deterministic, no external call; tzdata pinned"},
+    "7": {"pass": true, "reason": "controller.py:56-57,65-81 start with Flow ID refill-<fill_id>, DISALLOW reuse, ignore_already_started; :83-113 invokes record_refill/record_sms_stop RPCs; :115-132 reads reminders_sent, stop_reason, unreadable_first_time"},
+    "8": {"pass": true, "reason": "refill_flow.py:94-107 WaitFor reads only Attributes and the clock, no external call; REMINDER_INTERVAL = timedelta(days=3) at :30, no shorter production value"},
+    "9": {"pass": true, "reason": "refill_flow.py:162-170 PersistenceSchema declares all five Attributes and STOP_REQUESTED; single domain-named PrescriptionRefillFlow in Registry (controller.py:140)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

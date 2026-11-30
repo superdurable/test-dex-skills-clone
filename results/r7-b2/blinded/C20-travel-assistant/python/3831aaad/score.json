@@ -1,0 +1,19 @@
+{
+  "run_id": "3831aaad",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:12-15 flow_id = 'travel-'+sha256(employee_id); controller.py:40-41 StartFlowOptions has no timeout (flow_options.py: None disables it); GenerateAnswer travel.py:149-150 rebuilds input from STATE summary+recent, no provider conversation ID"},
+    "2": {"pass": false, "reason": "Paging passes (PAGES chunked, travel.py:69-76, archived pages never deleted, controller.py:64-69 loads one PAGES.instance), but State travel.py:44-55 has no summarized range field and travel.py:83 keeps only the last 2000 characters of a concatenation, so the summary covers no explicit message range"},
+    "3": {"pass": true, "reason": "select_model RPC travel.py:242-249 with STATE.lock() stores state.model; ReceiveMessage travel.py:135 copies it to turn_model; GenerateAnswer travel.py:150 uses turn_model"},
+    "4": {"pass": true, "reason": "Operation(reference, kind, argument) stored in state.operation by SaveAnswer travel.py:169-171 before any effect; decide_approval travel.py:252-260 requires phase 'approval' and an exact reference/kind/argument match, approved is a typed bool; search/policy run without approval travel.py:100-104"},
+    "5": {"pass": true, "reason": "ExecuteCardOperation travel.py:177-183 is its own Step reached once (decide_approval moves phase to 'effect'); reference = sha256(flow_id, message_id, kind, argument) travel.py:97 is fixed in the Step input, so default retries reuse it and it is unique across conversations"},
+    "6": {"pass": true, "reason": "send_message travel.py:231-236 publishes to Channel INBOX; ReceiveMessage travel.py:126-127 waits INBOX.for_one() and is re-entered only after SaveAnswer/SaveCardResult/SaveStoppedAnswer, so messages are taken FIFO after the current turn"},
+    "7": {"pass": false, "reason": "stop_answer travel.py:265-274 sets stopped but keeps phase 'approval' and the operation; decide_approval travel.py:255-260 does not check stopped, so an approval arriving after Stop commits starts the booking (SaveStoppedAnswer travel.py:208 then dead-ends on 'effect'), and stop-then-reject schedules SaveStoppedAnswer twice, starting two ReceiveMessage paths; the unstarted call is not recorded as canceled"},
+    "8": {"pass": true, "reason": "GenerateAnswer travel.py:151-154 writes OUTPUT.buffered_text while producing; SaveAnswer travel.py:168 commits the assistant message; controller.py:60-62 STATE read (recent, operation) plus get_queued_messages travel.py:238-240 serve a reload"},
+    "9": {"pass": true, "reason": "controller.py: start 38, send 43, approve 54, stop 57, choose_model 51, history_page 64, state 60, queued_messages 48, live read_stream with token 71-72"},
+    "10": {"pass": true, "reason": "model_reply and tools only in GenerateAnswer.execute travel.py:150 and ExecuteCardOperation.execute travel.py:182; wait_for only INBOX.for_one(); PersistenceSchema.of(STATE, PAGES, INBOX, OUTPUT) travel.py:229; names conversation/history/messages/answer; no credentials in input"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "b18b8b15",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:146-149 StartDigitization returns go_to_many with two Step types ProcessOcrBox and ProcessColorBox, each with its own BoxWork input; per-kind Attributes, references, and stop flags kept apart (flow.rs:43-52, 205-212)"},
+    "2": {"pass": true, "reason": "src/flow.rs:214-228 run_box processes one box per Execute and ProcessOcrBox/ProcessColorBox go_to themselves with box_number+1 (flow.rs:262, 306)"},
+    "3": {"pass": true, "reason": "src/flow.rs:249-258, 293-302 WaitFor uses a durable Timer::by_duration(60s) from box 2 on (raced with the lane's stop Channel); no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/flow.rs:98-119 RPC StopDigitization durably sets ocr-stop-requested/color-stop-requested Attributes and publishes a wake Channel; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "src/flow.rs:215-220 Execute checks the lane's stop Attribute before call_service, sets state=stopped, and the Step returns graceful_complete (flow.rs:263); the running box is never canceled"},
+    "6": {"pass": true, "reason": "src/flow.rs:263, 307, 277, 321 every lane end (completed, stopped, failed) is graceful_complete, so the run completes only after both lanes end; no ForceComplete"},
+    "7": {"pass": true, "reason": "src/flow.rs:173 reference digitize-<collection>-<kind>-<box> (collection maps 1:1 to Flow ID digitization-<collection>, main.rs:23-25); box number advances in Step input and done Attribute committed with the decision (flow.rs:223-228); services-summary.json shows no business key applied twice"},
+    "8": {"pass": true, "reason": "src/flow.rs:44-49 per-kind ocr-boxes-done/ocr-state and color-boxes-done/color-state written only by that lane's Step (run_box via Lane); state=stopped is the stopped-early flag, read via get_attributes in main.rs:49-58"},
+    "9": {"pass": true, "reason": "src/main.rs:78-99 starts with collection_id and box_count; main.rs:100-117 invokes StopDigitization RPC; main.rs:42-69 reads both kinds' progress with get_attributes"},
+    "10": {"pass": true, "reason": "src/flow.rs:249-258, 293-302 WaitFor only returns Timer/Channel waits, no external calls; all 7 Attributes and 2 Channels declared in persistence() flow.rs:77-88; one Flow type DigitizationFlow in the Registry (main.rs:20)"},
+    "11": {"pass": true, "reason": "src/flow.rs:153-166 box Steps set execute_method_timeout and heartbeat_timeout to 30 minutes (> 20) and a bounded retry policy (8 attempts, 8 h total); ureq client timeout 25 min (flow.rs:175)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

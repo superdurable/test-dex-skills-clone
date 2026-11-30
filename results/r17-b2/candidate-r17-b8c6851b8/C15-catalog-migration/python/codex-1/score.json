@@ -1,0 +1,18 @@
+{
+  "run_id": "c217bf79",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:72 StartMigration go_to_many(ReadExportPage, AwaitExportPage) runs the reader and writer branches together; the handoff is a different mechanism (pages in the PageSpool external store, catalog.py:61, plus EXPORT progress; PAGE_READY carries only a bool doorbell, not records or a page reference), but reading never waits for writing and neither named Fail applies"},
+    "2": {"pass": true, "reason": "flow.py:91-124 one export page per Execute, then go_to(ReadExportPage); the cursor is in the EXPORT Attribute committed with the decision (only the reader writes it after start, retries reuse the snapshot), equivalent to Step input; heartbeat and method timeout 90s (flow.py:86-89) > 1 min; async httpx with asyncio.timeout(70) and client timeout 65 (catalog.py:43-44); default retry policy"},
+    "3": {"pass": true, "reason": "single writer branch WriteCatalogBatch (flow.py:157-189) writes records in export order by WritePosition(page_index, offset) over the spool, sequential awaits; a different mechanism from ForOne on a record Channel with the same ordering guarantee; services-log applied writes are in sorted order"},
+    "4": {"pass": true, "reason": "write in WriteCatalogBatch.execute (flow.py:180) sends record_number (catalog.py:52); services-summary shows 2400 applied, 21 duplicate, applied_more_than_once empty"},
+    "5": {"pass": false, "reason": "no end marker on a Channel: the writer completes when the reader's EXPORT.export_done is set and written == records_read (flow.py:161-171), woken by a 1s Timer poll in AwaitExportPage (flow.py:132-135); this is the named Fail 'a count comparison in an Attribute that the writer checks with a Timer'"},
+    "6": {"pass": true, "reason": "graceful_complete(MigrationResult(..., records_read, records_written)) at flow.py:167-171"},
+    "7": {"pass": true, "reason": "EXPORT.records_read written only by ReadExportPage after StartMigration's init (flow.py:110-118); WRITTEN written only by WriteCatalogBatch (flow.py:182,184); controller.py:60-72 reads both during the run"},
+    "8": {"pass": true, "reason": "controller.py:42-57 Flow ID catalog-migration-{migration_number}; status reads EXPORT and WRITTEN via get_attributes (controller.py:62); wait uses wait_for_flow and single_output(MigrationResult) (controller.py:135-138)"},
+    "9": {"pass": true, "reason": "the only WaitFor (flow.py:130-135) reads Attributes and makes no external call; PersistenceSchema.of(MIGRATION, EXPORT, WRITTEN, PAGE_READY) at flow.py:205; one Flow type CatalogMigration in the Registry (controller.py:112)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

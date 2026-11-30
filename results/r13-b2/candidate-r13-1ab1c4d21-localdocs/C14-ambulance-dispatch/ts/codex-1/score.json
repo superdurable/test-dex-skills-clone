@@ -1,0 +1,19 @@
+{
+  "run_id": "824bbce7",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/ambulance-dispatch.ts:98 LocateAddress races the three providers in-process inside one Execute via firstResponses (src/services.ts:36); the rubric names this as a fail. There is no GoToMany of lookup Steps and no sibling cancel. The losers are aborted in-process (aborted_by_client in the log), but each Step retry re-opens all three billed lookups."},
+    "2": {"pass": false, "reason": "The per-provider give-up is an in-process retry loop (src/services.ts:114-133) inside the single lookup Execute, not a per-branch Step. ExecuteFailure.proceedTo(RecordIncidentFailure) (src/ambulance-dispatch.ts:89) covers the whole lookup, and RecordIncidentFailure force-fails the run (:264). No branch ends on its own."},
+    "3": {"pass": true, "reason": "src/ambulance-dispatch.ts:107-109: the single lookup Execute writes only the first location (provider inside Location) to incident-state in its own commit. There are no parallel Steps, so no loser can write. This meets the requirement through a different mechanism."},
+    "4": {"pass": false, "reason": "src/ambulance-dispatch.ts:166 RequestCrews asks the five stations in-process inside one Execute via firstResponses. It has no Join fork, no endBranch, and no per-station Step or Channel equivalent."},
+    "5": {"pass": false, "reason": "src/ambulance-dispatch.ts:166-177: the first two are picked by in-process arrival order, not by a forBranches(round, 2) join over Dex-committed branch results. The other requests are closed by AbortController (src/services.ts:50), not by a sibling Step cancel. This depends on the missing join of item 4."},
+    "6": {"pass": true, "reason": "src/services.ts:57 drops results that arrive after the abort. No later Step waits for the remaining station results, and nothing resets a round (src/ambulance-dispatch.ts:173-177 moves straight to dispatch)."},
+    "7": {"pass": true, "reason": "src/ambulance-dispatch.ts:67-72 makeJob reference = sha256(incident_number, crew_id), fixed in the Step input (:174-175). DispatchCrew calls dispatch in Execute (:202) with that reference on every retry. services-summary shows applied_more_than_once empty."},
+    "8": {"pass": true, "reason": "incident-state holds location with provider and selected_crews (src/ambulance-dispatch.ts:31-38,109,172), and the dispatch-outcomes AttributeMap holds the dispatched crews (:51,205). Both are in the schema (:298), and src/controller.ts:42-44 reads them through client.getAttributes."},
+    "9": {"pass": true, "reason": "src/controller.ts:19 derives the Flow ID from the incident number (as the reference does) and :27 calls startFlow with the address input and IdReusePolicy.DISALLOW. :41-51 calls describeFlow and getAttributes."},
+    "10": {"pass": true, "reason": "Only FinalizeDispatch has a WaitFor, which waits on a Channel (src/ambulance-dispatch.ts:232-234). The Attributes and the Channel are declared (:298), and the Flow type is unique. LocateAddress heartbeat/method 565s covers 3x185s in-process attempts (:85-86, services.ts:117). RequestCrews heartbeat/method 315s > 305s call (:152-153, services.ts:163), with bounded retry maximumAttempts 3. AbortSignal is passed to fetch (services.ts:102)."}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 10
+}

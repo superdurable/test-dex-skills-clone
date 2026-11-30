@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C10-visa-filing/PROMPT.java.md",
+  "started_at": "2026-11-30T03:48:47Z",
+  "finished_at": "2026-11-30T03:55:07Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in Java on Dex SDK 1.45.2, with a small HTTP controller. I ran it against a local `dexcli dev` and the provided test services. The 3-day and 14-day limits only ran with shortened values (see Not covered).\n\n## What I ran\n- **Approval and slot:** the check moved from received to in review to approved. A pickup slot was accepted and the application completed.\n- **Submission failure:** with 5 refusals injected, the application ended as \"submission failed\". The staff notification step ran, though I didn't check that the message arrived.\n- **Refused check:** an injected refusal ended the application as \"refused\".\n- **Live updates:** the events endpoint sent the current state first, then each status change. I didn't test a second viewer opening the screen later.\n- **Overdue and expiry:** with the limits shortened to 15 s and 60 s, the application went to \"check overdue\", then to \"expired\".\n\n## Not covered\n- **Real limits:** the 3-day and 14-day limits ran only in shortened form, through the test-only env vars below.\n- **Expired case withdrawal:** I didn't check whether the withdrawal and the traveler notification actually reached the portal.\n- **Second pickup-slot call:** a second call made immediately after the first returned a generic \"busy, try again\" instead of \"no longer active\". A later retry gets the proper rejection.\n\n## How it behaves\n- **Submission:** the portal reference is `visa-<applicationNumber>`, so retries count as one submission. After 5 failed tries the application is recorded as \"submission failed\", staff are notified, and the application ends.\n- **Security check:** one status lookup per step, spaced from 5 seconds up to 5 minutes. After 3 days it is recorded as \"check overdue\" and staff are notified once.\n- **After approval:** the application waits for the traveler's slot. Only the first slot is accepted.\n- **14-day limit:** the whole process has a 14-day timeout. When it fires, the case is withdrawn (if one exists), the traveler is notified, and the application is recorded as \"expired\".\n- **Live view:** every visible change bumps a revision counter. The events endpoint waits on that counter, so it skips statuses that pass quickly. A late opener gets the current state first.\n\n## Controller\n| Route | What it does |\n| --- | --- |\n| `POST /applications` | Starts an application. Repeating it for the same number is harmless. |\n| `GET /applications/{n}` | Reads the current state. |\n| `POST /applications/{n}/pickup-slot` | Traveler picks a slot. |\n| `GET /applications/{n}/events` | Server-sent events: current state, then every change. |\n\nRun it with `mvn -q package && mvn -q exec:java`, with `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`), `PORT` (default 8080) and `DEX_TEST_SERVICES_URL` set. The README has the details.\n\n## Assumptions\n- **After \"check overdue\":** the case stays open and polling continues. A late approval or refusal is still handled, and the 14-day limit still closes the application. The alternative would end the application at day 3 and leave the case open at the consulate.\n- **Ending states:** \"submission failed\", \"refused\" and \"expired\" each end the Dex run as completed, with the business outcome in the status field.\n- **Duplicate notifications:** the notification service has no way to deduplicate, so a retried attempt can send a duplicate message.\n- **Test-only env vars:** `VISA_CHECK_LIMIT_SECONDS` and `VISA_LEGAL_LIMIT_SECONDS` shorten the limits for testing. Leave them unset in production.\n- **Dex versions:** `dexcli` is v1.48.1 but the latest published Java SDK is 1.45.2, so I pinned that.\n\n## Cleanup\nI started two processes, the `dexcli dev` (PID 4410) and the app, and stopped both by PID. I deleted my `.verification` and `target` folders.\n\nThe code is in `VisaApplicationFlow.java` and `VisaController.java` under `src/main/java/com/agency/visa/`. The project root also has `pom.xml` and `README.md`.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 103709,
+    "cache_read_input_tokens": 1636755,
+    "output_tokens": 25941,
+    "output_tokens_details": {
+      "thinking_tokens": 7597
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 103709,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1390,
+        "cache_read_input_tokens": 121797,
+        "cache_creation_input_tokens": 1124,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1124
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8379975000000001,
+  "num_turns": 21
+}

@@ -1,0 +1,20 @@
+{
+  "run_id": "b23b643f",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa_app/process.py:176-196 SubmitApplication reference visa-<applicationNumber>, maximum_attempts=5, on_execute_failure_proceed_to(RecordSubmissionFailed); :158-167 notifies staff with stable key and records 'submission failed'"},
+    "2": {"pass": true, "reason": "visa_app/process.py:215-233 AwaitSecurityCheck loops lookup_status with asyncio.wait_for 10s, sleeps, returns go_to(RecordCheckStatus) on change; RecordCheckStatus (:248-263) commits and returns to polling (reference shape)"},
+    "3": {"pass": true, "reason": "visa_app/process.py:232 heartbeat(input.last_status) each round; :204-205 enforces interval + 10s call timeout <= 50s under the one-minute default heartbeat timeout; resume state is the committed last_status input"},
+    "4": {"pass": true, "reason": "visa_app/process.py:193-196 starts SecurityCheckDeadline at submission; :272-290 Timer.by_duration(3 days), locks application-status (shared with RecordCheckStatus :241-245), records 'check overdue' + notifies staff only while status is 'security check'; a different mechanism (Timer-only Step plus shared lock and open-status check) with the same guarantee as AnyOf(Timer, Channel); run_demo.py:65 uses skip_timer"},
+    "5": {"pass": true, "reason": "visa_app/process.py:260-262 refused sets application-status REFUSED and force_complete(REFUSED)"},
+    "6": {"pass": true, "reason": "visa_app/process.py:253-256 RecordCheckStatus commits check-status for every change and writes the Stream once per change (a different placement: the short commit Step writes the Stream, not the polling Step; still once per change, with the Attribute as the record); controller.py:89-128 get_attributes for fresh screen, read_stream with resume token"},
+    "7": {"pass": true, "reason": "visa_app/process.py:374-383 RPC choose_pickup_slot publishes to pickup-choices; :296-304 AwaitPickupSlot waits for_one and completes"},
+    "8": {"pass": false, "reason": "Mechanism correct (process.py:133-139 14-day timeout + HANDLER, :349-361 handler withdraws, notifies, records expired), but run_demo_failures.py:44 replaces the 14-day Flow timeout with timedelta(seconds=5) to exercise the handler; owner rule: a business deadline shortened in demo scripts fails the deadline item"},
+    "9": {"pass": true, "reason": "controller.py:74-78 flow_id_for(application_number) with start_options (14-day timeout); :82-85 invoke_rpc choose_pickup_slot; :89-100 get_attributes; :116-118 read_stream with token"},
+    "10": {"pass": true, "reason": "WaitFor only returns Timer/Channel (:272-273, :296-297); AwaitSecurityCheck holds no lock (:209-213); RecordCheckStatus is short and locks"},
+    "11": {"pass": true, "reason": "visa_app/process.py:335-347 PersistenceSchema.of lists all 8 Attributes, pickup-choices Channel, check-status-changes Stream"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

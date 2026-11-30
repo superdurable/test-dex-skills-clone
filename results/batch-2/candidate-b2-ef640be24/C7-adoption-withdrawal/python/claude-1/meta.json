@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-24T21:46:16Z",
+  "finished_at": "2026-11-24T21:50:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption process is built in Python with Dex, and the four scenarios ran correctly against a local `dexcli dev` server. Both Flows pass `dexcli visualize` with no diagnostics. I did not test the 21-day timeout, and I did not run a type checker or write unit tests.\n\nI used `dex-python-sdk` 1.45.17 and `dexcli` v1.48.0. The files are in `adoption/`, and the README has the run commands.\n\n**Process design**\n- **Two separate Flows:** `AdoptionApplicationFlow` (ID `application-<number>`) and `HomeVisitFlow` (ID = the visit number). Visit teams and partner shelters address the visit by its own number.\n- **Visit start:** Every visit starts through `start_home_visit`, which applies the 21-day limit. If the visit still has no result after 21 days, a timeout handler ends it as `timed_out`.\n- **Visit result:** The visit job polls the visit service for pass or fail. When it ends, it tells the application that asked for it, if any. An application treats a timed-out visit like a failed one and declines.\n- **Status:** The application starts as `awaiting_home_visit`. After a pass it becomes `awaiting_counselor`, then `approved`, `declined` or `withdrawn`. A failed visit declines it.\n- **Withdrawal:** It stops the visit if one is still running and records `stopped_visit_number`. That field is empty when no visit was stopped. If a withdrawal arrives alongside a visit result or counselor decision, the withdrawal wins. After a decision it changes nothing and returns `accepted=False`.\n- **Staff view:** Staff see state through Dex Web or `controller.get_application_state`. The controller also starts applications, starts partner visits, and approves, declines or withdraws.\n\n**Scenarios run** (`python -m adoption.demo`)\n- Pass then approve.\n- Failed visit then declined.\n- Withdraw during a running visit: the visit was stopped, and its number shows as stopped on the application.\n- Withdraw while waiting for the counselor.\n\nA late withdrawal after approval returned `accepted=False` and the status stayed `approved`.\n\n**Things to know**\n- **Fixed visit service:** The fake visit service decides by visit-number suffix: `-FAIL` fails, `-SLOW` never finishes, and anything else passes.\n- **Starts must use the helper:** A visit started any other way will have no 21-day limit.\n- **No authorization:** The controller has no auth, so a real boundary must authorize who can approve, decline and withdraw.\n- **Summary and Display views:** I didn't add Dex Web Summary and Display views, because I couldn't reach the Dex docs to check the Python syntax."
+}

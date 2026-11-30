@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-27T09:55:47Z",
+  "finished_at": "2026-11-27T09:58:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the visa application process in Python with the Dex SDK (`dex-python-sdk` 1.45.17). I ran it against a local `dexcli dev` using fixed-result stand-ins for the portal and notifications, and all five outcomes worked.\n\n- **Happy path:** submit, check approved, traveler picks a slot, application completed.\n- **Refused:** the check came back refused and the application closed as refused.\n- **Check overdue:** the 3-day deadline fired, the application was recorded as \"check overdue\" and staff were notified.\n- **Expired:** I used a 3-second lifetime. The case was withdrawn through the portal, the traveler was notified and the application was recorded as \"expired\".\n- **Submission failed:** the stand-in portal refused every attempt. After 5 tries the application was recorded as \"submission failed\" and staff were notified.\n\nI did not test crash recovery or lost results. I also never ran the real 3-day and 14-day durations; I skipped the 3-day deadline timer, and the expiry run used the 3-second lifetime override.\n\n**What's in the folder**\n- `visa/flow.py` is the process.\n- `visa/services.py` holds the fixed-result stand-ins.\n- `visa/controller.py` starts the process, triggers the traveler's slot choice and reads state.\n- `run_demo.py` and `run_scenarios.py` drive it.\n- `README.md` has the model, run steps and assumptions.\n\n**How it behaves**\n- **Flow ID and restarts:** the Flow ID is `visa-application-<number>`. Starting the same application again attaches to the existing run.\n- **Duplicate submissions:** the portal call uses our own reference, so a retried submission counts as one.\n- **Screen updates:** `watch_check_status(number, seen_version)` waits until the check status changes, so the screen updates without reloading. Quick intermediate statuses may be skipped. `get_view` returns the current state to anyone opening the screen later, including after the application has closed.\n- **Check polling:** the process looks up the check status every 30 minutes. A separate 3-day timer and the first result to commit share a lock, so exactly one of them decides the outcome.\n- **Expiry:** the 14-day limit is a Flow timeout with a handler that withdraws the case, notifies the traveler and closes everything still running.\n\n**Assumptions I made**\n- The poll interval is 30 minutes. If lookups keep failing, polling continues until the 3-day deadline.\n- Expiry withdraws the case by our submission reference, so it also works if the submission was still in flight.\n- The pickup slot is free text, accepted only after approval and only once. Choosing a slot completes the application, and no slot catalogue or booking call was specified.\n- A refused or overdue check ends the process with no pickup.\n- The controller's `skip_timer` is a test hook that skips a timer, so the demos don't wait 30 minutes. The real durations stay in the code.\n\n`dexcli visualize` reports the flow as valid, with one warning. `ExpiryCleanupFailed` is reachable only as the fallback if the expiry handler's retries run out, so the analyzer flags it as unreachable.\n\nI started one `dexcli dev` (PID 98683) and stopped it by that PID. The other `dexcli dev` and server processes on the machine were not touched.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 80383,
+    "cache_read_input_tokens": 1958731,
+    "output_tokens": 21940,
+    "output_tokens_details": {
+      "thinking_tokens": 5949
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 80383,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1094,
+        "cache_read_input_tokens": 99503,
+        "cache_creation_input_tokens": 92,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 92
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7369131,
+  "num_turns": 28
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C12-climbing-gym-members/PROMPT.python.md",
+  "started_at": "2026-11-27T03:44:48Z",
+  "finished_at": "2026-11-27T03:48:17Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The gym directory and check-in log are built with Dex in Python. A concurrency script and a 250-entry demo ran against my own local `dexcli dev` and passed. `dexcli visualize` reports the Flow valid, with one lock warning described below.\n\n**Files** (all under `/private/tmp/dexskills-claude.W4KszS/run`)\n- `gym/gym_flow.py` is the process.\n- `gym/controller.py` is the minimal controller. `python gym/controller.py demo` runs one scripted pass through every action.\n- `stress.py` is the concurrency check.\n- `README.md` holds the model, run commands and assumptions.\n\n**Design**\n- **One Flow per gym.** The Flow ID is `gym-<id>`. `open_gym` is safe to repeat, and a gym can rejoin after it has left. `close_gym` drains any queued check-ins and then closes the directory and log together. Member records exist only inside that Flow.\n- **Members.** They are stored by card number, with whitespace removed and letters upper-cased. A lookup reads only that member. Register and update lock and load only that one member, so different members never block each other. If two updates hit the same member at once, the loser gets a lock conflict. The controller retries up to 20 times, then returns status `busy`.\n- **Check-ins.** The check-in call only queues the entry, so desks never conflict. One writer step appends queued entries to the log in chunks of 100.\n- **Paging.** Pages are 100 entries, newest first, addressed by a cursor (`before`, a sequence number). The same cursor always returns the same entries.\n\n**Verified:**\n- 60 concurrent registrations of 20 cards gave exactly 20 `ok`, and the rest came back as `exists`.\n- 30 concurrent updates of one member left a consistent record. Each of two simultaneous updates to different fields of another member survived.\n- 350 concurrent check-ins paged back as exactly 0–349, with no gaps or duplicates and identical results when a page was re-read.\n- After `close_gym`, new member calls return `gym_closed`.\n\n**Not verified:** under heavy same-member contention (30 at once), some calls still returned `busy` after the retries. Callers may need to try again, which the brief allows.\n\n**Assumptions** (also in the README):\n- The log is never pruned, so very large gyms should be checked against the Server's per-Flow size limits.\n- Check-ins are not validated against the directory.\n- The waiver date must be `YYYY-MM-DD`, and tier is free text.\n- The first page, with no cursor, always starts at the newest entry, so it changes as new check-ins arrive.\n- A check-in becomes readable a moment after it is queued. The controller's `check_in` waits for it by default.\n- There are no external services, so the clock is the only injected input.\n- `dexcli visualize` warns about a lock requirement on the member map, because the locks are set per call. This is a warning, and the graph is valid.\n\nI started one process, `dexcli dev`, on ports 48801 and 48802 with its own state directory under `.local/`. I stopped it by its PID, 35223, and left the other processes on the machine alone.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 75178,
+    "cache_read_input_tokens": 1757228,
+    "output_tokens": 23000,
+    "output_tokens_details": {
+      "thinking_tokens": 7937
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 75178,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1040,
+        "cache_read_input_tokens": 94006,
+        "cache_creation_input_tokens": 384,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 384
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7065427999999999,
+  "num_turns": 28
+}

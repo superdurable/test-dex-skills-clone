@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C2-stock-transfer/PROMPT.python.md",
+  "started_at": "2026-11-26T22:31:28Z",
+  "finished_at": "2026-11-26T22:33:37Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The stock-transfer process is built in Python on `dex-python-sdk` 1.45.17, and I ran it against a local `dexcli dev` server. Three runs gave the right result:\n\n- **Normal transfer:** a transfer of 10 units completed. Starting the same transfer a second time attached to the same run rather than creating a new one.\n- **Refusal:** a transfer of 1000 units was refused with \"Source has 100 units, 1000 requested\". No stage ran, so nothing changed.\n- **Failure:** I made the destination add fail and shortened the retry budgets to seconds for this test only. The reversal ran in the right order, once each, with its own reference. The transfer ended as `failed` with stock and ledgers restored.\n\nI did not run the real 1-hour and 1-day retry budgets. They are the defaults in the code and only the test shortens them.\n\n`dexcli visualize` is valid, with one harmless warning that the status attribute has no direct access in the source file.\n\n**How it works**\n- **Stages:** check stock, then dispatch note, remove units, arrival note, add units. Each stage retries for up to 1 hour.\n- **Failure:** if a stage still fails, reversal starts at that stage and runs back to the dispatch note, retrying each reversal for up to 1 day. Starting at the failed stage matters because it may have taken effect before timing out.\n- **No double changes:** every warehouse call carries a reference built from the transfer ID and stage, plus `/reverse` for reversals. The same reference is reused on every retry.\n- **Status:** staff read `in_progress`, `completed`, `refused` or `failed`, plus the current stage and a detail message, at any time. An unknown transfer ID reads as `unknown`.\n- **Controller:** `TransferController` starts the worker and offers two actions, `request_transfer` and `get_transfer`. Running `python -m stock_transfer.controller localhost:18801` demos all three cases.\n\n**Assumptions I made**\n- **Reversals:** the warehouse treats a reversal of something that never happened as a no-op.\n- **Stock check:** the check is not atomic with the removal, so I assume the removal enforces stock itself.\n- **Extra refusals:** a transfer is also refused if the quantity is zero or negative, or if source and destination are the same.\n- **Reversal gives up:** if a reversal still fails after 1 day, the transfer is marked `failed` with `reversal_incomplete=True`, so someone can clean it up by hand.\n- **Check fails:** if the stock check itself keeps failing for an hour, the transfer is marked `failed`. Nothing needs reversing in that case.\n- **Transfer ID:** the transfer ID is the business identity, so a repeated start with the same ID attaches to the existing run.\n\n**Processes:** I started one `dexcli dev` (PID 47241, ports 18801 and 18802) and stopped it by that PID. I did not touch the other processes on the machine.\n\nThe README has the run commands. The code is in `stock_transfer/`, with the failure test in `tests/test_reversal.py`.",
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 62113,
+    "cache_read_input_tokens": 806116,
+    "output_tokens": 15836,
+    "output_tokens_details": {
+      "thinking_tokens": 4052
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 62113,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1017,
+        "cache_read_input_tokens": 80454,
+        "cache_creation_input_tokens": 871,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 871
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4874836000000001,
+  "num_turns": 15
+}

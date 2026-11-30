@@ -1,0 +1,18 @@
+{
+  "run_id": "36fcef54",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level Grading Flow started from LaunchGrading via Client (marking.py:91-99), but the session learns the end only from ReportGrade (marking.py:147-159). ScoreSheet has no timeout/heartbeat for a 1-hour call and no failure route (marking.py:137-143), no child Flow timeout, no reconcile Timer; a failed grading never frees its slot and the session never ends (README admits it). The wait is not durable and the ending rule does not hold."},
+    "2": {"pass": true, "reason": "Flow ID session-<sha256(number)> (marking.py:15-16); QueueInitialBatch publishes the batch then goes to DispatchSheets (:51-55); controller refuses empty or >2000 batch and seeds STATE.waiting at start (controller.py:34-46)."},
+    "3": {"pass": true, "reason": "waitFor takes a sheet only when len(active) < 10 (marking.py:67-69); single dispatcher adds each dispatched sheet to active (:80-84)."},
+    "4": {"pass": true, "reason": "submit_sheet locks session-counts, which DispatchSheets also locks (marking.py:113, :61); waiting (seeded at start for the first batch) >= 2000 -> 'full; retry later' (:119-120); controller returns it, lock conflict -> 'busy; retry later' (controller.py:55-61)."},
+    "5": {"pass": true, "reason": "active/waiting in STATE changed under the STATE lock by DispatchSheets (marking.py:61, :78, :82); when none active and none waiting returns force_complete_if_channels_empty(SHEETS, REPORTS) with fallback DispatchSheets (:85-86)."},
+    "6": {"pass": true, "reason": "FlowClosingError/FlowNotActiveOrNotFoundError -> 'session ended or not found; refused' (controller.py:62-63); start DISALLOW + FlowAlreadyStartedError -> no new run (:41-48)."},
+    "7": {"pass": true, "reason": "STATE (session-counts) holds waiting, active, graded; status() reads it through Client get_attributes (controller.py:65-67)."},
+    "8": {"pass": true, "reason": "start_session / submit / status (controller.py:33, :50, :65) with CLI commands."},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, count, publish (marking.py:113-129); all Attributes/Channels in schemas (:110-111, :169-170); domain names; only DispatchSheets consumes sheets."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

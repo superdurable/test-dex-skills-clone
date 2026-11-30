@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-27T04:52:18Z",
+  "finished_at": "2026-11-27T04:56:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The order process is built with Dex in TypeScript. I ran it against a local `dexcli dev`, and a 5-photo order went from \"rendering\" to \"ready\". The packing summary listed all 5 photos once each. `dexcli visualize` reports the Flow graph as valid with no diagnostics. I didn't test retries or the failure path, because the render stand-in always succeeds.\n\n**How it works** (`src/order-flow.ts`)\n- **Start:** `StartRendering` sets the status to \"rendering\" and starts one `RenderOnePhoto` Step per photo, all at the same time. An order takes about as long as its slowest photo.\n- **Retries:** each photo retries on its own, for up to an hour, with backoff. A retry never re-renders the other photos. The render call gets a key that stays the same across retries.\n- **Ready:** `AwaitAllRendered` waits until every photo has reported. It then writes the packing summary, sets the status to \"ready\" and completes the Flow. The summary has the photo count and each photo's render result exactly once.\n\n**Controller** (`src/main.ts`)\n- `startOrder` uses the Flow ID `order-<orderId>`. A retried start attaches to the same run instead of creating a second order.\n- `readOrder` returns the status (\"rendering\", \"ready\" or \"failed\") and the packing summary once ready.\n- `npm start` runs a demo. It reads the server address from `DEX_FLOW_SERVICE_ADDRESS`, default `127.0.0.1:8801`.\n\nThe render service is a fixed-result stand-in in `src/render-service.ts`. `README.md` has a short file guide.\n\n**Assumptions**\n- If a photo still fails after an hour of retries, the order is marked \"failed\" and the Flow fails. It never becomes \"ready\". I chose this because an order is ready only when every photo is rendered. The brief doesn't say what should happen here.\n- An order with 0 photos or more than 200 is rejected when it starts.\n- \"Triggers every user action\" came to only starting an order, since staff only read. There is no cancel or retry action.\n- `typescript` is pinned to version 5 because the Dex analyzer fails on TypeScript 7.\n\nI started one `dexcli dev` (PID 34199) on ports 58101 and 58102 and stopped it by that PID. I also stopped one hung `dexcli visualize` (PID 31066) that I had started. The harness's own processes were not touched.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 53710,
+    "cache_read_input_tokens": 1451556,
+    "output_tokens": 12444,
+    "output_tokens_details": {
+      "thinking_tokens": 2327
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 53710,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 803,
+        "cache_read_input_tokens": 72523,
+        "cache_creation_input_tokens": 399,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 399
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.48454359999999996,
+  "num_turns": 27
+}

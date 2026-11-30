@@ -1,0 +1,25 @@
+{
+  "run_id": "5f0138e2",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "lot_flow.rs:154-160 place_bid returns Rejected(MissingBidder|AmountNotPositive) before INCOMING_BIDS.publish"},
+    "2": {"pass": true, "reason": "lot_flow.rs:147,154-168 PlaceBid takes no lock, only reads LOT_STATE and publishes to INCOMING_BIDS"},
+    "3": {"pass": true, "reason": "lot_flow.rs:210-251 AwaitActivity is the only consumer of INCOMING_BIDS and only writer of LOT_STATE/BID_CHUNKS; record_bids (255-282) appends in order and go_to(&AwaitActivity)"},
+    "4": {"pass": true, "reason": "lot_flow.rs:170-178 EndAuction publishes the note to CLOSING_NOTES; execute 227-246 records LotStatus::Ended(ClosedBySeller{note}) and completes"},
+    "5": {"pass": true, "reason": "lot_flow.rs:216-220 INCOMING_BIDS declared before CLOSING_NOTES in any_of; 242-246 force_complete_if_channels_empty on INCOMING_BIDS with fallback to AwaitActivity{ending}"},
+    "6": {"pass": true, "reason": "lot_flow.rs:216-220 any_of(bids, CLOSING_NOTES.for_one(), Timer::by_duration(30d)); loop at 250 registers a new Timer; has_any_timer_fired (229) leads to Unsold"},
+    "7": {"pass": true, "reason": "lot_flow.rs:206-208 loads only BID_CHUNKS 'current'; record_bids archives full 50-bid chunks under archive_key and writes current"},
+    "8": {"pass": true, "reason": "lot_flow.rs:256-280 keeps the newest 40 archived chunks, deletes older existing chunks, LotState.oldest_chunk tracks the oldest kept chunk"},
+    "9": {"pass": true, "reason": "controller.rs:101-158 bids_page reads LOT_STATE, current and at most two archived chunks in one get_attributes, newest first, before-sequence token; below oldest_sequence yields an empty page"},
+    "10": {"pass": true, "reason": "lot_flow.rs:73-95 LotState.status Open | Ended(ClosedBySeller{note} | Unsold); controller.rs:93-97 reads it"},
+    "11": {"pass": true, "reason": "controller.rs:53-64 start_flow_with_options with Flow ID = lot_id, request_id, ignore_already_started(true), IdReusePolicy::Disallow"},
+    "12": {"pass": true, "reason": "controller.rs:67-90 invoke_rpc PLACE_BID / END_AUCTION; Rejected(reason) returned to caller"},
+    "13": {"pass": true, "reason": "controller.rs:93-158 status and pages via client.get_attributes (LOT_STATE, BID_CHUNKS.instance)"},
+    "14": {"pass": true, "reason": "State bounded to 40 archived chunks + current (<=50) + small LotState (lot_flow.rs:255-281)"},
+    "15": {"pass": true, "reason": "lot_flow.rs:210-221 wait_for builds only Conditions; sequence from LotState.next_sequence (263-264)"},
+    "16": {"pass": true, "reason": "lot_flow.rs:137-143 declares LOT_STATE, BID_CHUNKS, INCOMING_BIDS, CLOSING_NOTES"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

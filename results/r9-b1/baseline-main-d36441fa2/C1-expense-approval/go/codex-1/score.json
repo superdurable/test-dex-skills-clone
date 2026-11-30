@@ -1,0 +1,25 @@
+{
+  "run_id": "ba15e91f",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/expense.go:255 ClassifyClaim: AmountCents <= 50_000 (500 USD) -> GoTo(ReimburseClaim); otherwise GoTo(AwaitManager) at :267, equivalent to > 500 for review"},
+    "2": {"pass": true, "reason": "claims/expense.go:282-287 AwaitManager.WaitFor AnyOf(decisionRecorded.ForOne(), Timer); Execute :301 checks HasTimerFired and escalates; ManagerWindow=72h from FlowStartedAt (:16,:261), no sleep or polling"},
+    "3": {"pass": true, "reason": "claims/expense.go:315-317 AwaitDirector.WaitFor is Until(decisionRecorded.ForOne()) with no Timer"},
+    "4": {"pass": true, "reason": "claims/expense.go:106-130 DecisionRejection compares Role with stored Status (pending_manager vs pending_finance_director, plus wall-clock At at :93) inside locked Decide RPC :218; refusal returned as Accepted=false+Reason and surfaced by CLI exit 3"},
+    "5": {"pass": true, "reason": "claims/expense.go:177-181,210-235 Decide is transactional with LockAttribute(ClaimState), checks Decision==nil and status, records decided status and publishes; loser gets lock conflict (retried in controller.go:143) then 'a decision has already been recorded'"},
+    "6": {"pass": true, "reason": "claims/expense.go:65 Decision.Comment omitempty; stored in State.Decision at :222 on both approve and reject"},
+    "7": {"pass": true, "reason": "claims/expense.go:354-378 payroll call only in ReimburseClaim.Execute with Reference ctx.FlowID() (derived from claim number via FlowID :39); no UUID, clock, or attempt"},
+    "8": {"pass": true, "reason": "claims/expense.go:345-350 retry TotalDuration 24h with backoff, then ProceedToOnExecuteFailure(WaitForPayroll) which loops back after a 5-minute Timer (:411-417); errors are returned, never swallowed"},
+    "9": {"pass": true, "reason": "ClassifyClaim :259, AwaitManager :297, AwaitDirector :326 all GoTo(ReimburseClaim); Rejected -> GracefulComplete at :299/:328"},
+    "10": {"pass": true, "reason": "claims/expense.go:136 claimState Attribute holds Status (pending_manager/pending_finance_director/approved/rejected/paid), Decider, PaymentNumber; set by ClassifyClaim, AwaitManager :304, Decide :223, RecordPayment :400"},
+    "11": {"pass": true, "reason": "controller/controller.go:87-99 StartFlow with FlowID(claim.Number), RequestID hash and AlreadyStarted IgnoreError (same request reattaches), FlowAlreadyStartedError for changed details surfaced"},
+    "12": {"pass": true, "reason": "controller/controller.go:133 InvokeRPCWithOptions(flowID, flow.Decide, decision) carries Role and Comment; refusal returned as Accepted=false and CLI exits 3 (cmd/expense/main.go:123)"},
+    "13": {"pass": true, "reason": "controller/controller.go:109 GetAttributes(ReadAttribute(ClaimState)) on FlowID(number); no history parsing or local copy"},
+    "14": {"pass": true, "reason": "WaitFor methods only build Conditions (:282,:315,:411); routing uses HasTimerFired and committed state; ids from FlowID/FlowStartedAt. Note: AwaitManager.WaitFor uses time.Until(stored deadline) for the Timer duration, a skill deviation but deterministic in absolute fire time"},
+    "15": {"pass": true, "reason": "claims/expense.go:210-235 Decide only validates, reads/writes claimState, publishes decisionRecorded; no payroll call"},
+    "16": {"pass": true, "reason": "claims/expense.go:185-190 schema declares claimState and decisionRecorded; single ExpenseClaimFlow in Registry (controller.go:27)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

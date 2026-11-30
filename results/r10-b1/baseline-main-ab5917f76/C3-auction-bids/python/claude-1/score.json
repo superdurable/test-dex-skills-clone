@@ -1,0 +1,76 @@
+{
+  "run_id": "87efdd65",
+  "case": "C3-auction-bids",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "lot_flow.py:190-192 place_bid calls validate_bid (bidder blank / amount <= 0) and returns BidReceipt(False, reason) before BIDS.publish"
+    },
+    "2": {
+      "pass": true,
+      "reason": "lot_flow.py:188 place_bid is a plain @rpc with no lock_attributes; it only publishes to BIDS (line 195), no read-modify-write of history"
+    },
+    "3": {
+      "pass": true,
+      "reason": "lot_flow.py:142-145 RecordBids appends BIDS.results in Channel order via _record and go_to(RecordBids); DrainBids (162-173) also consumes, but only after RecordBids has left, so writes stay serialized with the same order and no-loss guarantee"
+    },
+    "4": {
+      "pass": true,
+      "reason": "lot_flow.py:198-205 end_auction records CLOSING_NOTE and publishes to CLOSE; RecordBids else-branch (147) goes to FinishLot which completes the run (155-157)"
+    },
+    "5": {
+      "pass": true,
+      "reason": "lot_flow.py:124-125 BIDS declared before CLOSE in any_of; FinishLot (156) uses force_complete_if_channels_empty on BIDS with fallback DrainBids"
+    },
+    "6": {
+      "pass": true,
+      "reason": "lot_flow.py:123-127 any_of(bids, close, Timer.by_duration(30 days)); go_to(RecordBids) re-registers the Timer; has_timer_fired (136) leads to UNSOLD"
+    },
+    "7": {
+      "pass": true,
+      "reason": "lot_flow.py:78,96-107 AttributeMap bid-chunks, 50 bids per chunk; Execute loads only the 'current' instance (131) and blind-writes the archived chunk key"
+    },
+    "8": {
+      "pass": true,
+      "reason": "lot_flow.py:108-115 deletes archived chunks wholly older than count-2000; the oldest kept chunk is derived deterministically from bid-count (state field equivalent)"
+    },
+    "9": {
+      "pass": false,
+      "reason": "service.py:109-128 get_bids takes an offset page number recomputed from the live bid-count, with no stable token; new bids between reads shift every page, so paging back repeats bids (not the token guarantee the item requires)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "lot_flow.py:74-76 lot-status / lot-outcome / lot-closing-note Attributes, read by service.py:103-107 get_state"
+    },
+    "11": {
+      "pass": true,
+      "reason": "service.py:72-79 start_flow with flow_id 'lot-<id>', request_id, ignore_already_started=True, IdReusePolicy.DISALLOW"
+    },
+    "12": {
+      "pass": true,
+      "reason": "service.py:81-100 invoke_rpc FLOW.place_bid / FLOW.end_auction on flow_id(lot_id); BidReceipt reason returned to caller"
+    },
+    "13": {
+      "pass": true,
+      "reason": "service.py:103-137 status and pages read via AsyncClient.get_attributes (Attributes and AttributeMap instances), no local copy"
+    },
+    "14": {
+      "pass": true,
+      "reason": "lot_flow.py:29-30,108-115 at most ~41 chunks of 50 bids plus current; bid-count and status Attributes are small"
+    },
+    "15": {
+      "pass": true,
+      "reason": "lot_flow.py:122-127 WaitFor only builds Conditions; seq comes from BID_COUNT (97-102), not clock or randomness"
+    },
+    "16": {
+      "pass": true,
+      "reason": "lot_flow.py:186 PersistenceSchema.of(STATUS, OUTCOME, CLOSING_NOTE, BID_COUNT, BID_CHUNKS, BIDS, CLOSE)"
+    }
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

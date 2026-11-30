@@ -1,0 +1,25 @@
+{
+  "run_id": "c358ef87",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/lot.rs:146-151 place_bid refuses an empty bidder or amount_cents<=0 with a reason before INBOX.publish"},
+    "2": {"pass": true, "reason": "src/lot.rs:145-161 place_bid takes no lock and only publishes to lot-inbox; no Attribute write in the RPC"},
+    "3": {"pass": true, "reason": "src/lot.rs:232-281 CollectBids is the only writer of bid-chunks, appends INBOX.at_least(1) results in Channel order, go_to(CollectBids); later arrivals stay queued"},
+    "4": {"pass": false, "reason": "src/lot.rs:253-256,276-277 End sets status Ended{note} but moves to DrainAfterEnd (lot.rs:292-301), which loops forever; no Step ever completes the run"},
+    "5": {"pass": false, "reason": "single Channel keeps bids-before-end in order, but bids published after End yet before status flips get Receipt accepted=true (lot.rs:152-160) and are then discarded as late_refused (lot.rs:236-238, 296-300); no drain or ForceCompleteIfChannelsEmpty"},
+    "6": {"pass": true, "reason": "src/lot.rs:214-217 any_of(INBOX.at_least(1), Timer::by_duration(idle)) re-registered on each go_to(CollectBids); has_any_timer_fired -> Unsold (lot.rs:222-229)"},
+    "7": {"pass": false, "reason": "chunks are keyed by index, but StepOptions.execute_load_attribute_map(&CHUNKS) (lot.rs:208) loads every current instance (SDK step_options.rs:270) on each bid batch, not only the current chunk"},
+    "8": {"pass": true, "reason": "src/lot.rs:263-273 deletes chunk keys below oldest_kept (41 chunks kept) and tracks first_retained_seq in lot-state"},
+    "9": {"pass": false, "reason": "GET_BIDS.load_attribute_map(&CHUNKS) (lot.rs:138) loads every instance instead of the needed chunks, and the page token is a page number counted from the moving total_bids (lot.rs:175-180), so paging back shifts as new bids arrive"},
+    "10": {"pass": true, "reason": "src/lot.rs:40-46 LotStatus Open/Ended{note}/Unsold in lot-state, read by controller.rs:144-147"},
+    "11": {"pass": true, "reason": "src/controller.rs:64-72 Flow ID = lot_id, ignore_already_started(true), IdReusePolicy::Disallow"},
+    "12": {"pass": true, "reason": "src/controller.rs:103-106 invoke_rpc_with_options PLACE_BID/END_AUCTION on lot_id; main.rs:41 prints the Receipt with the refusal reason"},
+    "13": {"pass": true, "reason": "src/controller.rs:145 client.get_attributes(LOT) for status; controller.rs:151 client.invoke_rpc(GET_BIDS) for pages"},
+    "14": {"pass": true, "reason": "retention keeps 41 chunks of 50 (lot.rs:19-20,263-273); LotState is a few counters"},
+    "15": {"pass": true, "reason": "wait_for (lot.rs:211-218) makes no external call; seq = state.total_bids (lot.rs:242-243), no clock or randomness"},
+    "16": {"pass": true, "reason": "src/lot.rs:131 declares lot-state, bid-chunks, and lot-inbox (the design uses one Channel for bids and end)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 16
+}

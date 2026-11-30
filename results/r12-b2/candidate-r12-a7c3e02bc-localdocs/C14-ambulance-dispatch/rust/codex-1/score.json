@@ -1,0 +1,19 @@
+{
+  "run_id": "b8f19a77",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:178-199 StartGeocoding go_to_many three LookupAddress (one Step type, one provider each) plus SelectLocation; lookups publish to Channel LOCATED (flow.rs:235) and SelectLocation (flow.rs:266-288) waits LOCATED.for_one and cancel_sibling_step(LookupAddress) in its decision (same source execution, so siblings); geocode polls context.is_cancelled (services.rs:159-166). Result-equivalent Channel collector instead of winner-cancels: one cancel decision, no race, losers aborted"},
+    "2": {"pass": true, "reason": "src/flow.rs:218-228 LookupAddress maximum_attempts(2) and on_execute_failure_proceed_to AbandonLookup, which dead_ends (flow.rs:249-254); run continues, SelectLocation only fails after GEOCODER_FAILED.for_n(3)"},
+    "3": {"pass": true, "reason": "src/flow.rs:274-288 only SelectLocation writes LOCATION (with provider field) in the same commit as the sibling cancel; single writer, equivalent to winner-writes"},
+    "4": {"pass": true, "reason": "Result-equivalent Channel form: src/flow.rs:323-338 RequestStations go_to_many five AwaitStationOffer + SelectCrews; each station publishes OFFERS once on success and dead_ends (flow.rs:355-360); SelectCrews consumes two"},
+    "5": {"pass": true, "reason": "src/flow.rs:372-416 SelectCrews waits OFFERS.for_n(2), reads the two crews, moves to DispatchCrew x2 and cancel_sibling_step(AwaitStationOffer) in the same decision; request_crew polls context.is_cancelled (services.rs:110-114,159-166)"},
+    "6": {"pass": true, "reason": "No Step waits on OFFERS again; FinishDispatch (flow.rs:494-499) waits only DISPATCH_FINISHED and STATIONS_WITHDRAWN; no reset"},
+    "7": {"pass": true, "reason": "src/flow.rs:465-467 DispatchCrew Execute uses reference {flow_id}/dispatch/{crew_id}, stable across retries (maximum_attempts 5, failure route RecordUnconfirmedDispatch); fake drops repeats (services.rs:123-140)"},
+    "8": {"pass": true, "reason": "src/flow.rs:15-19 Attributes location (Location.provider), selected-crews, AttributeMap confirmed-dispatches; read via client.get_attributes in controller.rs:84-101"},
+    "9": {"pass": true, "reason": "src/controller.rs:48-75,123-125 Flow ID incident-sha256(number) (reference also keys on incident number), address in request_id and checked on FlowAlreadyStarted; read_id reads Attributes"},
+    "10": {"pass": true, "reason": "WaitFor bodies only build Conditions (flow.rs:266,372,494); all Attributes/AttributeMap/Channels declared (flow.rs:154-166); one Flow in Registry (main.rs:28); lookup and station Steps execute_method_timeout and heartbeat_timeout 300s (flow.rs:517-521) and observe is_cancelled"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

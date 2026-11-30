@@ -1,0 +1,18 @@
+{
+  "run_id": "8aef7c0a",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type (translation-flow.ts:161), registered with AccountFlow in one Registry (controller.ts:79), vendor called in StartVendorJob.execute (translation-flow.ts:74); account starts it top-level via Client with stable ID translationId and requestId (account-flow.ts:178) and waits durably with a Timer poll (AwaitTranslation, account-flow.ts:210-219)"},
+    "2": {"pass": true, "reason": "One AccountFlow per account (ID vendor-account-N, types.ts:78); OpenIntake starts maxRunning=25 HandleDocument slots (account-flow.ts:124-127), each takes one document via waitingDocuments.forOne() and loops back only after FinishTranslation (account-flow.ts:239)"},
+    "3": {"pass": true, "reason": "admitDocument under intake lock returns false when context.channelSize(waitingDocuments) >= maxWaiting (500), else publishes (account-flow.ts:327-334); no separate counter"},
+    "4": {"pass": true, "reason": "closeIntake sets closed under the same intake lock as admitDocument and publishes closeRequests (account-flow.ts:338-346); HandleDocument (locked) returns taken documents via ReturnDocument (new SubmissionFlow round with stable ID, account-flow.ts:155-157,258) after close; idle slots end on AnyOf(forOne, GracefulCompletion.requested()) with deadEnd (account-flow.ts:145,150-152); CloseIntake gracefulComplete waits for running AwaitTranslation loops; no StopFlow"},
+    "5": {"pass": true, "reason": "accountIdForCustomer computes FNV-1a hash of customerId % 4 with fixed accountFlowId(index) (types.ts:69-80), called once in controller.submitDocument (controller.ts:109)"},
+    "6": {"pass": true, "reason": "controller starts SubmissionFlow with ID submission-<submissionId> and returns at once (controller.ts:104-114,198-203); OfferToAccount on refusal goes to WaitBeforeNewOffer (durable Timer) and offers again forever, exhausted retries proceedTo the same loop (submission-flow.ts:49-51,66,112-118) - a durable Timer loop instead of Step retry, same guarantee"},
+    "7": {"pass": true, "reason": "On FlowNotActiveOrNotFoundError OfferToAccount starts AccountFlow with first=request and ALLOW_IF_NOT_RUNNING (submission-flow.ts:84-88); OpenIntake publishes start.first (account-flow.ts:121-123); lost race -> FlowAlreadyStartedError -> Timer then re-offer via RPC (submission-flow.ts:90-92); translations are top-level Flows with IDs from the submission and vendor key = translation Flow ID (translation-flow.ts:74), so a reopened run never reuses an earlier result"},
+    "8": {"pass": true, "reason": "getAccountStatus RPC returns waiting = channelSize(waitingDocuments) and running = intake.running, incremented in HandleDocument and decremented in FinishTranslation under the intake lock (account-flow.ts:159,238,350-360); read through Client in controller.getAccountStatus (controller.ts:161)"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in any Step type; RPCs only read, check size, write the intake Attribute, and publish (account-flow.ts:327-361); all Attributes/Channels in getPersistenceSchema (account-flow.ts:323, submission-flow.ts:144, translation-flow.ts:185); Flow types AccountFlow/SubmissionFlow/TranslationFlow unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

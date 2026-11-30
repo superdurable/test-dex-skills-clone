@@ -1,0 +1,22 @@
+{
+  "run_id": "58ed1b59",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:59-84 confirm/decline RPCs only read po-outcome under its lock and publish SupplierNote to po-confirmations/po-declines; they write no Attribute and call nothing external"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:103-108 one waiting Step Wait.anyOf(confirmations, declines, buyerCancellations, Timer 48h); execute 118-133 checks hasTimerFired first, then each Channel's results, then routes"},
+    "3": {"pass": true, "reason": "Outcome decided once in AwaitSupplierAnswer.execute (PurchaseOrderFlow.java:117-141); HandOffToFulfilment/RecordHandOffFailure consume no Channel; RPCs refuse once po-outcome != AWAITING (79)"},
+    "4": {"pass": true, "reason": "Definition (b): confirmations.forOne() declared before declines.forOne() in anyOf (PurchaseOrderFlow.java:105-106) and execute checks confirmations first (121-126); only the winning alternative consumes"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:163-168 HandOffToFulfilment.execute on the CONFIRMED branch only calls fulfilment.handOff with key flowId+\"-handoff\"; no external call in RPCs"},
+    "6": {"pass": true, "reason": "Branch Steps set po-outcome Attribute and gracefulComplete(PurchaseOrderResult) (PurchaseOrderFlow.java:136-141, 168); PurchaseOrderController.getState:51-61 reads it with client.getAttributes, which works after closure"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:118-119 Timer branch -> close(\"CANCELLED\", \"SUPPLIER_TIMEOUT\") -> StepDecision.gracefulComplete (140)"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:22-28 client.startFlow(flow, request.purchaseOrderId(), ...) with requestId and ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:82-97 newRpcStub(PurchaseOrderFlow.class, id) + invokeRPC(stub::confirmPurchaseOrder/declinePurchaseOrder, note); FlowNotActiveOrNotFoundException/FlowClosingException returned as AnswerReceipt(false, outcome)"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.getState:51-61 reads po-outcome via client.getAttributes; cancel waits with waitForAttributeMatch notEqualTo AWAITING (101-104); RPC receipt keeps outcome AWAITING, not treated as outcome"},
+    "11": {"pass": true, "reason": "cancelPurchaseOrder (PurchaseOrderFlow.java:69-72) publishes to po-buyer-cancellations, whose forOne is in the same anyOf (107); execute 132-133 -> CANCELLED/BUYER_CANCELLED; refused once outcome set (79); controller cancel() uses invokeRPC (PurchaseOrderController.java:42-48, 89), no StopFlow"},
+    "12": {"pass": true, "reason": "waitFor (PurchaseOrderFlow.java:103-108) is pure; execute decides only from context.hasTimerFired() and Channel getConditionResults (118-133)"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:52-55 PersistenceSchema.of declares all five Attributes and three Channels; Registry has one Flow (DexRuntime.java:31)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

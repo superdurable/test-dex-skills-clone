@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-24T18:39:41Z",
+  "finished_at": "2026-11-24T18:43:34Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as a Dex Flow in TypeScript, and the end-to-end demo against a local `dexcli dev` server passed.\n\n**What the demo covered**\n- **Invalid bids:** a missing bidder or an amount that is zero, negative or NaN is refused right away, with the reason.\n- **Concurrent bids:** 2,600 simultaneous valid bids were all accepted. They were recorded in order, and the newest 2,000 are kept (sequences 600 to 2599).\n- **Paging:** the 2,000 kept bids read back newest first as 40 contiguous pages of 50.\n- **Seller ending:** a closing note ends the lot. A later bid is refused, bids already accepted still count, and the history stays readable after close.\n- **Unsold:** a lot with no bids for 30 days ends as unsold. A bid restarted the window. I fired the timer through the Client, so the 30 days stay the real duration.\n\nI did not run it against a real Dex deployment or under load beyond that test. I also checked the Flow with `dexcli visualize` (no diagnostics).\n\n**How it works**\n- **One Flow per lot:** the ID is `lot-<id>`. Bidding validates and queues the bid without taking a lock, so simultaneous bidders never conflict.\n- **Single writer:** one waiting Step takes the bid queue, the seller's end request and the 30-day timer. It records bids in acceptance order and loops, which restarts the 30 days.\n- **Bid history:** stored in chunks of 50, with chunks outside the newest 2,000 deleted. Readers see exactly the newest 2,000. Page tokens are bid sequence numbers, so they stay valid as new bids arrive.\n- **Ending:** the end step records any bid accepted at that moment before the lot closes, so no accepted bid is lost.\n\n**Things to know**\n- **Race at the 30-day mark:** a bid that lands just as the 30 days run out reopens the lot with a fresh window. Readers may briefly see it as ended and unsold.\n- **Fresh lot reads:** reading a lot's status in the instant after opening it can return nothing until the first step has run.\n- **Seller identity:** nothing checks that the caller is the seller. Enforce that in front of `endAuction`.\n- **TypeScript version:** the Dex analyzer failed under TypeScript 7, so the project pins TypeScript 5.\n- **External services:** none were needed, so there are no stubs.\n\nEverything is in `/private/tmp/dexskills-claude.60Vj7X/run`:\n- `src/auction-flow.ts`\n- `src/controller.ts`\n- `src/demo.ts`\n- `README.md`\n\nTo rerun the demo, start `dexcli dev --open=false`, then run `npx tsx src/demo.ts`."
+}

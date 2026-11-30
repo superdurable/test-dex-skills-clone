@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-28T08:36:37Z",
+  "finished_at": "2026-11-28T08:39:33Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built in TypeScript with Dex and works against the provided payroll service. I tested it by hand against a local Dex server. There are no automated tests.\n\nWhat I ran:\n- **Auto-approval:** a 120 USD claim and a 50 USD claim were approved and paid straight away.\n- **Manager decision:** a 900 USD claim was approved by the manager and paid.\n- **Two decisions at once:** I sent an approve and a reject for the same claim together. One was accepted. The other got a 409 saying the claim was already decided.\n- **Escalation to the finance director:** after the manager's 3-day wait was skipped, the manager's late decision got a 409. The finance director's approval was accepted and the claim was paid.\n- **Payroll failures:** I injected one `timeout_after_apply` and two `unavailable` faults on one claim. It still ended up paid once, and replaying the reference returned the same payment number.\n\nI did not test a rejection by the manager or finance director. I also did not test payroll being down for hours. In the code, payroll is retried for 6 hours at a time, with an hour's pause between rounds, so it never gives up.\n\n## Files\n- `src/expense-claim-flow.ts` holds the process.\n- `src/controller.ts` is the HTTP controller.\n- `src/payroll.ts` calls payroll at `DEX_TEST_SERVICES_URL`.\n- `src/app.ts` and `src/main.ts` start it.\n- `README.md` has the run steps.\n\n## Controller endpoints\n- `POST /claims` submits a claim. The claim number is the Flow ID.\n- `GET /claims/:n` returns the current state: who must decide, approved, rejected or paid, and the payment number once paid.\n- `POST /claims/:n/decisions` takes a role (`manager` or `finance_director`), the decider's id, an outcome (`approved` or `rejected`) and an optional comment. It returns 200 if the decision counted and 409 with a reason if not.\n- `POST /claims/:n/escalate` skips the 3-day wait. I added it so the escalation can be tested without waiting.\n\n## Assumptions\n- Only the manager named on the claim can decide as manager. Any finance director id is accepted.\n- A manager decision that arrives after the 3 days are up but before the claim moves on still counts. After the move, only the finance director's decision counts.\n- A repeated submission of the same claim number does nothing new. A submission with a different request ID but the same claim number returns 409.\n- Claims can be read for about 7 days after they close, which is the Dex default.\n- A decision that hits a momentary lock clash is retried by the controller up to 20 times, then returns 503.\n\n## Local setup\nI started my own `dexcli dev` and then my app. Both were stopped by their PIDs, and I did not touch anything else. A `dexcli dev` I did not start is now listening on 18801 and 18802, with data in `/tmp/tdex/data`, and I left it running. My tests may have run against it rather than my own server. The process code does not depend on which server it was.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 82721,
+    "cache_read_input_tokens": 1776731,
+    "output_tokens": 18817,
+    "output_tokens_details": {
+      "thinking_tokens": 4404
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 82721,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1008,
+        "cache_read_input_tokens": 101609,
+        "cache_creation_input_tokens": 324,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 324
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6968190999999997,
+  "num_turns": 24
+}

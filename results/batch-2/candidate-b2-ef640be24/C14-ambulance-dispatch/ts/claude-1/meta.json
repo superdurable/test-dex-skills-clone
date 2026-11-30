@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C14-ambulance-dispatch/PROMPT.ts.md",
+  "started_at": "2026-11-24T22:22:13Z",
+  "finished_at": "2026-11-24T22:26:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The dispatch process is built in TypeScript with the released Dex SDK (`@superdurable/dex` 1.45.16). I ran it end to end against a local `dexcli dev` server using fake services, and `dexcli visualize` reports no diagnostics. The run was one scripted scenario, run twice. I haven't tested the \"no provider can locate the address\" path or the \"dispatch fails five times\" path, and the \"fewer than two stations answer\" case isn't handled (see below).\n\n**How it works** (one Flow per incident, ID `incident-<number>`)\n- **Locating:** the start Step runs three lookups in parallel, one per provider. Each publishes its result to a Channel. A single waiting Step takes the first one.\n- **Ending the other lookups:** that same Step cancels the other lookups, which aborts their open requests so billing stops. If two providers answer at the same moment, only the first is used.\n- **Failing providers:** each lookup retries up to 3 times, then that provider is given up on. If all three are given up on, the incident fails with status `location-failed`.\n- **Crews:** the five nearest stations are asked in parallel. A collector waits for exactly two answers, then cancels the remaining requests. Late answers are never consumed.\n- **Withdrawal:** in parallel with the dispatch, the stations that weren't chosen get an explicit withdraw call, so their crews stay free.\n- **No double dispatch:** each crew is dispatched with a stable reference, `<flowId>:dispatch:<stationId>`. In the fakes, the first dispatch of one crew times out after dispatching. The retry used the same reference and was dropped as a duplicate.\n\n**Run result:**\n- Bravo won the lookup and Charlie's request was closed. Alpha's failure was recorded but did not block anything.\n- Stations 3 and 1 answered first and were dispatched.\n- The other three stations were withdrawn.\n\n**What dispatchers see:** `getIncident()` returns the status, the location used, the provider that found it, the crews dispatched (with references), the withdrawn stations and any alerts.\n\n**Files** (all under the current directory)\n- `src/ambulance-dispatch-flow.ts` is the process.\n- `src/services.ts` holds the service interfaces and `src/fakes.ts` the fixed-result fakes.\n- `src/controller.ts` is the minimal controller. `start()` runs the Worker and Client. `reportIncident()` is the only user action, and repeating it for the same incident number is safe. `getIncident()` and `waitForIncident()` read the state, and `stop()` shuts down.\n- `src/main.ts` is a demo runner. Run `dexcli dev` in one terminal and `npx tsx src/main.ts INC-1` in another.\n\n**Gaps and caveats**\n- **Fewer than two stations answering:** if fewer than two stations ever answer (for example because several are unreachable), the Flow waits indefinitely. I added alerts for unreachable stations but no Flow timeout, because you didn't give a deadline.\n- **No Summary or Display views:** the TypeScript analyzer doesn't document the `GetDexSummary` and `GetDexDisplay` views, so I didn't invent them. Dex Web still shows the Flow graph and its Attributes.\n- **Typescript version:** `dexcli visualize` needs TypeScript 5.x. TypeScript 7 made it crash, so `package.json` pins `typescript@5`.\n\nI stopped the dev server and removed its data directory."
+}

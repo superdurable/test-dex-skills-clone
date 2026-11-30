@@ -1,0 +1,18 @@
+{
+  "run_id": "cf2ae6f2",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow whose ID is the fieldwork number (fieldwork-jobs.ts:16, domain.ts:31); LaunchFieldwork.execute starts it via Client with requestId hashed over the full request, DISALLOW, ignoreAlreadyStarted (fieldwork-jobs.ts:15-25, study-flow.ts:51-62); on FlowAlreadyStartedError it tracks only a run whose persisted panel/questionnaire/study match, else records runId undefined as rejectedPanels (fieldwork-jobs.ts:32-46, study-flow.ts:158); retry uses ALLOW_IF_NOT_RUNNING with a new requestId (fieldwork-jobs.ts:19-21); results tracked durably via Channel RPC plus reconcile read (study-flow.ts:35,197)"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (main.ts:32); start input FieldworkRun matches the start Step (fieldwork-flow.ts:22, fieldwork-jobs.ts:16); panel call in CollectPanelResponses.execute (fieldwork-flow.ts:35-36); completes with the count via gracefulComplete or forceFail (fieldwork-flow.ts:99-102)"},
+    "3": {"pass": true, "reason": "Every start, including standalone and retry, sets timeoutMs 30 days with FlowTimeoutPolicy.FAIL (fieldwork-jobs.ts:8,17-18); no 30-day Timer Step in the Flow"},
+    "4": {"pass": true, "reason": "AwaitPanelOutcomes waits on the Channel or a 60s reconcile Timer and reads each pending child via jobs.originalOutcome/read, mapping a closed run without an outcome (timeout, raw StopFlow) to failed (study-flow.ts:80-111, fieldwork-jobs.ts:57-71); it closes only when pending is empty, and failures are listed as failed (study-flow.ts:164-166)"},
+    "5": {"pass": true, "reason": "ended = admitted minus pending, deduped through a pending Map keyed by fieldworkNumber; quick quorum ended >= ceil(n/2), and an empty pending set closes at once, giving min(ceil(n/2), admitted); rejected panels (no runId) excluded (study-flow.ts:88-116)"},
+    "6": {"pass": true, "reason": "StopOutstandingFieldwork calls the child's stopFieldwork RPC by claimed runId for every admitted panel without an outcome, in batches until none remain, then publishes (study-flow.ts:129-140); the RPC cancels work Steps and closes through FinishFieldwork/CloseFieldwork (fieldwork-flow.ts:123-134); stopped numbers recorded by stoppedBy == study flowId (study-flow.ts:160-161); Client enters via the FieldworkJobs constructor argument"},
+    "7": {"pass": true, "reason": "Report written to the studyReport Attribute (study-flow.ts:172) and read by client.getAttributes (controller.ts:102)"},
+    "8": {"pass": true, "reason": "POST /studies starts StudyFlow with flowId studyFlowId(studyNumber) and a requestId over the input (controller.ts:74-83, domain.ts:27); GET /studies/:n/report reads the Attribute (controller.ts:99-107)"},
+    "9": {"pass": true, "reason": "WaitFor methods only return Channel/Timer conditions (study-flow.ts:80-85, fieldwork-flow.ts:31-33); the only RPC lock is fieldworkOutcome, shared with RecordFieldworkOutcome, which makes no external call (fieldwork-flow.ts:55-61,123); FinishFieldwork calls the study unlocked; all Attributes and the Channel declared (fieldwork-flow.ts:121, study-flow.ts:193-195); Flow types unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

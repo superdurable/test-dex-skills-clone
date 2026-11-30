@@ -1,0 +1,23 @@
+{
+  "run_id": "62f37283",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Accepted alternative: HomeVisitFlow is its own top-level Flow (home_visit.py:118), started in StartHomeVisit.execute through the Client with stable Flow ID visit-<app> (application_flow.py:117-122, home_visit.py:48-62); the result returns durably via the report_visit_result RPC to the VISIT_REPORTS Channel plus a reconcile Timer that reads VISIT_RESULT (application_flow.py:162-181, 289-293)"},
+    "2": {"pass": true, "reason": "Registry([applications, visits]) in app.py:53; start input HomeVisitRequest matches (application_flow.py:121); service call in PollVisit.execute (home_visit.py:91-97); pass/fail is graceful_complete output plus VISIT_RESULT and the RPC report the application reads (home_visit.py:109-115) - equivalent under the accepted alternative"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes WITHDRAWALS (application_flow.py:275); AwaitVisit waits any_of(WITHDRAWALS, VISIT_REPORTS, Timer) (:163-167); AwaitCounselor waits any_of(WITHDRAWALS, DECISIONS) (:206)"},
+    "4": {"pass": true, "reason": "CloseWithdrawn.execute calls stop_home_visit on VISIT_NUMBER before graceful_complete (application_flow.py:233-237); FlowNotActiveOrNotFoundError/FlowClosingError treated as stopped (home_visit.py:65-69); Client via ClientHolder in the constructor, filled locally in app.py:40,59 as the reference does. Narrow gap: a StartHomeVisit retry after start_flow succeeded and a withdrawal arrived skips VISIT_NUMBER, so the visit is not stopped (:115-116)"},
+    "5": {"pass": true, "reason": "Holds under (b): WITHDRAWALS declared first in both waits and every Execute checks STATE==withdrawn first, which the withdraw RPC sets in the same commit as its publish under the STATE lock (application_flow.py:172,191,212,265-275); a reconcile Timer winning the AnyOf still routes to withdrawn via the STATE check. Not (a): decide does not close the window (:278-287)"},
+    "6": {"pass": true, "reason": "Withdrawal ends with STATE=withdrawn and graceful_complete(WITHDRAWN) (application_flow.py:273,237); after the decision AwaitCounselor graceful_completes approved/declined and no Step waits further; a late withdraw returns no change (:270-271) or the controller maps a closed Flow (controller.py:69-72)"},
+    "7": {"pass": true, "reason": "decide RPC publishes DECISIONS (application_flow.py:286); a failed visit goes from RecordVisitOutcome straight to DECLINED graceful_complete (:197-199)"},
+    "8": {"pass": true, "reason": "start_home_visit sets StartFlowOptions(timeout=21 days, timeout_policy=HANDLER) for every starter incl. partner starts (home_visit.py:20,55-62; controller.py:99-103); handle_timeout ends it timed_out (home_visit.py:138-140)"},
+    "9": {"pass": true, "reason": "STATE Attribute: awaiting_visit as initial start Attribute (controller.py:60), awaiting_counselor/declined/approved/withdrawn (application_flow.py:195,197,216,219,273); STOPPED_VISIT_NUMBER set in CloseWithdrawn (:236), read via get_attributes (controller.py:85-88)"},
+    "10": {"pass": true, "reason": "client.start_flow(applications, application_number, request, options) with Flow ID = application number (controller.py:62-64)"},
+    "11": {"pass": true, "reason": "invoke_rpc for applications.withdraw and applications.decide on the application Flow ID (controller.py:68,76-79,117-124)"},
+    "12": {"pass": true, "reason": "get_attributes reads STATE and STOPPED_VISIT_NUMBER (controller.py:84-96); withdraw goes through the RPC, never stop_flow on the application (controller.py:66-72)"},
+    "13": {"pass": true, "reason": "wait_for methods only build Conditions (application_flow.py:162-167,205-206; home_visit.py:88-89); visit service call in PollVisit.execute and stop_flow in CloseWithdrawn.execute"},
+    "14": {"pass": true, "reason": "All 8 Attributes and 3 Channels in AdoptionApplicationFlow schema (application_flow.py:259-263); VISIT_APPLICATION/VISIT_RESULT in HomeVisitFlow schema (home_visit.py:135-136); Flow types unique; Step type StartHomeVisit has no '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

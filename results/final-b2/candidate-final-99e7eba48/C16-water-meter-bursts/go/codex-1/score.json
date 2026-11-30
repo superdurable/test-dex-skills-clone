@@ -1,0 +1,17 @@
+{
+  "run_id": "0204a57f",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "main.go:21-24 Flow ID meter-sha256(meterID); flow.go:46-51 HandleReading is the only consumer of Channel readings via ForOne, start reading skips the wait"},
+    "2": {"pass": true, "reason": "flow.go:84 ForceCompleteIfChannelsEmpty([queue], MovementOf(HandleReading, nil)) after each reading"},
+    "3": {"pass": true, "reason": "flow.go:65-69 recordConsumption then checkLeaks in HandleReading.Execute; the call passes the whole Reading (MeterID + Sequence) to the service; RPC does neither"},
+    "4": {"pass": false, "reason": "main.go:106-148 start-first is acceptable (AllowIfNotRunning + RequestID + IgnoreError, RPC on AlreadyStarted, restart on inactive), but after acceptance it polls progress and, when the run completed with LastSequence != r.Sequence, breaks back to StartFlow (main.go:136-140): a different reading starts a new run that re-handles an already handled reading out of order, and the reading that started the run loops until the 2-minute timeout and returns 503 although it was accepted"},
+    "5": {"pass": true, "reason": "consumption service receives MeterID + Sequence and ignores repeats (flow.go:65); start Request ID reading-<seq> + IgnoreError dedups a resend of the start reading"},
+    "6": {"pass": true, "reason": "progress.Done written by HandleReading (flow.go:71-83); read through client.GetAttributes in /state (main.go:87)"},
+    "7": {"pass": true, "reason": "SubmitReading (flow.go:35-40) only publishes; HandleReading is the single consumer"},
+    "8": {"pass": true, "reason": "flow.go:29-31 declares Attribute progress and Channel readings; domain-adequate names (MeterFlow, Reading, Progress)"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 8
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-24T22:30:09Z",
+  "finished_at": "2026-11-24T22:36:22Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork Flows are built in Go on the released Dex SDK (`sdk-go` v1.45.16). I ran them end to end against a local `dexcli dev` stack, and both Flows pass `dexcli visualize --lint app` with no diagnostics. The run covered a full study and a quick study. It also covered a fieldwork started directly and then stopped and retried, plus a rejected study. I didn't test the 30-day limit or the 31-day fallback (described below), because they run on real durations.\n\n**Layout**\n- `fieldwork/fieldwork.go` is the fieldwork Flow. It has its own Flow ID, the fieldwork number, so it can be looked up, retried and stopped, and anyone can start it directly.\n- `study/study.go` is the study Flow.\n- `app/app.go` wires the Worker and Client and links the two Flows.\n- `cmd/controller/main.go` is the controller. It starts studies and direct fieldwork, stops and retries a fieldwork, and reads study and fieldwork state. The panel service is a fixed-result function: `slow-*` panels never finish, `broken-*` panels always fail, and any other panel returns 100 plus the length of its id.\n\n**Fieldwork**\n- It asks the panel service for the count and ends with a response count or a failure.\n- The 30-day limit is a parallel Step inside the Flow, so it holds even if another team starts fieldwork without setting a timeout.\n- When it ends, it reports to its study if it has one.\n\n**Study**\n- It validates the request and starts fieldwork on every panel. Each fieldwork number is `<study>-fw-NNN`, and the starts can be safely repeated.\n- A full study closes when every panel has ended. A quick study closes at half the panels, rounded up, then stops the fieldwork still going.\n- The report lists each panel's response count or failure. A quick report also lists the fieldwork numbers it stopped.\n- Researchers read the report with the controller's `ReadStudy`, even after the study has closed.\n\n**Run it**\n- `dexcli dev`, then `go run ./cmd/controller -run <unique-suffix>`.\n\n**Gaps you should know about**\n- A fieldwork stopped by someone else reports nothing to its study. The study checks on 31 days after its last report, which is one day after the 30-day limit, and records any unreported panel as failed.\n- A fieldwork that finishes at the same moment a quick study closes may appear in neither the ended list nor the stopped list.\n- If a fieldwork number is already taken by another team's run, the study uses that run instead of starting its own.\n- A retried fieldwork starts a new run under the same number. If its study already counted that panel as failed, the retried result is ignored."
+}

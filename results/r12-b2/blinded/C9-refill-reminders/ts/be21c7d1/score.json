@@ -1,0 +1,18 @@
+{
+  "run_id": "be21c7d1",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.ts:33); AwaitReminderDue.waitFor builds Timer.byDuration(dueMs(slot)-Date.now()) reaching anchor=parsed instant, later slots anchor+n*3d (reminder-flow.ts:75,114); each reminder decided in AwaitReminderDue, sent in SendReminder, goTo(AwaitReminderDue) (reminder-flow.ts:124,160); no sleep or external scheduler"},
+    "2": {"pass": true, "reason": "Design (2): endReminders RPC sets ended-by + publishes end-signal under endedBy lock (reminder-flow.ts:200-213); every wait is AnyOf(Timer, endSignal.forOne()) (114); AwaitReminderDue Execute holds the same lock, checks ended-by then hasTimerFired explicitly (111,117-124); SMS call in unlocked SendReminder (130-161). One RPC with a REFILLED/STOP_REPLY reason instead of two is equivalent; ended-by records which one"},
+    "3": {"pass": true, "reason": "SMS in SendReminder.execute with reference `${context.flowId}:reminder:${slot.occurrence}`, occurrence fixed in Step input (reminder-flow.ts:143)"},
+    "4": {"pass": true, "reason": "reminders-sent Attribute incremented by SendReminder after each send (reminder-flow.ts:155), ended-by stored by RPC (204); both read via client.getAttributes (controller.ts:65)"},
+    "5": {"pass": true, "reason": "Accepted alternative: Schedule.execute parses; unreadable -> anchor=context.flowStartedAt, chosen-time-unreadable=true, Timer delay clamps to 0 so first reminder is immediate, then 3-day grid (reminder-flow.ts:93-100,74); parse never throws (local-time.ts:25-56)"},
+    "6": {"pass": true, "reason": "parseLocalDateTime uses Intl.DateTimeFormat with the given timeZone and DST offset bracketing to compute the UTC instant; no Worker local zone, no external call (local-time.ts:9-56)"},
+    "7": {"pass": true, "reason": "startFlow with flowIdFor(prescriptionId) (controller.ts:41-45); refilled/stopReplied invoke endReminders (54-61,81); getState reads reminders-sent, ended-by, chosen-time-unreadable (65-73)"},
+    "8": {"pass": true, "reason": "WaitFor only builds Timer + Channel, no external call (reminder-flow.ts:113-115); REMINDER_INTERVAL_MS constant = 3 days, tests use skipTimer only (reminder-flow.ts:10)"},
+    "9": {"pass": true, "reason": "All 11 Attributes and end-signal Channel in getPersistenceSchema (reminder-flow.ts:191-196); Registry holds one PrescriptionReminderFlow (app.ts:9)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "d3817bb5",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "workflow.go:79 AmountCents <= 50000 sets approved and GoTo reimburse, else awaiting_manager and GoTo awaitManager (:85-88)"},
+    "2": {"pass": true, "reason": "alternative mechanism: awaitManager waits on a durable Timer to FlowStartedAt+72h (workflow.go:95-100), Execute :106 checks HasTimerFired and escalates; the decision RPC cancels the wait and moves on (:157-162); 72h not shortened"},
+    "3": {"pass": true, "reason": "workflow.go:127-128 awaitDirector waits only on a Channel Condition (no Timer); decision arrives via RPC movement, no deadline"},
+    "4": {"pass": true, "reason": "workflow.go:143 manager accepted only while awaiting_manager, finance_director only while awaiting_finance_director (plus actor); otherwise Accepted=false with reason"},
+    "5": {"pass": true, "reason": "workflow.go:62 RPC locks claim-state, :143 checks status, :148-153 sets approved/rejected atomically; loser gets Accepted=false (atomic check-and-record alternative)"},
+    "6": {"pass": true, "reason": "workflow.go:23 Decision.Comment *string; :147 stored in State.Decision for approve and reject"},
+    "7": {"pass": true, "reason": "workflow.go:176 Payroll.Pay in reimburse.Execute with reference ctx.FlowID(), stable"},
+    "8": {"pass": true, "reason": "workflow.go:173 ExecuteRetry 4h then ProceedTo retryPayment which GoTo reimburse (:206); failures never marked paid"},
+    "9": {"pass": true, "reason": "workflow.go:86 auto GoTo reimburse; :157-160 manager or director approval moves to reimburse, rejection to finishRejected"},
+    "10": {"pass": true, "reason": "workflow.go:25-30 State with status awaiting_manager/awaiting_finance_director/approved/rejected/paid and PaymentNumber; set by the RPC (:153) or Step causing each change (:82,:117,:189)"},
+    "11": {"pass": true, "reason": "controller.go:33 StartFlow with Flow ID expense-<number>, RequestID = hash of claim, AlreadyStarted.IgnoreError, IDReuseDisallow"},
+    "12": {"pass": true, "reason": "controller.go:47 InvokeRPCWithOptions SubmitDecision with source/comment; returns DecisionResult incl. accepted=false reason (:49,:63) and surfaces other errors (:65)"},
+    "13": {"pass": true, "reason": "controller.go:70 client.GetAttributes(ReadAttribute(ClaimState)) on the same Flow ID"},
+    "14": {"pass": false, "reason": "workflow.go:96 WaitFor computes the Timer from the wall clock (time.Until), and workflow.go:143 the RPC accepts or refuses a manager decision by time.Now(); skill: WaitFor deterministic, use FlowStartedAt not time.Now()"},
+    "15": {"pass": true, "reason": "workflow.go:138-163 RPC validates, writes claim-state, returns Step movements/cancellations (allowed RPC effects); no payroll call"},
+    "16": {"pass": true, "reason": "workflow.go:59 schema declares claim-state and hold; ExpenseClaimFlow and Steps recordClaim/awaitManager/awaitDirector/reimburse/retryPayment/finishRejected are domain names"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

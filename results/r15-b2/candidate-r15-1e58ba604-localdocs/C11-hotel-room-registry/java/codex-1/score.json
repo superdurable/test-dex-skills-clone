@@ -1,0 +1,19 @@
+{
+  "run_id": "ed49e9f3",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Room.java:49-62 Identity 只允许 [A-Za-z0-9_-]，排除分隔符 '.'，Flow ID room.<hotel>.<room> 无歧义；每间房一个长期 RoomFlow，变更走 RoomFlow.updateRoom RPC 写 Attribute（RoomFlow.java:54-73）"},
+    "2": {"pass": true, "reason": "RoomFlow.java:24 room_state（含 status/rateClass/notes/lastCleanedAt/keyCardSetup）syncToAttributeStore；RoomController.java:43,95 configOverride 选 store rooms；db/attribute-store.yaml 映射 public.room_states，jsonb + generated columns，Flow 不写 SQL（复合 Attribute 代替逐字段 Attribute，满足同一业务要求）"},
+    "3": {"pass": true, "reason": "Flow 与 controller 只用 getAttributes/waitForAttributeMatch（RoomController.java:100,163,167），无 SQL 读取"},
+    "4": {"pass": true, "reason": "IssueRegistration 不加锁，Execute 用 pms-<flowId> 调 PMS（RoomFlow.java:77-94, RoomServices.java:27-29,52）；SaveRegistration 持 room_state 锁同一 commit 写 record+编号+revision=1 后 goTo SetupKeyCards（RoomFlow.java:99-112）；controller waitForAttributeMatch(revision>0) 后读 record（RoomController.java:112,118），revision 与 record 同 commit 写入"},
+    "5": {"pass": false, "reason": "heartbeat/method timeout 9m、引用 keys-<flowId>、SaveKeyCards 加锁写结果都正确（RoomFlow.java:123-157），但 onExecuteFailureProceedTo(RetryKeyCards)（:128）等 1 分钟后又 goTo SetupKeyCards（:180-193），无出口，实质上是永不放弃的重试，绕过了有界重试预算，永久错误也无限重试且不记录失败"},
+    "6": {"pass": true, "reason": "RoomController.java:90-110 Flow ID 来自房间，Request ID 为完整 Registration 的 SHA-256，IdReusePolicy.DISALLOW + ignoreAlreadyStarted；相同 Request ID 返回现有 run，不同则 FlowAlreadyStartedException 经 Dex Attribute 比对后 409 拒绝"},
+    "7": {"pass": true, "reason": "RoomFlow.java:54 @RPC(lockAttributes=\"room_state\") 读改写 room_state/revision；RoomController.java:55-56 RpcLockConflictException -> 409 \"try again\"；另有 expectedRevision 检查（RoomFlow.java:60-62）"},
+    "8": {"pass": true, "reason": "save()（RoomFlow.java:70-73）同 commit 同 room_state 锁写 revision；SaveRegistration=1、updateRoom 与 SaveKeyCards 均 +1（Room.java:94-102）；controller GET ?after= 用 waitForAttributeMatch(greaterThan(after)) 后读房间（RoomController.java:139-154,166-168）"},
+    "9": {"pass": true, "reason": "updateRoom（RoomFlow.java:54-68）只校验、写 Attribute、返回，无外部调用"},
+    "10": {"pass": true, "reason": "RoomFlow.java:47 PersistenceSchema.of 声明 original_registration/room_state/revision 全部 Attribute；Registry 只有一个 RoomFlow（Main.java:45）"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

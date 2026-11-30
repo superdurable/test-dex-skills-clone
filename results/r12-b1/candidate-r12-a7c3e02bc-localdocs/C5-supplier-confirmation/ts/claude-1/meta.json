@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C5-supplier-confirmation/PROMPT.ts.md",
+  "started_at": "2026-11-27T22:18:53Z",
+  "finished_at": "2026-11-27T22:20:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase order process is built in TypeScript on the released Dex SDK, and all four outcomes ran correctly against my own `dexcli dev` server. That server is now stopped. I started it by PID, and I touched no other process.\n\nIn the demo run:\n- **Confirm:** order A was confirmed and handed to the fake fulfilment service.\n- **Decline:** order B was declined with its note.\n- **Buyer cancel:** order C was cancelled right away, with reason \"buyer\".\n- **48 hours running out:** order D was cancelled with reason \"timeout\". I skipped the 48-hour timer in the demo instead of waiting.\n- **Late calls:** a confirm or cancel on an already-closed order returns \"already decided\" or `false`, and the outcome stays as it was.\n\n`dexcli visualize` reports the Flow graph as valid, and `tsc` compiles cleanly.\n\n- **How it works:** one Flow per purchase order, with the ID `purchase-order-<id>`. It waits on a confirmation, a decline, a buyer cancel and the 48-hour timer. The first of these to commit decides, and nothing after it changes the outcome.\n- **Outcome reading:** the controller's `getStatus` returns the outcome, note, cancel reason and fulfilment handoff for any order, including closed ones.\n- **Fulfilment failures:** the handoff to fulfilment is retried 5 times. If it still fails, the failure is recorded and the order stays confirmed.\n- **What to read first:** `README.md` has the setup steps and the full model. The Flow is in `src/purchase-order-flow.ts`, the controller in `src/controller.ts`, and `src/demo.ts` runs every journey.\n- **Controller actions:** `placePurchaseOrder`, `confirm`, `decline`, `cancel`, `getStatus`, `expireNow` (skips the 48-hour timer for tests) and `waitUntilClosed`.\n- **Version pin:** I pinned TypeScript to version 5, because the Flow analyzer fails on TypeScript 7.\n\nAssumptions:\n- **Same-moment answers:** a confirmation beats a decline only when both are ready at the same evaluation, because the confirmation is checked first. Otherwise the first to commit wins.\n- **\"Recorded\" is not \"won\":** a supplier's \"recorded\" reply means the answer was queued. If another event decided in that same instant, it may not be the outcome, so the controller's `getStatus` is the authoritative check.\n- **Buyer cancel:** it commits the outcome immediately and returns `false` if the order was already decided.\n- **Not enforced:** nothing checks which supplier is answering, since no authorization rules were given.\n- **Order IDs:** each purchase order ID is used once. A retried start with the same details attaches to the same order.\n\nI wrote no automated tests beyond the demo script.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 62775,
+    "cache_read_input_tokens": 1482946,
+    "output_tokens": 15402,
+    "output_tokens_details": {
+      "thinking_tokens": 2327
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 62775,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 950,
+        "cache_read_input_tokens": 80227,
+        "cache_creation_input_tokens": 1760,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1760
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5535146000000001,
+  "num_turns": 26
+}

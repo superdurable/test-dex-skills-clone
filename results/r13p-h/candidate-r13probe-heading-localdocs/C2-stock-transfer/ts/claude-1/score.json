@@ -1,0 +1,23 @@
+{
+  "run_id": "e507d24a",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:62-68 CheckStock (start Step) calls only getStock; on units < quantity sets transfer-status=refused and gracefulComplete(\"refused\") before any stage runs"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:76-125 WriteDispatchNote -> RemoveUnits -> WriteArrivalNote -> AddUnits, one effect per Step, each with its own stageOptions()"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:12,46 executeRetry totalDurationMs HOUR_MS = 3_600_000 by default (env STAGE_RETRY_TOTAL_MS override for tests only)"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:47 every stage Step has executeFailure: ExecuteFailure.proceedTo(StepRef(\"Compensate\"))"},
+    "5": {"pass": true, "reason": "src/transfer-flow.ts:144-151 reached-stage Attribute tracks the stage being tried; Compensate reverses from it down to dispatch-note newest first; the attempted stage is included and reversing a never-applied op is a documented no-op"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:153-155 Compensate sets transfer-status=failed and gracefulComplete(\"failed\"); ReversalIncomplete:165 also marks failed"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:137 Compensate executeRetry totalDurationMs DAY_MS = 24h, then proceedTo ReversalIncomplete"},
+    "8": {"pass": true, "reason": "src/transfer-flow.ts:39-40 ref = transferId:stage, reversalRef = transferId:reverse:stage; stable across attempts and distinct per operation; services-summary shows no key applied twice"},
+    "9": {"pass": true, "reason": "src/transfer-flow.ts:29 transfer-status Attribute (in_progress initial via main.ts:34, completed:121, refused:65, failed:153); refused and failed are distinct"},
+    "10": {"pass": true, "reason": "src/main.ts:29 client.startFlow(transferFlow, t.transferId, t, ...) with Flow ID = transferId returned at main.ts:72; readState uses the same ID"},
+    "11": {"pass": true, "reason": "src/main.ts:40-41 describeFlow + client.getAttributes(transferId, transferStatus, ...); a read-only RPC getTransferState also exists (transfer-flow.ts:192-195)"},
+    "12": {"pass": true, "reason": "all warehouse calls in execute (transfer-flow.ts:63,81,94,107,120,150); no WaitFor defined"},
+    "13": {"pass": true, "reason": "no clock or randomness in Step code; retry budgets are Step retry policy totals plus failure routes (transfer-flow.ts:46-47,137-138)"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:188 persistence schema declares transfer-status, transfer-detail, reached-stage; Registry holds one TransferFlow (main.ts:15)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

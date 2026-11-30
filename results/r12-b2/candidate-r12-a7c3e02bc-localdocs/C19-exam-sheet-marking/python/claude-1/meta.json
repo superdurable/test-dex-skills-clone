@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C19-exam-sheet-marking/PROMPT.python.md",
+  "started_at": "2026-11-27T19:41:11Z",
+  "finished_at": "2026-11-27T20:03:21Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking application is built in Python on the Dex SDK (`dex-python-sdk==1.45.17`). It passed my end-to-end run against a local `dexcli dev` I started. That run used shrunk limits (see below), and the real 2,000 cap was checked separately.\n\n**What I ran**\n- **Limits:** peak concurrent scoring was exactly 10. A repeated start of the same batch attached to the existing session, and a different batch for the same session number returned `already_exists`. A repeated sheet id came back as `already_received`.\n- **2,000 cap:** I checked this at full size before shrinking the limits. 1,995 sheets went in at start and a burst of 20 followed. Exactly 15 were accepted and 5 told to send later, which left 1,000 waiting in each of the two Channels and 10 grading. I stopped that run before it drained, because it takes about 20 minutes at roughly 1 sheet per second.\n- **Session end:** in the shrunk run (waiting limit 40, a 35-sheet first batch, then 20 more sent), the session ended by itself with 50 of 50 graded. A sheet sent afterwards was refused as `session_ended`. An empty first batch ended the session at once.\n- **Markers:** looking a sheet up by grading number and regrading it both worked.\n- **Not exercised:** I didn't test a sheet accepted at the very moment the session ends, nor a scoring failure. Both rely on the lock design below rather than a test.\n- **Analyzer:** `dexcli visualize` reports no errors for either Flow when run per Flow. It has one warning that it can't prove `session-counts` writes share a lock; they all do.\n\n**How it works**\n- **Session:** each session is one long-running Dex Flow, `session-<number>`. It runs 10 worker slots, which is how the 10-at-once scoring license is enforced.\n- **Waiting list:** it is held in two Channels, because Dex caps one Channel at 1,000 pending messages and a session allows 2,000.\n- **Counts and end of session:** one counts record covers graded, failed, rejected, grading and waiting. The submit action and the workers share one lock on it. The session ends only when nothing is grading and nothing waits. A sheet sent at that moment either gets in first, so it is graded, or finds the session ended and is refused. None is lost.\n- **Sheets:** each sheet is its own Flow whose Flow ID is its grading number, `<session>-<sheet id>`. It calls the fake scoring service and reports back to the session.\n\n**Where things are**\n- **Files:** the Flows are in `marking/flows.py`. The controller is `marking/controller.py`, with `start`, `start_session`, `submit_sheets`, `session_status`, `wait_session_ended`, `lookup_grading`, `regrade` and `stop`. `demo.py` is the acceptance run, and `README.md` has the model and run steps.\n- **Running it:** `python demo.py 127.0.0.1:<port>` against a `dexcli dev` stack. `demo.py` shrinks the waiting limit to 40 for a quick run.\n- **Cleanup:** I stopped only the processes I started, my `dexcli dev` on port 28801 and its server child. The `dexcli dev` that was already on the machine was left alone.\n\n**Assumptions** (the README repeats them)\n- Stations supply a sheet id, and the grading number is `<session>-<sheet id>`.\n- A sheet whose scoring fails for good counts as `failed`, not `graded`, and the session still ends.\n- The first batch is limited to 2,000 sheets; a larger one is rejected at the start call.\n- Under heavy bursts a station may get `busy_send_later` instead of a result, because lock contention is retried only briefly.\n- A marker regrade runs outside the session. It is not counted in the 10-at-once limit or the session counts.\n- A session number can't be reused after it ends, but its counts stay readable.\n- The record of received sheets grows with the session size and is not chunked.",
+  "usage": {
+    "input_tokens": 92,
+    "cache_creation_input_tokens": 110150,
+    "cache_read_input_tokens": 4257239,
+    "output_tokens": 44054,
+    "output_tokens_details": {
+      "thinking_tokens": 13224
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 110150,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1329,
+        "cache_read_input_tokens": 129126,
+        "cache_creation_input_tokens": 236,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 236
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.3070479,
+  "num_turns": 46
+}

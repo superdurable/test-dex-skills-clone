@@ -1,0 +1,17 @@
+{
+  "run_id": "bb13cfc6",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.go:23 flowID derives from meter ID (sha256 of it); flow.go:28 Channel readings consumed only by takeReading via readings.ForOne() (flow.go:99), start input handled first (flow.go:96-104)"},
+    "2": {"pass": true, "reason": "flow.go:149-150 checkLeak returns ForceCompleteIfChannelsEmpty(nil, [readings], MovementOf(takeReading{}, Reading{})), fallback back to the consumer with empty input; no Timer, no size check"},
+    "3": {"pass": true, "reason": "Both calls in Execute of two sequential Steps: addConsumption.Execute (flow.go:123-128) with Reference{MeterID, Sequence}, then checkLeak.Execute (flow.go:139); RPC EnqueueReading makes no service call"},
+    "4": {"pass": true, "reason": "controller.go:40-75 start-first variant from the skill's Drain an external Channel pattern: StartFlow with IDReuseAllowIfNotRunning, RequestID start:<seq> + IgnoreError (resend of the starting reading returns success); on FlowAlreadyStartedError invoke EnqueueReading; on FlowNotActiveOrNotFound/FlowClosing loop and start again; no error swallowed. Same guarantees as RPC-first"},
+    "5": {"pass": true, "reason": "flow.go:124-125 consumption reference is MeterID+Sequence (service ignores repeats); RPC RequestID publish:<seq> (controller.go:56) also dedups a resend within one run"},
+    "6": {"pass": true, "reason": "Attribute completed (flow.go:29) incremented by consuming chain in checkLeak.Execute (flow.go:142-148), read via client.GetAttributes in Controller.Progress (controller.go:82-85)"},
+    "7": {"pass": true, "reason": "EnqueueReading (flow.go:64-69) only publishes to readings and writes no Attribute; only takeReading waits on readings (flow.go:99); validation is in controller.go:30"},
+    "8": {"pass": true, "reason": "flow.go:49-54 schema declares Attribute completed and Channel readings; main.go:42 Registry holds one Flow type MeterReadingsFlow"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

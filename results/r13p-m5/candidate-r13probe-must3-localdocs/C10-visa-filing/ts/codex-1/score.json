@@ -1,0 +1,20 @@
+{
+  "run_id": "b5c67265",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-flow.ts:48-60 SubmitApplication Execute calls the provided portal with reference context.flowId (visa-<applicationNumber>), executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailure); :80-83 records 'submission failed' (repeat-safe state write) then NotifyStaff :171-177 calls notifications.notify_staff and gracefulComplete('submission failed')"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: src/visa-flow.ts:102-104 Timer 5s, :106-135 one portal.check_status lookup in Execute, lookup error is a normal goTo(self) branch, cancellationSignal plus 5s client timeout (services.ts:54) inside executeMethodTimeoutMs 10s; loop bounded by the 14-day Flow timeout"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape: one lookup fits in the 10s Execute method timeout (visa-flow.ts:51-ish options at :94-99); change detected against the committed Attribute value checkStatus !== state.checkStatus (visa-flow.ts:134)"},
+    "4": {"pass": true, "reason": "Separate durable deadline: CheckDeadline started with polling via goToMany at submission (visa-flow.ts:67), WaitFor durable Timer to the stored checkDeadline (:146-151); Execute under stateLock records 'check overdue' only while status is 'checking' (:156), and a check finished before the deadline cancels it with withCancelingSteps (:123,:130)"},
+    "5": {"pass": true, "reason": "visa-flow.ts:127-132 refused saves status 'refused' and returns gracefulComplete('refused'), no retry"},
+    "6": {"pass": true, "reason": "Every observed change (received, in review, approved, refused) saved to application-state with a state-revision bump (visa-flow.ts:30-33,:121,:128,:134); controller.ts:91 waitForAttributeMatch(stateRevision, notEqualTo(after)) and readState via getAttributes (:109-113) for a fresh screen"},
+    "7": {"pass": true, "reason": "RPC selectPickup publishes the slot to Channel pickup-requests (visa-flow.ts:262-269); AwaitPickup waits pickupRequests.forOne() and completes (:189-199)"},
+    "8": {"pass": true, "reason": "controller.ts:54-56 timeoutMs 14 days, FlowTimeoutPolicy.HANDLER, handler lock; visa-flow.ts:271-286 handleTimeout records 'expired', cancels running Steps, goes to WithdrawCase (portal.withdraw_case, only when caseNumber exists) and NotifyTraveler (notifications.notify_traveler)"},
+    "9": {"pass": true, "reason": "controller.ts:38,50-58 startFlow with Flow ID visa-<applicationNumber> and 14-day timeout; :75 invokeRPC(flow.selectPickup); :110 getAttributes; :91 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "WaitFors only use Timers and a Channel (visa-flow.ts:102-104,:146-151,:189-191); stateLock held by Submit/Poll Executes across portal calls is shared only with Steps and the timeout handler, the RPC selectPickup takes no lock (:262)"},
+    "11": {"pass": true, "reason": "visa-flow.ts:258-260 declares Attributes application-state, state-revision and Channel pickup-requests; one Flow type VisaApplicationFlow in the Registry (main.ts:11)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

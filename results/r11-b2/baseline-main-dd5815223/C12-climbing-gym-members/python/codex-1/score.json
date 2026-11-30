@@ -1,0 +1,18 @@
+{
+  "run_id": "36b4fb5e",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:91-102 starts one GymFlow per gym (Flow ID gym-<id>, no Flow timeout); members and check-ins are data of that run via its RPCs; leave_gym RPC (gym_flow.py:231-236) publishes a sentinel and WriteCheckIns returns graceful_complete (gym_flow.py:160-161), closing the gym as one unit"},
+    "2": {"pass": true, "reason": "Equivalent alternative: one MEMBERS instance per member named by member_key(canonical card) (gym_flow.py:38-39,105); controller member_options loads and locks exactly that instance (controller.py:77-83); find_member reads only MEMBERS.instance(key) (controller.py:124-127); no scan, no whole-map load"},
+    "3": {"pass": true, "reason": "normalize_card (gym_flow.py:31-35) strips all whitespace and upper-cases; member_key uses it on both controller (controller.py:78,125) and RPC sides (gym_flow.py:180,186,201), and stored card_number is the canonical form"},
+    "4": {"pass": true, "reason": "Upsert RPCs lock only the target member instance via RPCInvokeOptions.lock_attribute_map_instances (controller.py:80-81), so different members never conflict; same-member races get RpcLockConflictError or a revision CONFLICT that is surfaced to the desk to retry (gym_flow.py:205-206, controller.py:280-294)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2 has no partition count"},
+    "6": {"pass": true, "reason": "Different but correct mechanism: accept_check_in publishes to a durable Channel under ACCEPTED lock (gym_flow.py:221-229); single-writer Step WriteCheckIns loads only `current`, appends, and archives a full 100-entry chunk to an immutable instance chunk_key(seq) in the same commit (gym_flow.py:128-162); state Attributes LOGGED/ACCEPTED; no lost/duplicate entries (request_id replay, ordered FIFO consumption)"},
+    "7": {"pass": true, "reason": "check_in_page (controller.py:166-197) anchors each page to an absolute through_sequence cursor, reads only LOGGED plus at most 3 exact chunk instances, returns 100 entries newest first and an older cursor; entries per sequence never change, so cursor pages are stable (verified at controller.py:321-323); no map enumeration or mutable offset"},
+    "8": {"pass": true, "reason": "Controller starts the gym Flow (controller.py:91), invokes register/update with member instance load+lock options (controller.py:104-122), looks up via exact instance read (124-127), checks in (129-149), pages via exact chunk instances (166-197), and closes the gym (199-215)"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, LOG_CHUNKS, ACCEPTED, LOGGED, CLOSING, LOG_COMMANDS) declares every Attribute, map, and Channel (gym_flow.py:174); Registry([flow]) holds one GymFlow type (controller.py:222)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C16-water-meter-bursts/PROMPT.python.md",
+  "started_at": "2026-11-25T02:33:34Z",
+  "finished_at": "2026-11-25T02:36:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the meter process in Python on the released SDK, `dex-python-sdk` 1.45.17. I ran it once against a local `dexcli dev` stack with the stand-in services. That run covered a 50-reading burst with one repeated reading, then a later reading after the meter had gone quiet.\n\n- **The run:** the demo showed `received=50, handled=11` while the burst was in progress and `received=50, handled=50, failed=0` once it finished. The repeated reading was counted once. The later reading started a new run and was handled. I didn't test a worker crash, a service failure, or a reading arriving at the moment a run closes.\n- **Analyzer:** the Dex graph analyzer (`dexcli visualize`) reports the flow as valid with no diagnostics.\n\n## How it works\n- **One run per burst:** each meter gets a Flow named `meter-<id>`. The first reading of a burst starts the run and later readings are queued behind it, so they are handled in the order they arrived.\n- **Per reading:** the reading is added to the consumption record with the meter ID and sequence number as the reference, then checked for leaks. These are two separate steps, so a retried leak check never repeats the consumption call.\n- **Closing:** after each reading the run finishes only if nothing is queued, and that check happens atomically. A reading that arrives just before it is picked up by the same run. One that arrives after it starts a new run. A quiet meter has nothing open.\n- **Progress:** `received`, `handled` and `failed` counts are shown in Dex Web and returned by the controller's `get_progress`. Done is handled plus failed.\n- **Repeats:** a repeated reading in the same burst is dropped by its sequence number. A repeated start is dropped by a stable request ID.\n\n## Assumptions\n- A repeat that arrives after its burst has closed is processed again. The consumption service ignores it by reference, and the extra leak check is harmless.\n- The gateway hands a meter's readings to the controller one after another, so arrival order is call order.\n- A reading whose service calls fail 5 times over 5 minutes is recorded as failed and the run continues. There is no manual recovery step.\n- The counters describe the current or last retained run of the meter.\n- The controller retries ingestion up to 20 times, then raises so the gateway can resend.\n- I added no pytest suite and used no real services.\n\nPort 8801 and 18801 were already held by other sessions' dev stacks, so I used 28931 and 28932 and stopped my stack afterwards. The controller defaults to `127.0.0.1:28931`.\n\nEverything is in `/private/tmp/dexskills-claude.n0siOi/run`:\n- `meter_app/flow.py`\n- `meter_app/services.py`\n- `meter_app/controller.py`\n- `README.md`\n- `requirements.txt`\n\nTo run the demo, start `dexcli dev` and then run `.venv/bin/python -m meter_app.controller <server-address>`. The README has the full setup."
+}

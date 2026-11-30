@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C20-travel-assistant/PROMPT.python.md",
+  "started_at": "2026-11-26T20:59:12Z",
+  "finished_at": "2026-11-26T21:11:44Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built in Python with the Dex SDK and passes the full acceptance run against a real Dex dev server. That run used a `dexcli dev` I started on ports 53811/53812 and stopped by its PID (77341). I did not touch the other `dexcli dev` processes on the machine.\n\n`dexcli visualize` reports the graph as valid, with two lint warnings and no errors. The warnings are a missing lock-requirement declaration and an unused map reference.\n\nThe process is `travel_assistant/flow.py`: one `TravelAssistantFlow` per employee, with the Flow ID `travel-assistant-<employee>`. I used `dex-python-sdk==1.45.17`.\n\n**What the run showed:**\n- **Order:** three messages sent while an answer was running were answered in the order sent, after the current one.\n- **Model switch:** a switch made mid-answer applied from the next answer (fast, then careful, careful).\n- **Approval:** a booking or cancellation waits for approval of that exact request. A wrong fingerprint is refused, and a decline never runs the call.\n- **Never twice:** the booking reference is chosen by us and identical on every retry. When the booking service timed out after booking, the retry reused the reference and the card was charged once. A cancellation credited once.\n- **Stop:** stopping mid-answer, or while an approval waits, ends the answer at once and charges nothing. Stopping during a running charge let it finish once and kept its result.\n- **Long history:** 140 messages came back in three pages, 50 per page, newest first. A summary covered the first 120, so the model gets the summary plus the recent messages.\n- **Reload:** a fresh controller object saw the same waiting approval. Answer text streams live but is best effort. The saved record is in Dex state.\n\n**To run it:** the commands are in `README.md`. Start `dexcli dev` on free ports, then run `.venv/bin/python scenario.py 127.0.0.1:53811`. `scenario.py` is the acceptance run and drives everything through `travel_assistant/controller.py`.\n\n**Assumptions I made:**\n- Stop when nothing is being answered does nothing. A message queued behind a stopped answer is still answered.\n- Pending approvals never expire. New messages queue behind a waiting approval until the employee decides or presses Stop.\n- Nothing is deleted from the history. I did not check the server's per-Flow size limit for multi-year volumes, so old chunks may need archiving outside Dex.\n- If retries run out on a booking or cancellation, the result recorded for the model is \"outcome unknown\" with the reference. It is never re-run automatically.\n- A Stop drops any answer text that was only streamed and not yet saved. A \"stopped\" notice goes into the history instead.\n- Both models, the summarizer and all services are fixed-result fakes. Flight `FL-TIMEOUT` makes the booking service time out once after booking.\n\nEverything is under `/private/tmp/dexskills-claude.dwHaCM/run`.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 132118,
+    "cache_read_input_tokens": 2846734,
+    "output_tokens": 57902,
+    "output_tokens_details": {
+      "thinking_tokens": 28635
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 132118,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 994,
+        "cache_read_input_tokens": 149359,
+        "cache_creation_input_tokens": 1971,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1971
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.3922814,
+  "num_turns": 31
+}

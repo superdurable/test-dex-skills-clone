@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-29T03:33:36Z",
+  "finished_at": "2026-11-29T03:35:35Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built with Dex. I tested one 6-photo order against my own `dexcli dev` and the provided render service.\n\nI registered two 503s on the render service first. Both were retried, and the order ended `ready` with a packing summary of 6 photos, each listed once. I did not test the one-hour give-up path, a 200-photo order, or a Worker crash.\n\n**Files**\n- `order_flow.py` has the `PrintOrderFlow` process.\n- `app.py` runs the Worker, using `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`).\n- `controller.py` has `start order.json`, which starts an order, and `status ORDER_NUMBER`, which reads its state.\n- `requirements.txt` pins `dex-python-sdk==1.45.17` and `httpx`.\n\n**How it works**\n- **Start:** the order number is the Flow ID. A repeated start of the same order is ignored.\n- **Rendering:** each photo is its own parallel Step, so a retry or failure affects only that photo, and the order takes about as long as its slowest photo.\n- **Retries:** a render call has a 5.5-minute timeout, and a failed photo is retried for up to one hour.\n- **Ready:** a join waits for every photo's result. It then writes the packing summary (photo count plus each render result, sorted by position) and completes the order with it.\n- **Reading state:** the order status is `rendering`, `ready` or `failed`, and the packing summary appears once the order is ready. Both are read without a Worker.\n\n**Assumptions**\n- If a photo still fails after an hour, the order is marked `failed` and the Flow fails. It is never marked ready without all photos, and the spec doesn't say what to do here.\n- Rendering the same photo twice is harmless, since the render service has no idempotency key.\n- There are no user actions beyond starting an order and reading its state.\n- I didn't set a Flow-wide timeout.\n\nI stopped only the dev server and Worker I started.",
+  "usage": {
+    "input_tokens": 24,
+    "cache_creation_input_tokens": 62669,
+    "cache_read_input_tokens": 688891,
+    "output_tokens": 8085,
+    "output_tokens_details": {
+      "thinking_tokens": 1035
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 62669,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 659,
+        "cache_read_input_tokens": 81654,
+        "cache_creation_input_tokens": 227,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 227
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.40046309999999996,
+  "num_turns": 13
+}

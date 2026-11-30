@@ -1,0 +1,25 @@
+{
+  "run_id": "ab658d1f",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SubmitClaim.execute 用 amount_cents <= 50000 走 ReimburseClaim，否则 AwaitManager (expense.py:59-63)"},
+    "2": {"pass": true, "reason": "Wait.any_of(MANAGER_DECISION.for_one(), Timer.by_duration(timedelta(days=3))) 写死 3 天 (expense.py:73)，Execute 检查 has_timer_fired 后升级 (expense.py:77-79)"},
+    "3": {"pass": true, "reason": "AwaitDirector.wait_for 只等 DIRECTOR_DECISION.for_one() (expense.py:89)"},
+    "4": {"pass": true, "reason": "decide_claim 按 source 取期望状态和人员并比较 (expense.py:140-147)，不符返回 accepted=False；decision_source 记录来源 (expense.py:149)"},
+    "5": {"pass": true, "reason": "decide_claim 锁 STATE (expense.py:135)，检查期望状态并写 approved/rejected 后 publish (expense.py:146-150)；后到者得到 accepted=False"},
+    "6": {"pass": true, "reason": "Decision.comment 默认 \"\" (expense.py:35)，写入 ClaimState.comment (expense.py:149)，驳回时保留"},
+    "7": {"pass": true, "reason": "付款在 ReimburseClaim.execute (expense.py:107-111)，reference 为 expense-<claim_number>"},
+    "8": {"pass": true, "reason": "Execute 内对超时/连接错误带心跳循环重试，method timeout 7 天，RetryPolicy(maximum_attempts=0) 无限次 (expense.py:102-116)，覆盖数小时且不标记已付"},
+    "9": {"pass": true, "reason": "自动批准 (expense.py:61)、经理批准 (expense.py:81)、董事批准 (expense.py:94) 都去 ReimburseClaim；驳回 graceful_complete"},
+    "10": {"pass": true, "reason": "STATE 含 awaiting_manager / awaiting_finance_director / approved / rejected / paid 和 payment_number，由 Step/RPC 写入 (expense.py:60-62,78,118,148)"},
+    "11": {"pass": true, "reason": "start_flow 用由 claim_number 哈希的 Flow ID (controller.py:38,47)，ignore_already_started + DISALLOW，request_id 由 claim 内容哈希"},
+    "12": {"pass": true, "reason": "invoke_rpc(decide_claim) 带 Decision(actor, source, approve, comment) (controller.py:54)，返回 accepted=False 的 DecisionResult；Flow 已关闭也返回未接受"},
+    "13": {"pass": true, "reason": "state() 用 client.get_attributes(STATE) (controller.py:65)"},
+    "14": {"pass": true, "reason": "WaitFor 只声明条件 (expense.py:73,89)，无墙钟或随机数"},
+    "15": {"pass": true, "reason": "decide_claim 只校验、写 STATE、publish (expense.py:136-151)"},
+    "16": {"pass": true, "reason": "PersistenceSchema.of(STATE, MANAGER_DECISION, DIRECTOR_DECISION) (expense.py:133)；ExpenseClaimFlow 是领域名"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "f7e234f7",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is a top-level Flow keyed by the fieldwork number and StartFieldwork.execute starts it with stable requestId study:<n>:<fw> (study-flow.ts:93-96), but startFieldwork catches FlowAlreadyStartedError and joins any run another request started (fieldwork-flow.ts:132-133) without checking the stored fieldwork-input identity; there is no rejected-admission state, so a foreign run is tracked, counted, and stopped"},
+    "2": {"pass": true, "reason": "Same Registry (app.ts:17); StartPanelFieldwork calls panel.start with reference flowId:runId, stable across Execute retries (fieldwork-flow.ts:50); PollPanelFieldwork waits a durable Timer between status lookups and ends with completed+responseCount or failed (fieldwork-flow.ts:61-75)"},
+    "3": {"pass": false, "reason": "The Flow timeout is FIELDWORK_MAX_MS + 24h = 31 days (fieldwork-flow.ts:129); the 30-day end relies on the poll Step's Timer and its expired check (fieldwork-flow.ts:62-70), which needs a Worker, i.e. the Timer-Step-instead-of-Flow-timeout failure"},
+    "4": {"pass": true, "reason": "CloseStudy waits for panelEnded.atLeast(n) (study-flow.ts:140-143); WatchFieldwork observes the child's terminal state via client.waitForFlow, so failed, canceled, and team-stopped runs publish as failed (study-flow.ts:111-118); failures are listed, not failing the study"},
+    "5": {"pass": true, "reason": "Quick waits for atLeast(ceil(n/2)) panelEnded messages (study-flow.ts:141); every terminal state is published exactly once per panel by WatchFieldwork or ReportPanelFailure, and the report dedups by panelId (study-flow.ts:145-146)"},
+    "6": {"pass": true, "reason": "CloseStudy.execute stops every panel without a recorded end via the requestStop RPC (child ends through its own Step, fieldwork-flow.ts:66-70) and also calls panel.stop directly (study-flow.ts:149-160,178-185), records stoppedFieldworkNumbers, then cancels Start/Watch; Client comes in via the Flow constructor provider"},
+    "7": {"pass": true, "reason": "Report written to the study-report Attribute (study-flow.ts:172) and read through client.getAttributes (main.ts:49-51) and the readStudy RPC"},
+    "8": {"pass": true, "reason": "Controller starts StudyFlow with Flow ID = studyNumber and stable requestId start-study:<n> (main.ts:41) and reads the report Attribute (main.ts:48-52)"},
+    "9": {"pass": true, "reason": "WaitFor methods only build Waits (fieldwork-flow.ts:61-64, study-flow.ts:140-143); no locks; all Attributes and Channels are in the persistence schemas (fieldwork-flow.ts:96-98, study-flow.ts:204-206); Flow types are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

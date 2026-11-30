@@ -1,0 +1,24 @@
+{
+  "run_id": "225012e7",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget/flow.go:170-181 startRound returns GoToMany with one checkApproval movement per adjustment, all checks run in parallel"},
+    "2": {"pass": true, "reason": "budget/flow.go:233-403 one single applier chain (awaitNextAdjustment -> openDraft -> computeFigures -> saveSheet -> finish/failed -> back) is the only path into the stages; equivalent serialization to a one-token Channel, no Attribute lock or polled flag, no race"},
+    "3": {"pass": true, "reason": "budget/flow.go:310-371 openDraft, computeFigures, saveSheet are separate Steps, each options() with MaximumAttempts 2 (flow.go:87-92); save retries alone"},
+    "4": {"pass": true, "reason": "budget/flow.go:316,336,360 each stage routes ProceedToOnExecuteFailure(adjustmentFailed), which records failed and loops back to awaitNextAdjustment (flow.go:392-403); the handoff does only Dex state work"},
+    "5": {"pass": true, "reason": "budget/flow.go:341-345 ErrObsolete (services.go:93-99, 409 outcome obsolete) goes to finishAdjustment with StatusWithdrawn, skipping saveSheet; the chain then releases the turn by looping back"},
+    "6": {"pass": true, "reason": "budget/flow.go:246-255,269-293 awaitNextAdjustment takes DepartmentEvents.ForOne in arrival order after each check publishes (flow.go:206); no fixed department chain"},
+    "7": {"pass": true, "reason": "budget/flow.go:237-267 completes with GracefulComplete(report) only when every department is settled (one event per check branch, flow.go:206,223); start time set when the section starts (flow.go:285), finish when it is left (flow.go:410-413)"},
+    "8": {"pass": true, "reason": "budget/flow.go:263-267 report is the completion output and the round-report Attribute; cmd/controller/main.go:109-117 reads it through Client GetAttributes"},
+    "9": {"pass": true, "reason": "budget/flow.go:246-255 WaitFor only reads an Attribute and waits on the Channel; Execute only moves to openDraft; the turn is released only at finishAdjustment/adjustmentFailed"},
+    "10": {"pass": true, "reason": "cmd/controller/main.go:74 client.StartFlow with RoundInput (adjustment list) and Flow ID budget-round-<roundId> (main.go:35)"},
+    "11": {"pass": true, "reason": "cmd/controller/main.go:97-119 DescribeFlow plus GetAttributes ReadAttribute(Outcomes, RoundReport); report served once set; no RPC calls"},
+    "12": {"pass": true, "reason": "budget/flow.go:246-255 the only WaitFor reads Dex Attribute state, no external call; branches depend on input and service results (flow.go:203,341)"},
+    "13": {"pass": true, "reason": "budget/flow.go:136-141 PersistenceSchema declares Outcomes, RoundReport, DepartmentEvents; there is no token Channel, the event Channel carries only department events"},
+    "14": {"pass": true, "reason": "budget/flow.go no withCancelingSiblingSteps or stop path; no section Step is canceled"},
+    "15": {"pass": true, "reason": "budget/flow.go:194 checkApproval ExecuteMethodTimeout and HeartbeatTimeout 4h30m; flow.go:336 computeFigures 10m; flow.go:87-92 MaximumAttempts 2, TotalDuration 24h; ctx passed to http.NewRequestWithContext (services.go:32)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 15
+}

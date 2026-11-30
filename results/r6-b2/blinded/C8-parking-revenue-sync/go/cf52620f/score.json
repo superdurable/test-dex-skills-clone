@@ -1,0 +1,21 @@
+{
+  "run_id": "cf52620f",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per agreement; openAgreement validates TotalExports>=1 (flow.go:171); waitForNextExport WaitFor has dex.Timer(6h) (flow.go:200); count bounds via cur.Export>=cur.Total (flow.go:218)"},
+    "2": {"pass": true, "reason": "Timer/run-now returns GoToMany(bookExport, waitForNextExport(n+1)) in the same decision (flow.go:255-258); last uses GoTo(bookExport) (flow.go:252)"},
+    "3": {"pass": true, "reason": "RequestExportNow/RequestSkipNextExport publish to ExportNow/SkipNext under a ScheduleAttr lock (flow.go:121-122,401); wait is AnyOf(ExportNow, SkipNext, Timer) (flow.go:197-201); skip counts without booking and starts the next wait (flow.go:233-248)"},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (flow.go:251-252); last booked or operator-skipped export returns GracefulComplete (flow.go:321-323), scheduled skip of last also GracefulComplete (flow.go:244-245); no ForceComplete"},
+    "5": {"pass": true, "reason": "ledger.Book in bookExport.Execute with ExportReference(ctx.FlowID(), job.Export) = <flowId>/export-<n> (flow.go:76-78,289); no clock/attempt in reference"},
+    "6": {"pass": true, "reason": "ExecuteRetry MaximumAttempts 3, TotalDuration 3*2h+1h=7h covers 3 slow attempts plus 1m+2m backoff (flow.go:273-278); ExecuteFailure -> recordExportFailure writes FailedMap{Export, Reason=RecoveryError().Detail} (flow.go:279,334-349)"},
+    "7": {"pass": true, "reason": "awaitFailedExportDecision waits FailedChoices.ForOne(n) carrying retry|skip (equivalent to AnyOf(retry,skip)) (flow.go:358-360); retry -> bookExport(same job, same reference), skip -> recordExportOutcome skipped-failed -> DeadEnd (flow.go:373-376)"},
+    "8": {"pass": false, "reason": "ChannelMap keyed by export number is correct, but DecideFailedExport (flow.go:123-126,427-453) is IsTransactional with no lock on failed-exports/<n>: it checks rec.Decision on an unlocked snapshot, so concurrent retry+skip can both be accepted and the leftover message decides that export's next failure (visualize lock_requirement_not_declared at flow.go:66)"},
+    "9": {"pass": true, "reason": "Progress Attribute written only under ExecuteLockAttributes ProgressAttr (flow.go:166,191,302); GetSyncStatus returns ExportsDone and failed exports with reasons (flow.go:468-490)"},
+    "10": {"pass": true, "reason": "Controller StartFlow with TotalExports and Flow ID parking-ledger-sync-<id> (main.go:114,192); InvokeRPC for RequestExportNow, RequestSkipNextExport, DecideFailedExport(n, retry|skip) (main.go:122,126,136); reads via GetSyncStatus RPC (main.go:232)"},
+    "11": {"pass": true, "reason": "WaitFor methods only return conditions (flow.go:196-202,358-360); ExportInterval stays 6h (flow.go:15); tests use Client SkipTimer (main.go:261)"},
+    "12": {"pass": true, "reason": "GetPersistenceSchema declares sync-progress, sync-schedule, failed-exports, export-now, skip-next-export, failed-export-decisions (flow.go:112-117); domain type names (ParkingLedgerSyncFlow, bookExport, FailedExport)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

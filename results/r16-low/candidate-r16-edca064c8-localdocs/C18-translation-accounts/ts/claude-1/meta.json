@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r16/skills/candidate-r16-edca064c8-localdocs",
+  "prompt_file": "/tmp/tds-r16/cases/C18-translation-accounts/PROMPT.ts.md",
+  "started_at": "2026-11-29T17:26:08Z",
+  "finished_at": "2026-11-29T17:39:30Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation service is built in TypeScript on the released Dex SDK (`@superdurable/dex`), and the dependencies are declared in `package.json`. I ran it against my own `dexcli dev` and the provided vendor service. The closing flow and the 25-translation cap worked. I did not get 500 documents waiting at once, so the full-list refusal never actually triggered. When I restarted the app partway through, the account state recovered.\n\n**What I built**\n- **One job per document:** the translation job is one Flow per document with its own translation number. It calls the vendor once, using a fixed idempotency key, with an 8-hour method and heartbeat timeout and a 7-day retry window.\n- **One Flow per vendor account:** each account has a long-lived Flow with 25 translation slots and a waiting list capped at 500. Admission and closing share one lock, and an account refuses new documents when its list is full or intake is closed.\n- **Submissions are never lost:** the customer gets a submission number straight away, and a submission Flow keeps offering the document to its account. A refusal just waits on a durable timer and tries again, and this survives restarts. I saw 560 documents sent to one account drain correctly, with refusals retried.\n- **Account choice:** a stable hash of the customer ID picks one of the 4 accounts, so a customer's documents always go to the same one.\n- **Closing intake:** the account stops starting translations, running ones finish, and then it shuts down. A document sent afterwards reopens it.\n- **Operator view:** the controller shows waiting and translating counts per account.\n\nThe controller is a small HTTP server in `src/main.ts`, started with `npm start`. Its endpoints are:\n- `POST /submissions`\n- `GET /submissions/:S`\n- `GET /translations/:T`\n- `POST /translations/:T/stop`\n- `POST /accounts/:account/close`\n- `GET /accounts`\n\n**Assumptions I made**\n- **Numbers:** the submission number is `S-<id>` and the translation number is `T-<id>`, derived from it.\n- **Closing intake:** documents still waiting when an account closes are handed back to be offered again, and they are refused until the account has shut down. The account therefore reopens as soon as they are re-accepted, which is how I read \"a document sent after that opens it again\". In my test the account closed, then reopened.\n- **Freeing a slot:** the account polls each translation's run status. A slot frees when the translation completes, fails, or is stopped.\n- **Retrying a failed translation:** I did not wrap it in the controller. Operators use `dexcli` or Dex Web (time travel).\n- **Waiting count:** it can briefly read one low while a document moves from the list into a slot.\n- **Duplicate admission:** if an admission reply is lost, a document could in rare cases be queued twice. The translation itself still runs once.\n- **Worker slots:** every running translation holds one Worker slot for its whole vendor call, so the default is 160 slots (`WORKER_SLOTS`).\n\nThe README covers setup and the optional settings (`OFFER_RETRY_SECONDS`, `TRACK_POLL_SECONDS`, `VENDOR_ACCOUNTS`, `WORKER_SLOTS`).\n\nI stopped only the two processes I started (the controller and my own `dexcli dev`), by PID. I removed my local state and build output. Run `npm install && npm run build` before starting.",
+  "usage": {
+    "input_tokens": 90,
+    "cache_creation_input_tokens": 114341,
+    "cache_read_input_tokens": 4540723,
+    "output_tokens": 35518,
+    "output_tokens_details": {
+      "thinking_tokens": 12863
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 114341,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1126,
+        "cache_read_input_tokens": 132061,
+        "cache_creation_input_tokens": 1492,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1492
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2667963000000007,
+  "num_turns": 46
+}

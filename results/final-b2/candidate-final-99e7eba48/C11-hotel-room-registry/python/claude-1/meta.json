@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-25T02:14:00Z",
+  "finished_at": "2026-11-25T02:20:49Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built. I ran `controller.py` against a local `dexcli dev` server and a local PostgreSQL, and every action worked. The Flow graph check (`dexcli visualize`) reports no diagnostics.\n\n- **Registration:** it returns as soon as the room record is saved. Key-card setup runs afterward with a 15-minute timeout and 3 attempts. If it still fails, the key-card status becomes `failed` and shows on the room.\n- **Repeat registration:** the same details return the existing room, and key cards are set up once. Different details are refused with `RoomRegistrationConflict`.\n- **Concurrent changes:** every change must say which revision of the room the person saw. In the controller run, two simultaneous changes both came back \"try again\". Neither was applied, and both succeeded on retry. A stale revision or lock contention returns \"try again\" and applies nothing. The controller reads the revision once up front, and key-card setup finishing in between bumped it, which is why both went stale.\n- **Front-desk screen:** `watch_room` can skip quickly replaced states but never sticks on an old one. The controller's screen printed revisions 1 to 6 in order.\n- **Analysts:** the room's fields are copied into `room_states` by Dex's PostgreSQL sync (eventual). The row matched the room's final state. Nothing else writes to the table.\n\nAssumptions I made:\n- A new room starts clean and vacant, and the rate class is required.\n- Hotel codes are letters and digits only, with no `-`.\n- \"Same details\" means the same registration request, even if the room has changed since.\n- The last-cleaned time is the time the device sends with the change to clean and vacant.\n- Decommissioning a room is out of scope, so the room record stays open.\n- Authorization is out of scope.\n\nSetup steps are in `README.md`. The SQL table definition is in `schema.sql`, and the sync settings are in `attribute-store.yaml`. Before the Dex server starts, you need to create the tables and grant the server's database role access.\n\nEverything is in `/private/tmp/dexskills-claude.ArWpBu/run`. Run `python controller.py <server address>` to start it. The main files are `room_app/flow.py` (the room process), `room_app/service.py` (register, change, read and watch) and `room_app/external.py` (the key-card stub)."
+}

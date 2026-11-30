@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-26T22:38:29Z",
+  "finished_at": "2026-11-26T22:43:00Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built in Rust on the released `dex-sdk` 1.45.8. I ran it against a local `dexcli dev` of my own, and the demo behaved as expected.\n\nThe FDG analyzer (`dexcli visualize`) reports no errors. I only ran the demo once, so there are no repeated runs or `cargo test` suites.\n\n**What the demo showed**\n- **Invalid bids:** a bid with no bidder or a zero amount is refused at once, with the reason.\n- **Concurrent bids:** 20 bidders placing 10 bids each at the same moment were all accepted (200 of 200).\n- **Paging:** pages come out newest first, 50 per page, and still read after the lot closes.\n- **Ending:** the seller ends the lot with a note and the status shows how it ended. A bid after the end is refused.\n- **Unsold:** a lot with no bids ends as unsold. I fired its 30-day Timer early through the Client rather than shortening the duration.\n- **Retention:** after 2,400 bids on a third lot, exactly 2,000 were readable.\n\n**How it works**\n- **Bids:** each lot is one `LotFlow`. Placing a bid takes no lock, so concurrent bidders never block each other.\n- **Recording:** one writer Step records accepted bids in the order they were accepted.\n- **Closing:** the lot only closes once every accepted bid has been recorded, so an accepted bid is never lost.\n- **30 days:** the 30-day Timer restarts after every bid.\n- **Retention:** only the newest 2,000 to 2,049 bids are kept, because old bids are dropped a chunk of 50 at a time.\n\nEverything is under the current directory; start with `README.md`, which has the Flow model and the run steps. `src/main.rs` is the demo controller and `src/controller.rs` holds the user actions.\n\n**Assumptions**\n- **Amounts:** amounts are `f64` US dollars. You didn't ask for a minimum increment or a \"must beat the highest bid\" rule, so there isn't one.\n- **Racing the end:** a bid that was already accepted when the seller ends is still recorded. Bids sent after the end are refused.\n- **Seller retry:** ending the lot can briefly collide with the 30-day expiry step, so the controller retries with backoff.\n- **No external services:** this design has none, so no fixed-result stubs were needed.\n\nI started one process, `dexcli dev` on ports 28811/28812 with its own state directory. I stopped it by PID and deleted its state directory. The first port I tried (18801) was already in use, so I left that process alone.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 73991,
+    "cache_read_input_tokens": 1605426,
+    "output_tokens": 24716,
+    "output_tokens_details": {
+      "thinking_tokens": 9146
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 73991,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 861,
+        "cache_read_input_tokens": 92220,
+        "cache_creation_input_tokens": 983,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 983
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7037625999999999,
+  "num_turns": 26
+}

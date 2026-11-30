@@ -1,0 +1,18 @@
+{
+  "run_id": "cd1b3be9",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "GymFlow (src/gym-flow.ts:114) holds only gym-status/active-segment; members live in 64 separate MemberShardFlow runs (src/member-shard-flow.ts:39, layout.ts:51) and check-ins in LogSegmentFlow runs (log-segment-flow.ts:29), so records exist outside the gym run and close is a Step that terminates 64+N runs one by one via Client (gym-flow.ts:101-110), not one unit"},
+    "2": {"pass": true, "reason": "FNV-1a over canonical card picks shard Flow + bucket instance (layout.ts:25-41); register/update load only that bucket (controller.ts:99-101,120-122), lookup reads only memberBuckets.instance(bucket) via getAttributes (controller.ts:112); bucket is a dict keyed by canonical card (member-shard-flow.ts:56-59)"},
+    "3": {"pass": true, "reason": "canonicalCard (layout.ts:16: strip whitespace, upper case) used by controller (controller.ts:97,111,118) and RPCs (member-shard-flow.ts:52,65) before hashing and as dict key"},
+    "4": {"pass": true, "reason": "register/update lock only memberBuckets.lock(bucketKeyOf(card)) (controller.ts:100,121); RpcLockConflictError retried then TryAgainError (controller.ts:129-139); read-modify-write is under that lock"},
+    "5": {"pass": true, "reason": "SHARD_COUNT=64 and BUCKETS_PER_SHARD=64 are named constants documented as persisted layout that moves data if changed (layout.ts:1-7)"},
+    "6": {"pass": true, "reason": "segment-next state Attribute plus 100-entry chunk instances keyed by first index (log-segment-flow.ts:9-14, layout.ts:54); appendCheckIn locks segment-next (line 71) and the target chunk (controller.ts:165) and writes chunk+counter in one RPC; full chunks stay immutable"},
+    "7": {"pass": true, "reason": "getCheckInPage reads [before-100,before) by global seq via readEntries loading only the 1-2 touched chunk instances (controller.ts:181-199, log-segment-flow.ts:58-68), newest first, token nextBefore anchored to immutable seqs so older pages are stable"},
+    "8": {"pass": true, "reason": "controller starts GymFlow (controller.ts:56), register/update/check-in/page with lock/load instance options (99-101,120-122,162-166,193-195), lookup by one-instance getAttributes (112, equivalent read), closeGym via requestClose RPC (68)"},
+    "9": {"pass": true, "reason": "all Attributes/AttributeMap/Channels declared in schemas (gym-flow.ts:130, member-shard-flow.ts:47, log-segment-flow.ts:37); Flow types GymFlow/MemberShardFlow/LogSegmentFlow unique in Registry (app.ts:12)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

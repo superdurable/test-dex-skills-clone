@@ -1,0 +1,8 @@
+# C19 b9f157e7 评分笔记
+
+- 总体：质量较高。没有用 SubFlow + 10 个 worker Step 的参考设计，而是用一个 `Dispatch` Step 循环：按 `started-graded-failed` 计算空闲槽位，用 `sheets.range(1, free)` 取单，通过注入的 Client 启动 top-level `GradeSheetFlow`（稳定 Flow ID/Request ID、`DISALLOW`、`ignoreAlreadyStarted`、Flow timeout），子 Flow 用 `reportGrading` RPC 把结果发到 `reports` Channel，正好是 skill `flow.md` "Child jobs with their own identity" 的 Channel 变体。空闲时用 `forceCompleteIfChannelsEmpty(sheets, reports)` 收尾，计数器只有 Dispatch 一个写者，不需要锁。compile 和 visualize 都通过，还有连真实 Server 的集成测试（10 并发上限、2000 上限、收尾竞态）。
+- 最严重的 Dex 规则问题：`GradeSheetFlow` 设了 2 天 Flow timeout，但没有 timeout handler，session 也没有 reconcile Timer。子 Flow 超时、被 StopFlow 停掉，或者 `ReportToSession` 重试用完时都不会上报，session 会一直把这个槽位算作"正在评分"，永远不结束。违反 `flow.md` 的规则："A child that fails or times out on its own does not report... route its timeout to a timeout handler ... or keep the parent's reconcile Timer"。scoring 失败已经用 `onExecuteFailureProceedTo(RecordScoringFailure)` 处理了，只漏了 timeout 和 stop 这两条路径。
+- 次要问题：Client 是在 Registry 建好以后通过 `MarkingService.attach()`（`AtomicReference`）后注入的，不是从构造函数注入（`application.md`："Inject dependencies through constructors"）；report 没带 `report:<child Flow ID>` Request ID，改用 `being-graded` map 去重，效果相当。`submitSheet` 收到 `FlowNotActiveOrNotFound` 后又调一次 `describeFlow` 来区分"不存在"和"已结束"，可以接受。
+- rubric 没覆盖的：(好) 给 station 返回 grading number、`getGradingOutcome` 按 grading number 查询、单独统计失败数、计数在 session 结束后仍可读；(坏) 选 top-level 子 Flow 这条备选方案时，rubric 没检查子 Flow 超时或被停掉时 session 怎么收尾。`Dispatch` 是单个串行循环，吞吐受它的 Execute 限制（README 自己也提到本地约 6 sheets/s），rubric 也没评这一点。
+- 能避免上述问题的 skill 指导：`flow.md` "Child jobs with their own identity" 里关于 timeout handler / reconcile Timer 的条目，以及 report Request ID 的条目；`application.md` 构造函数注入。
+- rubric_passed/rubric_total: 9/9

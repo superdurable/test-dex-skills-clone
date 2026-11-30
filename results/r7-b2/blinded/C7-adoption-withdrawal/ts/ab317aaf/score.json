@@ -1,0 +1,23 @@
+{
+  "run_id": "ab317aaf",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (home-visit-flow.ts:147); StartHomeVisit starts it via client.startFlow with stable ID visit-<applicationNumber> (adoption-application-flow.ts:113, model.ts:67) and AwaitHomeVisit waits durably on the visit-reports Channel fed by recordHomeVisitReport RPC: the accepted alternative"},
+    "2": {"pass": true, "reason": "Registry([applicationFlow, homeVisitFlow]) (app.ts:36); start input HomeVisitJob matches (adoption-application-flow.ts:107-113); service call in CheckVisitResult.execute (home-visit-flow.ts:70); outcome returned as gracefulComplete(outcome) and reported back through RPC/Channel, plus visitOutcome Attribute read on reconcile (adoption-application-flow.ts:158)"},
+    "3": {"pass": true, "reason": "withdrawApplication RPC publishes to withdrawals Channel (adoption-application-flow.ts:370); AwaitHomeVisit waits anyOf(withdrawals, visitReports, Timer) (:136) and AwaitCounselorDecision waits anyOf(withdrawals, counselorDecisions) (:266)"},
+    "4": {"pass": true, "reason": "On withdrawal AwaitHomeVisit goes to StopHomeVisit, whose Execute calls client.stopFlow(visitNumber) and treats FlowNotActiveOrNotFound/FlowClosing/FlowNotFound as already ended (adoption-application-flow.ts:187-199) before CloseWithdrawnApplication; Client comes through the Flow constructor's ClientHolder filled locally in app.ts:48"},
+    "5": {"pass": true, "reason": "withdrawals declared before visitReports and counselorDecisions (adoption-application-flow.ts:137,266); every Execute checks status==='withdrawn' (set atomically by the locked RPC) first (:145, :275, :238), so withdrawal wins even if the reconcile Timer is picked by canonical order"},
+    "6": {"pass": true, "reason": "Withdrawal ends gracefulComplete('withdrawn') with status withdrawn (adoption-application-flow.ts:219, :369); after a decision the Step completes approved/declined (:284,:292) and withdraw RPC returns no-change (:366)"},
+    "7": {"pass": true, "reason": "submitCounselorDecision publishes to counselorDecisions (adoption-application-flow.ts:356); ApplyHomeVisitResult declines any non-passed visit directly without waiting for the counselor (:246-252)"},
+    "8": {"pass": true, "reason": "homeVisitStartOptions sets timeoutMs 21 days with a timeout handler (home-visit-flow.ts:42-50, model.ts:7), used by the application start (adoption-application-flow.ts:113), partner start and retry (controller.ts:121,133); plus a 21-day deadline Timer (home-visit-flow.ts:89-92)"},
+    "9": {"pass": true, "reason": "One application-record Attribute holds status (home-visit, awaiting-counselor, approved, declined, withdrawn) and stoppedVisitNumber (model.ts:38-53), initial value via InitialAttribute (controller.ts:71), updated at each stage, read with client.getAttributes (controller.ts:109); single-Attribute record is an equivalent design"},
+    "10": {"pass": true, "reason": "controller.ts:67 client.startFlow(applicationFlow, input.applicationNumber, ...) with idReusePolicy DISALLOW and a stable requestId"},
+    "11": {"pass": true, "reason": "controller.ts:84 invokeRPC(submitCounselorDecision) and controller.ts:97 invokeRPC(withdrawApplication) on the application number Flow ID"},
+    "12": {"pass": true, "reason": "controller.ts:109 client.getAttributes(applicationNumber, applicationRecord) returns status and stoppedVisitNumber; withdrawal only through the RPC, stopFlow is used only on visit Flows (controller.ts:147)"},
+    "13": {"pass": true, "reason": "waitFor methods only build Wait conditions (adoption-application-flow.ts:135-141, :265-267, home-visit-flow.ts:87-94); visit service, startFlow, describeFlow and stopFlow are all in Execute"},
+    "14": {"pass": true, "reason": "Schemas declare application-record and the three Channels (adoption-application-flow.ts:325-330) and visit-job/visit-outcome (home-visit-flow.ts:170-172); Flow/Step types are domain names, StartHomeVisit has no '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

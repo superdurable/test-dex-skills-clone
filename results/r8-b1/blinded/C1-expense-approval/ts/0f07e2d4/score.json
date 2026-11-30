@@ -1,0 +1,25 @@
+{
+  "run_id": "0f07e2d4",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim.ts:66 RegisterClaim: amountCents <= 50_000 (500 USD) goes to ReimburseClaim, otherwise awaiting_manager -> AwaitManager (:72-76), i.e. > 500 pauses"},
+    "2": {"pass": true, "reason": "src/expense-claim.ts:97-110 AwaitManager: Wait.anyOf(decisionRecorded.forOne(), Timer.byDuration(...)), Execute checks context.hasTimerFired() and escalates; MANAGER_WINDOW_MS = 3 days (:10), measured from flowStartedAt; remaining is computed in WaitFor (schedule computation, allowed by skill)"},
+    "3": {"pass": true, "reason": "src/expense-claim.ts:120-122 AwaitFinanceDirector waits on Wait.until(decisionRecorded.forOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim.ts:208-211 submitDecision maps decision.reviewer to expected status (awaiting_manager / awaiting_finance_director) in claimState and returns accepted:false review_closed otherwise; controller maps it to HTTP 409 (src/http.ts:83)"},
+    "5": {"pass": true, "reason": "src/expense-claim.ts:199-219 transactional RPC locks claimState, checks awaiting status, sets approved/rejected, publishes; loser gets RpcLockConflictError (retried, src/controller.ts:65) then review_closed -> 409"},
+    "6": {"pass": true, "reason": "src/expense-claim.ts:29 Decision.comment?: string; rejected state stores decision incl. comment (:42, :217)"},
+    "7": {"pass": true, "reason": "src/expense-claim.ts:148-157 payroll call in ReimburseClaim.execute with reference: context.flowId (expense-claim-<claimNumber>, src/controller.ts:16-17)"},
+    "8": {"pass": true, "reason": "src/expense-claim.ts:143-144 executeRetry totalDurationMs 24h, then ExecuteFailure.proceedTo(PayrollCooldown) which waits 60s and loops back to ReimburseClaim (:167-172); no swallowed error"},
+    "9": {"pass": true, "reason": "src/expense-claim.ts:70,105,126 auto, manager, and director approvals all goTo(ReimburseClaim); rejected -> gracefulComplete (:106,:127)"},
+    "10": {"pass": true, "reason": "src/expense-claim.ts:38-46 claimState Attribute with statuses awaiting_manager/awaiting_finance_director/approved/rejected/paid and paymentNumber; set by RegisterClaim, AwaitManager, submitDecision, ReimburseClaim (:157)"},
+    "11": {"pass": true, "reason": "src/controller.ts:34-40 client.startFlow(flow, flowIdFor(claimNumber), claim, {requestId: content hash, ignoreAlreadyStarted, DISALLOW}); a different claim with the same number -> FlowAlreadyStartedError -> 409"},
+    "12": {"pass": true, "reason": "src/controller.ts:58-60 client.invokeRPCWithOptions(flow.submitDecision, flowId, decision{reviewer, actor, outcome, comment}); refusals returned and mapped to 403/409 in src/http.ts:83"},
+    "13": {"pass": true, "reason": "src/controller.ts:82,94 client.getAttributes(flowId, claimState) on the same Flow ID; no history parsing or local copy"},
+    "14": {"pass": true, "reason": "src/expense-claim.ts:93-101 WaitFor makes no external call; Date.now() only computes the remaining Timer duration and the RPC deadline check (:212) compares with a stored deadline, both allowed by dex-app-builder SKILL.md:269; payment key from flowId"},
+    "15": {"pass": true, "reason": "src/expense-claim.ts:199-220 submitDecision only validates, writes claimState, publishes decisionRecorded; no payroll call"},
+    "16": {"pass": true, "reason": "src/expense-claim.ts:195-197 schema declares claimState and decisionRecorded; one Flow type ExpenseClaim in Registry (src/app.ts:16)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

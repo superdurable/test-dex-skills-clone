@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C16-water-meter-bursts/PROMPT.python.md",
+  "started_at": "2026-11-29T02:38:56Z",
+  "finished_at": "2026-11-29T02:41:12Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The meter-reading process is built with Dex in Python. I ran a demo against the provided services on my own `dexcli dev` instance, and it worked.\n\n**Test result:** a burst of 50 readings for one meter was submitted concurrently, with every reading sent twice to mimic gateway resends. The progress count climbed to exactly 50, so the repeats were not counted again. The meter's run then completed on its own, which means nothing was left running for it. I did not test a reading arriving at the exact moment a run closes, or a failure of either service. The `is_idle` helper has no test, and I edited its status check after the run.\n\n**How it works** (`meter_flow.py`):\n- **One flow per meter:** the flow ID is the meter ID, and it handles readings one at a time in arrival order.\n- **Two calls per reading:** it adds the reading to the consumption record, using `meter_id:sequence` as the reference so repeats are ignored. It then runs the leak check and counts the reading as done.\n- **Closing:** after each reading it closes the run only if nothing is queued. If a new reading arrives at that moment, it carries on instead of closing.\n- **Operator view:** the number of readings handled (and leaks suspected) in the current run can be read while it is working.\n\n**Controller** (`controller.py`), run with `python controller.py`:\n- `start()` starts the worker.\n- `submit_reading()` is the user action: it starts a run if the meter has none active, otherwise adds to the active run's queue. If a run has just closed, it starts a new one.\n- `progress()` is the operator read, and `is_idle()` checks whether the meter's run has finished.\n\n**My own processes:** I started one `dexcli dev` (PID 95361) and stopped it by that PID. I touched none of the other processes on the machine.\n\n**Assumptions** (also in `README.md`):\n- **Per-burst counts:** the progress count covers the current burst only and starts at 0 for each new burst.\n- **Late resends:** a resend of a reading that arrives after a later burst has started is handled again. The consumption service ignores it, but the leak check repeats and the burst count goes up by one.\n- **Queue limit:** at most 1000 readings can wait for one meter at once.\n- **Failed calls:** if a service call fails, Dex retries it automatically.\n\nI used `dex-python-sdk` 1.45.17 in a local virtual environment (`.venv`).",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 64935,
+    "cache_read_input_tokens": 986660,
+    "output_tokens": 11777,
+    "output_tokens_details": {
+      "thinking_tokens": 2642
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 64935,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 786,
+        "cache_read_input_tokens": 83390,
+        "cache_creation_input_tokens": 757,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 757
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.47624,
+  "num_turns": 19
+}

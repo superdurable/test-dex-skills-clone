@@ -1,0 +1,19 @@
+{
+  "run_id": "d651c8f2",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/dispatch-flow.ts:101-107 RequestLocation 赢家只 publish 到 Channel location-found 并 deadEnd，取消由另一个 AwaitLocation（:128-141）等 Channel 计数后再 withCancelingSteps；不是赢家自己的决策取消兄弟 Step，失败者多计费一个 WaitFor+Execute 周期，且违反 skill「GoToMany + sibling cancel 或 Join，不数 Channel 信号」"},
+    "2": {"pass": true, "reason": "src/dispatch-flow.ts:68-73,99 maximumAttempts 3 + ExecuteFailure.proceedTo(GiveUpOnProvider)，GiveUpOnProvider（:116-118）deadEnd 只结束该分支"},
+    "3": {"pass": true, "reason": "src/dispatch-flow.ts:132-141 只取第一条 location-found，location-used/location-provider 与 withCancelingSteps(RequestLocation) 同一 commit 写入；替代机制下只有一个位置被记录"},
+    "4": {"pass": false, "reason": "src/dispatch-flow.ts:164-167,184 五个 RequestCrew 通过 goToMany 启动并 publish 到 Channel crew-answered，没有 Join fork / endBranch；skill channel.md 明确要求并行分支汇合用 Join 而不是数 Channel 消息"},
+    "5": {"pass": true, "reason": "src/dispatch-flow.ts:209 crewAnswered.forN(2)，:223-229 同一决策 goToMany(DispatchCrews) 并 withCancelingSteps(RequestCrew)；:182-183 把 cancellationSignal 传给 requestCrew；机制为 Channel 已在第 4 项扣分"},
+    "6": {"pass": true, "reason": "src/dispatch-flow.ts:208 迟到回答留在 Channel 不再被等待，无 reset、无 forRemainingBranches"},
+    "7": {"pass": true, "reason": "src/dispatch-flow.ts:62,289 dispatch 在 Execute 中，reference 为 flowId:dispatch:stationId，重试稳定；DispatchCrews 有有限重试"},
+    "8": {"pass": true, "reason": "src/dispatch-flow.ts:42-46 location-used、location-provider、dispatched-crews；controller.ts:42-45 client.getAttributes 读取"},
+    "9": {"pass": true, "reason": "src/controller.ts:7,32-36 Flow ID incident-<incidentNumber>（与参考一致），requestId 含地址；getIncident 读取 Attributes"},
+    "10": {"pass": true, "reason": "WaitFor（:128-130,:207-210）只组合 Channel 条件；Attributes 和 Channels 全部在 getPersistenceSchema（:345-350）注册；类型名为领域名；provider/station 调用有 AbortSignal.timeout(9min) 与 executeMethodTimeoutMs"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

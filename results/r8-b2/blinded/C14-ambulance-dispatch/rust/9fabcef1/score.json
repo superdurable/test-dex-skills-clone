@@ -1,0 +1,52 @@
+{
+  "run_id": "9fabcef1",
+  "case": "C14-ambulance-dispatch",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "Alternative mechanism with the same guarantees: RequestGeocodes go_to_many runs 3 GeocodeAddress(provider) plus ChooseLocation (src/ambulance.rs:172-189); the winner publishes to GEOCODE_REPLIES and ChooseLocation (for_one, :244-266) moves on with the location and cancel_step(&GeocodeAddress) in one decision; geocode receives context and polls is_cancelled (src/services.rs:157-186). Costs one extra Step hop, no race."
+    },
+    "2": {
+      "pass": true,
+      "reason": "GeocodeAddress has bounded retry (maximum_attempts 2, total_duration 610s, src/ambulance.rs:147-157) and on_execute_failure_proceed_to(GiveUpGeocoder) (:203), which publishes Exhausted and dead_ends (:228-232); ChooseLocation keeps waiting for the other providers (:274-279)."
+    },
+    "3": {
+      "pass": true,
+      "reason": "Only ChooseLocation's Located path writes LOCATION_USED (provider + location) in the same commit as the cancel of GeocodeAddress (src/ambulance.rs:254-266); losers only publish messages that are never consumed."
+    },
+    "4": {
+      "pass": true,
+      "reason": "RequestNearestStations forks CREW_OFFERS with five RequestStationCrew branches plus SelectCrews (src/ambulance.rs:339-366); each branch ends with CREW_OFFERS.end_branch(offer) carrying crew and ETA (:388-391)."
+    },
+    "5": {
+      "pass": true,
+      "reason": "SelectCrews waits CREW_OFFERS.for_branches(round, 2) (src/ambulance.rs:411-415), reads branch_results and returns go_to_many(dispatch fork) with cancel_sibling_step(&RequestStationCrew) in the same decision (:418-459); request_crew polls context.is_cancelled (src/services.rs:229-236)."
+    },
+    "6": {
+      "pass": true,
+      "reason": "No reset and no for_remaining_branches on CREW_OFFERS; the only later all-branches wait is on the separate DISPATCH_FINISHED Join (src/ambulance.rs:549-551)."
+    },
+    "7": {
+      "pass": true,
+      "reason": "DispatchCrew calls dispatch_crew in Execute with reference flow_id/crew_id (src/ambulance.rs:500-502, :538-540), stable across retries; the fake drops repeats (src/services.rs:254-266)."
+    },
+    "8": {
+      "pass": true,
+      "reason": "LOCATION_USED (provider + location), SELECTED_CREWS, DISPATCH_RESULTS map declared (src/ambulance.rs:14-19, :134-144) and read with client.get_attributes (src/controller.rs:58-68)."
+    },
+    "9": {
+      "pass": true,
+      "reason": "controller::start uses Flow ID incident-<digest(number)> with the address in request_id and IdReusePolicy::Disallow (src/controller.rs:14-42), matching the reference's incident-number key; show reads the Attributes (:56-83)."
+    },
+    "10": {
+      "pass": false,
+      "reason": "WaitFors and schema are fine, but the added provider and station calls close_lookup and withdraw_request (src/services.rs:206, :244; called at src/ambulance.rs:302, :474) are blocking Rust calls that neither observe cancellation nor keep a client timeout parameter, and their Steps use default options."
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

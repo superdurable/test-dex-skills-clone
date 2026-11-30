@@ -1,0 +1,25 @@
+{
+  "run_id": "169a5db8",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/flow.go:214 reviewClaim.Execute: AmountCents <= 50_000 cents goes to reimburseClaim, otherwise status pending_manager and awaitManagerDecision"},
+    "2": {"pass": true, "reason": "claims/flow.go:247-276 AnyOf(ManagerDecisionReady.ForOne(), Timer(72h)); Execute checks HasTimerFired and moves to awaitFinanceDirectorDecision; const 72h, tests use SkipTimer (claims_test.go:208)"},
+    "3": {"pass": true, "reason": "claims/flow.go:292-294 awaitFinanceDirectorDecision waits Until(FinanceDirectorDecisionReady.ForOne()) only"},
+    "4": {"pass": true, "reason": "claims/flow.go:428-477 SubmitClaimDecision compares role with ClaimStage under its lock; manager at stageFinanceDirector and director at stageManager get not_current_approver"},
+    "5": {"pass": true, "reason": "claims/flow.go:158,442-449 RPC locks ClaimStage, refuses when the decision Attribute is already set, then sets it; second caller gets accepted=false already_decided; Execute shares the lock (flow.go:242)"},
+    "6": {"pass": true, "reason": "claims/flow.go:68 Decision.Comment omitempty; stored in ManagerDecision/FinanceDirectorDecision Attributes on reject as well"},
+    "7": {"pass": true, "reason": "claims/flow.go:336-341 payroll call in reimburseClaim.Execute with PayrollReference(claimNumber) = expense-claim-<claimNumber>"},
+    "8": {"pass": true, "reason": "claims/flow.go:326-332 ExecuteRetry TotalDuration 72h, then ProceedToOnExecuteFailure(recordPaymentFailure) and a manual retry Channel"},
+    "9": {"pass": true, "reason": "claims/flow.go:221,264,308 auto, manager and director approvals all GoTo reimburseClaim; rejections GracefulComplete"},
+    "10": {"pass": true, "reason": "claims/flow.go:27-33,105-114 claim-status pending_manager/pending_finance_director/approved/rejected/paid and payment-number, set by the Step that causes each change"},
+    "11": {"pass": true, "reason": "claims/app.go:91-99 StartFlow with FlowID(claimNumber), content-hash RequestID, AlreadyStarted IgnoreError; different content maps FlowAlreadyStartedError to ErrClaimConflict"},
+    "12": {"pass": true, "reason": "claims/app.go:111 InvokeRPC SubmitClaimDecision with role and comment; cmd/controller/main.go:221-223 returns 409 'your decision was not accepted'"},
+    "13": {"pass": true, "reason": "claims/app.go:188-196 Client GetAttributes on the claim Flow ID for status, stage, decisions, payment number"},
+    "14": {"pass": true, "reason": "claims/flow.go:246-251,292-294 WaitFor returns Conditions only; no clock or random in Step code"},
+    "15": {"pass": true, "reason": "claims/flow.go:410-500 RPCs only read, set Attributes and publish; payroll only in reimburseClaim.Execute"},
+    "16": {"pass": true, "reason": "claims/flow.go:145-153 all 7 Attributes and 3 Channels declared; ExpenseClaimFlow and domain Step names"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

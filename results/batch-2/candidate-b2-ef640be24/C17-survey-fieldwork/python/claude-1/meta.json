@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C17-survey-fieldwork/PROMPT.python.md",
+  "started_at": "2026-11-24T22:31:49Z",
+  "finished_at": "2026-11-24T22:39:33Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork processes are built and run correctly against a local `dexcli dev`. I started a full study and a quick study, started and stopped fieldwork directly, and retried a failed fieldwork. I also tried a study with only one panel, which was rejected. The Flow graphs for both pass `dexcli visualize` with no diagnostics. The dev server I started has been shut down; the failed-task notice above is just that shutdown.\n\nI didn't write a separate test suite. The checks above are the controller demo (`survey/controller.py`) and one throwaway script for the timeout.\n\n**How it works**\n- **Fieldwork**: `FieldworkFlow` runs one panel, and its Flow ID is the fieldwork number, so the team looks it up, retries it and stops it by that number. It asks the stubbed panel service for the response count. It makes up to 3 attempts, then records a failure. Either way it tells its study that it ended.\n- **Study**: `StudyFlow` uses the study number as its Flow ID. Its first Step rejects a bad request (kind, 2–500 panels, duplicates). Then it starts fieldwork on every panel, 20 at a time, and uses stable numbers so a retried start doesn't duplicate anything.\n- **Closing**: A full study closes when every panel has ended. A quick study closes once half the panels (rounded up) have ended, then stops every fieldwork still running. In both cases the report lists each panel's count or failure, and for a quick study also the stopped fieldwork numbers.\n- **Reading the report**: Researchers read it with `read_study_report`, which returns nothing until the study closes. `read_study_status` and `read_ended_panels` show progress while it is open.\n- **30-day limit**: `start_fieldwork()` sets a 30-day Flow timeout whose handler records a failed outcome and reports it to the study.\n- **Controller**: `survey/controller.py` has every user action: start a study, read its status and report, start fieldwork directly, look it up, retry it and stop it. Running it as a script runs the demo.\n- **Stubs**: `survey/services.py` returns fixed results. A panel id ending in `-fail` fails, and one ending in `-slow` never answers during the demo.\n\n**Limits to know about**\n- **Direct starts**: The 30-day limit applies only to fieldwork started through `start_fieldwork()`. A start that bypasses it gets no limit.\n- **Manual stops**: A fieldwork stopped by hand never reports back to its study. If the fieldwork team stops one that belongs to an open full study, that study can wait on it indefinitely.\n- **Retries**: A retried fieldwork reports to its study again, and the latest report per panel wins. After a study closes, the report is not updated.\n- **Timeout test**: I couldn't fire the real 30-day timer early, so I tested the timeout handler with a throwaway 5-second timeout. It recorded a failed outcome with \"fieldwork reached the 30-day limit\".\n- **Panel service call**: The fieldwork Step makes one panel-service call. A real service that takes days to answer would need a polling loop with heartbeats.\n\n**Run it**\n1. Start the local server: `dexcli dev`.\n2. Run the demo: `uv run python -m survey.controller <server-address>`.\n\nI assumed a local run, not a Managed Dex App on Dex Cloud. Everything is under `/tmp/dexskills-claude.0A2FxC/run`; the entry point is `survey/controller.py` and `README.md` has the layout."
+}

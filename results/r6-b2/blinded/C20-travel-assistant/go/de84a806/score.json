@@ -1,0 +1,19 @@
+{
+  "run_id": "de84a806",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "main.go:173,177 每个员工一个 session Flow（employee-<id>，IDReuseDisallow，无 Flow timeout）；Go core v0.6.17 RunModel 每次从存储的消息重建模型输入，不依赖 provider 会话 ID"},
+    "2": {"pass": false, "reason": "Go core v0.6.17 无 compaction（README Scope: Not planned ... compaction），应用也未自行实现摘要；README.md 第2段承认无法满足 summary-plus-recent，模型收到全部历史"},
+    "3": {"pass": false, "reason": "main.go:177,190 只把 model 存进 session settings，但 makeFlow（main.go:90）未用 builtinloop.WithModelResolver，fast/careful 都用同一个 mock，切换没有任何效果（README.md 第3段承认未实现）"},
+    "4": {"pass": true, "reason": "main.go:53-54 book/cancel 为 ToolEffectNonIdempotentWrite，库默认要求审批（runner.go:130）；InterruptResolutionsChannelMap 按 tool_call_id 键控（session_flow.go:946），PendingInterrupts 在 Dex 状态；search/policy 为 ToolEffectRead"},
+    "5": {"pass": true, "reason": "非幂等写在 CallSingleAttemptTool 单次执行，崩溃/超时记 outcome_unknown（values.go:113-115）；main.go:40 固定结果函数以 call.IdempotencyKey（<flowId>/<turnId>/<toolCallId>，跨员工唯一）作为预订 reference"},
+    "6": {"pass": true, "reason": "main.go:179 SendUserMessage 发布到持久 QueuedUserMessages Channel（session_flow.go:499），AwaitUserMessage 在 turn 结束后按 FIFO ForOne 取（session_flow.go:778-780），不并发开 turn"},
+    "7": {"pass": false, "reason": "main.go:197-198 stop 直接返回 not implemented；Go core v0.6.17 无 turn cancellation，应用未自行实现，Stop 完全缺失"},
+    "8": {"pass": true, "reason": "库在 AgentEvents Stream 写 text_delta（events.go:49，agentstest/scripted_model.go:123），回答提交到消息存储；main.go:181 GetAgentSnapshot 返回最近 200 条消息、PendingInterrupts、QueuedMessages（values.go:1440-1453）；main.go:192 ReadAgentEvent 带 resume token"},
+    "9": {"pass": false, "reason": "main.go:174-200 控制器有 start/send/approve/model/page/snapshot/event，但 stop 分支（main.go:197）只返回错误，不能触发 Stop"},
+    "10": {"pass": true, "reason": "应用无自写 Flow，模型与工具只在库的 RunModel/工具 Step 的 Execute 中调用；持久化名由库注册；DEX_ADDRESS 来自环境变量（main.go:117），不从 Flow input 取凭据"}
+  },
+  "rubric_passed": 6,
+  "rubric_total": 10
+}

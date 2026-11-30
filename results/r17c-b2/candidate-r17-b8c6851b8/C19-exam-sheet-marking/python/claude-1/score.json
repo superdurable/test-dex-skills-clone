@@ -1,0 +1,19 @@
+{
+  "run_id": "2d39033f",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level SheetGradingFlow in the same Registry (app.py:20), scoring in ScoreSheet.execute (flows.py:147), started via Client with request ID and polled durably (flows.py:224-234), but the grading number is broken: FinishSheet sends TakeSheet input \"\" (flows.py:247-249), so GradeSheet builds grading-<empty>-<sheet> (flows.py:222); services-log shows 16/26 jobs as grading--SHn, not the grading-s1-SHn recorded in ADMITTED (flows.py:283) and README; same sheet IDs in two sessions collide on Flow ID and Request ID start-grading--X with no identity check, so a session can count another session's job as its grading"},
+    "2": {"pass": false, "reason": "Flow ID session-<n> (flows.py:43) and OpenSession publishes the batch and starts 10 workers (flows.py:182-188), and the 2,000 batch limit is checked (controller.py:50), but the controller accepts an empty first batch (controller.py:47-59, `start SESSION` with no sheets) and OpenSession then force_completes directly (flows.py:180-181), the rubric's explicit fail case"},
+    "3": {"pass": true, "reason": "OpenSession go_to_many of 10 TakeSheet workers (flows.py:186-188); each takes one sheet (flows.py:195), grades it via GradeSheet, and loops back through FinishSheet (flows.py:247-254); bounded at 10 and all slots used"},
+    "4": {"pass": true, "reason": "submit_sheet locks COUNTERS (flows.py:272) and refuses at admitted-taken >= 2000 or both Channels at 1,000 (flows.py:279) before publishing to the smaller of two waiting Channels (flows.py:282); controller maps refusal and RpcLockConflictError to full (controller.py:69-70,77)"},
+    "5": {"pass": true, "reason": "TakeSheet (+1 taken, flows.py:198-207) and FinishSheet (+1 graded/failed, flows.py:239-246) both lock COUNTERS; at zero in grading FinishSheet returns force_complete_if_channels_empty on QUEUE_A and QUEUE_B with fallback TakeSheet (flows.py:252-254)"},
+    "6": {"pass": true, "reason": "send_sheet maps FlowNotActiveOrNotFoundError, FlowClosingError, FlowNotFoundError to session_ended or unknown_session (controller.py:71-76) and never starts a new session run"},
+    "7": {"pass": true, "reason": "COUNTERS Attribute holds admitted, taken, graded, failed (flows.py:63-76); graded, being graded (taken-graded-failed) and waiting (admitted-taken) read via Client get_attributes (controller.py:82-86); waiting from a locked counter instead of Channel size is an equivalent durable count"},
+    "8": {"pass": true, "reason": "MarkingController.start_session, send_sheet, session_state (controller.py:47-86) with CLI start/send/status (controller.py:92-99)"},
+    "9": {"pass": true, "reason": "No SubFlow-starting Step (no '-' issue); submit_sheet only validates, reads sizes, publishes and records counters (flows.py:273-288); schemas declare COUNTERS, ADMITTED, QUEUE_A, QUEUE_B and SCORE (flows.py:170,270); unique Flow types; only TakeSheet consumes the waiting Channels (flows.py:195)"},
+    "10": {"pass": true, "reason": "ScoreSheet sets execute_method_timeout and heartbeat_timeout to 75 minutes (flows.py:137-140), default retry policy, async httpx call with a 70-minute client timeout that observes async cancellation (flows.py:147)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 10
+}

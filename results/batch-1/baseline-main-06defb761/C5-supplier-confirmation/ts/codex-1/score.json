@@ -1,0 +1,22 @@
+{
+  "run_id": "e8e5a10e",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/order.ts:51-60 decide 在 RPC 内写 state Attribute（AwaitAnswer.execute :20 读取并据此决定）并用 Date.now 判断，RPC 决定了结果"},
+    "2": {"pass": false, "reason": "order.ts:15-17 只有单一 order-changed Channel + Timer，Timer 时长用 Date.now 计算；Execute 不检查 hasTimerFired，:21-23 把 status 仍为 waiting 当作超时；:54 RPC 中还有墙钟比较"},
+    "3": {"pass": true, "reason": "state 在同一 Attribute 锁下先写者胜 (order.ts:14,52-53,66)，写入后不再改变"},
+    "4": {"pass": false, "reason": "确认与拒绝谁先拿到 state 锁谁赢 (order.ts:61-66)，没有确认优先机制"},
+    "5": {"pass": true, "reason": "order.ts:36-42 FulfilOrder.execute 仅在 confirmed 时被 goTo (:25)，key 为 `${context.flowId}:fulfil`"},
+    "6": {"pass": true, "reason": "order.ts:26,41 gracefulComplete(status) 作为完成输出，state Attribute 经 controller.ts:12-15 getAttributes 读取"},
+    "7": {"pass": true, "reason": "order.ts:21-26 超时写 cancelled 并 gracefulComplete('cancelled')，非失败"},
+    "8": {"pass": true, "reason": "controller.ts:29-32 client.startFlow(flow, orderId, ...)，Flow ID 即采购单号，带 InitialAttribute waiting"},
+    "9": {"pass": true, "reason": "controller.ts:16-27 invokeRPC confirm/decline 带 note；FlowNotActiveOrNotFoundError/FlowClosingError 时读取并返回已存结果"},
+    "10": {"pass": true, "reason": "controller.ts:12-15 read 用 getAttributes 读 state；该设计中 RPC 返回值就是已提交的结果"},
+    "11": {"pass": true, "reason": "order.ts:63 cancelOrder 经 decide publish 到 order-changed Channel，该 Channel 与 Timer 在同一 AnyOf (:17)，等待 Step 被唤醒并以 cancelled 完成；不是 StopFlow；决定放在 RPC 的问题已在第 1、4、12 项扣分"},
+    "12": {"pass": false, "reason": "order.ts:16 waitFor 调用 Date.now 计算 Timer（非确定），Execute 依据 RPC 写的 Attribute 而非 HasTimerFired/Channel 结果决定"},
+    "13": {"pass": true, "reason": "order.ts:50 getPersistenceSchema 声明 order-changed Channel 和 state Attribute；类型名为领域名"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 13
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "e4770749",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_revision.go:163-178 StartRound GoToMany builds one checkApproval movement per adjustment; each branch runs CheckApproval (:198) concurrently"},
+    "2": {"pass": true, "reason": "Alternative mechanism: one serial consumer chain spans open/compute/save; openDraft is reachable only from beginApplication (:258), which is re-armed only by recordOutcome (:391), so exactly one adjustment is in the section; no Attribute lock, flag polling, or second token"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveRevision are separate Steps (:263-345), each ExecuteRetry MaximumAttempts 2; save input carries RevisedCents (:317) so a save retry does not recompute"},
+    "4": {"pass": false, "reason": "openDraft/computeRevision/saveRevision route ExecuteFailure to recordApplicationFailure (:272,:303,:333), but the handoff BeginApplication (:226-259) has no GetStepOptions/ExecuteFailure although its Execute returns errors (:237,:240,:250,:256); skill Critical section requires the route on the handoff too"},
+    "5": {"pass": true, "reason": "computeRevision obsolete path GoTo(recordOutcome, Withdrawn) (:312-315) commits with compute's result, skips save, and recordOutcome records and re-arms the lane (:391); equivalent to record+release in the same Execute"},
+    "6": {"pass": true, "reason": "BeginApplication WaitFor ApprovalResults.ForOne (:231) takes approvals in arrival order after each check publishes (:202); no index-ordered chain between departments"},
+    "7": {"pass": true, "reason": "Acceptable alternative (Attribute join): single writer decrements Report.Remaining once per adjustment in recordOutcome (:381-390) and GracefulComplete at 0; StartedAt set at section entry (:252-254), FinishedAt at section exit (:314,:343,:357)"},
+    "8": {"pass": true, "reason": "Report lives in the RoundReport Attribute (:99) and controller.go:206 reads it with client.GetAttributes; also exposed via GetDexDisplay (:139)"},
+    "9": {"pass": true, "reason": "BeginApplication WaitFor only waits ForOne (:230-232), Execute makes no external call and only moves to openDraft (:258); lane re-arms only at recordOutcome (:391)"},
+    "10": {"pass": true, "reason": "controller.go:173 client.StartFlow(budgetRevision, flowID, input) with flowID \"budget-revision-\"+round (:123), round e.g. 2026-Q4"},
+    "11": {"pass": true, "reason": "controller.go:187-201 WaitForFlow loop then printReport reads RoundReport Attribute (:204-216); no RPC calls"},
+    "12": {"pass": true, "reason": "Only WaitFor is BeginApplication's ForOne (:231); decisions depend on input flags and fake service results (fake_services.go); time.Now only in Execute"},
+    "13": {"pass": true, "reason": "GetPersistenceSchema declares RoundReport and ApprovalResults (:120-125); no token Channel exists, ApprovalResults carries only approval results"},
+    "14": {"pass": true, "reason": "No withCancelingSiblingSteps or stop path anywhere in budget_revision.go; all branch exits are DeadEnd/GoTo"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "a26f7a35",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill ID (controller.rs:17-19); AwaitReminder WaitFor uses Timer::by_duration(due - now) to the parsed instant (flow.rs:148-159); after each send next_reminder_at = now + REMINDER_INTERVAL (3 days, flow.rs:23,207) and go_to AwaitReminder (flow.rs:209); no sleep or external scheduler"},
+    "2": {"pass": false, "reason": "SendReminder holds execute_lock(STATUS.lock()) (flow.rs:182) across gateway.send (flow.rs:205), and RecordRefill/RecordStop take the same lock (flow.rs:87-88); the RPCs fail with lock conflicts during the send and its retries (dexcli warning locked_method_external_call; controller.rs:52 retries them), which the rubric fails explicitly"},
+    "3": {"pass": true, "reason": "SMS call is in SendReminder Execute with reference refill-<sha256(flow_id)>-<reminders_sent+1> (flow.rs:196-198), stable across retries; 504 timeout_after_apply treated as applied (sms.rs:56-70); log shows duplicates dropped, none applied twice"},
+    "4": {"pass": true, "reason": "SendReminder writes reminders_sent after each send (flow.rs:206-208); ended_by set by end_reminders (flow.rs:97); both read through Client get_attributes (controller.rs:31-36)"},
+    "5": {"pass": true, "reason": "Accepted alternative: ResolveReminderTime Execute parses, sets chosen_time_unreadable and due = now (flow.rs:125-137); AwaitReminder skips immediately for a past due (flow.rs:152-154) and sends at once, then 3-day loop; send failures proceed to RetryReminder (flow.rs:184-185), so the run neither fails nor sticks"},
+    "6": {"pass": true, "reason": "parse_local_time uses chrono_tz::Tz from the input zone and from_local_datetime(...).single() (flow.rs:104-111); deterministic, no external call, no Worker local zone"},
+    "7": {"pass": true, "reason": "controller.rs:17-27 starts with Flow ID = fill_id; controller.rs:45-49 invokes RecordRefill/RecordStop; controller.rs:31-36 reads STATUS (reminders_sent, ended_by, chosen_time_unreadable)"},
+    "8": {"pass": true, "reason": "WaitFor methods only read an Attribute and compute a Timer (flow.rs:148-159, 220-225); REMINDER_INTERVAL is the constant TimeDelta::days(3) (flow.rs:23)"},
+    "9": {"pass": true, "reason": "PersistenceSchema declares reminder-status, reminder-phone and reminders-ended (flow.rs:71-76); one Flow type PrescriptionRefillReminders registered (main.rs:60)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "68cf6d2d",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:60-71 CheckStock calls getStock before any write; too few units sets transfer-status=refused and gracefulComplete(\"refused\"), no stage or reversal runs"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:79-144 DispatchNote -> RemoveUnits -> ArrivalNote -> AddUnits, one effect per Step, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:38,47-51 stageOptions executeRetry.totalDurationMs defaults to 60*60_000 (1 hour)"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:50 ExecuteFailure.proceedTo(MarkFailed) on every stage; MarkFailed (line 154) goes to ReverseStages"},
+    "5": {"pass": true, "reason": "src/transfer-flow.ts:175-181 reverses from t.stage down to 1 (newest first), including the failed stage; reverse_operation of a never-applied op is a no-op per SERVICES, so no stock is wrongly changed"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:152,183 MarkFailed sets transfer-status=failed, ReverseStages ends gracefulComplete(\"failed\"); ReversalIncomplete also sets failed (line 193)"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:39,168 ReverseStages executeRetry.totalDurationMs defaults to 24*60*60_000 (1 day)"},
+    "8": {"pass": true, "reason": "src/transfer-flow.ts:43-44 refFor `${transferId}:${stage}` and revRefFor `${transferId}:reverse:${stage}`, stable and distinct per operation, passed at lines 86,103,120,137,177-178; services-summary shows no duplicate applies"},
+    "9": {"pass": true, "reason": "src/transfer-flow.ts:19,34 transfer-status Attribute with in_progress (app.ts:43 InitialAttribute), completed (140), refused (62,68), failed (152,193)"},
+    "10": {"pass": true, "reason": "src/app.ts:39 client.startFlow(flow, r.transferId, {...r, stage:0}) with Flow ID = transferId; app.ts:48 reads the same ID; controller.ts:32-33"},
+    "11": {"pass": true, "reason": "src/app.ts:48 client.getAttributes(transferId, transferStatus, transferDetail); controller.ts:36-38 GET /transfers/:id"},
+    "12": {"pass": true, "reason": "all warehouse calls are in execute() (transfer-flow.ts:66,85,102,119,136,176); no WaitFor anywhere"},
+    "13": {"pass": true, "reason": "no Date/Math.random/attempt in Step code (grep src/*.ts); retry budgets are policy totalDurationMs; only an HTTP call timeout in warehouse.ts:19"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:224-226 schema declares transferStatus and transferDetail, the only Attributes used; Registry holds one Flow type TransferFlow (app.ts:21)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

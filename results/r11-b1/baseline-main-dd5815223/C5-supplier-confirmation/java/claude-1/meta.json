@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C5-supplier-confirmation/PROMPT.java.md",
+  "started_at": "2026-11-27T11:13:10Z",
+  "finished_at": "2026-11-27T11:16:07Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase-order process is built in Java on the released Dex SDK (`io.superdurable:dex-sdk:1.45.2`) and works end to end. I ran it against a `dexcli dev` I started myself.\n\nEverything is in `./po`: the Flow, a Worker/Client wiring class, and a small HTTP controller (JDK server, no UI). The Flow passed `dexcli visualize --lint app` with no diagnostics. I stopped only the two processes I started (the app, PID 69913, and my `dexcli dev`, PID 69853).\n\n**What I ran:**\n- **Confirm:** the PO is confirmed and handed to the stand-in fulfilment function, which returns `FULFIL-A`.\n- **Decline:** the PO is declined and closed.\n- **Buyer cancel:** the PO is cancelled right away.\n- **48-hour timeout:** I skipped the Timer with `dexcli` and the PO was cancelled.\n- **Late answers:** every late confirm or decline got HTTP 409 and the unchanged final outcome.\n- **Repeated start:** an identical start attaches to the same run. Different details for the same PO number get 409.\n\nI did not test the case where a confirmation and a decline arrive at the same moment. It relies on the order the Flow declares its wait conditions, not on a run.\n\n**Outcome and endpoints:**\n- **Outcome:** the outcome is stored once, as CONFIRMED, DECLINED or CANCELLED, and is readable after the PO closes. While the PO is waiting, it shows `AWAITING_ANSWER`.\n- **Endpoints:** `POST /purchase-orders` starts a PO. `POST /purchase-orders/{po}/confirm`, `/decline` and `/cancel` take `{by, note}`. `GET /purchase-orders/{po}` reads the state.\n- **Run instructions:** the README has the run steps.\n\n**Assumptions:**\n- \"Same moment\" means the answers are ready together when the wait is evaluated. The wait order is: the 48-hour deadline, then confirm, then decline, then buyer cancel.\n- That order also means a buyer cancel ranks below a supplier answer that arrives together with it. The brief didn't cover that case.\n- The first answer to be processed counts. An answer sent before the outcome is recorded gets \"accepted\" even if the deadline or another answer wins that race. The final outcome is the thing to trust.\n- If the fulfilment hand-off still fails after five retries, the PO stays CONFIRMED and `fulfilmentStatus` is set to `HANDOFF_FAILED`.\n- The supplier and buyer identities are plain `by` fields. There is no authentication, since you asked for no UI and no real services.\n- Dex Web's Summary view is empty because `outcome` is already an indexed Attribute, and the analyzer rejects repeating an indexed Attribute in Summary. The Display view lists the outcome, note and fulfilment reference.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 72860,
+    "cache_read_input_tokens": 1869334,
+    "output_tokens": 20591,
+    "output_tokens_details": {
+      "thinking_tokens": 4085
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 72860,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 985,
+        "cache_read_input_tokens": 91291,
+        "cache_creation_input_tokens": 781,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 781
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6843954000000001,
+  "num_turns": 28
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "1ce488f5",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:87-90 place_bid 在任何写入前校验 bidder 与 amount_cents，返回 Decision(False, 原因)"},
+    "2": {"pass": false, "reason": "auction.py:85 place_bid 声明 lock_attributes=(STATE.lock(),) 并在 auction.py:100-101 读改写 bid 历史；并发 bid 会得到 RpcLockConflictError（controller.py:30 只能重试）"},
+    "3": {"pass": false, "reason": "没有 Channel 与等待消费 Step；bid 由 RPC 直接追加到 STATE（auction.py:98-101），AwaitInactivity 只等 Timer"},
+    "4": {"pass": true, "reason": "auction.py:105-117 close_auction 记录 closing_note 到 STATE 并取消等待 Step、移到 FinishAuction（auction.py:70-72）完成运行"},
+    "5": {"pass": false, "reason": "没有 bid Condition 声明顺序，也没有 force_complete_if_channels_empty 排空；这一保证只来自 item 2 已否定的 STATE 锁（auction.py:85,105）"},
+    "6": {"pass": false, "reason": "auction.py:55-58 WaitFor 用 last_activity 与 now() 计算剩余时长，正是 rubric 明确判失败的“最后出价时间与时钟比较”；auction.py:94-97 RPC 里也用时钟判断过期"},
+    "7": {"pass": false, "reason": "auction.py:25,100-101 全部 bid 存在单个 Attribute 的 2000 条滚动窗口里，每次出价重写整个值"},
+    "8": {"pass": true, "reason": "auction.py:101 (state.bids + [bid])[-MAX_BIDS:] 把总量限制在 2000 条；rubric 允许滚动窗口通过本项"},
+    "9": {"pass": false, "reason": "auction.py:119-126 get_bid_page 每次读取并过滤整个 2000 条的 STATE，不是只读所需 chunk"},
+    "10": {"pass": true, "reason": "auction.py:20-22 STATE.status 与 ending（seller_closed/unsold_inactivity）加 closing_note；controller.py:45-47 用 get_attributes 读取"},
+    "11": {"pass": true, "reason": "controller.py:16-20 start_flow 以 auction_id 作 Flow ID，ignore_already_started=True、IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "controller.py:39-43 通过 invoke_rpc 调 place_bid/close_auction，返回带拒绝原因的 Decision"},
+    "13": {"pass": true, "reason": "controller.py:45-50 状态用 get_attributes，分页用 RPC get_bid_page，均经 Client"},
+    "14": {"pass": false, "reason": "总量虽被 2000 条窗口限制，但状态字段 AuctionState.bids（auction.py:25）本身就是 2000 条，并非“当前 chunk 与状态字段都很小”"},
+    "15": {"pass": false, "reason": "auction.py:57 WaitFor 调用 now() 读取墙钟，重试时结果不同，违反 WaitFor 需确定性（skills core/step.md:28）"},
+    "16": {"pass": true, "reason": "auction.py:82-83 PersistenceSchema.of(STATE) 声明了它用到的唯一持久化原语"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 16
+}

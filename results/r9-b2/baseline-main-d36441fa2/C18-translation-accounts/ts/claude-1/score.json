@@ -1,0 +1,18 @@
+{
+  "run_id": "0b955ca8",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type (src/translation-flow.ts:114) calling the vendor in TranslateDocument.execute (:64), registered in the same Registry (src/application.ts:32); the account starts it through the Client with stable ID tr-<submission> (src/account-flow.ts:160) and waits durably on a ChannelMap report plus a reconcile Timer (:212-231), the allowed top-level alternative"},
+    "2": {"pass": true, "reason": "One VendorAccountFlow per account (vendor-account-N, src/model.ts:54); OpenIntake starts a fixed pool of 25 HandleRequest workers (src/account-flow.ts:101-104), each takes one document with waitingDocuments.forOne (:122) and loops back via ReleaseSlot after its translation ends (:263)"},
+    "3": {"pass": true, "reason": "submitDocument RPC returns false when context.channelSize(waitingDocuments) >= 500, else publishes (src/account-flow.ts:377-384)"},
+    "4": {"pass": true, "reason": "closeIntake sets intakeClosed under the same lock as submitDocument (src/account-flow.ts:377,387-393); HandleRequest checks the flag under that lock and starts nothing (:131-133); CloseIntake returns gracefulComplete (:325) and idle workers wait AnyOf(document, GracefulCompletion.requested()) then deadEnd (:122,129), a correct released-SDK equivalent of per-worker notices; waiting documents go to a new submission Flow via ReturnRequest (:281-291); running translations finish and the run ends when all Steps end"},
+    "5": {"pass": true, "reason": "accountFor = sha256(customerId) first 4 bytes % 4 (src/model.ts:49-52), computed once in the controller (src/controller.ts:71)"},
+    "6": {"pass": true, "reason": "Controller starts DocumentSubmissionFlow with Flow ID = submission number and returns at once (src/controller.ts:64-90); OfferToAccount invokes submitDocument and on refusal or exhausted retries moves to WaitBeforeOffer, a durable Timer loop with no attempt limit (src/submission-flow.ts:56,62-68,120-126), equivalent to durable Step retry"},
+    "7": {"pass": true, "reason": "On FlowNotActiveOrNotFound the Step starts the account with the document as firstRequest and ALLOW_IF_NOT_RUNNING (src/submission-flow.ts:97-103); OpenIntake publishes it (src/account-flow.ts:100); a lost race throws FlowAlreadyStartedError (requestId differs) and is re-offered later (:107); translations are top-level Flows keyed by submission number and the vendor key is tr-<submission>:runId (src/translation-flow.ts:64), never reused by a later document"},
+    "8": {"pass": true, "reason": "Read-only getAccountStats RPC returns channel size and translatingCount (src/account-flow.ts:401-410); the counter is changed under its lock by HandleRequest (+1, :118,134) and ReleaseSlot (-1, :258,262); the controller reads it through the Client (src/controller.ts:136)"},
+    "9": {"pass": true, "reason": "No SubFlows, Step types have no '-'; RPCs only read, validate, write Attributes and publish (src/account-flow.ts:377-410); all Attributes and Channels are in the persistence schemas (account-flow.ts:369-373, translation-flow.ts:132-134, submission-flow.ts:149-151); Flow types VendorAccountFlow, DocumentSubmissionFlow, TranslationFlow are unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

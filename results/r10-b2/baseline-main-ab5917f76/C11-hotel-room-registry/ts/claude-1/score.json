@@ -1,0 +1,19 @@
+{
+  "run_id": "be7a770d",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/model.ts:70 roomFlowId room.<hotel>.<room>; model.ts:50,55-56 validateDetails allows only [A-Za-z0-9_-], so the '.' separator cannot appear; changes go through the changeRoom RPC (room-flow.ts:222) writing Attributes"},
+    "2": {"pass": true, "reason": "room-flow.ts:42-50 every room Attribute uses syncToAttributeStore(); room-controller.ts:76 configOverride.attributeStoreNames ['rooms']; config/attribute-store.yaml maps rooms to public.room_states with rowKey room.{hotel_code}.{room_number}"},
+    "3": {"pass": true, "reason": "No code reads room_states; getRoom (room-controller.ts:130-161) reads Attributes from the Flow with client.getAttributes"},
+    "4": {"pass": true, "reason": "ObtainRegistrationNumber (room-flow.ts:58-78) calls the PMS in Execute with reference context.flowId and takes no lock; RecordRegistration (room-flow.ts:82-97) saves registration_number with registration_status='registered' and bump under the version lock in one commit, then goTo SetUpKeyCards; controller waits waitForAttributeMatch(registrationStatus != 'pending') (room-controller.ts:85), set in the same commit as the number, then returns getRoom"},
+    "5": {"pass": true, "reason": "SetUpKeyCards (room-flow.ts:118-137) calls the key-card service in Execute with reference `${flowId}:key-cards` and cancellationSignal; method timeout 15 min, heartbeat timeout 16 min covers a silent call; RecordKeyCards (room-flow.ts:141-155) writes key_card_id/status and returns deadEnd so the Flow stays open"},
+    "6": {"pass": true, "reason": "room-controller.ts:63 requestId = sha256 of all five registration fields (canonical, :199-201); startFlow with ignoreAlreadyStarted + IdReusePolicy.DISALLOW (:66-68); FlowAlreadyStartedError becomes 'refused' (:79-81); no outside lookup"},
+    "7": {"pass": true, "reason": "changeRoom RPC declares lockAttributes [version.lock()] (room-flow.ts:222) and also checks expectedVersion under the lock (:228-231); RpcLockConflictError and stale become 'try-again' (room-controller.ts:107-109,120-121)"},
+    "8": {"pass": true, "reason": "int64 version is bumped under the version lock in every writer: RecordRegistration, MarkRegistrationFailed, RecordKeyCards, MarkKeyCardsFailed, changeRoom (room-flow.ts:52-54,94,111,152,169,249); watchRoom waits waitForAttributeMatch(version > lastSeen) and then re-reads (room-controller.ts:183-191); the 250 ms sleep only waits for the room to exist"},
+    "9": {"pass": true, "reason": "changeRoom (room-flow.ts:223-251) only validates, writes Attributes, and returns; it makes no external call (it reads the clock to record last_cleaned_at, which the skill allows)"},
+    "10": {"pass": true, "reason": "getPersistenceSchema (room-flow.ts:201-215) declares all 9 Attributes; Registry holds the single RoomFlow (registry.ts:7)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

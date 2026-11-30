@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.ts.md",
+  "started_at": "2026-11-24T18:27:28Z",
+  "finished_at": "2026-11-24T18:33:46Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built and works against a local Dex server, using the released `@superdurable/dex` 1.45.16 in TypeScript.\n\nI ran a demo against a throwaway `dexcli dev` server:\n- A 120 USD claim was approved automatically and paid.\n- A 900 USD claim waited for the manager. Two manager decisions sent at the same moment gave one accepted and one not accepted. The accepted claim was then paid, with the payment number readable.\n- On a separate 900 USD claim I skipped the 3-day Timer. A late manager decision was refused, and the finance director's rejection counted.\n\nI did not test payroll being down or timing out, because the stub always succeeds. I also did not test the finance director's \"retry payment\" action, or that the Flow still resumes after a Worker restart. `dexcli visualize` printed no errors, but I only confirmed that by output, not by inspecting the graph.\n\nAmounts are stored as whole US cents, so the 500 USD limit is 50,000 cents.\n\nHow it handles your rules:\n- **Approval:** the Flow itself approves anything at or under 500 USD. For larger claims, the manager's wait is raced against a 3-day Timer, and the Flow moves to the finance director when the Timer wins. The finance director has no deadline.\n- **Who counts:** each decision records whether it came from the manager, the finance director, or the automatic rule. The caller must be the claim's manager, or the finance director for that role. After the move, a manager decision is refused.\n- **Concurrent decisions:** the first decision is recorded and a lock refuses the rest. The loser is told it was not accepted, with a reason.\n- **Payment:** the payroll reference is `expense-claim-<claimNumber>`, the same on every attempt, so a timeout after payment is safe to retry. Attempts retry with backoff for up to 24 hours. After that, the finance director can ask for another attempt.\n- **Reading state:** you get the claim, who must decide, approved, rejected or paid, the decision with its comment, and the payroll payment number once paid. Only the employee, manager or finance director can read a claim, and it stays readable after the claim closes.\n\nThings to be aware of:\n- Payroll is a fixed-result stub (`src/payroll.ts`). It returns `PAY-<reference>`.\n- The finance director's ID is set in `src/main.ts` (`dana-finance-director`), not looked up from anywhere.\n- The controller trusts the actor IDs it is given. Authentication has to happen before it.\n- I did not write automated tests. The demo and the escalation check were one-off runs.\n\nTo run it, start `dexcli dev`, then `npx tsc && DEX_FLOW_SERVICE_ADDRESS=<printed address> node dist/main.js`. I've stopped my test server.\n\nFiles are in `/private/tmp/dexskills-claude.Ok6JWX/run/src`:\n- `expense-claim-flow.ts`\n- `payroll.ts`\n- `app.ts`\n- `controller.ts`\n- `main.ts`"
+}

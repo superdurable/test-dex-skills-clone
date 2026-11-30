@@ -1,0 +1,18 @@
+{
+  "run_id": "877738da",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow.ScoreSheetStep calls the scoring service in Execute (src/grading-flow.ts:60-90); same Registry (application.ts:18); TakeSheet starts it via Client with stable ID and DISALLOW (marking-session-flow.ts:202-208); GradeSheet waits with waitForFlow long-polls plus heartbeats (247-264): allowed top-level design"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<n> (controller.ts:43-45); OpenSession publishes the batch and goToMany 10 TakeSheet (marking-session-flow.ts:159-168); controller refuses an empty batch or one over 2000 (controller.ts:56-61)"},
+    "3": {"pass": false, "reason": "GradeSheet declares executeLockAttributes [progress] and holds it through awaitGrading for up to an hour (marking-session-flow.ts:226-237); TakeSheet and every other GradeSheet need the same lock (191, 228). While one slow job is awaited, finished slots cannot release and no new sheet is taken, so slots sit idle while sheets wait"},
+    "4": {"pass": true, "reason": "submitSheet RPC locks admission, so sends serialize, refuses at waitingSheets.size >= 2000, then publishes (marking-session-flow.ts:313-322,331-335); lock conflict becomes busy-send-again-later (controller.ts:90-97)"},
+    "5": {"pass": true, "reason": "progress.grading +1 in TakeSheet, -1 in GradeSheet/CountLostGrading, all locking progress (marking-session-flow.ts:191,209-210,134-143,228,277); at zero forceCompleteIfChannelsEmpty(waitingSheets) with fallback TakeSheet (241-243)"},
+    "6": {"pass": true, "reason": "submitSheet maps FlowNotActiveOrNotFoundError/FlowClosingError to session-ended (controller.ts:99-101,148-157); start uses DISALLOW (controller.ts:66)"},
+    "7": {"pass": true, "reason": "progress Attribute (grading, graded, failed) and waitingSheets.size in the read-only getSessionCounts RPC (marking-session-flow.ts:325-328), read by getSessionView (controller.ts:108-120)"},
+    "8": {"pass": true, "reason": "MarkingController.startSession, submitSheet, getSessionView (controller.ts:55,78,108)"},
+    "9": {"pass": true, "reason": "No SubFlow Steps; RPCs only validate, read size, publish; all Attributes/Channels in schema (marking-session-flow.ts:308-310, grading-flow.ts:126-128); only TakeSheet consumes waitingSheets"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

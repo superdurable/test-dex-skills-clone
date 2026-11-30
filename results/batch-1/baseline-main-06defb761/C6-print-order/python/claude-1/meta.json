@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.python.md",
+  "started_at": "2026-11-24T19:57:10Z",
+  "finished_at": "2026-11-24T19:58:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built as a Dex Flow in Python. I ran it against a local `dexcli dev` server with a 5-photo order. Staff read `rendering` right after start, then `ready` with a packing summary of 5 photos and 5 render results.\n\nI did not test retries, the one-hour limit, a failed render or a 200-photo order. The SDK is `dex-python-sdk` 1.45.17. I also did not write automated tests.\n\n**How it works**\n- **Parallel rendering:** The first step sets the status to `rendering` and starts one render step per photo, all at once. It also starts a join step. An order with fewer than 1 or more than 200 photos fails immediately.\n- **Retries:** Each photo has its own retry policy (10 s initial backoff doubling to 5 min, with a one-hour total limit). A retry re-runs only that photo's step, and one photo's retries don't hold up the others.\n- **One result per photo:** A render step publishes its result in the same commit that completes the step. A retried attempt therefore can't publish twice. Results are keyed by the photo's line position in the order, so a repeated photo ID still gets its own result.\n- **Ready and summary:** The join step waits until every photo has published a result. It then writes the packing summary (photo count plus each result, in order) and sets the status to `ready`. The Flow finishes with that summary.\n- **Staff view:** The controller reads the status and the packing summary through `client.get_attributes`. It calls no RPC and doesn't poll.\n- **Stubs:** `printshop/render_service.py` stands in for the render service and returns a fixed file reference. Nothing external is called.\n\n**Decision for you:** if a photo still fails after an hour of retries, I record it as a `FAILED` result so the order doesn't wait forever. The order then ends with status `failed` and a summary that includes the failed photo. You asked only for \"rendering\" and \"ready\", so if you want a different outcome, such as holding the order open for manual retry, tell me and I'll change it.\n\nThe Flow has no RPCs because \"place the order\" is the only user action. The controller therefore starts the order and reads its state, and it doesn't invoke anything. `controller.py` expects a Dex server at `127.0.0.1:18801`. I started it with `dexcli dev --dex-port 18801 --web-port 18802 --zd-data-dir /tmp/dexrun-data -open=false` and have since stopped it. Running the controller twice against the same server fails with \"already started\", because it reuses the order ID `order-1001`.\n\nFiles are in /private/tmp/dexskills-claude.dhprRd/run:\n- controller.py\n- printshop/order_flow.py\n- printshop/render_service.py"
+}

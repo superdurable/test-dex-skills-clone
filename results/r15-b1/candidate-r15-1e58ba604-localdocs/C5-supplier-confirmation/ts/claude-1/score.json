@@ -1,0 +1,22 @@
+{
+  "run_id": "bf563fbb",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/purchase-order-flow.ts:168-189 confirm/decline RPC 只 publish 带 note 的消息到 Channel；publishIfOpen 只读 statusAttr 不写，无外部调用"},
+    "2": {"pass": false, "reason": "src/purchase-order-flow.ts:62-98 AnyOf 正确（三个 forOne + 48h Timer），但 execute 从不调用 context.hasTimerFired()，第 94 行把“没有任何 Channel 结果”直接当作 Timer 到期，rubric 明确判为失败"},
+    "3": {"pass": true, "reason": "src/purchase-order-flow.ts:71-99 只在 AwaitSupplierAnswer 决定一次，之后的 Step（HandOffToFulfilment/RecordFulfilmentFailure）不再消费任何 Channel"},
+    "4": {"pass": true, "reason": "定义 (b)：src/purchase-order-flow.ts:46-48,63-66 confirmations 在 declines 之前声明，同一次检查中同类 Channel 按声明顺序选择；execute 第 76 行也先查 confirm"},
+    "5": {"pass": true, "reason": "src/purchase-order-flow.ts:117-123 HandOffToFulfilment.execute 只在确认分支调用 fulfilment，参数是稳定的 poNumber；src/fulfilment-gateway.ts:8-11 调用真实提供的服务"},
+    "6": {"pass": true, "reason": "src/purchase-order-flow.ts:77,83,89,95 各分支写 statusAttr，并以 gracefulComplete(confirmed/declined/cancelled) 结束；src/purchase-orders.ts:51-57 用 client.getAttributes 读取"},
+    "7": {"pass": true, "reason": "src/purchase-order-flow.ts:94-98 Timer 分支设置 cancelled 并 gracefulComplete(\"cancelled\")，正常完成而非失败"},
+    "8": {"pass": true, "reason": "src/purchase-orders.ts:27 client.startFlow(this.flow, poNumber, {poNumber}, ...) 以采购单号作为 Flow ID"},
+    "9": {"pass": true, "reason": "src/purchase-orders.ts:40-48 用 invokeRPC 按 poNumber 调用 confirm/decline 带 note；69-85 把 FlowNotActiveOrNotFoundError/FlowClosingError 转成 accepted:false 报给调用方"},
+    "10": {"pass": true, "reason": "src/purchase-orders.ts:51-57 通过 client.getAttributes 读 statusAttr 作为结果；RPC 返回的 accepted 只表示是否被收下（status 仍为 awaiting），不当作结果"},
+    "11": {"pass": true, "reason": "src/purchase-order-flow.ts:178-181 cancelPurchaseOrder 发布到 cancellations，其 forOne 在同一 AnyOf（第 66 行），execute 第 88-92 行走 cancelled；controller src/purchase-orders.ts:46-48 用 invokeRPC 触发；决定后 publishIfOpen 拒绝"},
+    "12": {"pass": true, "reason": "src/purchase-order-flow.ts:62-69 waitFor 纯函数无外部调用；Timer 时长为常量 48h（第 8 行）；execute 只依据 Channel 结果决定"},
+    "13": {"pass": true, "reason": "src/purchase-order-flow.ts:159-163 三个 Channel 和全部 Attribute 都在 persistence schema 中声明；src/app.ts:9 Registry 只有 PurchaseOrderFlow 一个 Flow 类型"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

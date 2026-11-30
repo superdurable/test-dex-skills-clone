@@ -1,0 +1,23 @@
+{
+  "run_id": "27e0d1fe",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Alternative design: StartVisit.execute shelter.py:97-101 starts the top-level HomeVisit Flow through the Client with stable visit_number (visit_options :52-56 request_id + ignore_already_started + DISALLOW); ObserveVisit :113-124 waits durably by the Polling pattern and publishes to visit-result"},
+    "2": {"pass": true, "reason": "controller.py:42 one Registry with both Flows; Visit input matches :98-99; service call in CheckVisit.execute :66-73; graceful_complete(result) output read via single_output :116-118"},
+    "3": {"pass": true, "reason": "withdraw_application RPC publishes to withdraw :200-202; AwaitVisit any_of(WITHDRAW, VISIT_DONE) :130; AwaitCounselor any_of(WITHDRAW, DECISION) :153"},
+    "4": {"pass": false, "reason": "StopVisit :176-182 stops the visit and treats all three errors as stopped, but the Client is not passed through the Flow constructor: controller.py:41 builds AdoptionApplication(None, ...) and :44-46 assign client to the Step fields after construction"},
+    "5": {"pass": true, "reason": "WITHDRAW declared first in both waits (:130, :153) and checked first (:133, :156)"},
+    "6": {"pass": false, "reason": "FinishApplication :163-167 runs after the decision was consumed and uses force_complete_if_channels_empty(..., StopVisit, WITHDRAW): a withdrawal arriving after the counselor decided still moves the run to StopVisit and status withdrawn (README states this intent)"},
+    "7": {"pass": true, "reason": "decide_application RPC publishes to counselor-decision :204-210; a fail result goes to FinishApplication as declined without the counselor :139-140"},
+    "8": {"pass": false, "reason": "visit_options sets timeout=21 days with HANDLER, but handle_timeout :86-88 returns graceful_complete while CheckVisit (22-day polling Execute) is still active; the HANDLER timeout does not cancel it, so a pending visit does not end at 21 days"},
+    "9": {"pass": true, "reason": "application-state Attribute holds status (initial via start options controller.py:62-64, home_visit, awaiting_counselor, approved/declined, withdrawn) and stopped_visit_number :181; read via get_attributes controller.py:71-74"},
+    "10": {"pass": true, "reason": "controller.py:59-65 start_flow with Flow ID = application_number"},
+    "11": {"pass": true, "reason": "controller.py:82-88 invoke_rpc withdraw_application and decide_application on the application Flow ID"},
+    "12": {"pass": true, "reason": "controller.py:71-74 Client get_attributes(STATE); withdrawal goes through the RPC, not StopFlow on the application"},
+    "13": {"pass": true, "reason": "wait_for methods :129-130 and :152-153 only return Conditions; service call, wait_for_flow and stop_flow are in Execute"},
+    "14": {"pass": true, "reason": "get_persistence_schema :83-84 and :197-198 declare every Attribute and Channel; Flow types HomeVisit/AdoptionApplication and Step types are domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 14
+}

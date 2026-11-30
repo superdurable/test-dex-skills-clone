@@ -1,0 +1,19 @@
+{
+  "run_id": "eabaa82c",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/room-flow.ts:69-81 roomFlowId = room.<hotel>.<room>, parseRoomId only allows [A-Za-z0-9_-] so the '.' separator cannot appear; all changes go through RoomFlow.changeRoom RPC (room-flow.ts:311-325), no direct room_states write"},
+    "2": {"pass": true, "reason": "room-flow.ts:155 room_state (whole room record incl. status, rateClass, notes, lastCleanedAt, keyCards) .syncToAttributeStore(); controller.ts:30 configOverride.attributeStoreNames ['rooms']; attribute-store.yaml maps rooms -> public.room_states, sql/schema.sql jsonb column (JSON object -> JSONB is in the server SQL type contract); one JSON Attribute instead of per-field columns still meets the SQL-query need"},
+    "3": {"pass": true, "reason": "No SQL read anywhere in src/; controller.getRoom reads the Flow via client.getAttributes (controller.ts:59-67)"},
+    "4": {"pass": true, "reason": "RequestRegistrationNumber (room-flow.ts:171-196) calls PMS unlocked in execute with reference `${flowId}:registration`, then SaveRegisteredRoom (200-215) saves record + revision under roomState lock and goes to ProvisionRoomKeyCards; controller.ts:40 waitForStepCompletion(stepType SaveRegisteredRoom) then reads the room"},
+    "5": {"pass": true, "reason": "ProvisionRoomKeyCards (room-flow.ts:219-243) calls key-card service in execute with `${flowId}:key-cards` and cancellationSignal, heartbeat and method timeout 300s cover the 180s fake call (room-services.ts:9); SaveKeyCardResult writes result + revision and deadEnd keeps the Flow open"},
+    "6": {"pass": true, "reason": "controller.ts:22-37 Flow ID from room, requestId = sha256 of parsed full details, ignoreAlreadyStarted + IdReusePolicy.DISALLOW; FlowAlreadyStartedError -> RegistrationConflictError refusal; no outside dedup store"},
+    "7": {"pass": true, "reason": "changeRoom @rpc lockAttributes [roomState.lock()] (room-flow.ts:314) plus expectedRevision check; controller.ts:82-83 RpcLockConflictError -> RoomUpdateConflictError 'Refresh and try again'"},
+    "8": {"pass": true, "reason": "saveRoom (room-flow.ts:158-161) writes int64 room_revision with room_state in every Step/RPC under the roomState lock, key-card Steps increment it (260, 280); controller.ts:94-103 waitForAttributeMatch(greaterThan(revision)) then reads"},
+    "9": {"pass": true, "reason": "changeRoom (room-flow.ts:316-325) only reads, validates revision, writes Attributes, returns; no external call"},
+    "10": {"pass": true, "reason": "getPersistenceSchema declares room_state and room_revision (room-flow.ts:307-309); one Flow type RoomFlow in Registry (cli.ts:33)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

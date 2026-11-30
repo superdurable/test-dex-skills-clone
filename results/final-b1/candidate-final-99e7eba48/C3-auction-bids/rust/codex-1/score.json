@@ -1,0 +1,25 @@
+{
+  "run_id": "e8e09da4",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.rs:51-59 place_bid returns Err(HandlerError 'InvalidBid', reason) for an empty bidder or amount<=0, before EVENTS.publish"},
+    "2": {"pass": true, "reason": "src/auction.rs:51-59,78-83 the PlaceBid procedure has no lock and only publishes Event::Bid to the EVENTS Channel"},
+    "3": {"pass": true, "reason": "src/auction.rs:101-150 WatchAuction is the only EVENTS consumer and history writer. It appends with ForOne (acceptable) in Channel order and goes to WatchAuction"},
+    "4": {"pass": true, "reason": "src/auction.rs:60-62 CloseAuction publishes Event::Close(note) to the Channel the waiting Step reads. 131-135 sets Ending::Seller{note} and 142-147 completes"},
+    "5": {"pass": true, "reason": "Alternative mechanism: one FIFO Channel keeps bids before the close in acceptance order. On ending, force_complete_if_channels_empty([EVENTS]) falls back to WatchAuction to drain (src/auction.rs:142-147). Same guarantee"},
+    "6": {"pass": true, "reason": "src/auction.rs:95-99 any_of(EVENTS.for_one, Timer 30 days), new on each loop. has_any_timer_fired sets Ending::Inactivity and closes (138-147). A new bid clears Inactivity (110-112)"},
+    "7": {"pass": true, "reason": "src/auction.rs:92-94 loads only bid-chunks 'current'. A full chunk is archived under a 20-digit first sequence (113-116)"},
+    "8": {"pass": true, "reason": "src/auction.rs:124-128 deletes the chunk that leaves the 2000-bid window. There is no explicit oldest-chunk field, but it follows from next_sequence (same guarantee, rule 2)"},
+    "9": {"pass": true, "reason": "src/main.rs:58-76 uses a stable sequence cursor and reads STATE+current in one snapshot, then only the needed archived chunk, newest first. A dropped or changed range returns a clear error. It makes one get_attributes call per bid, which is slow but correct"},
+    "10": {"pass": true, "reason": "src/auction.rs:20-29 State.ending None/Seller{note}/Inactivity. main.rs:57 reads it with Client get_attributes"},
+    "11": {"pass": false, "reason": "src/main.rs:47 sets Flow ID = lot id, stable request_id and Disallow, but not ignore_already_started and catches nothing. A second 'start' for the same lot fails with FlowAlreadyStarted"},
+    "12": {"pass": true, "reason": "src/main.rs:50-56 invoke_rpc BID/CLOSE on the lot Flow ID. The InvalidBid error goes back to the caller through ? and is printed"},
+    "13": {"pass": true, "reason": "src/main.rs:57-76 reads state and pages with Client get_attributes"},
+    "14": {"pass": true, "reason": "src/auction.rs:124-128 bounds the map to about 2000 bids plus current. State is small"},
+    "15": {"pass": true, "reason": "src/auction.rs:95-100 WaitFor calls nothing external. Sequence numbers come from State.next_sequence (118-123)"},
+    "16": {"pass": true, "reason": "src/auction.rs:72-77 declares STATE, CHUNKS and EVENTS (the only Channel)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

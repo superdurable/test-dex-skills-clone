@@ -1,0 +1,22 @@
+{
+  "run_id": "aaadcef7",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "confirm/decline/cancel (PurchaseOrderFlow.java:81-122) lock STATE, the same Attribute AwaitResponse Execute locks (:153); they only write while status==WAITING and record the admitted reply plus responses.publish in one commit (:118-127), so no outcome is ever overwritten; no external call. The RPC-side deadline check (:104) is the skills' hard-cutoff pattern against a stored deadline."},
+    "2": {"pass": false, "reason": "AwaitResponse.execute (PurchaseOrderFlow.java:182) decides expiry with `context.hasTimerFired() || Instant.now().toEpochMilli() >= decisionDeadline(...)`: a clock comparison can declare the 48h expiry without the Timer firing, which the item names as a fail; the Timer is also recomputed from the clock each loop (:165-168, :188)."},
+    "3": {"pass": true, "reason": "Outcome is committed once under the WAITING guard (:98, :177-178); later RPCs are refused and no later Step changes it. The held decline (:113-116, :188) is a business tie window waited with a Timer before deciding, not a change after the decision."},
+    "4": {"pass": true, "reason": "A committed confirmation sets CONFIRMED under the shared lock and every later decline is refused (:98); a decline is only pending until the end of its arrival second (Decline.settlesAtMillis :53-55) and a confirmation in that window still wins (:109, :118). Priority is never dropped; the second admission is only ever a confirmation, so this is not the 'window admits more than one answer' fail, though the UTC-second boundary is arbitrary."},
+    "5": {"pass": true, "reason": "HandOffToFulfilment.execute (:213-230) calls the provided fulfilment service (FulfilmentService.java:24-48) only after Execute routes CONFIRMED (:174-175); reference is the purchase order number plus stable Idempotency-Key `purchase-order-<number>` (:29); retry budget + onExecuteFailureProceedTo RecordHandoffFailure (:206-208). Not in an RPC."},
+    "6": {"pass": true, "reason": "Status Attribute orderState (CONFIRMED/DECLINED/CANCELLED) is set by RPCs under the lock and by branch Steps (:125, :184, :228) and is also the completion output; read via client.getAttributes (PurchaseOrderController.java:127-130)."},
+    "7": {"pass": true, "reason": "Deadline branch returns StepDecision.gracefulComplete(outcome) with CANCELLED (PurchaseOrderFlow.java:183-186, expired() :139), not a failure."},
+    "8": {"pass": true, "reason": "client.startFlow(flow, flowId(number), ...) with flowId = \"purchase-order-\" + number and IdReusePolicy.DISALLOW (PurchaseOrderController.java:71-74, :163-165)."},
+    "9": {"pass": true, "reason": "client.newRpcStub + invokeRPC(stub::confirm/decline, note) and stub::cancel (PurchaseOrderController.java:87-97); FlowNotActiveOrNotFoundException/FlowClosingException after close are caught and reported as accepted=false with the read state (:121-122)."},
+    "10": {"pass": true, "reason": "GET reads the orderState Attribute via client.getAttributes (PurchaseOrderController.java:82-83, :127-130); action replies carry the state the Flow committed, and a provisional decline returns 202 WAITING rather than claiming an outcome (:102)."},
+    "11": {"pass": true, "reason": "cancel RPC (PurchaseOrderFlow.java:91-94) publishes to the same responses Channel that is in the AnyOf with the Timer (:168) and records CANCELLED under the shared lock only while WAITING (:98, :118-127); a cancel after a decision is refused; no StopFlow in the controller."},
+    "12": {"pass": false, "reason": "Execute reads the wall clock to decide expiry (PurchaseOrderFlow.java:182), and WaitFor recomputes the Timer per round from Worker Instant.now() (:165-167) against a deadline anchored to the controller's local Instant.now() (PurchaseOrderController.java:70), not a Dex-stamped time; Execute does not decide only from hasTimerFired and Channel results."},
+    "13": {"pass": true, "reason": "PersistenceSchema.of(orderState, firstDecline, responses) declares the Channel and both Attributes (PurchaseOrderFlow.java:78); Registry holds one Flow (Main.java:38)."}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "a9c6138c",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:85 Intake: amount_usd <= 500 -> go_to(Reimburse); else PENDING_MANAGER -> go_to(AwaitManager) (flow.py:90-92), i.e. > 500 waits"},
+    "2": {"pass": true, "reason": "flow.py:99 Wait.any_of(DECISION_MADE.for_one(), Timer.by_duration(MANAGER_DEADLINE)); flow.py:108 has_timer_fired -> AwaitFinanceDirector; flow.py:17 default 3*24*3600 s, env override only for tests"},
+    "3": {"pass": true, "reason": "flow.py:119 AwaitFinanceDirector.wait_for = Wait.until(DECISION_MADE.for_one()), no Timer"},
+    "4": {"pass": true, "reason": "flow.py:205 decide_claim refuses when request.role != STAGE (manager after escalation, director before), returns DecisionReceipt(accepted=False, reason) to the caller; STAGE set under the same lock at flow.py:109"},
+    "5": {"pass": true, "reason": "flow.py:193 rpc lock_attributes=(STAGE.lock(),); flow.py:203 checks STAGE != decided, sets STAGE_DECIDED and publishes atomically (flow.py:210-213); loser gets RpcLockConflictError (retried in controller.py:72) then accepted=False 'already decided' (acceptable alternative: atomic check-and-record, loser is told)"},
+    "6": {"pass": true, "reason": "flow.py:59 DecisionRequest.comment defaults to \"\"; flow.py:210 DECISION Attribute keeps role, actor, approved, comment on the reject path too"},
+    "7": {"pass": true, "reason": "flow.py:158-170 payroll POST in Reimburse.execute with reference f\"expense-claim-{claim_number}\" (flow.py:162); no UUID, clock, random, or attempt"},
+    "8": {"pass": true, "reason": "flow.py:150-156 RetryPolicy total_duration=14 days, maximum_interval=5 min, on_execute_failure_proceed_to(MarkPaymentFailed); raise_for_status (flow.py:170) re-raises 503/504"},
+    "9": {"pass": true, "reason": "auto path flow.py:89 and _route_decision flow.py:132-133 (manager and director) all go_to(Reimburse); rejection graceful_complete(REJECTED) flow.py:134"},
+    "10": {"pass": true, "reason": "STATUS values PENDING_MANAGER/PENDING_FINANCE_DIRECTOR/APPROVED/REJECTED/PAID set by Intake, AwaitManager, decide_claim, Reimburse (flow.py:91,110,212,173); PAYMENT_NUMBER set in Reimburse flow.py:172"},
+    "11": {"pass": true, "reason": "controller.py:56-59 start_flow(FLOW, 'claim-<number>', claim) with request_id=submit-<number> and ignore_already_started=True; a mismatched duplicate raises FlowAlreadyStartedError -> ValueError (controller.py:60-61)"},
+    "12": {"pass": true, "reason": "controller.py:70 invoke_rpc(FLOW.decide_claim, flow_id, DecisionRequest(role, actor, approve, comment)); returns accepted/reason receipt, lock conflict retried then reported as not accepted (controller.py:72-77)"},
+    "13": {"pass": true, "reason": "controller.py:81-82 client.get_attributes(flow_id, CLAIM, STATUS, STAGE, DECISION, PAYMENT_NUMBER) on the same Flow ID"},
+    "14": {"pass": true, "reason": "wait_for methods (flow.py:98-99, 118-119) only return Conditions; no clock or random in Step code; payroll effect keyed by claim number (flow.py:162)"},
+    "15": {"pass": true, "reason": "decide_claim (flow.py:194-214) only reads/validates, sets DECISION/STAGE/STATUS, publishes DECISION_MADE; no payroll call"},
+    "16": {"pass": true, "reason": "flow.py:191 PersistenceSchema.of(CLAIM, STATUS, STAGE, DECISION, PAYMENT_NUMBER, DECISION_MADE) covers every Attribute and the Channel; one Flow ExpenseClaimFlow in Registry (controller.py:43)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

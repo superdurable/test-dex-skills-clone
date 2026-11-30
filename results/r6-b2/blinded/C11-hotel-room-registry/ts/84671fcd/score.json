@@ -1,0 +1,19 @@
+{
+  "run_id": "84671fcd",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room; roomFlowId room~<hotel>~<room> (src/room-flow.ts:78-80), registerRoom validates both parts with /^[A-Za-z0-9._-]+$/ so '~' cannot appear (src/controller.ts:170-175); changes go through RPC applyRoomChange writing Attributes (src/room-flow.ts:191-204)."},
+    "2": {"pass": true, "reason": "status/rate_class/housekeeping_notes/last_cleaned_at/key_card_result use syncToAttributeStore() (src/room-flow.ts:65-72); start selects configOverride.attributeStoreNames [\"rooms\"] (src/controller.ts:84); config/attribute-store.yaml maps store rooms to public.room_states; no SQL writes in code."},
+    "3": {"pass": true, "reason": "No code reads room_states; getRoom uses client.getAttributes (src/controller.ts:130-132) and Flow decisions read only Attributes."},
+    "4": {"pass": true, "reason": "Start Step ObtainRegistrationNumber calls PMS in execute with context.flowId (src/room-flow.ts:93-96); number goes as durable Step input to SaveRegistrationNumber, which writes registration_number+revision in one commit (:110-111) before separate SetUpKeyCards; controller waits waitForAttributeMatch(registrationNumber, notEqualTo(\"\")) (src/controller.ts:94), missing Attributes never match; equivalent mechanism."},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls key-card service in execute with context.flowId, executeMethodTimeoutMs/heartbeatTimeoutMs 30 min and explicit executeRetry {maximumAttempts:10,totalDurationMs:6h} (src/room-flow.ts:124-133); SaveKeyCardResult writes key_card_result and returns deadEnd so the Flow stays open (:147-150)."},
+    "6": {"pass": false, "reason": "requestId is `register:${flowId}` (src/controller.ts:74), derived from the room only, not the complete details, and no explicit idReusePolicy (:73-85); different details attach to the run and are refused by a post-start read of registered_details (:89-92) instead of an already-started conflict. Default=DISALLOW so no second run, but violates the skill start-identity rule."},
+    "7": {"pass": true, "reason": "applyRoomChange declares lockAttributes [revision.lock()] with an expectedRevision check (src/room-flow.ts:191-196); controller maps RpcLockConflictError and stale to TryAgainError (src/controller.ts:114-120)."},
+    "8": {"pass": true, "reason": "int64 revision (src/room-flow.ts:72) incremented under revision lock in SaveRegistrationNumber (:107,111), SaveKeyCardResult (:145,149) and applyRoomChange (:202); watchRoom waits AttributeMatch.greaterThan(shownRevision) then getRoom (src/controller.ts:158-166)."},
+    "9": {"pass": true, "reason": "applyRoomChange only reads revision/registration_number, sets Attributes and returns (src/room-flow.ts:192-204); no external call in any RPC."},
+    "10": {"pass": true, "reason": "All 8 Attributes are listed in getPersistenceSchema (src/room-flow.ts:178-184); type names RoomFlow, ObtainRegistrationNumber, SaveRegistrationNumber, SetUpKeyCards, SaveKeyCardResult are domain names."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

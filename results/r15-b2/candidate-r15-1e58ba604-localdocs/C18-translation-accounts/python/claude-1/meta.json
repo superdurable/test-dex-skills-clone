@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C18-translation-accounts/PROMPT.python.md",
+  "started_at": "2026-11-29T00:09:01Z",
+  "finished_at": "2026-11-29T00:16:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation service is built on Dex in Python and works end to end. I ran it against the provided vendor service on my own `dexcli dev`, since stopped. I only exercised the main paths and did not test restarts, vendor failures or a full waiting list. In the checks, documents were submitted and translated. All 32 documents sent to one account were translated. After I closed that account, the documents it had not yet started waited and were started once the account reopened. A document sent after the close also reopened the account.\n\nThere are three Dex Flows, plus a controller:\n- **`DocumentSubmission`:** the customer gets this submission number (`S-…`) at once. It offers the document to its account and retries on its own, including after server restarts, until the translation starts. A customer always maps to the same account (a hash picks one of four).\n- **`VendorAccountIntake`:** one per account. It has 25 worker slots and a waiting list of 500, and it refuses new documents when the list is full. Closing stops new starts, lets running ones finish, then shuts the account down.\n- **`TranslationJob`:** the translation number (`T-…`) is its ID, for operators to look up, retry or stop. It calls the vendor with a fixed reference, so repeats count as one translation. It keeps the call alive for up to 7 hours and retries for up to 30 days.\n- **Controller:** `controller.py` starts the Worker and Client. `submit`, `close-account`, `stats` and `submission` cover every user action and state read. `stats` shows waiting and running per account.\n\nThe code is in `translation_app.py` and `controller.py`. `README.md` has the setup and run commands.\n\nAssumptions:\n- **Translation number:** it is `T-` plus the submission number's suffix.\n- **Account names:** accounts are named `account-1` to `account-4`, and that name is what I send to the vendor as `account`.\n- **Documents waiting at close:** they are not started, but they are not lost. Their submissions notice the account shut down and wait. They re-offer automatically once the account is open again, meaning a newly sent document has reopened it.\n- **Operator retries:** a retry of a failed translation outside the account does not count against the 25-running limit.\n- **Polling:** submissions check their state every 10–20 seconds, so status can lag by that much.\n- **Closed accounts:** `stats` shows 0 waiting and 0 running for a closed account.\n\nI started one process, `dexcli dev` (PID 80504), and stopped only that. I removed its data directory and the test scripts.",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 112852,
+    "cache_read_input_tokens": 1976076,
+    "output_tokens": 30072,
+    "output_tokens_details": {
+      "thinking_tokens": 14669
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 112852,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 816,
+        "cache_read_input_tokens": 131882,
+        "cache_creation_input_tokens": 1236,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1236
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9498236000000001,
+  "num_turns": 24
+}

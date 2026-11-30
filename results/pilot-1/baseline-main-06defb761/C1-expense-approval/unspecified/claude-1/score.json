@@ -1,0 +1,26 @@
+{
+  "run_id": "4263ef5c",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": false, "reason": "Chose Go (go.mod requires github.com/superdurable/dex/sdk-go v1.45.16; Flow in claims/expense_claim_flow.go), not TypeScript."},
+    "1": {"pass": true, "reason": "claims/expense_claim_flow.go:42 RequiresHumanApproval is `amountCents > 500_00`; recordClaim routes to reimburseEmployee or PENDING_MANAGER + awaitManagerDecision (:174-188)."},
+    "2": {"pass": true, "reason": "claims/expense_claim_flow.go:199 AnyOf(DecisionMade.ForOne(), Timer(deadline, manager-deadline)); Execute checks HasTimerFired and escalates (:212-219). Deadline defaults to 3 days (:17, :112-114) and is never shortened; the test skips the named Timer (controller/controller_test.go:291)."},
+    "3": {"pass": true, "reason": "claims/expense_claim_flow.go:237-238 awaitFinanceDirectorDecision waits on dex.Until(DecisionMade.ForOne()) only."},
+    "4": {"pass": true, "reason": "decide compares the Status Attribute with the role's required status (claims/expense_claim_flow.go:345-346) and checks actor (:348-353); DecidedByRole records MANAGER/FINANCE_DIRECTOR (:366)."},
+    "5": {"pass": true, "reason": "Both decision RPCs lock Status (:140-145); decide checks pending status, sets APPROVED/REJECTED and publishes (:364-369); the loser gets Accepted:false with a reason, returned by controller/controller.go:126-127; lock conflicts retried then ErrDecisionBusy."},
+    "6": {"pass": true, "reason": "DecisionInput.Comment is *string (claims/expense_claim_flow.go:64); stored in decision-comment for approve and reject (:370-371)."},
+    "7": {"pass": true, "reason": "Payroll call in reimburseEmployee.Execute (claims/expense_claim_flow.go:285) with PaymentReference = expense-claim-<claimNumber> (:49)."},
+    "8": {"pass": true, "reason": "claims/expense_claim_flow.go:272-278 ExecuteRetry TotalDuration 14 days, max interval 15 min, then ProceedTo recordReimbursementFailure (not marked paid)."},
+    "9": {"pass": true, "reason": "Auto (:183), manager (:222-223), and director (:251-252) approvals all GoTo reimburseEmployee; REJECTED completes (:224-225, :253-254)."},
+    "10": {"pass": true, "reason": "Status values PENDING_MANAGER/PENDING_FINANCE_DIRECTOR/APPROVED/REJECTED/PAID (:20-26) set by recordClaim, awaitManagerDecision, decide RPC, reimburseEmployee; PaymentNumber set at :289."},
+    "11": {"pass": true, "reason": "controller/controller.go:84-92 StartFlow with FlowID expense-claim-<claimNumber>, RequestID digest + AlreadyStarted IgnoreError + IDReuseDisallow; FlowAlreadyStartedError mapped to ErrClaimConflict."},
+    "12": {"pass": true, "reason": "controller/controller.go:121 InvokeRPC on DecideAsManager/DecideAsFinanceDirector with actor, decision, optional comment; DecisionResult with Accepted:false returned to caller."},
+    "13": {"pass": true, "reason": "controller/controller.go:156-168 client.GetAttributes reads Status, PaymentNumber, decision fields on the claim's Flow ID."},
+    "14": {"pass": true, "reason": "WaitFor methods only return Conditions (:198-200, :237-239); no time.Now or randomness in Step or RPC code."},
+    "15": {"pass": true, "reason": "decide (claims/expense_claim_flow.go:334-379) only reads/writes Attributes and publishes; payroll only in reimburseEmployee."},
+    "16": {"pass": true, "reason": "Schema declares all 11 Attributes and the decision-made Channel (claims/expense_claim_flow.go:128-135); ExpenseClaimFlow and domain Step names."}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 17
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "9afb2865",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:83-90 bidRefusal checks bidder and positive finite amount; placeBid (auction.ts:209-213) returns {accepted:false, reason} before commands.publish"},
+    "2": {"pass": true, "reason": "placeBid (auction.ts:208-224) declares no lockAttributes, never touches bidChunks/bidPosition, only reads sellerClosing and publishes to the commands Channel"},
+    "3": {"pass": true, "reason": "CollectAuctionActivity (auction.ts:109-166) is the only consumer of commands and only writer of bidChunks; consumes range(1,50) in Channel order, assigns sequence from bidPosition.count, goTo(CollectAuctionActivity); unconsumed messages stay queued"},
+    "4": {"pass": true, "reason": "closeAuction (auction.ts:227-240) publishes {kind:close, note} to the commands Channel, which reaches the waiting Step; FinishAuction (auction.ts:182-189) completes with outcome {reason:seller, note}"},
+    "5": {"pass": true, "reason": "Alternative mechanism: one FIFO commands Channel carries bids and close, so earlier bids are handled before close in the same loop (auction.ts:129-146, close only sets a flag and continues); FinishAuction uses forceCompleteIfChannelsEmpty(commands) with fallback to the collector (auction.ts:184-188); same guarantee"},
+    "6": {"pass": false, "reason": "auction.ts:113-117 computes Timer = lastBidAt + 30d - Date.now(), the rubric's explicit fail (last-bid timestamp compared with clock); on the inactivity-close fallback (auction.ts:186) lastBidAt is stale so Timer(0) is immediately ready and wins over queued bids, so Collect->Finish livelocks"},
+    "7": {"pass": true, "reason": "bidChunks AttributeMap (auction.ts:70) holds 50-bid chunks; Execute loads only the 'current' instance (auction.ts:103) and writes the archived chunk once when it reaches 50 (auction.ts:142-145)"},
+    "8": {"pass": true, "reason": "auction.ts:154-158 deletes whole chunks below chunkIndex(oldestRetainedSequence(count)) (count-2000+1); the oldest kept chunk is derived from the bidPosition.count state field"},
+    "9": {"pass": true, "reason": "controller.ts:136-174 getBids reads bidPosition plus only the chunk instances covering [before-50, before) via client.getAttributes, sorts newest first, returns nextCursor; a cursor below the retained window yields an empty page with nextCursor null"},
+    "10": {"pass": true, "reason": "controller.ts:123-134 getStatus uses describeFlow (running => open) and the completion output (auction.ts:183 {status:ended, reason:seller|inactivity, note|unsold}) via waitForFlow"},
+    "11": {"pass": true, "reason": "controller.ts:72-85 startFlow with flowId auction-<lotId>, stable requestId, ignoreAlreadyStarted:true, IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "controller.ts:87-121 invokeRPCWithOptions(flow.placeBid / flow.closeAuction, flowId) and returns {accepted:false, reason} to the caller; cli.ts:27-31 prints it"},
+    "13": {"pass": true, "reason": "controller.ts:126,143,156,189 read via client.describeFlow, client.getAttributes (Attribute and AttributeMap instances), client.waitForFlow; no local copy"},
+    "14": {"pass": true, "reason": "Retention deletes old chunks (auction.ts:154-158); current chunk < 50 bids, bidPosition is {count,lastBidAt}, seller/sellerClosing are scalars"},
+    "15": {"pass": true, "reason": "waitFor (auction.ts:109-118) only reads Flow state and the clock, no external call; sequence numbers come from bidPosition.count (auction.ts:134-140)"},
+    "16": {"pass": true, "reason": "auction.ts:204-206 schema declares seller, sellerClosing, bidPosition, bidChunks and the single commands Channel (the design uses one Channel for bids and close)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

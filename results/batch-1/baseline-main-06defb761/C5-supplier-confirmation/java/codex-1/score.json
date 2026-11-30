@@ -1,0 +1,22 @@
+{
+  "run_id": "ab8379e5",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrder.java:27-28 confirm/decline RPCs only publish Answer(note) to confirmations/declines; no external call"},
+    "2": {"pass": true, "reason": "PurchaseOrder.java:33-46 AnyOf(confirmations, declines, cancellations, Timer 48h hardcoded); the decision chain checks hasTimerFired first (:41), then Channel results; branches confirmed->Fulfil, declined/cancelled->Close (one close Step with outcome is an accepted alternative)"},
+    "3": {"pass": true, "reason": "PurchaseOrder.java:37-47 outcome decided and stored once; Fulfil/Close consume no Channels and only echo outcome.get"},
+    "4": {"pass": true, "reason": "PurchaseOrder.java:34 confirmations.forOne() declared before declines.forOne(); confirmed checked before declined (:42-43)"},
+    "5": {"pass": true, "reason": "PurchaseOrder.java:51-52 Fulfil.execute calls FixedServices.fulfil with stable key flowId+\":fulfil\", reached only when status is confirmed (:46)"},
+    "6": {"pass": true, "reason": "PurchaseOrder.java:13,45,53,60 outcome Attribute plus completion output Outcome; read via PurchaseOrderController.read getAttributes (:26-29)"},
+    "7": {"pass": true, "reason": "PurchaseOrder.java:41,46,58-60 Timer branch stores cancelled and Close ends with forceComplete(outcome); a completion with that output, not a failure"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:11-15 startFlow with Flow ID \"purchase-order-\"+orderId, requestId, ignoreAlreadyStarted"},
+    "9": {"pass": false, "reason": "PurchaseOrderController.java:17-25 RPC calls are right, but a call after the run closed is not handled anywhere in the controller (no catch of FlowNotActiveOrNotFoundException, no entry point); README admits it does not translate late-action errors"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:26-29 read() returns the outcome Attribute; RPC methods return void, not an outcome"},
+    "11": {"pass": true, "reason": "PurchaseOrder.java:29,34,44 cancelPurchaseOrder publishes to buyer-cancellations, 3rd Condition of the same AnyOf; Execute moves to cancelled; controller cancel() uses invokeRPC (PurchaseOrderController.java:23-25); no StopFlow"},
+    "12": {"pass": true, "reason": "PurchaseOrder.java:33-36 WaitFor only builds the Wait; Execute decides only from hasTimerFired and Channel results"},
+    "13": {"pass": true, "reason": "PurchaseOrder.java:24-26 all Channels and the Attribute in PersistenceSchema; domain names (confirmations, declines, buyer-cancellations, AwaitAnswer, Fulfil)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

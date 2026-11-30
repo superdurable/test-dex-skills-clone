@@ -1,0 +1,23 @@
+{
+  "run_id": "89642ef0",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "round/flow.go:185-195 openRound returns GoToMany with one checkApproval movement per adjustment; checks run in parallel"},
+    "2": {"pass": true, "reason": "flow.go:15 SectionToken Channel; one token published once in the fork Step (flow.go:182); enterSection waits with SectionToken.ForOne (flow.go:283); it is published back at the section exits (save flow.go:391, withdraw flow.go:352, release steps flow.go:412)"},
+    "3": {"pass": true, "reason": "openDraft/computeRevision/saveRevision are separate Steps, each with stageOptions MaximumAttempts 2 (flow.go:301-314,336-338,374-375); the computed balance travels in Work, so a retried save does not compute again"},
+    "4": {"pass": true, "reason": "enterSection, openDraft, computeRevision and saveRevision each have ProceedToOnExecuteFailure to a releaseAfter* Step (flow.go:278,313,338,375); recordFailureAndRelease records Failed and publishes the token (flow.go:401-413)"},
+    "5": {"pass": true, "reason": "flow.go:343-355 on ErrAdjustmentObsolete computeRevision records Withdrawn, publishes the token and returns DeadEnd in the same Execute, so save is skipped"},
+    "6": {"pass": true, "reason": "checkApproval goes to enterSection right after the check passes (flow.go:237); every branch competes for the token with ForOne; no chain between departments"},
+    "7": {"pass": true, "reason": "collectReport waits for FinishedAdjustments.ForN(len(departments)) (flow.go:480); every branch exit publishes exactly one Record via finish; it completes with the report (flow.go:503); start time is set when the token is taken (flow.go:287), finish time when the section is left (flow.go:128-131); taking start at the handoff rather than compute is equivalent"},
+    "8": {"pass": true, "reason": "Report is the GracefulComplete output and the round-report Attribute (flow.go:497,503), readable through the read-only RPC GetRoundState (flow.go:74-101)"},
+    "9": {"pass": true, "reason": "enterSection.WaitFor only returns Until(SectionToken.ForOne()) (flow.go:282-284); its Execute only writes progress and goes to openDraft (flow.go:286-292); token released only at section exits"},
+    "10": {"pass": true, "reason": "round/app.go:67-73 StartFlow with RoundInput and caller-chosen round ID (README example 2026-Q4), IDReuseDisallow; controller POST /rounds/{id} (cmd/controller/main.go:45-63)"},
+    "11": {"pass": true, "reason": "Controller reads the report Attribute through the read-only query RPC GetRoundState (app.go:76-80, main.go:71-82), which a retained terminal run can serve; app.go:83-93 also offers WaitForFlow; the RPC is a read, not a user action"},
+    "12": {"pass": true, "reason": "WaitFor methods only return conditions (flow.go:282-284,479-481); routing depends only on input and service results"},
+    "13": {"pass": true, "reason": "flow.go:56-61 declares all Attributes and both Channels; SectionToken carries only the string constant tokenValue (flow.go:25,138)"},
+    "14": {"pass": true, "reason": "No canceling-sibling option and no stop path; every section Step ends with GoTo or DeadEnd (flow.go:286-469)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

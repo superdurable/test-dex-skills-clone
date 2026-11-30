@@ -1,0 +1,22 @@
+{
+  "run_id": "7f252aa3",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "po_app/purchase_order_flow.py:52-59 _decide: the confirm/decline/cancel RPCs write the final outcome Answer(CONFIRMED|DECLINED|CANCELLED, note) into the DECISION Attribute that the controller reads as the outcome; the DECIDED Channel (line 43) carries None, so the note never goes to a Channel. This is not a window flag only (skills (a): RPC changes only the window flag, Execute decides)"},
+    "2": {"pass": true, "reason": "purchase_order_flow.py:66 one waiting Step, Wait.any_of(DECIDED.for_one(), Timer.by_duration(48h)); DECIDED covers confirm/decline/buyer cancel; Execute 72-80 runs under the shared lock and decides from the window; no HasTimerFired check, but DECISION==awaiting under the lock implies the Timer won, because DECIDED is published only in the same commit as DECISION.set (line 57-58). Equivalent guarantee, no polling"},
+    "3": {"pass": true, "reason": "purchase_order_flow.py:55-56 later RPCs return the existing outcome; Execute 74-77 sets cancelled only while awaiting under the lock; later Steps only read DECISION"},
+    "4": {"pass": true, "reason": "definition (a): all three RPCs lock DECISION (lines 114,118,122) and the waiting Execute locks it (line 70); the first committed answer is set and published in one commit, later ones get the existing outcome; README calls the priority 'approximated', but the code does implement (a)"},
+    "5": {"pass": true, "reason": "purchase_order_flow.py:85-91 HandOffToFulfilment.execute calls hand_to_fulfilment(po_id) only on the confirmed branch (line 78-79); reference is the PO id, stable across attempts"},
+    "6": {"pass": true, "reason": "purchase_order_flow.py:89-91 and 99 branch Steps graceful_complete(Closed(outcome,...)) as the completion output; also the DECISION Attribute, readable with get_attributes (controller.py:71-74)"},
+    "7": {"pass": true, "reason": "purchase_order_flow.py:74-77 Timer with no admitted answer sets CANCELLED; ClosePurchaseOrder 96-99 graceful_complete(Closed(cancelled)); an answer admitted before the lock routes per item 4 (a)"},
+    "8": {"pass": true, "reason": "controller.py:44-50 client.start_flow(FLOW, po.po_id, po, StartFlowOptions(request_id stable, ignore_already_started=True))"},
+    "9": {"pass": true, "reason": "controller.py:53-64 invoke_rpc(confirm/decline_purchase_order, po_id, note); FlowNotActiveOrNotFoundError/FlowClosingError caught and the stored outcome returned"},
+    "10": {"pass": true, "reason": "controller.py:71-74 get_outcome reads the DECISION Attribute; controller.py:80-81 wait_closed uses wait_for_flow; demo.py reads get_outcome after wait_closed"},
+    "11": {"pass": true, "reason": "purchase_order_flow.py:122-124 cancel_purchase_order publishes DECIDED, which is in the same AnyOf as the Timer (line 66); Execute routes cancelled to ClosePurchaseOrder; a cancel after the decision returns the existing outcome (line 55-56); controller.py:66-68 uses invoke_rpc, no StopFlow"},
+    "12": {"pass": true, "reason": "purchase_order_flow.py:65-66 WaitFor is pure; Execute 72-80 decides only from the reply window under its lock and makes no external call; Timer duration is a constant (line 12)"},
+    "13": {"pass": true, "reason": "purchase_order_flow.py:111-112 PersistenceSchema.of(DECISION, DECIDED, FULFILMENT_REF) declares the Channel and the window Attribute; one Flow type PurchaseOrderFlow in the Registry (controller.py:27)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

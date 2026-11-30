@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-29T03:15:43Z",
+  "finished_at": "2026-11-29T03:19:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the auction lot as a Dex Flow in TypeScript, with a minimal controller. I ran it against a `dexcli dev` I started myself. The demo passed, and a separate load run of 3,000 bids passed too.\n\n**What I ran**\n- **Demo:** it covers invalid bids, 230 concurrent bids, paging, ending with a note, and the 30-day timeout.\n- **Load run:** 3,000 bids, none refused. It kept 2,050 bids, from #950 up to #2999, so retention works.\n- **Cleanup:** I started one process, a `dexcli dev` on port 51877. I stopped only that process by its PID, and the harness processes were left alone.\n\n**What it does**\n- **Bids:** each lot is one Flow, and the Flow ID is the lot ID. A bid with no bidder or a non-positive amount is refused straight away with a reason. A valid bid goes into a single queue with no lock, so concurrent bidders never block each other. The queue keeps acceptance order.\n- **Recording:** one Step records queued bids in batches of up to 50. Bids are stored in 50-bid chunks, and the newest 41 chunks are kept, which always covers at least the latest 2,000 bids.\n- **Ending:** the seller's end request goes into the same queue, so every bid accepted before it is recorded before the lot closes. Later bids are refused with \"lot has ended\".\n- **30-day timeout:** every batch of bids restarts a 30-day timer. If it fires with no bids waiting, the lot closes as `unsold`.\n- **Reading:** the controller returns `open`, `ended` (with the closing note) or `unsold`, plus the bid count. `listBids(lotId, before?)` returns bids newest first, 50 per page, and a `nextBefore` cursor for the next older page.\n\n**Assumptions**\n- **Amounts:** these are positive finite numbers of US dollars.\n- **Races with the end:** a bid that was acknowledged just before the end is still recorded. Anything after the end is refused.\n- **Unsold:** this means 30 days without a bid, even if earlier bids exist.\n- **Retention:** Dex keeps a closed lot readable for about 7 days by default, and I did not change that.\n- **Full queue:** the queue holds 1,000 pending bids. If it is full, `placeBid` retries with backoff. After about 20 attempts it throws `BidTemporarilyUnavailable`, and the bid has not been stored.\n\nEverything is in `/private/tmp/dexskills-claude.Yyxywe/run`. The Flow is in `src/lot-flow.ts`, the controller in `src/controller.ts`, and the demo in `src/demo.ts`. `README.md` has the design summary and the demo command.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 85544,
+    "cache_read_input_tokens": 2196929,
+    "output_tokens": 23820,
+    "output_tokens_details": {
+      "thinking_tokens": 9393
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 85544,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 915,
+        "cache_read_input_tokens": 104030,
+        "cache_creation_input_tokens": 726,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 726
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8001809000000001,
+  "num_turns": 28
+}

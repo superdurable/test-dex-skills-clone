@@ -1,0 +1,17 @@
+{
+  "run_id": "51b5d4ce",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter_flow.py:42-45 meter_flow_id derives the Flow ID from meter_id (sha256); single Channel READINGS (:58) consumed only by SelectReading via READINGS.for_one() (:70), then RecordConsumption -> CheckForLeak in one path"},
+    "2": {"pass": true, "reason": "meter_flow.py:98-100 CheckForLeak returns force_complete_if_channels_empty(done, StepMovement.of(SelectReading, None), READINGS); split-Step chain is an accepted alternative, check is atomic in the decision"},
+    "3": {"pass": true, "reason": "meter_flow.py:84 add_consumption(meter_id, sequence, volume) in RecordConsumption.execute and :93 check_for_leak in CheckForLeak.execute, in sequence; RPC enqueue_reading (:117-123) makes no service call"},
+    "4": {"pass": true, "reason": "controller.py:113-138 start-first variant: start with DISALLOW + request_id start:{seq} + ignore_already_started, on AlreadyStarted invoke enqueue_reading RPC, on FlowNotActive/NotFound/Closing switch to ALLOW_IF_NOT_RUNNING and retry start; different order than the rubric but same guarantees (no lost reading, start race retries RPC, explicit reuse policy allows a new run after completion, resend of start reading returns the existing run per SDK 1.45.17 flow_options.py:199-213)"},
+    "5": {"pass": true, "reason": "meter_flow.py:48-50/84 consumption keyed by (meter_id, sequence) per prompt's idempotent service; controller.py:117,122 stable start/enqueue request IDs add Dex-side dedup"},
+    "6": {"pass": true, "reason": "meter_flow.py:94-95 CheckForLeak (last Step of the single consumer chain) writes READINGS_DONE; controller.py:147-158 reads it via client.get_attributes"},
+    "7": {"pass": true, "reason": "meter_flow.py:117-123 enqueue_reading only validates, publishes READINGS and returns run_id, writes no Attribute; only SelectReading (:70) consumes READINGS"},
+    "8": {"pass": true, "reason": "meter_flow.py:115 PersistenceSchema.of(READINGS, READINGS_DONE, LAST_SEQUENCE, LAST_LEAK_FOUND) covers all four definitions; Registry([flow]) at controller.py:187 holds one Flow type MeterReadings"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

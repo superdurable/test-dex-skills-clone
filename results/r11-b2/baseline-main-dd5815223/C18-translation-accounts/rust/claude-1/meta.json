@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C18-translation-accounts/PROMPT.rust.md",
+  "started_at": "2026-11-27T08:23:44Z",
+  "finished_at": "2026-11-27T08:35:25Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation service is built and runs against a local Dex server. The code is in `translation/`, with the design, run commands and assumptions in `translation/README.md`.\n\nI checked it on my own `dexcli dev` (port 48801, own state directory, and I stopped only my PIDs):\n- **Normal and failed translations:** a normal document completes. A `bad-*` document fails, and `retry` sends it back through the account's waiting list.\n- **Stop:** stopping a running translation cancels its job and frees its slot.\n- **Worker restart:** I stopped the worker, submitted a document, restarted the worker, and the document was translated.\n- **Close with a running job:** the account shows `closing`. A document sent meanwhile stays `offering` and is offered again automatically. Once the account has shut down, a later offer reopens it and the document is translated.\n- **Load:** 535 documents for one customer ended at 25 translating, 500 waiting, and the rest still being offered. The 500 and 25 limits hold.\n\nThe `dexcli visualize` analyzer reports no errors on the three Flows. Its only warnings say the start-input type `Document` is declared in another file, so Dex Web can't draw a start form for it. I didn't run any automated tests.\n\n**How it works**\n- **Translation job:** `TranslationJobFlow` uses the translation number as its Flow ID. It checks the fake vendor with a durable timer between checks, so a job that takes hours holds no worker slot.\n- **Vendor accounts:** `AccountFlow` is one long-lived Flow per account (`vendor-account-0` to `-3`). It has 25 worker steps and a waiting list capped at 500. Customers map to accounts with a stable FNV-1a hash, so a customer always lands on the same account.\n- **Submissions:** `SubmissionFlow` has the submission number as its Flow ID, which is returned at once. It keeps offering the document until the account has started the job, so a refusal, a close, or a lost account run only leads to another offer.\n- **Controller:** it is the `translation` binary: `serve` starts the process, and `submit`, `submission`, `translation`, `retry`, `stop`, `accounts` and `close-account` are the user actions and reads. `accounts` shows each account's state, waiting count and translating count.\n- **Fake vendor:** it returns fixed results. Documents named `bad-*` fail and `slow-*` take three extra checks.\n\n**Assumptions I made**\n- **Closing accounts:** a document sent while an account is closing, meaning intake closed but jobs still running, waits and is offered again every 20 seconds. It is accepted once the account has shut down and reopens.\n- **Retry:** `retry` works only on failed or stopped jobs. It goes through a new submission with the same translation number, so the account limits still apply.\n- **Queued documents:** a document that is still queued has no translation number to look up or stop until its job starts.\n- **Slot release:** a worker frees its slot when its job's Flow closes, checked every 30 seconds.\n- **Duplicates:** if the outcome of an offer is unknown, a document can be queued twice. Starting the job is idempotent, so both entries attach to the same job.\n- **Job limit:** one translation run is capped at 72 hours.\n- **Timing overrides:** the intervals can be overridden with environment variables for local runs; the list is in the README.",
+  "usage": {
+    "input_tokens": 90,
+    "cache_creation_input_tokens": 130966,
+    "cache_read_input_tokens": 4763292,
+    "output_tokens": 55548,
+    "output_tokens_details": {
+      "thinking_tokens": 20597
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 130966,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1109,
+        "cache_read_input_tokens": 148500,
+        "cache_creation_input_tokens": 1678,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1678
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.5558531999999998,
+  "num_turns": 46
+}

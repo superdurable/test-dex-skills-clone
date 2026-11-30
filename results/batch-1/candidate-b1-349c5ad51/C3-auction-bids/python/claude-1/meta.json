@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-24T19:27:36Z",
+  "finished_at": "2026-11-24T19:33:33Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as one Dex Flow per lot (Python, `dex-python-sdk` 1.45.17), plus a controller that starts it, triggers every user action and reads its state. I ran it against a local `dexcli dev` server and the checks below passed. There are no external services, so there was nothing to stub.\n\n**What I ran**\n- **Concurrent bids:** 2,300 bids placed at once were all accepted.\n- **Retention:** after those 2,300 bids, exactly the newest 2,000 (sequences 301 to 2300) remained, in order. Reading them newest first took 40 pages of 50.\n- **Invalid bids:** a bid with no bidder and a bid with a zero amount were each refused straight away with the reason.\n- **Seller ends the lot:** a later bid was refused and the closing note was readable.\n- **30-day timeout:** I skipped the Timer through the Client instead of waiting 30 days. The lot ended as unsold and refused new bids.\n- **Not tested:** one race — a bid arriving at the exact moment the 30 days run out. The code handles it by recording the bid and restarting the window, but I didn't exercise it.\n\n**How it behaves**\n- **Placing a bid:** `place_bid` validates, then queues the bid. Queuing is the acceptance, and queue order is acceptance order. Bids take no lock, so concurrent bids never conflict.\n- **Recording bids:** one Step records queued bids in batches and loops back to itself, which restarts the 30-day window after every batch. Bids are kept in 50-bid chunks, and the 40 newest full chunks plus the one filling are retained.\n- **Ending the lot:** `end_auction` records the outcome at once, so later bids are refused. Bids accepted before that are still recorded before the Flow closes.\n- **Reads:** `read_status` and `read_bids_page` use Client attribute reads only. They work while the lot is open and after it ends. The status says open or ended, and how it ended (by the seller with the closing note, or unsold).\n\n**Limits and open points**\n- The controller files are `controller.py` and `auction/lot_flow.py`, with a short `README.md` and `requirements.txt`.\n- Run it with `dexcli dev`, then `python controller.py`. The demo needs the SDK installed. I installed it in a scratch virtual environment outside the project.\n- `dexcli visualize` reports the Flow as valid, with three warnings that the bid-history attributes have \"no direct access\". The analyzer doesn't see their use inside the helper method, so I left them.\n- Amounts are US dollars as floats. A client retry of `place_bid` after a timeout could record the bid twice, because bids carry no ID of their own.\n- I did not add a Dex Web Summary or Display view. The Flow only has the group and explanation lines on its Steps."
+}

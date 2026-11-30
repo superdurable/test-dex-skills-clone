@@ -1,0 +1,17 @@
+{
+  "run_id": "6cb194e9",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:15 flowId = reading.meterId; flow.ts:51 single readings Channel consumed only by ReceiveReading via readings.forOne() (flow.ts:72), start input handled first via skipImmediately"},
+    "2": {"pass": true, "reason": "flow.ts:125 CheckLeak (last Step of the split chain) returns forceCompleteIfChannelsEmpty(..., StepMovement.of(ReceiveReading, {}), readings); duplicate (flow.ts:82) and failure (flow.ts:139) paths do the same; no size check, no inactivity Timer"},
+    "3": {"pass": true, "reason": "Both calls in Execute of two sequential Steps: AddConsumption.execute flow.ts:105 with reference `${meterId}:${sequence}`, then CheckLeak.execute flow.ts:122; RPC acceptReading only publishes"},
+    "4": {"pass": true, "reason": "controller.ts:16-35 start-first variant (the skill's Drain an external Channel controller): startFlow with ALLOW_IF_NOT_RUNNING + requestId start:<meter>:<seq> + ignoreAlreadyStarted; on FlowAlreadyStartedError invokes acceptReading RPC; on FlowNotActiveOrNotFoundError/FlowClosingError loops to start again; bounded 10 rounds then throws; same guarantees as RPC-first"},
+    "5": {"pass": true, "reason": "flow.ts:105 consumption reference meterId:sequence makes repeats harmless; ReceiveReading also skips sequences already taken in the run via progress.recentSequences (flow.ts:80-83)"},
+    "6": {"pass": true, "reason": "progress Attribute (flow.ts:52) with done incremented by CheckLeak (flow.ts:124); readable via client.getAttributes (controller.ts:47) and read-only RPC getReadingProgress (flow.ts:171-174)"},
+    "7": {"pass": true, "reason": "flow.ts:165-168 acceptReading decodes via readingCodec and only publishes, writes no Attribute; only ReceiveReading waits on readings"},
+    "8": {"pass": true, "reason": "flow.ts:160-162 getPersistenceSchema declares progressAttribute and readings; Registry holds one Flow type MeterReadingsFlow (app.ts:12)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

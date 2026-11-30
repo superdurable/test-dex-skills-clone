@@ -1,0 +1,19 @@
+{
+  "run_id": "990a78ee",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:23-26 employeeConversationId 由员工 ID 派生会话 ID，controller.ts:52-57 startAgentSession 无短 Flow timeout；dex-agents 0.6.17 每次模型调用从存储消息重建输入，无 provider conversation ID"},
+    "2": {"pass": true, "reason": "travel-flow.ts:67-83 开启 compaction 且 retainedMessageLimit: null 保留全部消息；ContextSummary.lastSequence 给出摘要范围；controller.ts:127-172 history() 只读 AgentMessageIndex 加覆盖页的 chunk 实例与窗口消息实例（limit<=100），不经 list_agent_messages 全量加载"},
+    "3": {"pass": true, "reason": "controller.ts:102-105 setModel 调 updateSessionSettings RPC；travel-flow.ts:72 resolveModel 读 settings；库在 turn 开始写 TurnSessionSettings 快照（README 692-698），运行中的 turn 保持原选择"},
+    "4": {"pass": true, "reason": "travel-flow.ts:35-36,52-53 book_flight/cancel_booking requiresApproval: true，search/policy effect: read 无需审批；库持久化带稳定 toolCallId 的调用和 PendingInterrupts，controller.ts:90-95 resolveInterrupt 按 interruptId 且 approved 为布尔 true 才批准"},
+    "5": {"pass": true, "reason": "travel-flow.ts:35-40,52-61 用 idempotent_write（CallTool 最多 3 次，每次 idempotencyKey <flowId>/<turnId>/<toolCallId> 相同）并经 services.ts:35-37 cardReference 传给服务；services.ts:96-107 超时后按同一 reference 查询，耗尽重试库记 outcome_unknown；替代单次尝试但重试复用同一引用，保证等价"},
+    "6": {"pass": true, "reason": "controller.ts:68-80 sendMessage 调库 sendUserMessage RPC 入队（Channel，FIFO，运行中 turn 结束后才取），handle 内串行提交，带 requestId 去重"},
+    "7": {"pass": true, "reason": "controller.ts:97-100 stop 调 cancelTurn，不 StopFlow；卡片工具是 functionTool 的内联 CallTool Step，非后台 tool task，cancel_turn 只取消模型调用、compaction 和等待，已开始的工具 Step 运行完并保留结果（README 543-560），锁 TurnCancellationRequest/PendingInterrupts"},
+    "8": {"pass": false, "reason": "Stream（controller.ts:174-190 readStream 带 resume token）与提交消息均满足，但 reload 读取 controller.ts:107-125 state() 只返回 pending approval 与状态，不含 queued messages，也未调用库的 getAgentSnapshot；README 承认审批挂起时后续消息停在队列中，重载后不可见"},
+    "9": {"pass": true, "reason": "controller.ts TravelConversation 提供 start、sendMessage、approve/reject、stop、setModel、history 分页、state 快照、readLive(resumeToken)"},
+    "10": {"pass": true, "reason": "模型与工具只在库 Step 的 Execute 中调用（travel-flow.ts:68-83 runner）；状态由库声明；controller.ts:197 Registry 只含一个 Flow TravelAssistant；凭据不来自 Flow 输入"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

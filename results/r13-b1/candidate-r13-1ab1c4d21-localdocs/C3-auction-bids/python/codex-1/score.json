@@ -1,0 +1,25 @@
+{
+  "run_id": "5dbe76de",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction_flow.py:143-145 place_bid calls validate_bid (94-103) and returns BidReply(False, reason) before any write; controller.py:105-107 also refuses locally"},
+    "2": {"pass": false, "reason": "auction_flow.py:141 @rpc(lock_attributes=(AUCTION.lock(),)) and 147-156 read-modify-write of AUCTION plus BIDS.set in the RPC; concurrent bids hit RpcLockConflictError (controller.py:78 retries it), no bid Channel exists"},
+    "3": {"pass": false, "reason": "No bid Channel and no waiting Step consumer; the bid RPC itself writes the history (auction_flow.py:155); AwaitAuctionEnd (108-128) never records bids"},
+    "4": {"pass": true, "reason": "close_auction (auction_flow.py:160-170) records Ending('seller', now, note) in AUCTION and publishes SELLER_CLOSED; AwaitAuctionEnd waits on it (117) and graceful_complete(ending) (128)"},
+    "5": {"pass": true, "reason": "Different mechanism: bids are committed synchronously by place_bid under the same AUCTION lock as close_auction (141,159), so every bid accepted before close is already recorded and none can be dropped; later bids are refused (150-151)"},
+    "6": {"pass": false, "reason": "auction_flow.py:113-118 Timer duration from stored inactivity_deadline minus utc_now(); unsold end decided by clock comparison now >= inactivity_deadline (76, 123), not by a fired Timer; explicitly listed as Fail"},
+    "7": {"pass": true, "reason": "Equivalent partitioned layout: AttributeMap BIDS (auction_flow.py:82) with one instance per bid in 2,000 ring slots (bid_slot, 90-91); each append writes only one instance (155)"},
+    "8": {"pass": true, "reason": "Different mechanism: ring slots (sequence-1)%2000 overwrite the oldest bid (auction_flow.py:90-91,155), bounding the map at 2,000; AUCTION.last_sequence gives the oldest kept sequence (controller.py:150,164)"},
+    "9": {"pass": true, "reason": "controller.py:144-166 reads AUCTION then at most 50 BIDS instances via client.get_attributes, newest first, returns next_before cursor; a cursor below the retained window yields an empty page (150-153)"},
+    "10": {"pass": true, "reason": "AUCTION.ending with reason seller/inactivity_unsold and note (auction_flow.py:54-58); controller.status (controller.py:133-142) reports open/ended and the ending via a Client Attribute read"},
+    "11": {"pass": true, "reason": "controller.py:95-100 one start_flow per lot with Flow ID = lot_id and ignore_already_started=True"},
+    "12": {"pass": true, "reason": "controller.py:108-117 invoke_rpc(FLOW.place_bid, lot_id) and 122-131 invoke_rpc(FLOW.close_auction, lot_id); BidReply with refusal reason returned to the caller"},
+    "13": {"pass": true, "reason": "controller.py:134 and 148,156 read status and page through client.get_attributes, not a local copy"},
+    "14": {"pass": true, "reason": "AUCTION is a small state record and BIDS is capped at 2,000 slots (auction_flow.py:29,90-91); total state bounded"},
+    "15": {"pass": true, "reason": "Sequence numbers come from AUCTION.last_sequence (auction_flow.py:154); WaitFor (112-119) only reads Flow state and the clock, no external call; the clock-derived Timer is graded under item 6"},
+    "16": {"pass": true, "reason": "auction_flow.py:139 PersistenceSchema.of(AUCTION, BIDS, SELLER_CLOSED) declares every Attribute, the AttributeMap, and the one Channel the design uses (the missing bid Channel is graded under items 2-3)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

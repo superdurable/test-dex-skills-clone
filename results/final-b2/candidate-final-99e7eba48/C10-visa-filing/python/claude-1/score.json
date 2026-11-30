@@ -1,0 +1,20 @@
+{
+  "run_id": "c9d70314",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:95-116 submit with reference = application number, RetryPolicy(maximum_attempts=5), on_execute_failure_proceed_to(RecordSubmissionFailed); :73-86 records 'submission failed' and notifies staff with stable key <number>-submission-failed"},
+    "2": {"pass": true, "reason": "flow.py:171-181 one Execute loops lookup with asyncio.wait_for(LOOKUP_TIMEOUT 10 s), heartbeat, sleep 60 s, returns at the next change; unchanged is a normal branch"},
+    "3": {"pass": true, "reason": "flow.py:180 heartbeat each round; 60 s interval + 10 s call timeout fits heartbeat_timeout 5 min (:160)"},
+    "4": {"pass": false, "reason": "flow.py:198-218 WatchCheckDeadline Timer(3 days) started at submission holds across re-entries, but neither it nor PollSecurityCheck declares a lock; the watchdog reads CHECK_STATUS unlocked and can notify staff 'check overdue' while the poll is committing approved (README admits the race); rubric requires the shared lock"},
+    "5": {"pass": true, "reason": "flow.py:190-192 refused sets application-status REFUSED and graceful_complete, canceling the watchdog"},
+    "6": {"pass": true, "reason": "flow.py:178-184 Stream write only when status != committed input, with CHECK_STATUS committed by the same decision for every change; controller.py:43-55 reads Attributes, :76-79 read_stream with resume token"},
+    "7": {"pass": true, "reason": "flow.py:299-310 RPC choose_pickup_slot publishes to pickup-slots; AwaitPickupSlot :223-231 waits for_one and completes"},
+    "8": {"pass": true, "reason": "start_options flow.py:317-329 timeout 14 days + HANDLER; handle_timeout :282-297 withdraws only when case-number set (stable reference), notifies traveler with stable key, sets 'expired', force_complete"},
+    "9": {"pass": true, "reason": "controller.py:22-36 Flow ID visa-application-<number> with start_options; :38-41 invoke_rpc; :43-55 get_attributes; :76-82 read_stream with token"},
+    "10": {"pass": true, "reason": "WaitFor methods only return Timer/Channel waits (:202, :224); no Execute locks at all, so none held over the polling wait"},
+    "11": {"pass": true, "reason": "flow.py:276-280 declares all 6 Attributes, the Channel and the Stream; domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

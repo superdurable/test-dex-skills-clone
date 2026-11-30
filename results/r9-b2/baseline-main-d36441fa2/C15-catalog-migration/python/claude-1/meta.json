@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C15-catalog-migration/PROMPT.python.md",
+  "started_at": "2026-11-26T21:30:23Z",
+  "finished_at": "2026-11-26T21:32:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the migration as one Dex Flow in Python. I ran it against my own `dexcli dev` stack, and a fake 1,200-record branch finished with 1,200 read and 1,200 written. I did not run it against a 2-million-record branch, a retry, a crash or a failure case.\n\n**How it works**\n- **Flow:** `MigrationFlow` has one run per migration number, with Flow ID `catalog-migration-<number>`.\n- **Start:** a start step launches a reader and a writer in parallel.\n- **Reading:** the reader fetches one 500-record page at a time and puts each page in a first-in-first-out queue (a durable Dex Channel). It never waits for the writer, so reading finishes as early as possible. It marks the last page.\n- **Writing:** the writer takes one page at a time and writes its records one by one, in export order, using the record number as the reference. A retry therefore only repeats writes the new catalog ignores. It heartbeats after every record.\n- **Finishing:** the Flow completes only after the last page is fully written. It then reports the counts, e.g. `MigrationReport(records_read=1200, records_written=1200)`.\n- **Failure:** if either side runs out of retries, the status becomes FAILED and the Flow fails, so it never reports success.\n- **Librarian view:** the `get_progress` call returns the status, records read and records written.\n\n**Files**\n- `catalog_migration/migration_flow.py`: the Flow.\n- `catalog_migration/services.py`: the fake old and new catalog functions.\n- `catalog_migration/app.py`: the Worker.\n- `controller.py`: the controller.\n- `README.md`: the design and run commands.\n- `requirements.txt`: pins the SDK `dex-python-sdk==1.45.17`.\n- `fdg/MigrationFlow.json`: the Flow graph. `dexcli visualize` reports no errors.\n\n**Controller commands**\n- `controller.py start <migration_number> <branch_id>` starts a migration. A retried start attaches to the same run.\n- `controller.py status <migration_number>` shows the progress.\n- `controller.py wait <migration_number> [seconds]` prints progress and then the final report.\n- Add `--server host:port` before the command if the server isn't at `localhost:8801`.\n\n**Assumptions**\n- **Written count:** it updates per page, because Dex only commits state when a step ends. During a page it can lag by up to 500 records.\n- **Queue size:** the queue has no limit and I didn't check it against Dex's size limits. With a 2-million-record branch, up to 4,000 pages could sit in it if writing falls behind.\n- **Empty branch:** it completes with 0 read and 0 written.\n- **Fake export size:** the fake branch has 1,200 records, or whatever `FAKE_BRANCH_RECORDS` is set to.\n\n**Processes**\n- **Started and stopped:** I started one `dexcli dev` on ports 47801 and 47802 and one Worker. I stopped both by their recorded PIDs.\n- **Not touched:** I left the harness's `dexcli dev` processes alone.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 55158,
+    "cache_read_input_tokens": 1036830,
+    "output_tokens": 13828,
+    "output_tokens_details": {
+      "thinking_tokens": 3300
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 55158,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1035,
+        "cache_read_input_tokens": 73270,
+        "cache_creation_input_tokens": 1100,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1100
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.462671,
+  "num_turns": 19
+}

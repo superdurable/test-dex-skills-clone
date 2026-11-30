@@ -1,0 +1,25 @@
+{
+  "run_id": "c3cf457d",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction-flow.ts:230-231 placeBid calls validateBid (bidder non-empty, amount finite > 0) and returns a Refusal with message before any publish."},
+    "2": {"pass": false, "reason": "src/auction-flow.ts:228-247 placeBid declares lockAttributes [admission.lock()] and read-modify-writes admission (acceptedCount, deadlineMs); concurrent bids get RpcLockConflictError (controller.ts:185 retries it), the exact fail case."},
+    "3": {"pass": true, "reason": "src/auction-flow.ts:139-177 CollectBids is the only consumer of auctionEvents and only writer of bidChunks/recordedSequence; appendBids (106-135) appends in Channel order and goTo(CollectBids) loops; unconsumed bids stay queued."},
+    "4": {"pass": true, "reason": "src/auction-flow.ts:252-266 closeAuction records the note in admission.end and publishes seller-closed to the Channel; CollectBids:171-174 completes with output state.end (note included)."},
+    "5": {"pass": true, "reason": "Equivalent mechanism: one FIFO Channel carries bids and the close event (auction-flow.ts:75,247,265), so earlier bids are consumed first, and CollectBids:172 uses forceCompleteIfChannelsEmpty(..., auctionEvents) with loop-back to drain."},
+    "6": {"pass": false, "reason": "src/auction-flow.ts:155-158 Timer duration is computed from the stored deadlineMs minus Date.now(), deadlineMs is moved by the RPC (245), and ExpireAuction:195 decides unsold by comparing the stored deadline; the rubric fail case (Timer from a stored timestamp, clock decides)."},
+    "7": {"pass": true, "reason": "src/auction-flow.ts:74,109-127,147 bids stored in 50-bid chunks of AttributeMap bid-chunks; Execute loads only the current instance and writes current plus one archived chunk."},
+    "8": {"pass": true, "reason": "src/auction-flow.ts:129-133 deletes archived chunks wholly older than the last 2,000 bids; oldest kept chunk derived from state field recordedSequence (134)."},
+    "9": {"pass": true, "reason": "src/controller.ts:111-148 bids() reads at most current + 2 chunk instances via client.getAttributes, newest first, 50 per page, nextBefore token; a dropped range is filtered to an empty page with nextBefore null."},
+    "10": {"pass": true, "reason": "Attribute auction-admission holds end {reason seller with note | inactivity unsold} (auction-flow.ts:49-57); controller.ts:94-107 status() maps it to open/ended."},
+    "11": {"pass": true, "reason": "src/controller.ts:61-75 one startFlow per lot with flowId auction-<lotId>, IdReusePolicy.DISALLOW and ignoreAlreadyStarted: true."},
+    "12": {"pass": true, "reason": "src/controller.ts:79-92 invokeRPCWithOptions for placeBid and closeAuction on the lot Flow ID; Refusal output returned to the caller (cli.ts:74 prints it, exit code 1)."},
+    "13": {"pass": true, "reason": "src/controller.ts:95,115,137 status and pages read through client.getAttributes of Attributes and AttributeMap instances, not a local copy."},
+    "14": {"pass": true, "reason": "Retention (auction-flow.ts:129-133) bounds the map to ~41 chunks of 50; admission, seller, recordedSequence are small scalars/objects."},
+    "15": {"pass": true, "reason": "WaitFor (auction-flow.ts:150-160) calls no external system; sequence comes from admission.acceptedCount (238), not clock or randomness."},
+    "16": {"pass": true, "reason": "src/auction-flow.ts:221-226 schema declares seller, admission, recordedSequence, bidChunks and the single auctionEvents Channel (one Channel is used for both bids and close)."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

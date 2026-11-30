@@ -1,0 +1,25 @@
+{
+  "run_id": "3bdae672",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction-flow.ts:265-269 placeBid calls validateBid (115-123: bidder non-empty string, amount finite > 0) and returns {accepted:false, reason} before bids.publish"},
+    "2": {"pass": true, "reason": "src/auction-flow.ts:291-294 declareRPCMethod placeBid has no lockAttributes; 273 only bids.publish; the outcome read at 270 is not a read-modify-write"},
+    "3": {"pass": true, "reason": "src/auction-flow.ts:130-156 recordBids appends in Channel order with sequence from ledger; called only by CollectBids (191) and DrainBids (219), which run one at a time on the single Step thread, so single-writer order holds; CollectBids loops to itself (200); range(1,100) leaves later arrivals queued"},
+    "4": {"pass": true, "reason": "src/auction-flow.ts:282-288 endAuction publishes the note to end-requests; CollectBids 192-194 -> DrainBids -> EndLot 235-239 stores {state:ended, how:closed-by-seller, note} and completes"},
+    "5": {"pass": true, "reason": "end Condition is declared before bids (src/auction-flow.ts:185-186), but the alternative the skill allows is present: DrainBids (214-225) drains queued bids before EndLot, and EndLot 239 uses forceCompleteIfChannelsEmpty(bids) falling back to DrainBids, so every bid accepted before the end is recorded first"},
+    "6": {"pass": true, "reason": "src/auction-flow.ts:183-187 Wait.anyOf(Timer.byDuration(30 days), endRequests.forOne, bids.range); goTo(CollectBids) at 200 registers a fresh Timer; hasTimerFired(0) at 196 -> DrainBids -> unsold end"},
+    "7": {"pass": true, "reason": "src/auction-flow.ts:101 AttributeMap bid-chunks, 50 per chunk; ingestOptions 125-127 loads only chunks.load(CURRENT); 141 archives a full chunk under its own key, 154 rewrites only current"},
+    "8": {"pass": true, "reason": "src/auction-flow.ts:145-148 deletes the oldest chunk when more than 40 archived chunks exist and advances ledger.oldestFirst (75, 155)"},
+    "9": {"pass": true, "reason": "src/controller.ts:142-163 getBids reads ledger plus one chunk instance via client.getAttributes, reverses to newest first, returns olderPageToken; a pruned token throws PageNotFoundError (154-156)"},
+    "10": {"pass": true, "reason": "src/auction-flow.ts:99 outcome Attribute {state open|ended, how closed-by-seller|unsold-no-bids-30-days, note}, set at 237; read in src/controller.ts:125-139"},
+    "11": {"pass": true, "reason": "src/controller.ts:69-83 one client.startFlow per lot with Flow ID auction-<lotId>, ignoreAlreadyStarted:true and IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "src/controller.ts:98 and 115 client.invokeRPCWithOptions for placeBid and endAuction on flowIdFor(lotId); the RPC's {accepted:false, reason} result is returned to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:126 and 147 read outcome, ledger, and chunk instances with client.getAttributes, not a local copy"},
+    "14": {"pass": true, "reason": "retention keeps at most 40 archived chunks plus current, at most 50 bids each (src/auction-flow.ts:37-39, 145-148); ledger and outcome are small fixed records"},
+    "15": {"pass": true, "reason": "waitFor methods (src/auction-flow.ts:182-188, 214-216) only build Conditions; sequence numbers come from ledger.nextSequence (150-151); the clock is used only in the RPC for acceptedAt"},
+    "16": {"pass": true, "reason": "src/auction-flow.ts:257-262 persistence schema lists lot-title, outcome, ledger, bid-chunks and channels bids, end-requests"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

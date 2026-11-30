@@ -1,0 +1,18 @@
+{
+  "run_id": "189ffb8c",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<b64(gym_id)> (controller.py:65-70), started in join_gym with no timeout (controller.py:85-103); closed as one unit by request_departure -> DEPARTURE Channel -> WaitForGymDeparture graceful_complete (gym_flow.py:118-123,195-198); members and check-ins are Flow Attributes written by RPCs."},
+    "2": {"pass": true, "reason": "Accepted per-member alternative: MEMBERS AttributeMap instance = canonical card (gym_flow.py:101); member_write_options loads and locks exactly that instance (controller.py:73-77); lookup reads only MEMBERS.instance(card) via get_attributes (controller.py:117-120); no scan."},
+    "3": {"pass": true, "reason": "normalize_card (strip + upper, gym_flow.py:27-31) is used by the controller (controller.py:109,118,123) and again inside register_member/update_member (gym_flow.py:139,154) as the instance key."},
+    "4": {"pass": true, "reason": "Invoke-time lock on only MEMBERS.lock(card) (controller.py:75), so different cards never block; same-card concurrency raises RpcLockConflictError to the caller, and update_member also rejects a stale expected_revision (gym_flow.py:158-159), so no change is lost and the loser is told to retry."},
+    "5": {"pass": true, "reason": "Not applicable: the solution uses the per-member instance alternative from item 2, so there is no partition count."},
+    "6": {"pass": true, "reason": "LOG_HEAD state Attribute plus 'tail' chunk; record_check_in locks LOG_HEAD, loads tail, appends, and at 100 entries writes immutable page-<n> and deletes tail in the same RPC (gym_flow.py:176-193)."},
+    "7": {"pass": true, "reason": "check_in_page reads only the exact chunk instances covering an absolute sequence window [through-99, through] via get_attributes (no enumeration), returns newest first with next_cursor (controller.py:150-186); cursors are absolute sequences over append-only entries and sealed chunks, so any page re-read is stable (pages may span two chunks, allowed). Client get_attributes of exact instances replaces a read RPC with the same guarantee."},
+    "8": {"pass": true, "reason": "Controller starts the Flow (controller.py:85), invokes register/update with instance load+lock options (108-129), looks up one instance (117), checks in with request ID and lock-conflict retry (131-148), pages exact chunk instances (150-186), and closes the gym (188-200)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, CHECK_IN_CHUNKS, LOG_HEAD, GYM_RUN, DEPARTURE) declares every Attribute, AttributeMap, and Channel (gym_flow.py:135); Registry holds one domain-named GymFlow (controller.py:205-206)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

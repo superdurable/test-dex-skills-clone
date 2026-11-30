@@ -1,0 +1,22 @@
+{
+  "run_id": "96a5d8d3",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/purchase-order-flow.ts:278-294 confirmPurchaseOrder/declinePurchaseOrder only publish the Note to po-confirmations/po-declines; they only read answerWindowClosed and make no external call"},
+    "2": {"pass": true, "reason": "src/purchase-order-flow.ts:115-121 one AwaitSupplierAnswer waits AnyOf(confirmations, declines, buyerCancellations, Timer 48h); Execute :126 checks hasTimerFired first, then results(); the queued-at-deadline path (:127-130 -> ResolveAnswerQueuedAtDeadline) is the skill's Decision with Deadline RouteResponseBeforeExpiry design for answers accepted while the window was open"},
+    "3": {"pass": true, "reason": "src/purchase-order-flow.ts:125 Execute closes answerWindowClosed under executeLockAttributes; RPCs :280 then return window-closed; once a branch outcome is chosen no later Step reads the Channels (ResolveAnswerQueuedAtDeadline runs only before any decision)"},
+    "4": {"pass": true, "reason": "src/purchase-order-flow.ts:117-118 confirmations.forOne() is declared before declines.forOne(); ResolveAnswerQueuedAtDeadline :172 also prefers confirmation"},
+    "5": {"pass": true, "reason": "src/purchase-order-flow.ts:213-218 HandOffToFulfilment.execute calls fulfilment.handOff with idempotencyKey `${context.flowId}:fulfilment-handoff`, only reached from the confirmed branch; not in an RPC"},
+    "6": {"pass": true, "reason": "src/purchase-order-flow.ts:67 outcomeAttribute set by every branch (:132,:138,:145,:151) plus gracefulComplete outputs; read with client.getAttributes in src/controller.ts:76 (latest run stays readable)"},
+    "7": {"pass": true, "reason": "src/purchase-order-flow.ts:132-134 Timer branch sets outcome cancelled and returns gracefulComplete(\"cancelled\"), not a failure"},
+    "8": {"pass": true, "reason": "src/controller.ts:48 client.startFlow(this.flow, flowIdFor(order.poNumber), order, ...) with flowIdFor = purchase-order-<poNumber> (:36)"},
+    "9": {"pass": true, "reason": "src/controller.ts:60-66 invokeRPC confirm/decline on flowIdFor(poNumber) with { note }; :125-126 FlowNotActiveOrNotFoundError/FlowClosingError reported as too-late"},
+    "10": {"pass": true, "reason": "src/controller.ts:74-91 getPurchaseOrderState reads outcomeAttribute via getAttributes; AnswerResult \"recorded\" (:33) only means accepted, not the outcome"},
+    "11": {"pass": true, "reason": "src/purchase-order-flow.ts:296-303 cancelPurchaseOrder publishes to po-buyer-cancellations, a fourth AnyOf member (:119); Execute :150-154 ends cancelled; controller :69-71 invokes it via invokeRPC; later cancel gets window-closed; no StopFlow"},
+    "12": {"pass": true, "reason": "src/purchase-order-flow.ts:115-121 waitFor builds Conditions only; Execute :124-155 decides from hasTimerFired, Channel results and Channel size (committed queue state), no external calls"},
+    "13": {"pass": true, "reason": "src/purchase-order-flow.ts:274 all three Channels in getPersistenceSchema; Flow/Step/Channel names are domain names (PurchaseOrderFlow, AwaitSupplierAnswer, po-confirmations)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

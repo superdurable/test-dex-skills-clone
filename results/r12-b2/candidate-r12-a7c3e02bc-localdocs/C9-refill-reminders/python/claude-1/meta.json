@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C9-refill-reminders/PROMPT.python.md",
+  "started_at": "2026-11-27T21:03:46Z",
+  "finished_at": "2026-11-27T21:05:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the refill-reminder process in Python on Dex SDK 1.45.17 and ran it against my own local `dexcli dev` (ports 18801 and 18802). It works, but I only ran short checks: nothing waited a full 3 days, and I didn't build a test suite. `dexcli visualize` reports the Flow as valid.\n\n**What I ran:**\n- **Unreadable times:** \"garbage\" and an unknown zone (`Nowhere/Zone`) both sent the first reminder at once, and `state` showed the unreadable-time flag.\n- **Valid time:** \"2026-12-01 09:00 Europe/Berlin\" was scheduled for 08:00 UTC and sent nothing early.\n- **Timeout after sending:** with `FAKE_SMS_TIMEOUT_ONCE=1` on the worker, the gateway delivered and then timed out. The retry reused the same reference, and the count stayed at 1.\n- **Ending a series:** a STOP reply ended one prescription and a refill ended another. `state` showed which one ended each. A refill sent after the STOP returned `already-ended`.\n- **Cleanup:** I stopped only the worker and `dexcli dev` I started, by their recorded PIDs.\n\n**What it does:**\n- **Flow:** `RefillReminderFlow` runs one Flow per prescription, with ID `refill-reminder-<id>`. A retried start attaches to the same run.\n- **Schedule:** reminder *n* is due at the first time plus 3 days × *n*, so delays don't accumulate.\n- **Ending:** the refill and STOP calls and the step that decides to send share one lock. After an end is recorded, no new reminder is decided. A reminder already being sent can still arrive.\n- **Duplicates:** each send uses the reference `<flowId>:reminder:<n>`, so a retry can't reach the patient twice.\n- **Pharmacist view:** `state` shows reminders sent, who ended it (REFILL or STOP), send failures, whether the chosen time was unreadable, and the original text.\n\n**Files** (all in the current directory):\n- `refill_reminders.py` holds the Flow.\n- `sms_gateway.py` is the fake gateway.\n- `controller.py` has the commands `worker`, `start`, `refill`, `stop` and `state`.\n- `README.md` has the model and the run steps.\n\n**Assumptions I made:**\n- A time that falls in a daylight-saving gap shifts forward to the next valid instant.\n- A time already in the past sends the first reminder immediately.\n- If a send fails 8 times, it is counted under send failures and the series continues with the next reminder.\n- If a refill or STOP call hits a lock conflict, the controller retries it a few times.\n\n**Not handled:** I didn't deal with the growth of run history over many months of reminders. At one reminder every 3 days it should stay small, but I didn't test it.",
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 51503,
+    "cache_read_input_tokens": 487760,
+    "output_tokens": 11472,
+    "output_tokens_details": {
+      "thinking_tokens": 3112
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 51503,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 962,
+        "cache_read_input_tokens": 69978,
+        "cache_creation_input_tokens": 737,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 737
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.369552,
+  "num_turns": 12
+}

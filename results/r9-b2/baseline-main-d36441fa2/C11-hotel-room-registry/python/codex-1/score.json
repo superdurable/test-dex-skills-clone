@@ -1,0 +1,19 @@
+{
+  "run_id": "618f762c",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "room_flow.py:40-44 room_flow_id = room.<hotel>.<room>, parts limited to [A-Za-z0-9_-] so the '.' separator cannot appear; changes go through RPC update_room (room_flow.py:197) writing Attributes"},
+    "2": {"pass": true, "reason": "room_flow.py:30-36 all room Attributes sync_to_attribute_store=True; controller.py:111 FlowConfig(attribute_store_names=['rooms']); attribute-store.yaml maps rooms -> public.room_states, schema.sql creates it"},
+    "3": {"pass": true, "reason": "No SQL reads anywhere; controller.get reads via client.get_attributes (controller.py:133)"},
+    "4": {"pass": true, "reason": "RequestRegistrationNumber (room_flow.py:120-127) calls the PMS unlocked in execute with reference = Flow ID; RegisterRoom (room_flow.py:132-145) saves record + registration_number + revision=1 under the revision lock then goes to ConfigureKeyCard; controller.py:120-128 waits wait_for_step_completion(RegisterRoom) then reads"},
+    "5": {"pass": true, "reason": "ConfigureKeyCard (room_flow.py:150-165) async execute calls set_up_key_card with reference = Flow ID; heartbeat_timeout 4 min > 180 s silent fake, method timeout 5 min covers it; SaveKeyCard (room_flow.py:170-177) writes key_card_id, increments revision under lock, dead_end keeps the Flow open; asyncio cancellation observed"},
+    "6": {"pass": true, "reason": "controller.py:99-117 Flow ID from room, request_id = sha256 of canonical full details, ignore_already_started=True, IdReusePolicy.DISALLOW; FlowAlreadyStartedError -> RegistrationConflict refusal"},
+    "7": {"pass": true, "reason": "update_room @rpc(lock_attributes=(REVISION.lock(),)) room_flow.py:197 plus expected-revision check; controller.py:157-163 RpcLockConflictError and stale revision -> EditConflict 'Refresh and try again'"},
+    "8": {"pass": true, "reason": "revision set to 1 in RegisterRoom, +1 in SaveKeyCard and update_room under the same lock in the same commit; controller.watch (controller.py:168-191) wait_for_attribute_match(REVISION, greater_than(last)) then reads"},
+    "9": {"pass": true, "reason": "update_room (room_flow.py:197-225) only reads/validates/writes Attributes and returns; no external call in any RPC"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(...) room_flow.py:192-195 declares all 7 Attributes; single RoomFlow in Registry (controller.py:267)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "10276628",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:13-18 session ID travel-<employee> via startAgentSession with requestId, IdReusePolicy.DISALLOW and no Flow timeout; the pinned 0.6.17 session Flow rebuilds model input from stored messages (no provider conversation ID)"},
+    "2": {"pass": false, "reason": "travel.ts:39 turns compaction on with retainedMessageLimit:null (nothing deleted), but controller.ts:24 pages only through listAgentMessages, which 0.6.17 README (Message storage and retention) says loads the window and every kept chunk; no index-plus-one-chunk read, so a page read is not bounded"},
+    "3": {"pass": true, "reason": "controller.ts:22 updateSessionSettings RPC; travel.ts:37 resolveModel maps settings.model; 0.6.17 README copies settings into TurnSessionSettings at turn start so a running turn keeps its model"},
+    "4": {"pass": true, "reason": "travel.ts:13-14 book_flight/cancel_booking are non_idempotent_write with requiresApproval:true, travel.ts:11-12 search/policy are read; controller.ts:20 resolveInterrupt names the interruptId of that stored call"},
+    "5": {"pass": true, "reason": "travel.ts:13-14 non_idempotent_write runs in CallSingleAttemptTool (one attempt, outcome_unknown on failure) and passes c.idempotencyKey (<flowId>/<turnId>/<toolCallId>, unique per employee) to bookFlight/cancelBooking as the reference"},
+    "6": {"pass": true, "reason": "controller.ts:19 sendUserMessage queues into the library's Channel; 0.6.17 waits until the running turn ends and takes messages FIFO"},
+    "7": {"pass": true, "reason": "controller.ts:21 cancelTurn (not StopFlow); card tools are functionTool execute (synchronous CallSingleAttemptTool, not a tool task), which 0.6.17 lets run to the end and keeps its result; unstarted calls recorded rejected with turn_cancelled"},
+    "8": {"pass": true, "reason": "controller.ts:25 readStream on travelFlow.agentEvents with resumeToken; controller.ts:23 getAgentSnapshot returns saved messages, pendingInterrupts and queuedMessages; assistant messages are committed to AgentMessages"},
+    "9": {"pass": true, "reason": "controller.ts:18-25 start, send, approve(approved bool), stop, setModel, snapshot, page(beforeSequence,limit), events(resumeToken)"},
+    "10": {"pass": true, "reason": "travel.ts:5-14 tools and models run only inside library Execute Steps; Flow type EmployeeTravel is a domain name; no credentials in Flow input (controller.ts:18 passes only sessionSettings)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

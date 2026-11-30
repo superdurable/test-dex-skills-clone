@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C15-catalog-migration/PROMPT.java.md",
+  "started_at": "2026-11-27T03:05:09Z",
+  "finished_at": "2026-11-27T03:07:14Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration process is built in Java on Dex SDK 1.45.2. I ran it end to end against a `dexcli dev` I started myself. A 1,234-record export (3 pages) finished with 1,234 read and 1,234 written. `dexcli visualize` reports the Flow as valid.\n\n**How it works.** Each migration is one Flow with the ID `catalog-migration-<number>`. After a start step, two Steps run in parallel:\n- **Reading:** `ReadPages` fetches export page N and publishes it to a Channel. It adds the page's records to the read count and moves straight on to page N+1, without waiting for the writer.\n- **Writing:** `WritePages` takes pages from that Channel one at a time and writes each page's records one by one with the record number as the reference.\n- **Order:** the Channel is first-in-first-out, and only one `WritePages` Step runs at a time. The new catalog therefore receives records in export order.\n\nAfter the last page is written, `ReportMigration` completes the Flow. It returns the read and written counts. Retries are safe: an uncommitted fetch is discarded and fetched again, and a repeated write is ignored by the new catalog.\n\n**What librarians see.** The read count, written count, a status of `RUNNING` or `FINISHED`, and a reading-finished flag. These are stored as Flow state, so they can be read at any time.\n\n**Files.**\n- **Process:** `src/main/java/library/migration/CatalogMigrationFlow.java`.\n- **Wiring and stand-ins:** `DexRuntime.java` (Worker, Client and cache wiring) and `FixedCatalogs.java` (fake old and new catalogs returning fixed results).\n- **Controller:** `MigrationController.java`, with the `pom.xml` at the top.\n\n**Controller.** It uses the JDK's built-in HTTP server and has no UI.\n- `POST /migrations/{n}?branch=` starts a migration. Repeating the same start attaches to the same run.\n- `GET /migrations/{n}` returns the progress.\n- `GET /migrations/{n}/result?wait=` returns the final read and written counts, or 202 while the migration is still running.\n- Run it with `MigrationController <dexAddress> <httpPort> <exportRecordCount>`.\n\n**Assumptions.**\n- Start and read-progress are the only user actions, so the controller has no cancel or pause.\n- Whole pages travel through the Channel, so a page stays in Dex state until its records are written. A slow writer lets pages pile up, which is accepted so reading can finish as early as possible.\n- The written count updates once per 500-record page, so it can lag by up to one page. The record writes inside a page do not update it.\n- If a fetch or write keeps failing past its retry budget, the Flow fails and shows as failed. Retries allow about 45 minutes per page fetch and 6 hours per page write. There is no skip-and-continue path, because the brief doesn't say what to do with a record that can't be written.\n- The fixed fake export has 1,234 records by default. The in-memory fake new catalog is not checked for write order.\n- I did not test restart or crash recovery, failure injection, or the 2-million-record scale.\n- The Java SDK has no Connector loader. The fakes need no credentials.\n\n**Processes.** I started two processes and stopped both by their PIDs: the dev server (PID 64729, ports 28801 and 28802) and the controller app (port 28080). I left every other process alone. The PIDs are recorded in `.dex/`.",
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 66032,
+    "cache_read_input_tokens": 690820,
+    "output_tokens": 15474,
+    "output_tokens_details": {
+      "thinking_tokens": 4112
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 66032,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1162,
+        "cache_read_input_tokens": 84664,
+        "cache_creation_input_tokens": 580,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 580
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.488002,
+  "num_turns": 14
+}

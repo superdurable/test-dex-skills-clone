@@ -1,0 +1,24 @@
+{
+  "run_id": "52779355",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "app/round/flow.go:216-225 startRound returns GoToMany with one checkApproval movement per adjustment (plus compileReport)"},
+    "2": {"pass": true, "reason": "flow.go:36 single ApplyTurn token Channel, published once in startRound (flow.go:213), taken by awaitApplyTurn ForOne (flow.go:275), returned only in recordOutcome when HoldsTurn (flow.go:404-408); spans open/compute/save"},
+    "3": {"pass": true, "reason": "openDraft/computeFigures/saveSheet are separate Steps (flow.go:293-373), each with applyRetry MaximumAttempts 2 (flow.go:287-289); save retries alone"},
+    "4": {"pass": true, "reason": "openDraft/computeFigures/saveSheet all set ExecuteFailure ProceedToOnExecuteFailure(applyFailed) (flow.go:303,331,362); applyFailed records failed and goes to recordOutcome which publishes the token; handoff Execute does no external work"},
+    "5": {"pass": true, "reason": "flow.go:337-339 ErrObsolete -> Outcome withdrawn, GoTo recordOutcome (skips save), which releases the token and DeadEnds (flow.go:393-409); one extra internal Step instead of same-Execute publish, same durable guarantee"},
+    "6": {"pass": true, "reason": "checkApproval GoTo awaitApplyTurn after a pass (flow.go:254); awaitApplyTurn waits ApplyTurn.ForOne with no department chain (flow.go:274-276)"},
+    "7": {"pass": true, "reason": "compileReport waits Finished.ForN(count) (flow.go:422-424), reads every Departments record and GracefulComplete(rep) (flow.go:426-442); StartedAt set on token acquisition (flow.go:279), FinishedAt on section exit (flow.go:395-397)"},
+    "8": {"pass": true, "reason": "report is the completion output (flow.go:442) and RoundReport Attribute exposed by read-only RPC GetRoundStatus (flow.go:148-169)"},
+    "9": {"pass": true, "reason": "awaitApplyTurn WaitFor only ForOne and Execute only records progress then GoTo openDraft (flow.go:274-284); token released only in recordOutcome"},
+    "10": {"pass": true, "reason": "cmd/controller/main.go:143-145 StartFlow with RoundInput{Adjustments} and Flow ID budget-round-<round_id> (main.go:102)"},
+    "11": {"pass": true, "reason": "main.go:158-193 reads the RoundReport Attribute through read-only RPC GetRoundStatus (served on a retained terminal execution per InvokeRPC docs); no action RPCs"},
+    "12": {"pass": true, "reason": "only WaitFors are ApplyTurn.ForOne and Finished.ForN (flow.go:275,423); all service calls in Execute; branching uses inputs and service results"},
+    "13": {"pass": true, "reason": "flow.go:130-135 declares Departments, RoundState, RoundReport, ApplyTurn, Finished; ApplyTurn carries only Token{} (flow.go:36,41)"},
+    "14": {"pass": true, "reason": "no WithCancelingSiblingSteps or stop path; every branch ends with DeadEnd (flow.go:409) or GracefulComplete in compileReport"},
+    "15": {"pass": true, "reason": "checkApproval ExecuteMethodTimeout 5h, HeartbeatTimeout 5h, MaximumAttempts 2 (flow.go:238-240); computeFigures 10m/10m (flow.go:328-330); dex.Context passed to http.NewRequestWithContext (services.go:29)"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 15
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "5e09786d",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomController.java:19 flowId = room-<base64url(hotel)>.<base64url(room)>, '.' is outside the base64url alphabet so the encoding is unambiguous; one long-lived RoomFlow per room, changes via RPC changeRoom writing Attributes (RoomFlow.java:53-61)"},
+    "2": {"pass": true, "reason": "RoomFlow.java:14-15 state (Room record with status, rateClass, notes, lastCleaned, keyCardResult) and revision use syncToAttributeStore(); RoomController.java:27 selects store 'rooms' via FlowConfig.attributeStoreNames (default ROOM_STORE_ENABLED=true); attribute-store.yaml maps rooms to public.room_states, schema.sql defines it. Projection is one JSONB column instead of per-field columns, still SQL-queryable latest state"},
+    "3": {"pass": true, "reason": "No code reads room_states; RoomController.get reads via RPC getRoom (RoomController.java:33, RoomFlow.java:62)"},
+    "4": {"pass": true, "reason": "RoomFlow.java:26-30 RegisterRoom calls FixedServices.registrationNumber(context.getFlowId()) in execute, writes state with the number and revision=1 in the same commit, then goTo SetupKeyCards; RoomController.java:30 waits waitForAttributeMatch(revision > 0), written in that same commit, then reads the room"},
+    "5": {"pass": true, "reason": "RoomFlow.java:37-39 SetupKeyCards calls FixedServices.setupKeyCards(flowId) in execute with executeMethodTimeout and heartbeatTimeout 10 min, maximumAttempts 3, totalDuration 35 min; SaveKeyCards (RoomFlow.java:47-50) writes keyCardResult and returns deadEnd so the Flow stays open"},
+    "6": {"pass": true, "reason": "RoomController.java:20-29 Request ID = SHA-256 of the full Registration JSON, IdReusePolicy.DISALLOW, ignoreAlreadyStarted(true); FlowAlreadyStartedException (different details) is turned into a refusal; no external dedup store"},
+    "7": {"pass": true, "reason": "RoomFlow.java:53 @RPC(lockAttributes = {\"revision\"}) changeRoom plus expectedRevision check; RoomController.java:37 catches RpcLockConflictException and returns ChangeResult(applied=false) as try-again"},
+    "8": {"pass": true, "reason": "revision set to 1 in RegisterRoom (RoomFlow.java:29), incremented under the revision lock in SaveKeyCards (RoomFlow.java:46-50) and changeRoom (RoomFlow.java:57-59); RoomController.waitForChange (RoomController.java:39-43) waits revision > afterRevision then reads"},
+    "9": {"pass": true, "reason": "RPCs changeRoom, getRoom, republishRoom (RoomFlow.java:53-65) only check, write Attributes and return; external calls are only in Step execute"},
+    "10": {"pass": true, "reason": "RoomFlow.java:20 PersistenceSchema.of(state, revision) covers every Attribute; RoomFlow, RegisterRoom, SetupKeyCards, SaveKeyCards are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

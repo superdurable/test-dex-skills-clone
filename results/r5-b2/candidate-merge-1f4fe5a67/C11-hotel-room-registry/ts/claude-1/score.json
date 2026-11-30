@@ -1,0 +1,19 @@
+{
+  "run_id": "429a6d86",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/model.ts:43-51 parts limited to [A-Za-z0-9], Flow ID room-<hotel>-<room> unambiguous; all field writes via RPC changeRoom (src/room-flow.ts:142-168)."},
+    "2": {"pass": true, "reason": "src/room-flow.ts:33-41 all room Attributes syncToAttributeStore(); controller.ts:85,101 configOverride attributeStoreNames [\"room_states\"]; config/attribute-store.yaml maps to room_states."},
+    "3": {"pass": true, "reason": "getRoom reads client.getAttributes (src/controller.ts:139-162); no SQL reads."},
+    "4": {"pass": true, "reason": "Alternative mechanism: room facts and revision=1 are InitialAttributes committed with the start (src/controller.ts:86-102); startFlow returns after the save, key cards run later in SetUpKeyCards."},
+    "5": {"pass": true, "reason": "SetUpKeyCards.execute calls the service with `${flowId}:keycards` and writes keyCardResult (src/room-flow.ts:68-72); 15 min method+heartbeat, explicit 10 attempts, failure route (room-flow.ts:57-65); KeepRoomRecord waits on an unpublished Channel so the Flow stays open."},
+    "6": {"pass": true, "reason": "src/controller.ts:96-106 requestId from all six details (model.ts:79-84), ignoreAlreadyStarted, DISALLOW; FlowAlreadyStartedError -> refused."},
+    "7": {"pass": true, "reason": "@rpc lockAttributes [revision.lock()] changeRoom with expectedRevision check (src/room-flow.ts:142-147); controller.ts:120-121 RpcLockConflictError -> 'try-again'."},
+    "8": {"pass": true, "reason": "revision incremented under the lock by changeRoom, SetUpKeyCards and RecordKeyCardFailure (room-flow.ts:71,91,166); watchRoom reads then waitForAttributeMatch greaterThan(seen) (controller.ts:169-186). Uses doubleCodec, not int64Codec; a number operand encodes as doubleValue (SDK value-mapper.js:62-66), so the match works."},
+    "9": {"pass": true, "reason": "changeRoom only validates, writes Attributes, returns (src/room-flow.ts:143-168)."},
+    "10": {"pass": true, "reason": "Persistence schema lists all eight Attributes and the Channel (src/room-flow.ts:131-136); domain names RoomFlow, SetUpKeyCards, RecordKeyCardFailure, KeepRoomRecord."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "b78c3dee",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:33 RouteClaim `amount_cents <= AUTO_APPROVAL_LIMIT_CENTS` (500_00) goes to PayClaim, otherwise AwaitManagerDecision"},
+    "2": {"pass": false, "reason": "flow.py:56 AnyOf(Channel, Timer) and flow.py:62 has_timer_fired are correct, but escalation_after is injectable and demo.py:40 shortens it to timedelta(seconds=4) for tests instead of skipping the Timer"},
+    "3": {"pass": true, "reason": "flow.py:71 AwaitFinanceDirectorDecision waits only on DECISION_MADE.for_one()"},
+    "4": {"pass": true, "reason": "flow.py:136-142 RPC compares request.role with ClaimState.pending_decider and checks the actor, returning accepted=False; decided_by records the role"},
+    "5": {"pass": true, "reason": "flow.py:127-148 RPC locks CLAIM_STATE, checks pending_decider, sets the decided state, publishes; the loser gets lock conflict (retried in controller.py:82) then accepted=False"},
+    "6": {"pass": true, "reason": "models.py:51 DecisionRequest.comment optional; ClaimState.comment (flow.py:145) keeps it on rejection"},
+    "7": {"pass": true, "reason": "flow.py:105-107 payroll call in PayClaim.execute with payroll_reference(claim_number) = expense-claim-<number>"},
+    "8": {"pass": true, "reason": "flow.py:91-96 RetryPolicy max interval 5 min, total_duration 30 days"},
+    "9": {"pass": true, "reason": "flow.py:34 auto path and _after_decision (flow.py:46-48) for both deciders go to PayClaim; rejected ends with graceful_complete"},
+    "10": {"pass": false, "reason": "controller.py:57 the controller writes the initial CLAIM_STATE via initial_state() (models.py:66-69: approved/automatic or awaiting_manager); RouteClaim never sets the routing status"},
+    "11": {"pass": true, "reason": "controller.py:52-63 start_flow with Flow ID expense-claim-<number>, request_id, ignore_already_started, DISALLOW; FlowAlreadyStartedError mapped to ClaimNumberInUseError"},
+    "12": {"pass": true, "reason": "controller.py:81 invoke_rpc(decide_claim) with role and comment; refusal returned as DecisionResult(accepted=False)"},
+    "13": {"pass": true, "reason": "controller.py:96 client.get_attributes(flow_id, CLAIM, CLAIM_STATE)"},
+    "14": {"pass": true, "reason": "wait_for methods (flow.py:55, 70) only build Conditions; no wall clock or randomness in Step code"},
+    "15": {"pass": true, "reason": "flow.py:127-148 RPC only validates, writes CLAIM_STATE, and publishes DECISION_MADE"},
+    "16": {"pass": true, "reason": "flow.py:125 schema declares CLAIM, CLAIM_STATE, DECISION_MADE; ExpenseClaimFlow and domain Step names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "011616d7",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (visit_flow.py:140); StartHomeVisit starts it via client.start_flow with stable ID visit-<app> (application_flow.py:105) and AwaitVisit waits durably on visitReports Channel fed by ReportVisit invoke_rpc (visit_flow.py:129) plus a reconcile from the visit's own Attributes: the listed acceptable alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (app.py:31); start input VisitRequest built from the application (application_flow.py:99); service call in CheckVisit.execute (visit_flow.py:95); pass/fail is force_complete output and returned to the application through report_visit_result (visit_flow.py:137, application_flow.py:260)"},
+    "3": {"pass": true, "reason": "request_withdrawal publishes WITHDRAWALS (application_flow.py:277); AwaitVisit waits any_of(WITHDRAWALS, VISIT_REPORTS, Timer) (:139) and AwaitDecision any_of(WITHDRAWALS, DECISIONS) (:192)"},
+    "4": {"pass": true, "reason": "WithdrawApplication.execute stops the stored visit number with client.stop_flow before graceful_complete, treating FlowNotActiveOrNotFound/FlowClosing/FlowNotFound as already ended (application_flow.py:224-226); Client comes through the constructor-provided client_provider, same pattern as the reference"},
+    "5": {"pass": true, "reason": "Withdrawal Channel declared before visitReports and decisions (application_flow.py:140,192) and Execute checks it first; the 12h reconcile Timer wins canonical ties, but execute_load_channels=(WITHDRAWALS,) plus _withdrawal_pending (:135,:151) still routes a same-moment withdrawal to WithdrawApplication"},
+    "6": {"pass": true, "reason": "Withdrawal ends with STATUS=withdrawn and graceful_complete(WITHDRAWN) (application_flow.py:234-236); after the decision AwaitDecision completes (:205,:208) and request_withdrawal rejects closed statuses (:275)"},
+    "7": {"pass": true, "reason": "decide_application publishes DECISIONS (application_flow.py:270); a fail result sets declined and graceful_complete without counselor (:165-167)"},
+    "8": {"pass": true, "reason": "visit_start_options sets timeout=21 days with HANDLER policy for both application and partner starts (visit_flow.py:61-67, controller.py:61); handle_timeout records fail and ends via ReportVisit force_complete (visit_flow.py:157-162)"},
+    "9": {"pass": true, "reason": "STATUS set to awaiting_visit, awaiting_decision, approved, declined, withdrawn (application_flow.py:100,163,203,206,234); stoppedVisitNumber set after a confirmed cancel (:231); read through get_attributes (controller.py:95)"},
+    "10": {"pass": true, "reason": "submit_application calls client.start_flow with Flow ID = application_number (controller.py:44-45)"},
+    "11": {"pass": true, "reason": "controller invoke_rpc for request_withdrawal (controller.py:78) and decide_application (controller.py:69) on the application Flow ID"},
+    "12": {"pass": true, "reason": "get_application reads STATUS and STOPPED_VISIT_NUMBER via client.get_attributes (controller.py:95-101); withdraw goes through the RPC, stop_flow only targets visit numbers (controller.py:87)"},
+    "13": {"pass": true, "reason": "wait_for methods only build Waits (application_flow.py:137,191; visit_flow.py:87); visit service call and stop_flow are in execute (visit_flow.py:95, application_flow.py:224)"},
+    "14": {"pass": true, "reason": "Application schema declares 8 Attributes and 3 Channels (application_flow.py:256), visit schema its 3 Attributes (visit_flow.py:155); Flow types AdoptionApplicationFlow and HomeVisitFlow are unique; no Step type contains '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

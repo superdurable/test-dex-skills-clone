@@ -1,0 +1,22 @@
+{
+  "run_id": "1bd5ef32",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:116-135 confirm/decline/cancel RPCs only check STATUS under STATUS.lock() and publish Answer(kind, note) to ANSWERS; they write nothing Execute reads and make no external call"},
+    "2": {"pass": true, "reason": "flow.py:82 Wait.any_of(Timer.by_duration(48h), ANSWERS.at_least(1)); flow.py:91 context.has_timer_fired() picks cancel, else flow.py:96-101 routes confirm/decline/cancel from consumed results"},
+    "3": {"pass": true, "reason": "flow.py:96-102 decision made once in AwaitAnswer.execute; HandOverToFulfilment (flow.py:64) consumes no Channel; RPCs refuse once STATUS != awaiting (flow.py:118)"},
+    "4": {"pass": true, "reason": "definition (b): at_least(1) consumes all queued values (SDK channel.py for_range), flow.py:54,96 min by _PRIORITY puts confirm before decline among consumed messages"},
+    "5": {"pass": true, "reason": "flow.py:64-74 HandOverToFulfilment.execute POSTs /fulfilment/purchase-orders with the stable purchase_order_number, reached only via go_to on confirm (flow.py:100-101); not in an RPC"},
+    "6": {"pass": true, "reason": "flow.py:91-102 branch sets STATUS confirmed/declined/cancelled and graceful_complete(PoOutcome); controller.py:70-74 reads it with client.get_attributes"},
+    "7": {"pass": true, "reason": "flow.py:91-95 Timer branch sets STATUS=cancelled, REASON=timeout and returns graceful_complete, not a failure"},
+    "8": {"pass": true, "reason": "controller.py:18-19,42-46 client.start_flow(FLOW, flow_id(po)) with Flow ID purchase-order-<PO number>"},
+    "9": {"pass": true, "reason": "controller.py:48-68 client.invoke_rpc(FLOW.confirm/decline, flow_id(po), note); FlowNotActiveOrNotFoundError/FlowClosingError caught and reported as accepted=False with final status"},
+    "10": {"pass": true, "reason": "controller.py:70-74 state() reads STATUS/NOTE/REASON/FULFILMENT Attributes; the RPC receipt (accepted, status=awaiting) is not treated as the outcome"},
+    "11": {"pass": true, "reason": "flow.py:133-135 cancel RPC publishes Answer('cancel') to ANSWERS, whose Condition is in the same any_of as the Timer (flow.py:82); Execute maps it to cancelled (flow.py:52,97); refused after decision (flow.py:118); controller.py:66-68 triggers it"},
+    "12": {"pass": true, "reason": "flow.py:81-82 WaitFor has no external call; flow.py:88-102 Execute decides only from STATUS, has_timer_fired and ANSWERS.results; RPC wall-clock guard flow.py:120 is anchored to flow_started_at (result-equivalent, noted)"},
+    "13": {"pass": true, "reason": "flow.py:113-114 PersistenceSchema.of(STATUS, NOTE, REASON, FULFILMENT, ANSWERS) declares the Channel and Attributes; one Flow type PurchaseOrderFlow in Registry (controller.py:28)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "3ba3b8ae",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (main.rs:207 start id); AwaitReminder WaitFor builds Timer::by_duration(next_at - now) (main.rs:119-127): first next_at = parsed instant (main.rs:104), later next_at = send time + 3 days (main.rs:137); each send is one Execute that go_to(AwaitReminder) (main.rs:139); no sleep or in-Execute loop. Absolute due time via Utc::now is a correct alternative to first_attempt_at; skills allow reading time to compute a schedule."},
+    "2": {"pass": true, "reason": "RecordRefill/RecordStop (main.rs:51-52, 64-69) set ended-by and publish ENDED atomically; every wait is AnyOf(ENDED.for_one(), Timer) (main.rs:124-127); Execute holds END lock (main.rs:117) and completes without sending when ended-by is set (main.rs:131-133), the persisted-ending-plus-shared-lock design the rubric explicitly passes (one Channel + reason Attribute is an accepted alternative); reason 'refilled'/'stop' readable."},
+    "3": {"pass": true, "reason": "send_sms in Execute with reference format!(\"{}:{}\", fill.id, sent+1) (main.rs:134-135); fill.id is the Flow ID and sent comes from the retry-stable snapshot, so retries reuse the reference."},
+    "4": {"pass": true, "reason": "AwaitReminder Execute increments sent in reminder-state Attribute after each send (main.rs:136-138); ended-by Attribute; both read through query-only RPC GetReminderState (main.rs:31, 53, 70-76; controller main.rs:230-233), which also serves a retained closed run."},
+    "5": {"pass": true, "reason": "Accepted alternative: PrepareReminder Execute parses (main.rs:96) and on failure sets unreadable=true and next_at=now (main.rs:101,104), so the first Timer has ~zero delay and sends at once, then 3-day turns; no error path, run neither fails nor retries."},
+    "6": {"pass": true, "reason": "parse_time (main.rs:78-85) parses the IANA zone via chrono_tz::Tz and from_local_datetime(...).single() to UTC; pure, deterministic, no external call, no Worker local zone."},
+    "7": {"pass": true, "reason": "Controller start uses the fill ID as Flow ID with Disallow + ignore_already_started + content-derived request ID (main.rs:195-212); refill/stop invoke RecordRefill/RecordStop with bounded lock-conflict retry (main.rs:215-228); get reads sent, ended_by, unreadable via GetReminderState (main.rs:230-233)."},
+    "8": {"pass": true, "reason": "WaitFor only reads reminder-state and the clock (main.rs:119-128), no external system; 3-day interval is a fixed chrono::Duration::days(3) (main.rs:137), not shortened."},
+    "9": {"pass": true, "reason": "PersistenceSchema declares reminder-state, ended-by and Channel ended (main.rs:43-48); Flow/Step/RPC names PrescriptionReminders, PrepareReminder, AwaitReminder, RecordRefill, RecordStop, GetReminderState are domain names."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

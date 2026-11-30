@@ -1,0 +1,18 @@
+{
+  "run_id": "a9260358",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "gym/app.py:36 flow_id=gym-<id>; open_gym app.py:49-55 starts one GymFlow per gym with no Flow timeout; close_gym app.py:59 stops the whole run; members and check-ins are Attributes/Channel of that Flow (flow.py:79-82)"},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: MEMBERS one instance per canonical card (flow.py:79); controller locks+loads exactly MEMBERS.instance(card) (app.py:64-67), lookup reads one instance via get_attributes (app.py:98); no scan"},
+    "3": {"pass": true, "reason": "Single canonical_card (flow.py:14, strip all whitespace + upper) used by controller before every key (app.py:80,89,96,107); RPC receives and keys by that canonical card; RPC itself does not re-canonicalize (noted)"},
+    "4": {"pass": true, "reason": "Upsert/update RPCs run under lock of only the member's instance (app.py:65); RpcLockConflictError retried with backoff then TryAgainError (app.py:71-75); update_member merges only non-None fields (flow.py:128-139) so both concurrent changes survive"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2, no partition count"},
+    "6": {"pass": true, "reason": "LOG_STATE(next_seq) + LOG_CHUNKS current/archived chunk_key (flow.py:74-81); full chunk archived in the same commit (flow.py:101-105); writes via RPC->Channel->single writer Step AppendCheckIns, an equivalent design matching the skill appender rule"},
+    "7": {"pass": true, "reason": "get_check_in_page (app.py:115-140) reads state + at most two exact chunk instances in one get_attributes snapshot, newest first, sequence-anchored cursor (exclusive upper seq); entries below a cursor never change, so older pages are stable; Client read instead of an RPC is equivalent"},
+    "8": {"pass": true, "reason": "controller.py:13-37 opens gym, registers, updates concurrently, looks up, checks in, pages three times, closes; register/update invoked with instance lock+load options (app.py:64-70); reads load exact instances (app.py:98,127-128)"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, LOG_STATE, LOG_CHUNKS, CHECK_INS) (flow.py:117); one Flow type GymFlow in Registry (app.py:152)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

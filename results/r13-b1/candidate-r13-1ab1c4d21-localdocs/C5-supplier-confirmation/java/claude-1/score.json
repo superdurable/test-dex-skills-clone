@@ -1,0 +1,22 @@
+{
+  "run_id": "d3a42d38",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:69-91 admit(): confirm/decline RPCs only check outcome under lockAttributes=outcome (shared with AwaitSupplierAnswer addExecuteLock, :114) and publish the note to confirmations/declines; they write no Attribute and make no external call"},
+    "2": {"pass": false, "reason": "PurchaseOrderFlow.java:104-108 AnyOf(confirm, decline, cancel, 48h Timer) is right, but execute (:122-153) never calls context.hasTimerFired(); the else branch at :136 infers the deadline from empty Channel results, which the rubric names as a fail"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:154 outcome is written once by the locked Execute; admit() (:70-72) refuses every later RPC; no later Step consumes the other Channels; the Timer branch (:138-147) takes only replies committed before that locked commit, which the skill's window rule treats as before the close"},
+    "4": {"pass": true, "reason": "Definition (b): PurchaseOrderFlow.java:104-107 declares confirmations.forOne() before declines.forOne(), and execute checks confirmations first (:126, :138), so a confirmation ready in the same check wins"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:156-157 only CONFIRMED goes to HandOverToFulfilment; its unlocked Execute (:182-199) POSTs /fulfilment/purchase-orders with the PO number as body key and Idempotency-Key, retried with a failure route (:176-177); services-log shows one applied call"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:154 outcome Attribute plus gracefulComplete(decided/CONFIRMED) output; Main.java:180-197 reads it with client.getAttributes"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:148-151,159 no answer at the deadline sets CANCELLED/TIMEOUT and returns StepDecision.gracefulComplete(CANCELLED), not a failure"},
+    "8": {"pass": true, "reason": "Main.java:142-146 client.startFlow(flow, number, ...) with Flow ID = purchase order number and requestId = number"},
+    "9": {"pass": true, "reason": "Main.java:149-177 client.invokeRPC on confirmPurchaseOrder/declinePurchaseOrder with the note; FlowNotActiveOrNotFoundException/FlowClosingException returns accepted=false with the final outcome instead of crashing"},
+    "10": {"pass": true, "reason": "Main.java:180-197 state() reads the outcome Attribute via client.getAttributes; the answer endpoint returns only accepted, not an outcome"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:88-91 cancelPurchaseOrder publishes to buyerCancellations under the shared lock, refuses once outcome is set; buyerCancellations.forOne() is in the same AnyOf (:107) and execute moves to CANCELLED (:132-135); Main.java:156 triggers it via invokeRPC"},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:102-109 WaitFor is pure; execute reads only Channel results and durable Channel size/pendingMessages, no clock or external call; Timer duration is a fixed config Duration (Main.java:44-45)"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:57-59 PersistenceSchema.of declares all 5 Attributes (including outcome) and all 3 Channels; Main.java:46 Registry holds one PurchaseOrderFlow"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

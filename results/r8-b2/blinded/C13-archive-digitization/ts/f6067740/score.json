@@ -1,0 +1,20 @@
+{
+  "run_id": "f6067740",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization-flow.ts:122-125 StartDigitization returns goToMany(OcrBox box 0, ColorCorrectionBox box 0), each with its own BoxInput; progress/status Attributes and idempotency key are per kind (:56-59, :95)"},
+    "2": {"pass": true, "reason": "src/digitization-flow.ts:144-150/168-174 each Execute processes one box via processOneBox and goTo(self, boxIndex+1); no loop over boxes"},
+    "3": {"pass": true, "reason": "src/digitization-flow.ts:137-142/161-166 WaitFor of box>0 returns Wait.anyOf(stop Channel, Timer.byDuration(60_000)); durable Timer, no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization-flow.ts:216-226 requestStop RPC locks and sets stop-requested Attribute, publishes per-kind stop Channels to wake a pausing branch; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "src/digitization-flow.ts:88-91 Execute checks stopRequested before service.processBox, sets status stopped and returns gracefulComplete (:149); running Execute is never canceled"},
+    "6": {"pass": true, "reason": "src/digitization-flow.ts:149/173/185 every branch end is gracefulComplete, so the Flow closes only after both branches end; no ForceComplete"},
+    "7": {"pass": true, "reason": "src/digitization-flow.ts:95-97,147 box index advances in Step input and boxes-done commits with the box; idempotencyKey = flowId:kind:boxNumber passed to service (services.ts:7-8)"},
+    "8": {"pass": true, "reason": "src/digitization-flow.ts:56-59 ocr-/color-boxes-done and ocr-/color-status written only by own kind (setBoxesDone/setStatus); controller.ts:61-76 reads them, stoppedEarly from status"},
+    "9": {"pass": true, "reason": "src/controller.ts:31-45 start(collectionId, boxCount) via startFlow; :48-58 stop via invokeRPC(requestStop); :61-77 getState reads both kinds' Attributes"},
+    "10": {"pass": true, "reason": "WaitFor only returns Conditions (src/digitization-flow.ts:137-166); all 6 Attributes and 2 Channels in getPersistenceSchema (:208-213); one DigitizationFlow in Registry (app.ts:7)"},
+    "11": {"pass": true, "reason": "src/digitization-flow.ts:105-110 heartbeatTimeoutMs and executeMethodTimeoutMs 30 min (>20 min), executeRetry maximumAttempts 3 with totalDurationMs bound; call passes context.cancellationSignal (:96)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

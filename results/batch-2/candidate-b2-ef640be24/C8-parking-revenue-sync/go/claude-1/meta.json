@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C8-parking-revenue-sync/PROMPT.go.md",
+  "started_at": "2026-11-24T21:49:40Z",
+  "finished_at": "2026-11-24T22:00:38Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The sync process and a minimal controller are built. I ran the failure → fix → retry → completion path against a local Dex Server, and it worked. I haven't run the 6-hour rhythm, a slow export, or the skip-next and export-now rhythm restart in a test. The Flow analyzer (`dexcli visualize`) reports it valid with no diagnostics. There are no automated tests.\n\n**How it works**\n- **Scheduling:** One Flow per agreement, with the ID `parking-sync-<agreementId>`. It waits for the 6-hour Timer, an export-now request or a skip-next request.\n- **Rhythm:** It then starts the export and the next wait together. A slow export of up to 2 hours therefore never shifts the 6-hour rhythm.\n- **Operator requests:** Export-now and skip-next each count as that export. The next 6-hour wait starts from that moment.\n- **Booking:** Each export is booked under a reference built from the Flow ID and the export number. Repeated tries, and an operator retry, therefore book it only once. The ledger gets 3 tries.\n- **Failed exports:** A failed export records its reason and waits for the operator to retry or skip it. Each failed export is decided separately, and later exports carry on in the meantime.\n- **Ending:** The agreement ends once every export is booked or skipped. A failed export keeps it open.\n- **Visibility:** Operators see exports done, the failed exports waiting with their reasons, and every export record. Dex Web shows the same, and has Actions for the four operator requests under the permission `parking.sync.operate`.\n\n**What I ran**\n- Export-now was accepted and booked export 1. Skip-next was accepted and skipped export 3.\n- A rejecting fake ledger gave export 2 three tries, then it showed as failed with its reason.\n- After the fake ledger was fixed, retrying export 2 booked it and the agreement completed. Skipping a failed export also worked.\n- A decision on an export that was not failed was refused, and a clash with a running Step returned a retryable 503.\n\n**Behaviours to know**\n- Takings from a skip-next export carry into the next export.\n- Takings from a failed export the operator skips are never booked.\n- A request that lands in the instant the 6-hour Timer fires applies to the export after.\n- The controller does no authorization. You would enforce `parking.sync.operate` at a trusted boundary in production.\n\n**Fake services:** The meter returns 10000 cents per export. The ledger accepts everything except the export numbers in `FAKE_LEDGER_REJECT`, until `POST /fake-ledger/fix`.\n\nTo run it, start `dexcli dev`, then run `go run ./cmd/controller`. The README has example `curl` commands.\n\nFiles are in `/private/tmp/dexskills-claude.By1iar/run`:\n- `parkingsync/flow.go`\n- `cmd/controller/main.go`\n- `README.md`"
+}

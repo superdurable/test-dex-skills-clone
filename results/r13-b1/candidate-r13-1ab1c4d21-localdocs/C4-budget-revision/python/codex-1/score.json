@@ -1,0 +1,24 @@
+{
+  "run_id": "37da30ce",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_round.py:178-181 StartRound go_to_many starts one CheckApproval per adjustment; each branch runs its own approval call (CheckApproval.execute :193)."},
+    "2": {"pass": true, "reason": "Alternative mechanism: a single consumer lane AwaitApprovalResult (:213) -> OpenDraft -> ComputeFigures -> SaveSheet; only this one branch ever enters the section and returns to the consumer only at section exits (:285,:316,:328), so open-to-save is mutually exclusive with the same guarantee as one token; no Attribute lock or polled flag."},
+    "3": {"pass": true, "reason": "OpenDraft :247, ComputeFigures :266, SaveSheet :294 are separate Steps, each with provider_options RetryPolicy(maximum_attempts=2) (:95-97); a save failure retries only SaveSheet."},
+    "4": {"pass": true, "reason": "OpenDraft :252, ComputeFigures :271, SaveSheet :299 all on_execute_failure_proceed_to(ApplicationFailed); ApplicationFailed :321-328 records failed and goes back to AwaitApprovalResult, releasing the lane; the handoff makes no external call."},
+    "5": {"pass": true, "reason": "ComputeFigures :281-285: obsolete (409 outcome=obsolete, :130-132) records withdrawn with finish time and returns to the consumer in the same Execute, skipping SaveSheet."},
+    "6": {"pass": true, "reason": "AwaitApprovalResult :217 Wait.until(APPROVALS.for_one()) takes whichever passed check arrives first; no department-to-department chain."},
+    "7": {"pass": true, "reason": "Consumer counts down remaining (:231,:236,:285,:316,:328) over one approval result per adjustment and at 0 graceful_complete(report) with every department (:220-223); start time set when the lane is taken before OpenDraft (:233-234), finish time at each section exit (:283,:313,:326)."},
+    "8": {"pass": true, "reason": "Report is both the completion output (:223) and the ROUND Attribute; controller.py:165 reads it with client.get_attributes."},
+    "9": {"pass": true, "reason": "AwaitApprovalResult.wait_for :214-217 only waits on the Channel; its Execute only updates the Attribute and moves to OpenDraft; the lane returns only at section exits."},
+    "10": {"pass": false, "reason": "controller.py:146-155 starts with the adjustment list but a fixed FLOW_ID='regional-budget' (budget_round.py:31) for every round under ALLOW_IF_NOT_RUNNING, not a Flow ID per round; a late start retry after a newer round starts runs the round again."},
+    "11": {"pass": true, "reason": "controller.py:165-172 reads the report from the ROUND Attribute and refuses an unfinished one; the optional run_id path uses a read-only RPC get_round_status (:163)."},
+    "12": {"pass": true, "reason": "The only WaitFor (:214-217) waits on a Channel with no external call; decisions depend on input and service results; utc_now is only called in Execute."},
+    "13": {"pass": true, "reason": "PersistenceSchema.of(ROUND, APPROVALS) :354 declares both; there is no token Channel, and APPROVALS carries only approval results."},
+    "14": {"pass": true, "reason": "No withCancelingSiblingSteps or stop path anywhere in budget_round.py."},
+    "15": {"pass": true, "reason": "provider_options :91-98: CheckApproval method and heartbeat timeouts 4h30s (>4h), ComputeFigures 5m30s (>5m), retries bounded by maximum_attempts=2 and total_duration; async httpx with asyncio.timeout (:120) observes cancellation."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 15
+}

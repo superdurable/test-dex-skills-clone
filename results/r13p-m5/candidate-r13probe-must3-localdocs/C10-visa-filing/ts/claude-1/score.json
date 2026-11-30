@@ -1,0 +1,20 @@
+{
+  "run_id": "1ceaa65c",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.ts:58-67 SubmitApplication calls portal.submit in Execute with reference visa-<applicationNumber>, executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(SubmissionFailed); flow.ts:84-88 records 'submission failed' and calls notifications.notify_staff (portal.ts:37); repeatable (status write + notify); log shows visa-T2 refused 5x then notify_staff"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: flow.ts:97-100 waitFor only Timer.byDuration; flow.ts:101-113 Execute makes one check_status lookup, commits a change, goTo(PollSecurityCheck); not ready is a normal branch; executeMethodTimeoutMs 30s bounds it, cancellationSignal passed (portal.ts:14, plus 15s client timeout); loop bounded by CheckDeadline and the 14-day Flow timeout"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape: one lookup (<=1s, client cap 15s) fits the 30s Execute timeout (flow.ts:96); change detected against committed checkStatus.get(context) (flow.ts:103)"},
+    "4": {"pass": true, "reason": "flow.ts:71-74 goToMany starts CheckDeadline at submission; flow.ts:123 durable Timer(3 days) in WaitFor; flow.ts:125-127 records 'check overdue' + notify_staff; result commits cancel it via withCancelingSteps (flow.ts:110,112), and Dex discards a canceled Step's later result, so overdue cannot be committed after a recorded result (equivalent separate durable deadline, no lock)"},
+    "5": {"pass": true, "reason": "flow.ts:106 sets application-status/check-status 'refused'; flow.ts:112 withCancelingSteps(forceComplete('refused'), CheckDeadline) closes the run, no retry"},
+    "6": {"pass": true, "reason": "flow.ts:103-107 commits every observed change (received set at flow.ts:69, in review, approved, refused) to check-status Attribute; controller.ts:74,81-82 reads Attributes then waits with readStream and resume token; Stream is only a wake-up, Attributes are the record"},
+    "7": {"pass": true, "reason": "flow.ts:175-183 RPC selectPickupSlot publishes to Channel pickup-slots; flow.ts:136-140 AwaitPickupSlot waits pickupSlots.forOne() and gracefulComplete"},
+    "8": {"pass": true, "reason": "controller.ts:19-20 timeoutMs 14 days, timeoutPolicy 'handler' (FlowTimeoutPolicy.HANDLER); flow.ts:164-172 handleTimeout records 'expired', withdraws only when case-number set, notifies traveler (traveler from initial Attribute); log shows withdraw_case + notify_traveler applied for EXP2"},
+    "9": {"pass": true, "reason": "controller.ts:15 Flow ID = applicationNumber with 14-day timeout; controller.ts:46 invokeRPC(selectPickupSlot); controller.ts:35-36 getAttributes; controller.ts:81 readStream with resume token"},
+    "10": {"pass": true, "reason": "Every WaitFor waits only on a Timer or Channel (flow.ts:97-100,123,136); no Execute takes a lock; the only lock is the RPC's pickup-slot lock (flow.ts:175)"},
+    "11": {"pass": true, "reason": "flow.ts:155-160 declares all 5 Attributes, Channel pickup-slots, Stream status-updates; single Flow type VisaApplicationFlow in the Registry (main.ts:13)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

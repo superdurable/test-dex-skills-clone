@@ -1,0 +1,18 @@
+{
+  "run_id": "de135caa",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<base64(gymID)> (gym/controller.go:37-42), StartFlow without a Flow timeout (controller.go:50-54); closed as one unit by the RequestClosure RPC -> closure Channel -> CloseGym GracefulComplete (flow.go:128-147, controller.go:92-119); members and check-ins are AttributeMaps of the Flow"},
+    "2": {"pass": true, "reason": "Equivalent alternative: one members instance per member named instanceKey(cardKey(card)) (controller.go:33-35); the controller loads and locks exactly that instance (controller.go:140-143), the RPC reads only members.Get(ctx,key) (flow.go:188-189,208-209), and Lookup reads one instance via ReadAttributeMapInstance (controller.go:166-168); no scan"},
+    "3": {"pass": true, "reason": "Single cardKey (strip Unicode whitespace, ToUpper) in flow.go:149-163, used by controller (controller.go:134,158) and by RegisterMember/UpdateMember/AppendCheckIn (flow.go:179,204,248) before building the instance key"},
+    "4": {"pass": true, "reason": "mutateMember locks only LockAttributeMap(members,key) plus load (controller.go:140-143); other members proceed; a same-member race gets RPCLockConflictError reported as member_busy (controller.go:144-147), plus an ExpectedRevision check (flow.go:217-219) so no change is lost"},
+    "5": {"pass": true, "reason": "Not applicable: the per-member instance alternative of item 2 uses no partition count"},
+    "6": {"pass": true, "reason": "Sequential chunks: check-in-head state Attribute (Count, LastTime) plus a current chunk; a full 100-entry tail is archived to logPages[pageKey(head.Count/PageSize)] and current deleted in the same locked RPC (flow.go:247-281, lock on logHead flow.go:95-98)"},
+    "7": {"pass": true, "reason": "CheckIns reads one page by an absolute sequence cursor, loading at most two exact chunks plus current/head in one GetAttributes call (controller.go:224-280), newest first with NextCursor=first-1; archived chunks never change so older pages are stable; client instance reads replace a read RPC with the same load scope (mechanism equivalence), no map enumeration or mutable offset"},
+    "8": {"pass": true, "reason": "Controller Join/Leave start and close the Flow; Register/Update invoke RPCs with instance lock+load options (controller.go:140-143); Lookup and CheckIns read exact instances; CheckIn invokes AppendCheckIn whose registered options load current (flow.go:95-98) with a stable RequestID; all wired in cmd/gymctl/main.go command()"},
+    "9": {"pass": true, "reason": "GetPersistenceSchema declares members, check-in-head, check-in-pages and the gym-closure Channel (flow.go:75-80); the Registry holds only GymFlow (cmd/gymctl/main.go NewRegistry)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

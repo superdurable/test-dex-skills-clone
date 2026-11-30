@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C16-water-meter-bursts/PROMPT.ts.md",
+  "started_at": "2026-11-24T22:29:08Z",
+  "finished_at": "2026-11-24T22:32:37Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the meter process with Dex in TypeScript, and the demo ran correctly against a local `dexcli dev` server. `tsc` passes and `dexcli visualize` reports `valid: true` with no diagnostics. The demo is the only verification. There are no automated tests, and Dex Web's Action and progress view weren't exercised.\n\n**How it works** (`src/meter-flow.ts`)\n- **One run per meter:** `MeterFlow` has Flow ID `meter-<meterId>`. Readings are handled in arrival order through a Channel, and different meters are independent.\n- **Steps:** each reading goes through `ReceiveReading`, `AddConsumption`, then `CheckForLeak`, and back to the start. Each service call is its own Step with a bounded timeout and retry. The consumption call uses `meterId:sequence` as its reference.\n- **Readings arriving at close:** `CheckForLeak` ends the run only if no reading is waiting, and Dex checks that at the moment the run closes. So a reading that arrives while the previous ones are being finished is never lost.\n- **Quiet meters:** once a meter's readings are all handled, its run is closed. Nothing is running for it until its next reading arrives.\n- **Failed service calls:** if retries run out, the meter's queue holds on that reading (`HoldFailedReading`). Dex Web then offers \"Retry blocked reading\" and \"Skip blocked reading\", which require the `meter.recover` permission.\n- **Progress:** the `getMeterProgress` RPC returns `handledReadings`, `waitingReadings` and `status`. `handled-readings` and `meter-status` are also exposed as Dex Web display fields.\n\n**Controller** (`src/controller.ts`)\n- **Actions and reads:** `MeterController` has `submitReading`, `retryBlockedReading`, `skipBlockedReading`, `getMeterProgress` and `isQuiet`. `src/process.ts` starts the Worker and Client.\n- **Submitting a reading:** `submitReading` first tries to publish to the meter's open run. If there is none, or it is closing, it starts a new run with the reading as input. If another reading started the run first, it publishes to that run. The start request ID is built from the meter ID and sequence number. A redelivered reading that started the latest run therefore attaches to it instead of being processed again.\n- **Demo:** `npm start` ran three scenarios. First, a burst of 50 readings for one meter, plus a redelivery of reading 7, gave exactly 50 consumption calls, and the meter went quiet afterwards. Second, a reading arriving after the meter went quiet started a new run. Third, with the consumption service failing, the meter blocked with 2 readings waiting. A retry then cleared it and it went quiet.\n- **Services:** the two external services are fixed-result functions in `src/services.ts`.\n\nA redelivery that reaches an open run is handled twice. The consumption service ignores the repeat, but the leak check runs again.\n\n**Running it**\n- **Run the demo:** use `npm run visualize`, then `dexcli dev --flow-rendering-dir build/fdg`, then `npm start`.\n- **Type check:** `npm run check`.\n- **Analyzer:** it needs the TypeScript 5 compiler, so I added `typescript@5` as a dev dependency.\n- **Dev server:** I stopped the `dexcli dev` instance I started, so you'll need to start your own.\n\nThe project is written to the current directory (`/private/tmp/dexskills-claude.TpWpTr/run`), and the details are in `README.md`."
+}

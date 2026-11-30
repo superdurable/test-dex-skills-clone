@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-28T20:07:46Z",
+  "finished_at": "2026-11-28T20:10:39Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The order process is built and works against a local Dex server. I ran one order with three photos and two forced 503s from the render service, and it finished as `ready` with all three results in the packing summary. I did not test the one-hour retry limit or a photo that fails for good.\n\n**How it works** (`src/order-flow.ts`, a `PrintOrderFlow`):\n- **Start:** `StartOrder` sets the status to `rendering`. It starts one `RenderPhoto` step per photo at the same time, plus one step that waits for all of them.\n- **Retries:** each photo calls `POST /render/photos` with a 5-minute timeout. On an error such as a 503, only that photo is retried, for up to 1 hour in total. The other photos are not rendered again and don't wait.\n- **Finish:** the order is ready only when every photo has reported. `AwaitRenders` then writes the packing summary and finishes the order with it. The summary holds the photo count and one render result per photo, in order.\n\n**Controller** (`src/controller.ts`, `src/main.ts`):\n- `POST /orders` starts an order. It needs an order number and 1 to 200 photos. Sending the same order number again does nothing.\n- `GET /orders/:orderNumber` returns the status (`rendering` or `ready`) and the packing summary once it is ready.\n- Run it with `DEX_FLOW_SERVICE_ADDRESS=<host:port> npm start`. It listens on `PORT`, default 3000, and reads `DEX_TEST_SERVICES_URL` for the render service.\n\n**Assumptions:**\n- **Failed photo:** if a photo still fails after the hour, it is not counted as rendered. The order status becomes `needs-attention`, the photo ID is listed in `failedPhotos`, and the order never becomes `ready`. I chose this because an order is ready only when every photo is rendered. It stays open until staff deal with it, and there is no retry action for it.\n- **Repeat renders:** the render service has no deduplication key. A retry after a timeout can render the same photo twice, but the extra result is never reported.\n- **Order number:** it is the business identity, so the Flow ID is `print-order-<orderNumber>`.\n\nFor testing I started my own `dexcli dev` on port 18801 and the app on port 3111. I stopped only those two by their PIDs and cleared the faults I had added to the render service. `npm run typecheck` is clean. I did not run `dexcli visualize` on the Flow.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 66088,
+    "cache_read_input_tokens": 990686,
+    "output_tokens": 9492,
+    "output_tokens_details": {
+      "thinking_tokens": 1085
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 66088,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 815,
+        "cache_read_input_tokens": 86114,
+        "cache_creation_input_tokens": 167,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 167
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.45840459999999994,
+  "num_turns": 17
+}

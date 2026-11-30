@@ -1,0 +1,17 @@
+{
+  "run_id": "065fc914",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter/flow.go:55 FlowID(meterID)=\"meter-\"+meterID；Queue Channel 只由 acceptReading 用 Queue.ForOne() 消费（flow.go:139-143），start 输入经 SkipWaitImmediately 先处理"},
+    "2": {"pass": true, "reason": "flow.go:130-132 next() 返回 ForceCompleteIfChannelsEmpty(nil, [Queue], MovementOf(acceptReading{}, emptyReading))，checkLeak 在 flow.go:193 使用；fallback 回到唯一消费 Step，原子检查，等价于回到自身"},
+    "3": {"pass": true, "reason": "两次服务调用都在 Execute：addConsumption.Execute（flow.go:168-172）传 r.MeterID、r.Seq 作引用，随后 checkLeak.Execute（flow.go:182-184）；RPC SubmitReading 不调用服务"},
+    "4": {"pass": true, "reason": "app.go:69-101 按 skill 的 drain 模式先 StartFlow（IDReuseAllowIfNotRunning、RequestID \"start:\"+ref、IgnoreError），AlreadyStarted 时 InvokeRPCWithOptions 发布，FlowNotActiveOrNotFound/Closing 时重试 start，最终返回 ErrUnconfirmed 不吞错；先 start 与先 RPC 保证相同，属正确替代"},
+    "5": {"pass": true, "reason": "AddConsumption 以 meterID+seq 作引用（flow.go:169，题目说明服务忽略重复）；另有 start/publish 的 per-reading RequestID 与 transactional RPC（flow.go:83, app.go:72）去重"},
+    "6": {"pass": true, "reason": "DoneCount Attribute（flow.go:51）由 checkLeak.Execute 写入（flow.go:186-191），Client 通过 GetProgress RPC 读取（app.go:105-109, flow.go:98-108）"},
+    "7": {"pass": true, "reason": "SubmitReading（flow.go:88-96）只校验 MeterID 并 Queue.Publish，不写 Attribute；Queue 只有 acceptReading 消费"},
+    "8": {"pass": true, "reason": "flow.go:73-78 声明 DoneCount、FailedCount 和 Queue；Registry 只有一个 Flow 类型 ReadingsFlow（app.go:28）"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C13-archive-digitization/PROMPT.rust.md",
+  "started_at": "2026-11-25T02:27:59Z",
+  "finished_at": "2026-11-25T02:34:23Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization process and a small command-line controller in Rust on `dex-sdk` 1.45.8. I ran it against a local `dexcli dev` server with the stubbed services, using 2 to 5 boxes per collection.\n\nWhat I checked in those runs:\n- **Normal run:** both kinds counted up to their full box count and ended as Completed, with the 1-minute pauses between boxes.\n- **Worker kill:** I killed the worker with `kill -9` mid-run and restarted it. The run finished with both kinds at 2 of 2 boxes.\n- **Stop:** a stop during a run left both kinds as StoppedEarly at 1 of 5 boxes, so they didn't start another box.\n- **Repeated start:** starting the same collection again returned the existing run and processed nothing again.\n\nNot exercised: the failure route (a box that keeps failing), and a full 2,000-box run.\n\n**How it works**\n- **One Flow per collection**, with ID `digitization-<collection>` that can never be reused. This prevents a finished collection from being processed again.\n- **Two parallel chains** start together and never wait for each other. One does text recognition and the other does color correction.\n- **One box per step.** The box count and the next-box decision are saved together, so a restart cannot repeat a finished box.\n- **The pause** is a durable 1-minute timer before every box except the first.\n- **Stopping:** before each box, the step checks a stop flag set by the stop action. A box in progress finishes, and no new one starts.\n- **Failures:** if a box keeps failing after its retries, that kind ends as Failed and the other keeps going.\n- **State:** for each kind there is a stored count of boxes done, a state, and a \"stopped early\" flag. The status command reads these while the run is going and after it has finished.\n\n**Controller**\nStart the Dex server with `dexcli dev`. Then run `cargo run -- worker`, and `cargo run -- start <collection> <customer> <boxes>`, `cargo run -- stop <collection>` and `cargo run -- status <collection>`. The README has the details. The two service functions are stubs in `src/services.rs`.\n\n**Assumptions**\n- The 1-minute pause is enforced inside one collection's run. If two collections for the same customer run at once, nothing coordinates the pause between them. Doing that would need a separate per-customer limiter, which I left out.\n- A stop that arrives while a kind is waiting out its pause takes effect when the pause ends, so up to 1 minute later.\n- A box that fails is retried 3 times, with a 30-minute attempt limit that covers the 20-minute service time. After that, that kind ends as Failed and counts as stopped early.\n- A 2,000-box collection produces a long run history, and I found no documented limit. I didn't test that size.\n- The Rust Dex docs list no Flow-diagram annotations, so I added none and didn't run `dexcli visualize`.\n- There is no Rust Connector SDK, so the real services' credentials are not handled here.\n- The stubs return instantly, so the 5 to 20 minute service time is only reflected in the timeouts.\n\nEverything is in `/private/tmp/dexskills-claude.5u8jZ4/run`. The Flow is in `src/digitization.rs` and the controller in `src/main.rs`."
+}

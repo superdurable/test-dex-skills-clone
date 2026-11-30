@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C17-survey-fieldwork/PROMPT.python.md",
+  "started_at": "2026-11-30T03:07:52Z",
+  "finished_at": "2026-11-30T03:14:41Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork flows are built and run end to end against the provided panel service. The path where a quick study stops the leftover fieldwork is untested. In my runs every panel finished at the same time, so no fieldwork was still running when a quick study closed. The stop RPC itself did work when I called it directly.\n\n**What I ran**\n- **Full study:** it closed with response counts and a failed fieldwork, and listed a panel as not admitted (another team had already started that fieldwork number with a different questionnaire).\n- **Direct start:** another team starting the same fieldwork with the same details joined the running fieldwork.\n- **Stop:** stopping a running fieldwork by its number ended it as stopped.\n- **Quick studies:** they closed correctly when everything ended.\n\n**How it works**\n- **Fieldwork job:** one `FieldworkFlow` per fieldwork number. It starts the panel, polls it, and records the result. A stop request makes it stop the panel. A 30-day limit stops the panel and ends the job.\n- **Study:** one `StudyFlow` per study (`study-<number>`). It starts fieldwork in batches of 25, checks each admitted fieldwork's own run, and closes by kind. A quick study asks the remaining fieldwork to stop and waits until each has ended.\n- **Report:** researchers read it with `fieldwork-controller report <study>`, which works while the study runs and after it closes.\n- **Direct starts:** anyone who starts fieldwork directly must use `fieldwork_start_options` in `fieldwork_flow.py`. That is what sets the 30-day limit and lets a closed fieldwork number start again.\n- **Controller:** `fieldwork-controller` has `worker`, `start-study`, `report`, `start-fieldwork`, `stop-fieldwork` and `get-fieldwork`. `README.md` has the run steps.\n\n**Assumptions**\n- The fieldwork number is `FW-<study>-<panel>`.\n- \"Different details\" means a different panel or questionnaire. A running fieldwork with the same details is joined and counts as admitted.\n- Fieldwork stopped by someone else counts as ended with status \"stopped\".\n- A fieldwork run that closes without recording a result counts as failed.\n- A quick study's \"half\" is half of all its panels, rounded up. It is capped at the number of admitted panels.\n\nI started my own `dexcli dev` (ports 18801 and 18802) and one worker, and stopped both by their recorded PIDs. The harness's processes were left alone.\n\nEverything is under `/private/tmp/dexskills-claude.kCkGsg/run`. The main files are `fieldwork_app/fieldwork_flow.py`, `fieldwork_app/study_flow.py` and `fieldwork_app/controller.py`; dependencies are declared in `pyproject.toml`.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 105171,
+    "cache_read_input_tokens": 1823140,
+    "output_tokens": 25400,
+    "output_tokens_details": {
+      "thinking_tokens": 9531
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 105171,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 940,
+        "cache_read_input_tokens": 123424,
+        "cache_creation_input_tokens": 959,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 959
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.857082,
+  "num_turns": 22
+}

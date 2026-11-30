@@ -1,0 +1,25 @@
+{
+  "run_id": "65bebc29",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claim.go:91 classifyClaim: AmountCents <= 50000 (500 USD in cents, same as > 500 going to approval) -> GoTo(reimburseClaim); else status awaiting_manager -> GoTo(awaitManager) (claim.go:98-102)"},
+    "2": {"pass": true, "reason": "claim.go:110 awaitManager.WaitFor = AnyOf(decisions.ForOne(), Timer(72*time.Hour)); Execute checks ctx.HasTimerFired() at :123 and escalates to awaitDirector at :133-137; no sleep or polling"},
+    "3": {"pass": true, "reason": "claim.go:163 awaitDirector.WaitFor = Until(decisions.ForOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "claim.go:59-67 SubmitDecision derives the expected role (manager / finance_director) from the claim status Attribute and refuses a mismatched role or actor with Accepted=false and a reason the caller sees"},
+    "5": {"pass": true, "reason": "claim.go:45 SubmitDecision is transactional and locks claimState; it checks the awaiting status, sets approved/rejected and publishes atomically (:69-81); the loser gets RPCLockConflictError (controller retries, main.go:124-133) and then Accepted=false 'decision not accepted' (acceptable alternative: atomic check-and-record)"},
+    "6": {"pass": true, "reason": "claim.go:26 Decision.Comment is omitempty; applyDecision stores c.Decision=&d before setting status rejected (claim.go:187-193), so the comment is kept in the claim Attribute"},
+    "7": {"pass": true, "reason": "claim.go:218 payroll call is in reimburseClaim.Execute with reference ctx.FlowID() (claim-<number>), stable across attempts; no UUID, clock, or attempt number"},
+    "8": {"pass": true, "reason": "claim.go:209 ExecuteRetry TotalDuration 7*24h, MaximumAttempts 0 (unlimited per sdk-go options.go:38-40), MaximumInterval 1 min; errors are returned, not swallowed (:219-221)"},
+    "9": {"pass": true, "reason": "auto-approve (claim.go:96) and applyDecision approved (claim.go:199) both GoTo(reimburseClaim); rejection ends with GracefulComplete at claim.go:193"},
+    "10": {"pass": true, "reason": "claim Attribute (claim.go:33) holds Status with distinct awaiting_manager / awaiting_director / approved / rejected / paid and PaymentNumber, each set by the causing Step or RPC (claim.go:92,98,133,70-72,189,195,222-223); GetClaim read RPC at :47"},
+    "11": {"pass": true, "reason": "main.go:91 client.StartFlow(ctx, flow, \"claim-\"+c.Number, c, ...) with content-hash RequestID, AlreadyStarted.IgnoreError (applies only for the same RequestID, sdk-go options.go:534-538) and IDReuseDisallow"},
+    "12": {"pass": true, "reason": "main.go:123 client.InvokeRPC on claim-<number> with flow.SubmitDecision and Decision{actor, role, approved, comment}; refusal returned to the caller as accepted=false with reason (main.go:147), lock conflicts retried"},
+    "13": {"pass": true, "reason": "main.go:102 client.GetAttributes(ctx, \"claim-\"+number, dex.ReadAttribute(claimState, &c)) on the same Flow ID"},
+    "14": {"pass": true, "reason": "WaitFor methods (claim.go:109,144,162) only return Conditions; no Step decision uses wall clock or randomness; context.WithTimeout at :216 only bounds the call"},
+    "15": {"pass": true, "reason": "SubmitDecision (claim.go:54-82) only validates, sets claimState and publishes; GetClaim/GetDexSummary/GetDexDisplay are read-only; payroll only in reimburseClaim"},
+    "16": {"pass": true, "reason": "claim.go:41-43 schema declares claimState Attribute and decisions Channel; Flow type ExpenseClaimFlow and Step types classifyClaim, awaitManager, awaitDirector, applyDecision, reimburseClaim are domain names"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

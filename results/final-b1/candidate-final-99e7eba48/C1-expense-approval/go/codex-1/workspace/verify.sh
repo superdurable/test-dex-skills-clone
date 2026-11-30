@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+dexcli visualize claim/flow.go --schema-version 2.0 --json --out definitions/expense
+python3 -c 'import json; assert json.load(open("definitions/expense.json"))["valid"]'
+go test ./...
+go build ./...

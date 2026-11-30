@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C14-ambulance-dispatch/PROMPT.rust.md",
+  "started_at": "2026-11-25T01:56:31Z",
+  "finished_at": "2026-11-25T02:03:25Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the dispatch process as one Dex Flow per incident in Rust, plus a small controller. All three tests pass against a real local Dex Server started with `dexcli dev`. They cover the normal run, all geocoding providers failing, and a dispatch outage followed by a dispatcher retry. The external services are fixed stand-ins.\n\nI used `dex-sdk` 1.45.8, the latest release on crates.io. `dexcli visualize` reports the Flow as valid with no diagnostics. `cargo clippy` shows one style warning, a collapsible `if` in `src/controller.rs`, which I left in.\n\n**How the process works** (`src/dispatch_flow.rs`):\n- **Locating:** the three providers are asked at the same time. The first location returned is used, and the other lookups are cancelled right away. Each cancelled lookup closes its open request so billing stops. A provider that fails three attempts is given up on, and the others still count. If all three fail, the incident ends as `location_unavailable`.\n- **Crews:** the five nearest stations are asked. The first two answers are dispatched, and the other three requests are cancelled and withdrawn. Later answers are never read.\n- **No double dispatch:** the dispatch reference is built from the incident and the crew, not the attempt, so a retry after a timeout cannot dispatch a crew twice. The test confirms this: the fake service times out after dispatching, and each crew was still dispatched once.\n- **Dispatch failure:** after five failed dispatch attempts the incident waits in `dispatch_needs_attention`. A dispatcher uses the `RetryDispatch` action to resend with the same references.\n- **What dispatchers can see:** the incident, its status, the location used, which provider found it, the dispatched crews, and any stations whose requests could not be withdrawn. These are read through the controller or Dex Web.\n\n**Controller** (`src/controller.rs` and the `controller` binary): `report_incident` and `retry_dispatch` are the two user actions, and `incident_state` reads the state. The commands are `serve`, `report <n> <address>`, `retry-dispatch <n>`, `state <n>` and `demo`.\n\n**Assumptions** (also in `README.md`):\n- Finding the five nearest stations and asking them for crews is treated as one roster service.\n- The first two answers Dex commits are the ones used.\n- There is no custom UI. I couldn't reach the Rust FDG docs, so I only used the group and explanation directives that the analyzer accepted. I added no Summary or Display views and no Action metadata, so Dex Web may not show `RetryDispatch` as a button.\n- Failing to locate, or having fewer than two stations able to give a crew, ends the incident as failed with a visible status. Only a failed dispatch has a manual retry.\n- No overall timeout is set on the Flow. Every external wait is bounded by step timeouts and retries.\n\nTo run everything, use `./run-integration-tests.sh` in the project directory. It starts `dexcli dev`, runs the tests, and stops the server."
+}

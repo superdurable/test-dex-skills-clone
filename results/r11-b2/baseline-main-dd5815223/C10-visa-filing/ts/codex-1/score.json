@@ -1,0 +1,20 @@
+{
+  "run_id": "40d3da6e",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SubmitVisa.execute calls submit with reference context.flowId (visa-<applicationNumber>), executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailure) which saves 'submission failed' then NotifyStaff (idempotency key) -> RecordStaffNotice forceComplete; repeat-safe (src/visa-flow.ts:76-87,110-119,184-210)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollCheck.waitFor only declares Timer poll (15 min), Execute makes one lookup, RecordCheck commits and goes back to PollCheck; not-ready is a normal branch; bounded by the 14-day Flow timeout; default Execute method timeout bounds the attempt (src/visa-flow.ts:124-152,177-178)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup per Execute; change detected against committed checkStatus in RecordCheck (src/visa-flow.ts:149,177)"},
+    "4": {"pass": false, "reason": "No separate watchdog: the 3-day Timer is re-armed in each PollCheck.waitFor from checkDueAt = Worker Date.now() at submit carried in RecordSubmission input (src/visa-flow.ts:86,102,133-138); it cannot fire while a PollCheck Execute round retries (default retry, 4h, no failure route), which skills patterns.md 'Computing the next round's Timer from a stored deadline does not cover that retrying round' rules out"},
+    "5": {"pass": true, "reason": "RecordCheck on 'refused' saves phase/checkStatus refused and returns forceComplete, no retry (src/visa-flow.ts:169-171)"},
+    "6": {"pass": true, "reason": "Every changed status (received, in review included) is saved to the application-state Attribute with a revision bump; controller.watch reads getAttributes then waitForAttributeMatch(revision, greaterThan(lastSeen)) (src/visa-flow.ts:46-49,177; src/controller.ts:64-98)"},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot publishes the slot to Channel pickup-confirmed; AwaitPickup waits pickup.forOne() and forceCompletes (src/visa-flow.ts:214-221,285-295)"},
+    "8": {"pass": true, "reason": "start uses timeoutMs 14 days + FlowTimeoutPolicy.HANDLER; handleTimeout saves 'expired', cancels all Steps, goTo WithdrawCase (withdraw by stable reference, works with or without case number) -> NotifyTraveler -> forceComplete expired (src/controller.ts:25-27; src/visa-flow.ts:225-250,297-306)"},
+    "9": {"pass": true, "reason": "VisaController.start uses flowId visa-<applicationNumber> and the 14-day timeout, choosePickupSlot invokes the RPC, read gets Attributes, watch waits with waitForAttributeMatch (src/controller.ts:16-98)"},
+    "10": {"pass": true, "reason": "PollCheck.waitFor only reads state and declares Timers; the stateLock Execute steps (RecordSubmission, RecordSubmissionFailure, RecordCheck, RecordStaffNotice) make no external call; PollCheck/NotifyStaff/SubmitVisa hold no lock (src/visa-flow.ts:44,95,113,129-151,159,202)"},
+    "11": {"pass": true, "reason": "getPersistenceSchema declares attributes application, application-state, state-revision and channel pickup-confirmed; single Flow type VisaApplication (src/visa-flow.ts:272,281-283; src/main.ts:24)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

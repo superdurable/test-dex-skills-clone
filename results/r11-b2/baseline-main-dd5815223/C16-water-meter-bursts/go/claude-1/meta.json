@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C16-water-meter-bursts/PROMPT.go.md",
+  "started_at": "2026-11-27T10:29:23Z",
+  "finished_at": "2026-11-27T10:33:37Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The Dex process, the Go app and the controller are built. A run against my own local `dexcli dev` worked. I did not get a result from `dexcli visualize`: it hung, so I stopped it, and the Flow graph and FDG annotations are unchecked.\n\n**Run result.** The controller sent a 50-reading burst for one meter, then all 50 again, concurrently, as gateway resends. It read progress mid-run, waited for the run to close, then sent one later reading.\n- Mid-run progress read `done=11 queued=39`.\n- The final read was `done=50 failed=0 queued=0`, and the fake services were called exactly 50 times each, so the resends were not handled twice.\n- The later reading started a fresh run with `done=1`.\n\n**How it works** (`meter/flow.go`):\n- **Flow per burst.** There is one Flow run per meter burst, with Flow ID `meter-<id>`. It holds a FIFO queue, and one chain of Steps handles the readings in arrival order: add to consumption, then check for leaks.\n- **Every reading accepted.** A reading is published to the queue even while earlier ones are being finished. The run closes in the same commit that finds the queue empty, so a reading arriving at that moment is never lost. A quiet meter has no run and nothing open.\n- **Resends.** `Submit` in `meter/app.go` starts a run if none is active, otherwise publishes to the running one. Both calls carry a request ID built from the meter and sequence number, so a resend is applied once.\n- **Services.** Both service calls get the meter and sequence number as their reference.\n- **Progress.** `GetProgress` is a read-only RPC returning done, failed and still-queued counts. It also works after the run has closed.\n\n**Controller.** `cmd/controller/main.go` starts the Worker and Client, then triggers the actions: submit readings, resend them, read progress, and wait for the run to drain. The services are fixed-result fakes. There is no UI.\n\n**Assumptions** (also in `README.md`):\n- The consumption and leak services both ignore a repeated meter and sequence number.\n- A duplicate that arrives after its run has closed is handled again by a new run, and the services ignore it.\n- A reading whose service call still fails after 4 hours of retries is parked and counted as `failed`, so later readings keep going.\n- \"Arrival order\" means the order in which the gateway's calls commit, not sequence-number order.\n\n**Processes.** I started one `dexcli dev` (PID 27601, ports 38801 and 38802, state in `/tmp/mf-state`). I stopped it by that PID. The harness's `dexcli dev` on port 28801 was left alone.\n\nTo run it: start `dexcli dev` on free ports, then `go run ./cmd/controller -addr 127.0.0.1:<dex-port>`.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 69061,
+    "cache_read_input_tokens": 1332191,
+    "output_tokens": 13982,
+    "output_tokens_details": {
+      "thinking_tokens": 3018
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 69061,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 931,
+        "cache_read_input_tokens": 86715,
+        "cache_creation_input_tokens": 1558,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1558
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5493671000000001,
+  "num_turns": 22
+}

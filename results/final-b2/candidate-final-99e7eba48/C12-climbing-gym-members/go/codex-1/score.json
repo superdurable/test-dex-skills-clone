@@ -1,0 +1,18 @@
+{
+  "run_id": "e78ed970",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "gym/controller.go:15-29 starts one GymFlow per gym (Flow ID = gym ID, no timeout) with initial log state; Close RPC (flow.go:166-171) leads to CloseGym ForceCompleteIfChannelsEmpty (flow.go:280-282), closing the run as one unit"},
+    "2": {"pass": true, "reason": "Members AttributeMap[map[string]Member] (flow.go:55), instance = FNV-1a 32 of canonical card % 4096 (flow.go:84-92); controller loads only that instance (controller.go:36,45) and ChangeMember/GetMember read only it (flow.go:99,143)"},
+    "3": {"pass": true, "reason": "Canonical (flow.go:72-83, trim + upper) used by Partition in the controller (controller.go:31,40) and by ChangeMember/GetMember before hashing and as the dictionary key (flow.go:94-98,131,138-148)"},
+    "4": {"pass": true, "reason": "Change locks only the partition instance (controller.go:36); same-partition writers get RPCLockConflictError returned to the caller (main.go:99-100); ExpectedVersion check (flow.go:108-110) makes a stale concurrent edit report a conflict instead of overwriting"},
+    "5": {"pass": false, "reason": "flow.go:15 const partitions = 4096 is fixed but has no code comment that it is persisted layout; only README.md 'Design and limits' says so; rubric requires documentation in code"},
+    "6": {"pass": true, "reason": "CheckIn RPC publishes to a Channel (flow.go:151-165); RecordCheckIns Step loads only current, appends, archives a full chunk under ChunkKey(first sequence) and resets current in the same commit, and advances State.Next (flow.go:236-272)"},
+    "7": {"pass": true, "reason": "GetPage (flow.go:182-221) with token = last sequence reads entries [n-99,n] from at most two chunks plus current loaded by the controller (controller.go:54-83); entries with seq <= n never change, so a token page is stable; tokenless read captures a snapshot token"},
+    "8": {"pass": true, "reason": "cmd/gym/main.go:81-96 drives open, change (register and update), member lookup, checkin, page, close through Controller methods that pass partition and chunk load/lock options"},
+    "9": {"pass": true, "reason": "flow.go:69-71 declares members_v1, checkins_v1, log_state and Channels checkins, closures; domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

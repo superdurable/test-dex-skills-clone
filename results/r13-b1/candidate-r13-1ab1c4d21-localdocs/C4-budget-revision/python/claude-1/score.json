@@ -1,0 +1,24 @@
+{
+  "run_id": "80323f92",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_round/flow.py:129-131 StartRound go_to_many 为每个 adjustment 开一个 CheckApproval 分支，检查并发进行"},
+    "2": {"pass": true, "reason": "flow.py:77,128 单一 TURN Channel token 只在 StartRound 发布一次；AcquireTurn(flow.py:157) TURN.for_one()；close_out(flow.py:111-112) 只在持有 token 的出口发回"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeFigures/SaveSheet 是三个独立 Step(flow.py:168-209)，各自 short_options 的 RetryPolicy(maximum_attempts=2)(flow.py:96-104)；save 失败只重试 SaveSheet"},
+    "4": {"pass": true, "reason": "flow.py:104 三个 section Step 都 on_execute_failure_proceed_to(RecordFailed)，RecordFailed(flow.py:224-231) 记 failed 并在 holds_turn 时发回 token；AcquireTurn 的 Execute 只写本地 Attribute，不会失败"},
+    "5": {"pass": true, "reason": "flow.py:186-192 409 obsolete 转到 RecordWithdrawn(flow.py:214-219)，后者在同一 Execute 记 withdrawn、发回 token 并 dead_end，跳过 save；多一个纯本地 Step，保证相同"},
+    "6": {"pass": true, "reason": "CheckApproval 通过后 go_to(AcquireTurn)(flow.py:150)，按 ForOne 抢 token，没有部门间固定顺序"},
+    "7": {"pass": true, "reason": "AwaitAll(flow.py:236-244) DONE.for_n(count) 收齐每个部门一条 Record 后 graceful_complete(report)；started_at 在 AcquireTurn 拿到 token 时(flow.py:160)，finished_at 在各出口"},
+    "8": {"pass": true, "reason": "报告既是完成输出 graceful_complete(report)(flow.py:244)，也写入 REPORT Attribute(flow.py:243)，经 RPC get_round_status(flow.py:286-294) 读取"},
+    "9": {"pass": true, "reason": "AcquireTurn 的 WaitFor 只等 token(flow.py:157)，Execute 只记录 applying 并转到 OpenDraft(flow.py:159-163)；token 只在 close_out 发回"},
+    "10": {"pass": true, "reason": "controller.py:39-40 client.start_flow(FLOW, round_id, RoundInput(items))，每轮一个由调用方给出的 Flow ID"},
+    "11": {"pass": true, "reason": "controller.py:46-56 wait_for_flow 等 run 结束后通过只读 RPC 读 REPORT Attribute；没有用户动作 RPC"},
+    "12": {"pass": true, "reason": "WaitFor 只等 Channel(flow.py:157,238)；所有 HTTP 调用都在 Execute；分支只依赖输入和服务结果"},
+    "13": {"pass": true, "reason": "flow.py:284 PersistenceSchema.of(ROSTER, RECORDS, REPORT, TURN, DONE)；TURN 是 Channel(bool) 只承载 token"},
+    "14": {"pass": true, "reason": "没有 withCancelingSiblingSteps 或取消 section Step 的路径；各分支都 dead_end，只有 AwaitAll 完成 run"},
+    "15": {"pass": true, "reason": "CheckApproval short_options(5h)(flow.py:138) method 和 heartbeat timeout 都 5h>4h；ComputeFigures 10min>5min(flow.py:182)；retry maximum_attempts=2；async httpx 调用可被 asyncio 取消，另有 4.5h/9min 客户端超时"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 15
+}

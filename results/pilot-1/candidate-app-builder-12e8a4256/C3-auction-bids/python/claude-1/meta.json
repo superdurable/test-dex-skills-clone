@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-app-builder-12e8a4256",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-24T07:38:08Z",
+  "finished_at": "2026-11-24T07:45:22Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as one Dex Flow in Python. I ran it against a local `dexcli dev` server with SDK `dex-python-sdk` 1.45.17, and every behaviour below worked.\n\n- **Bids:**\n  - A bid with no bidder or a non-positive amount is refused straight away with a reason.\n  - 120 simultaneous valid bids were all accepted, with none turned away for contention.\n  - Bids are recorded in acceptance order.\n- **Ending:**\n  - When the seller ends the auction, bids accepted before that moment are recorded first.\n  - The status then shows the lot ended and carries the closing note.\n  - Bids after that are refused with \"The auction has ended.\"\n- **30-day idle end:**\n  - The lot ends as unsold after 30 idle days, and every new bid restarts the 30 days.\n  - I could not wait 30 days, so the controller fires the timer by hand. The lot then reports `unsold_no_bids_for_30_days`.\n  - I did not run the restart-on-new-bid path as a test.\n- **Retention and paging:**\n  - Sending 2,300 bids kept exactly the newest 2,000 (sequences 300 to 2299).\n  - Bids read newest first, 50 per page, with a cursor to page back to older ones.\n\nThings to know:\n- Bid amounts are whole US cents (`amount_usd_cents`), not dollars with decimals.\n- Ending by the seller and ending unsold are reported as different end reasons. I added no \"sold\" outcome or winner, since you didn't specify one.\n- When the lot ends, its Flow closes. The status and bids stay readable only while Dex keeps the closed run, and I didn't check how long that is.\n- Nothing calls an external service, so there was nothing to replace with fixed-result functions.\n- The `dex:` annotations above the two Step classes were not checked against the analyzer. `dexcli visualize` started and served a rendering but I never read it, so I can't say the annotations are valid.\n\nFiles are in `/tmp/dexskills-claude.QGMJkV/run`:\n- `auction/flow.py`\n- `auction/service.py`\n- `controller.py`\n- `requirements.txt`\n- `README.md`\n\nTo try it, start `dexcli dev` and run `python controller.py <server-address>`. `dexcli dev` stops if its stdin closes, so keep stdin open when you background it."
+}

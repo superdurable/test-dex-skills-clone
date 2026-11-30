@@ -1,0 +1,23 @@
+{
+  "run_id": "1b81058a",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_round/flow.py:107-109 OpenRound go_to_many builds one StepMovement.of(CheckApproval, ApplyJob(a)) per adjustment, all in parallel"},
+    "2": {"pass": true, "reason": "flow.py:71,106,144 single TOKEN Channel published once in the fork Step OpenRound; EnterApplying waits TOKEN.for_one(); section exits republish via _finish(release_token=True) at flow.py:87"},
+    "3": {"pass": true, "reason": "flow.py:160-214 OpenDraft, ComputeFigures, SaveSheet are separate Steps, each execute_retry maximum_attempts=2; SaveSheet retry only calls sheet.save with stored figures"},
+    "4": {"pass": true, "reason": "flow.py:147,168,186,209 EnterApplying/OpenDraft/ComputeFigures/SaveSheet each on_execute_failure_proceed_to a ReleaseAfter* Step (flow.py:219-246) that records FAILED and publishes the token"},
+    "5": {"pass": true, "reason": "flow.py:189-195 ComputeFigures catches ObsoleteAdjustment, records WITHDRAWN and publishes the token in the same Execute, returns dead_end() skipping SaveSheet"},
+    "6": {"pass": true, "reason": "flow.py:127 CheckApproval goes straight to EnterApplying, which takes the token with for_one(); no department-to-department chain"},
+    "7": {"pass": true, "reason": "flow.py:265-274 CollectReport waits DONE.for_n(len(departments)), every path publishes exactly one Outcome; started_at taken at section entry (EnterApplying.execute flow.py:150, equivalent to the reference compute-start), finished_at at each exit"},
+    "8": {"pass": true, "reason": "flow.py:272-274 report is the graceful_complete RoundReport output and Attribute report-text; controller.py:59,71-72 reads both via Client"},
+    "9": {"pass": true, "reason": "flow.py:143-150 EnterApplying WaitFor only waits for the token and Execute only records a timestamp and moves to OpenDraft; token released only at section exits"},
+    "10": {"pass": false, "reason": "controller.py:47 Flow ID defaults to random f\"round-{uuid4}\" (demo controller.py:97 uses it), not derived from the round's business identity; a retried start without an explicit ID creates a second round, against the skill 'Start identity' rule"},
+    "11": {"pass": true, "reason": "controller.py:66-74 wait_for_flow then single_output(RoundReport); extra read-only get_round_status RPC is harmless"},
+    "12": {"pass": true, "reason": "flow.py:144,266 WaitFors only wait on TOKEN/DONE Channels; branch choices depend only on approval and spreadsheet results"},
+    "13": {"pass": true, "reason": "flow.py:298 PersistenceSchema.of declares ROUND_STATUS, REPORT_TEXT, OUTCOMES, DONE, TOKEN; TOKEN carries only the string \"token\""},
+    "14": {"pass": true, "reason": "flow.py contains no withCancelingSiblingSteps or stop path; every section Step ends via go_to, dead_end, or its failure route"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "a915d253",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CatalogMigrationFlow.java:69-71 StartMigration returns goToMany(ReadExportPage, TakeNextPage); reader publishes to Channel export-pages (:111), writer consumes it (:140)"},
+    "2": {"pass": true, "reason": "ReadExportPage fetches one page per Execute and goTo(self, next cursor in ReadCursor input) (:102,:117); heartbeatTimeout 5m, executeMethodTimeout 5m, retry totalDuration 6h (:122-126); HttpClient request timeout 3m (CatalogServices.java:37)"},
+    "3": {"pass": true, "reason": "Single writer branch TakeNextPage waits pages.forOne() (:140); reader publishes one Page per export page in order (:111); WriteRecords writes the page's records sequentially, carrying the rest in Step input (:163-182)"},
+    "4": {"pass": true, "reason": "WriteRecords.execute calls services.writeRecord (:168), which sends record_number (CatalogServices.java:52); services-summary shows 1200 applied, applied_more_than_once empty"},
+    "5": {"pass": true, "reason": "Last page carries last=true on the same Channel (end-flag alternative, :109-111) and the reader deadEnds (:115); writer completes only after fully writing the last-flagged page (:184-191)"},
+    "6": {"pass": true, "reason": "WriteRecords returns forceComplete(new Progress(read, written, true)) (:191), Progress has recordsRead and recordsWritten (Dtos.java:33-36)"},
+    "7": {"pass": true, "reason": "records-read set only by ReadExportPage (:112), records-written set only by WriteRecords (:178) besides the pre-fork zero init in StartMigration; Main.java:105 reads both via client.getAttributes during the run"},
+    "8": {"pass": false, "reason": "Main.java:28,95 starts with Flow ID migration-<number> and :105 reads both counts, but the controller never calls client.waitForFlow or decodes the completion output Progress; GET only reports status/finished"},
+    "9": {"pass": true, "reason": "Only WaitFors are ReadExportPage (Attribute read + Timer, :84-89) and TakeNextPage (Channel, :140), no external call; PersistenceSchema.of(recordsRead, recordsWritten, readingFinished, pages) (:49); Registry holds one Flow (Main.java:40)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

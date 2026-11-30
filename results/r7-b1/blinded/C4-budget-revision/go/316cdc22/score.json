@@ -1,0 +1,23 @@
+{
+  "run_id": "316cdc22",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.go:73-78 BeginRound uses GoToMany with one CheckApproval movement per adjustment (plus FinishRound); each branch runs its own check Step (flow.go:83-92), though the check body is a trivial always-approve"},
+    "2": {"pass": true, "reason": "flow.go:35,70 one token Channel published exactly once in the fork Step BeginRound; EnterRevision waits with token.ForOne (flow.go:116-118); leave() republishes it only at section exits (flow.go:196-205)"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveRevision are separate Steps (flow.go:129-182), each with stageOptions() ExecuteRetry MaximumAttempts 2 (flow.go:39,123-125); a failed save retries only SaveRevision"},
+    "4": {"pass": true, "reason": "EnterRevision (flow.go:114) and OpenDraft/ComputeRevision/SaveRevision (stageOptions flow.go:124) all use ProceedToOnExecuteFailure(ReleaseFailed{}), which records failed and republishes the token (flow.go:190-205)"},
+    "5": {"pass": true, "reason": "flow.go:154-159 ComputeRevision on obsolete calls leave(ctx,a,\"withdrawn\") (record + token publish in the same Execute) then DeadEnd, skipping SaveRevision"},
+    "6": {"pass": true, "reason": "CheckApproval moves straight to EnterRevision (flow.go:91), which takes the token via ForOne with no department chaining or fixed order"},
+    "7": {"pass": true, "reason": "FinishRound waits finished.ForN(len(input.Adjustments)) (flow.go:211-213) and completes with every record (flow.go:214-228); start time set in EnterRevision.Execute after the token is taken (flow.go:120), finish time in leave() (flow.go:197)"},
+    "8": {"pass": true, "reason": "flow.go:223-227 the report is stored in the report Attribute and returned as GracefulComplete output; controller reads it via GetAttributes (main.go:116)"},
+    "9": {"pass": true, "reason": "EnterRevision WaitFor only waits on the token (flow.go:116-118) and Execute only stamps StartedAt and moves to OpenDraft (flow.go:119-122); the token is published only in BeginRound and leave()"},
+    "10": {"pass": true, "reason": "main.go:96 client.StartFlow(ctx, flow, *id, input, ...) with the adjustment list from JSON and a required per-round Flow ID (-id), RequestID derived from the input hash"},
+    "11": {"pass": true, "reason": "main.go:100-113 WaitForFlow loop until completion, then main.go:116 GetAttributes reads the typed report Attribute; no RPC calls"},
+    "12": {"pass": true, "reason": "WaitFors (flow.go:116-118, 211-213) only build channel conditions; decisions depend only on input flags and fake service results; time.Now only inside Execute"},
+    "13": {"pass": true, "reason": "flow.go:46-48 declares balance/report Attributes and token/finished Channels; token carries only the string \"available\" (flow.go:70,204)"},
+    "14": {"pass": true, "reason": "no canceling sibling options or stop path anywhere in flow.go; every section Step ends by GoTo or DeadEnd"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

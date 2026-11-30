@@ -1,0 +1,19 @@
+{
+  "run_id": "5f4122b5",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingJob is its own Flow type in the same Registry (MarkingController.java:62); MarkingSession.StartGrading starts it via Client with stable ID grading-<sha256> plus requestId/DISALLOW (MarkingSession.java:133-152) and AwaitGrading waits durably with a Timer loop (166-181); ScoreSheet calls scoring in Execute (GradingJob.java:59). This is the allowed top-level-Flow alternative"},
+    "2": {"pass": true, "reason": "Flow ID marking-<number> (MarkingModel.java:38); start Attributes set the queue atomically and LaunchFirstBatch starts the first min(10,n) gradings (MarkingSession.java:48-65,114-120); controller rejects an empty batch and caps it at 10 grading + 2,000 waiting before the start (MarkingController.java:196-201). No Channel, but a sheet sent before the first Step goes through the locked queue and is not lost"},
+    "3": {"pass": true, "reason": "Equivalent durable bound: the locked queue.active list never exceeds MAX_GRADING=10; admit starts a grading only while slots are free and nothing waits, and RecordGrading fills free slots from waiting (MarkingSession.java:85-88,204-213)"},
+    "4": {"pass": true, "reason": "@RPC(lockAttributes=\"queue\") admit refuses once waiting.size()>=2000 (MarkingSession.java:67,77-79); the lock serializes concurrent sends; the controller maps RETRY_LATER to 429 and retries lock conflicts, then answers 503 retry (MarkingController.java:229-248). The waiting list lives in an Attribute, so the 1,000-message Channel limit does not apply"},
+    "5": {"pass": true, "reason": "Equivalent mechanism: the active and waiting lists sit in one Attribute that admit (RPC lock) and RecordGrading (execute lock, MarkingSession.java:194) both lock; ForceComplete runs only when both are empty, under the lock (216-220). A sheet admitted concurrently either commits first and stops completion, or gets a lock conflict or a closed-Flow error. No Channel exists, so ForceCompleteIfChannelsEmpty is not needed"},
+    "6": {"pass": true, "reason": "Controller catches FlowNotActiveOrNotFoundException/FlowClosingException from admit and answers 410 'session has ended' (MarkingController.java:172-177); it never restarts under the same number (DISALLOW start, 213)"},
+    "7": {"pass": true, "reason": "SessionStatus Attribute holds graded, grading (active size), waiting, and failed, updated under the queue lock by save() (MarkingSession.java:96-103) and read through client.getAttributes (MarkingController.java:225-227); an equivalent of the Channel-size RPC"},
+    "8": {"pass": true, "reason": "POST /sessions/{n} starts with the first batch, POST /sessions/{n}/sheets sends via the RPC, GET /sessions/{n} reads counts (MarkingController.java:160-178)"},
+    "9": {"pass": true, "reason": "No SubFlows; the RPC only validates, checks size, and writes the locked queue plus a next Step, with no external call (MarkingSession.java:67-94); all Attributes are in the schemas (41, GradingJob.java:25); Flow types MarkingSession and GradingJob are unique; only the locked RPC and RecordGrading take from the queue"},
+    "10": {"pass": true, "reason": "ScoreSheet sets executeMethodTimeout 61m and heartbeatTimeout 61m (>1h) and maximumAttempts(1), so retries are bounded (GradingJob.java:43-49); the HTTP client timeout is 1h+15s (ScoringService.java:38); blocking Java I/O cannot observe cancellation"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

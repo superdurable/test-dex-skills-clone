@@ -1,0 +1,22 @@
+{
+  "run_id": "062b7d45",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/purchase-order-flow.ts:172-184 confirmPurchaseOrder/declinePurchaseOrder only publish the note to confirmations/declines; they write no Attribute and make no external call (the unlocked outcomeAttr read only short-circuits)"},
+    "2": {"pass": true, "reason": "src/purchase-order-flow.ts:84-89 one AnyOf(confirmations, declines, buyerCancels, Timer.byDuration 48h); Execute :91-113 routes by the cancel-RPC-recorded outcome, then context.hasTimerFired(), then confirmations.results, then declines"},
+    "3": {"pass": true, "reason": "src/purchase-order-flow.ts:91-113 decision is made once in AwaitSupplierAnswer; HandOffToFulfilment/RecordHandoffFailure never consume Channels or change outcomeAttr (the late-cancel race is scored in item 11)"},
+    "4": {"pass": true, "reason": "Definition (b): confirmations declared before declines in AnyOf (src/purchase-order-flow.ts:85-86) and Execute checks confirmations.results first (:103-108)"},
+    "5": {"pass": true, "reason": "src/purchase-order-flow.ts:131-135 fulfilment.handOff runs only in HandOffToFulfilment.execute on the confirmed branch, with stable key `${context.flowId}:handoff`; not in an RPC"},
+    "6": {"pass": true, "reason": "gracefulComplete(\"confirmed\"|\"declined\"|\"cancelled\") at src/purchase-order-flow.ts:101,112,134 plus outcomeAttr set by branch/cancel RPC; read with client.getAttributes in src/controller.ts:58-71"},
+    "7": {"pass": true, "reason": "src/purchase-order-flow.ts:97-101 Timer branch sets outcome cancelled and returns gracefulComplete(\"cancelled\"), not a failure"},
+    "8": {"pass": true, "reason": "src/controller.ts:40-45 client.startFlow with flowIdOf(purchaseOrderId) = purchase-order-<id>"},
+    "9": {"pass": true, "reason": "src/controller.ts:47-52 client.invokeRPC(confirmPurchaseOrder/declinePurchaseOrder, flowId, {note}); lateSafe :12-19 maps FlowNotActiveOrNotFoundError to \"already-decided\""},
+    "10": {"pass": true, "reason": "src/controller.ts:58-71 getStatus reads outcomeAttr/noteAttr via client.getAttributes; waitUntilClosed uses waitForFlow; RPC \"recorded\" is not treated as the outcome"},
+    "11": {"pass": false, "reason": "src/purchase-order-flow.ts:188-196 cancelPurchaseOrder writes outcome=cancelled whenever outcomeAttr is unset, but confirm/decline RPCs never close that window (:173-183); a cancel committed after a confirmation already satisfied the AnyOf but before Execute runs sets cancelled, and Execute :92-95 then completes cancelled, overriding the earlier decided confirmation"},
+    "12": {"pass": true, "reason": "src/purchase-order-flow.ts:83-90 WaitFor is pure; Timer duration is a constant; Execute decides only from hasTimerFired, Channel results, and the RPC-recorded outcome"},
+    "13": {"pass": true, "reason": "src/purchase-order-flow.ts:165-169 declares all three Channels and outcomeAttr; Registry([flow]) holds one Flow type PurchaseOrderFlow (src/controller.ts:25)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

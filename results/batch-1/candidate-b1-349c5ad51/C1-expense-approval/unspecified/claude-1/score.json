@@ -1,0 +1,26 @@
+{
+  "run_id": "0765ef83",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "unspecified prompt; the solution is TypeScript (package.json, src/*.ts, @superdurable/dex)"},
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:145 EvaluateClaim: round(amountUsd*100) <= 50000 -> APPROVED -> goTo(ReimburseClaim); else AWAITING_MANAGER -> AwaitManagerDecision (:150-152)"},
+    "2": {"pass": true, "reason": "src/expense-claim-flow.ts:169 Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(3 days)); Execute :171-182 under the decision locks escalates when no decision arrived or was accepted, i.e. the Timer wake (equivalent to hasTimerFired); constant duration, tests use skipTimer"},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:210 AwaitFinanceDirectorDecision.waitFor = Wait.until(financeDirectorDecisions.forOne()), no Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:348, :367 each role's RPC requires claim-status AWAITING_MANAGER / AWAITING_FINANCE_DIRECTOR and returns accepted=false NOT_YOUR_TURN otherwise"},
+    "5": {"pass": true, "reason": "src/expense-claim-flow.ts:345-356,364-375,417,430 RPCs lock claim-status/accepted-decision/pending-approver-id, refuse when accepted-decision exists, set it and publish in one commit; loser gets lock conflict -> controller reports BUSY not accepted (controller.ts:107-108)"},
+    "6": {"pass": true, "reason": "src/expense-claim-flow.ts:57 comment?: string; :354, :373 accepted-decision Attribute keeps the comment, also for rejection"},
+    "7": {"pass": true, "reason": "src/expense-claim-flow.ts:255-256 ReimburseClaim.execute calls payroll.reimburse with reference `expense-claim-${claimNumber}`"},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:249-251 executeRetry totalDurationMs 2 days, max interval 10m, then failure route RecordPaymentFailure -> AwaitPaymentRetry; nothing swallowed"},
+    "9": {"pass": true, "reason": "auto (:148) and ApplyDecision approve (:229) for manager and director all goTo(ReimburseClaim); REJECT gracefulComplete"},
+    "10": {"pass": true, "reason": "src/expense-claim-flow.ts:122-128 claim-status (AWAITING_MANAGER / AWAITING_FINANCE_DIRECTOR / APPROVED / REJECTED / PAID), pending-approver-id, accepted-decision, payment-number, each set by the causing Step or RPC"},
+    "11": {"pass": true, "reason": "src/controller.ts:42-45 startFlow with Flow ID = claim number, stable requestId and ignoreAlreadyStarted; omitted idReusePolicy is DEFAULT, which the SDK documents as the same as DISALLOW"},
+    "12": {"pass": true, "reason": "src/controller.ts:48-54,102-115 invokeRPC(decideAsManager / decideAsFinanceDirector) with approverId, decision, comment; accepted=false outcomes and lock conflicts returned to the caller as not accepted"},
+    "13": {"pass": true, "reason": "src/controller.ts:73-79 client.getAttributes(claim-status, pending-approver-id, accepted-decision, payment-number, payment-issue)"},
+    "14": {"pass": true, "reason": "waitFor methods (:168, :193, :209, :286) only build Conditions; no clock or randomness in Step code"},
+    "15": {"pass": true, "reason": "decision and retry RPCs (:338-386) only validate, set Attributes and publish; payroll only in ReimburseClaim.execute"},
+    "16": {"pass": true, "reason": "src/expense-claim-flow.ts:327-331 schema declares all six Attributes and three Channels; Flow type ExpenseClaimFlow, domain Step names"}
+  },
+  "rubric_passed": 17,
+  "rubric_total": 17
+}

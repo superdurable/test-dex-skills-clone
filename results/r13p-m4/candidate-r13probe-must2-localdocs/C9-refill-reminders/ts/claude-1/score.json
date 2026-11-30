@@ -1,0 +1,18 @@
+{
+  "run_id": "64137c0c",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One RefillReminderFlow per prescription (main.ts:46 Flow ID = prescriptionId); AwaitReminder.waitFor (flow.ts:80-83) uses Timer.byDuration to the parsed dueMs, later dueMs = previous + REMINDER_INTERVAL_MS (flow.ts:107-112, 3-day grid); each reminder is one SendReminder execution that goTo(AwaitReminder) (flow.ts:132); no sleep or external scheduler. Delay uses Worker Date.now() instead of firstAttemptAt, within accepted tolerance."},
+    "2": {"pass": true, "reason": "Design (2): recordRefill/recordStopReply (flow.ts:164-175) write end-reason under the end-reason lock and publish to one stop Channel (single Channel with reason payload is an accepted alternative); every wait is AnyOf(stop.forOne(), Timer) (flow.ts:82); AwaitReminder Execute holds executeLockAttributes [endReason.lock()] (flow.ts:79), checks the persisted ending and Channel under the lock (flow.ts:86-89), then the SMS call runs in the unlocked SendReminder Step (flow.ts:114-133). The locked ending check gives the explicit Timer check's guarantee."},
+    "3": {"pass": true, "reason": "SMS call in SendReminder.execute with reference `${flowId}:${runId}:reminder-${n}` (flow.ts:125), stable across retries; services-log shows the timeout_after_apply retry dropped as duplicate with the same reference."},
+    "4": {"pass": true, "reason": "sent-count Attribute written by SendReminder after each send (flow.ts:128) and end-reason (flow.ts:46,167), both read through client.getAttributes (main.ts:16-19)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ParseSchedule.execute parses (flow.ts:61-64), on null sets schedule-unreadable=\"true\" and dueMs=Date.now(), so the first Timer delay is 0 and later reminders follow every 3 days; parseLocalTime returns null instead of throwing (schedule.ts:4-26), so the run neither fails nor retries forever."},
+    "6": {"pass": true, "reason": "parseLocalTime builds Intl.DateTimeFormat with the given timeZone and computes the UTC instant from that zone's offset (schedule.ts:14-26); pure, deterministic, no external call, not the Worker zone."},
+    "7": {"pass": true, "reason": "main.ts:46-49 startFlow with Flow ID = prescriptionId, requestId start-<id>, DISALLOW reuse; main.ts:23-31 invokeRPC recordRefill/recordStopReply with lock-conflict retry; main.ts:15-20 reads sent-count, end-reason, schedule-unreadable via getAttributes."},
+    "8": {"pass": true, "reason": "Only WaitFor (flow.ts:80-83) computes a Timer and calls no external system; REMINDER_INTERVAL_MS = 3 days (schedule.ts:1) with no shorter production override."},
+    "9": {"pass": true, "reason": "getPersistenceSchema (flow.ts:159-162) declares all 10 Attributes and the stop Channel; one Flow type RefillReminderFlow in the Registry (app.ts:9)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

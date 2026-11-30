@@ -1,0 +1,21 @@
+{
+  "run_id": "49f3eecd",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "parkingsync/flow.go:250 startAgreement 校验 TotalExports>0 否则 ForceFail；:287-292 scheduleExport WaitFor 含 dex.Timer(6h)；:300/:351 按 TotalExports 截止，一个 Flow 一个协议"},
+    "2": {"pass": true, "reason": "flow.go:356-359 GoToMany(runExport(n), scheduleExport(n+1)) 同一决策启动导出和下一次等待"},
+    "3": {"pass": true, "reason": "flow.go:622-664 两个 RPC 分别发布 ExportNowRequests / SkipNextRequests；:288 AnyOf(ExportNow, SkipNext, Timer)；:323-340 skip 记为该次并启动下一次等待，run-now 与 Timer 走同一路径"},
+    "4": {"pass": true, "reason": "flow.go:351-352 最后一次只 GoTo(runExport) 不再等待；recordBookedExport/awaitOperatorDecision/skip 末次都用 GracefulComplete(:335,:435,:519)，pending 的 awaitOperatorDecision 会推迟完成"},
+    "5": {"pass": true, "reason": "flow.go:394 runExport.Execute 中 ExportReference(ctx.FlowID(), job.Export)，重试与人工重试不变"},
+    "6": {"pass": false, "reason": "flow.go:374-378 MaximumAttempts=3 且 ExecuteFailure 路由到 recordFailedExport(:448 记录 RecoveryError.Detail)，但 RetryPolicy 未设 TotalDuration，默认 4 小时，两次约 2h05 的慢尝试后第三次不会被调度"},
+    "7": {"pass": true, "reason": "flow.go:481-483 每个导出 Until(OperatorDecisions.ForOne(n))，消息值区分 retry/skip（等价于 AnyOf）；:497-505 retry 回到 runExport 同一编号同一 reference；:507-519 skip 记 skipped 并结束该分支"},
+    "8": {"pass": true, "reason": "OperatorDecisions 是按导出编号 key 的 ChannelMap(:94)；decideFailedExport(:678-708) 在 StateRevision 锁下（所有 ExportRecords 写者都持同一锁）检查 status==failed、改状态并发布，同一提交，等价于实例锁认领"},
+    "9": {"pass": true, "reason": "ExportsDone 与 FailedExports(含原因)由 refreshProgress(:568-616) 在 StateRevision Execute 锁下更新；GetSyncState(:719) 只读 RPC 返回完成数和待决失败列表"},
+    "10": {"pass": true, "reason": "cmd/controller/main.go:165 StartFlow(flowID=parking-sync-<agreementId>, TotalExports)；:188-226 通过 Client.InvokeRPC 调用四个操作；:180 用 GetSyncState RPC 读状态"},
+    "11": {"pass": true, "reason": "WaitFor 只含 Channel 与 Timer(:288)；ExportInterval 常量 6h(:20)，无缩短"},
+    "12": {"pass": true, "reason": "flow.go:194-203 声明全部 13 个 Attribute/AttributeMap 和 3 个 Channel/ChannelMap；ParkingSyncFlow 等为领域名"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "69a54510",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/flow.py:177-183 place_bid checks bidder and positive finite amount and returns BidReceipt(False, reason) before BIDS.publish at :186"},
+    "2": {"pass": true, "reason": "auction/flow.py:174-188 place_bid has no lock_attributes, only reads lot-status and publishes to the bids Channel; no read-modify-write of history"},
+    "3": {"pass": true, "reason": "auction/flow.py:122-138 Collect consumes BIDS.for_range(at_least=1) in Channel order, appends via _append with sequence from bid-count, go_to(Collect); Drain (:152-155) also appends but only after Collect leaves, so there is never a concurrent writer"},
+    "4": {"pass": true, "reason": "auction/flow.py:190-198 end_auction records lot-end-note and publishes to close-requests; Collect routes to Drain (:140), which completes the run (:156)"},
+    "5": {"pass": true, "reason": "auction/flow.py:124-125 BIDS declared before CLOSE in any_of; Drain drains BIDS and returns force_complete_if_channels_empty(..., BIDS) with fallback to itself (:149-158)"},
+    "6": {"pass": true, "reason": "auction/flow.py:123-134 any_of(bids, close, Timer.by_duration(30 days)); each go_to(Collect) re-registers the Timer; has_timer_fired leads to the unsold end"},
+    "7": {"pass": false, "reason": "auction/flow.py:118 execute_load_attribute_maps=(BID_CHUNKS,) fully loads every chunk (~2,050 bids) on every execution, and _append scans get_all_instance_keys (:108); the SDK's execute_load_attribute_map_instances for only the current chunk was not used"},
+    "8": {"pass": true, "reason": "auction/flow.py:107-110 deletes whole chunks below floor_chunk=(count-2000)//50; the oldest kept chunk is derived from the bid-count state field, so the total stays at most 2,049 bids"},
+    "9": {"pass": false, "reason": "auction/flow.py:200 get_bids_page uses load_attribute_maps=(BID_CHUNKS,) and loads the whole map instead of only the chunks of the page; the page number is an offset from the moving total (:205), so older pages shift as new bids arrive"},
+    "10": {"pass": true, "reason": "auction/flow.py:83-85 lot-status (open/ended), lot-end-kind (closed_by_seller/unsold) and lot-end-note; read in controller.py:87"},
+    "11": {"pass": true, "reason": "auction/controller.py:49-53 start_flow with Flow ID lot_id, request_id open-<lot>, ignore_already_started=True"},
+    "12": {"pass": true, "reason": "auction/controller.py:55-83 invoke_rpc for place_bid and end_auction on the lot's Flow ID; returns (accepted, reason) so the refusal reaches the caller"},
+    "13": {"pass": true, "reason": "auction/controller.py:85-97 status via client.get_attributes, pages via the read-only get_bids_page RPC; no local copy"},
+    "14": {"pass": true, "reason": "auction/flow.py:107-110 retention bounds the map to about 41 chunks of 50; bid-count and the status Attributes are small"},
+    "15": {"pass": true, "reason": "auction/flow.py:122-127 WaitFor only builds Conditions; sequence numbers come from bid-count (:94-102); the clock is used only in the RPC for accepted_at"},
+    "16": {"pass": true, "reason": "auction/flow.py:169-172 PersistenceSchema.of declares all five Attributes, bid-chunks AttributeMap, and both Channels"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

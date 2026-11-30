@@ -1,0 +1,18 @@
+{
+  "run_id": "1a166cf5",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level FieldworkFlow, Flow ID FieldworkID(number) (process/fieldwork.go:30); openStudyPanel.Execute (study.go:184) starts via Start with RequestID identity(number,panel,questionnaire)+IgnoreError (fieldwork.go:257,312; SDK returns existing run only on matching RequestID); identity mismatch -> RunID \"\" recorded as RejectedPanels (study.go:420); results durable via panelEndings Channel + studyResults Attribute; Retry uses IDReuseAllowIfNotRunning and rejects active run (fieldwork.go:287,298)"},
+    "2": {"pass": true, "reason": "Same Registry (registry/registry.go:21); openPanelFieldwork calls POST /panel/fieldwork with reference dex-identity(FlowID,RunID), stable across Execute retries (fieldwork.go:144); watchPanelFieldwork loops on durable Timer + GET status until non-running, ForceComplete with count or outcome status failed (fieldwork.go:184-211); failure is an explicit failed outcome rather than a failed Dex status, which meets the business requirement"},
+    "3": {"pass": true, "reason": "startRun sets Timeout 30*24h with TimeoutHandler on every start and retry (fieldwork.go:12,306-310); HandleTimeout publishes a stop intent consumed by the single work branch, which stops the panel and ForceCompletes (fieldwork.go:117-122,193,228-251); no Timer Step, no GracefulComplete"},
+    "4": {"pass": true, "reason": "observeStudyPanel reconciles each admitted run by Timer + DescribeFlow/GetAttributes (study.go:253-298), any terminal Dex status (incl. team StopFlow) maps via terminalOutcome to failed (fieldwork.go:384); collectPanelEndings closes only when len(results)==Admitted (study.go:343); failures listed with Failed=true, study never fails"},
+    "5": {"pass": true, "reason": "Required=ceil(n/2) (study.go:458-461); results keyed by PanelID count each fieldwork once (study.go:324-331); close when Ended>=Required triggers stops, or when every admitted result is in, giving min(ceil(n/2),admitted) and immediate close at 0 admitted (study.go:231,336-344); only RunID!=\"\" admitted, rejected never counted"},
+    "6": {"pass": true, "reason": "At quorum collectPanelEndings spawns requestStudyPanelStop for every admitted job without a result (study.go:349-358); it invokes the run-checked RequestStop RPC with stable RequestID (fieldwork.go:107-115,331-342), child stopPanelFieldwork calls POST /panel/fieldwork/{n}/stop (fieldwork.go:233); report lists stopped numbers where StopStudyRun matches (study.go:429-431); Client via NewStudyFlow provider"},
+    "7": {"pass": true, "reason": "studyReport Attribute + ForceComplete(report) output (study.go:438,451); ReadStudy reads it through Client.GetAttributes (study.go:481-502)"},
+    "8": {"pass": true, "reason": "cmd/survey/main.go: study-start uses StudyID(number) with request-bound RequestID (study.go:454-478), study-get/study-report read the Attribute; fieldwork Flow ID is the fieldwork number so team actions stay possible"},
+    "9": {"pass": true, "reason": "All WaitFor only wait on Channels/Timers (fieldwork.go:184, study.go:204,253,304); no locks declared, no locked Client or panel calls; every Attribute and Channel is in GetPersistenceSchema (fieldwork.go:92-97, study.go:143-148); Flow types StudyFlow and FieldworkFlow unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

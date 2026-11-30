@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-24T07:36:20Z",
+  "finished_at": "2026-11-24T07:40:40Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the auction lot as one Dex Flow in TypeScript. It passes six integration tests against a local `dexcli dev` server, and I ran those twice. I stopped the dev server afterward, so `npm test` and `npm run demo` need one running (default `127.0.0.1:8801`). I changed `src/main.ts` after the last demo run and only compiled it, so the edited demo hasn't been run.\n\nI used `@superdurable/dex` 1.45.16, installed from npm. No external services were needed, so there are no stubs.\n\n**How it meets each requirement**\n- **Bids:** `placeBid` checks the bidder and amount. An invalid bid is refused with the reason and nothing is queued. A valid bid is queued in a durable Channel, so it is never lost and keeps acceptance order. The bid call takes no lock, so simultaneous bids never conflict. A test sends 120 at once and all are accepted and recorded.\n- **Ending:** `endLotWithNote` queues the seller's request. The lot then records every bid still queued, in order, before it closes. The state shows ended with the note.\n- **30 days:** each wait for bids carries a new 30-day Timer, so every bid restarts it. If it fires with no bid, the lot ends unsold. If a bid slips in at that moment, the lot stays open.\n- **Retention:** each bid is stored as its own entry keyed by sequence number, and the entry that falls out of the newest 2,000 is deleted. A test sends 2,150 bids and only the newest 2,000 remain.\n- **Reading:** `listBids(lotId, before?)` returns 50 bids per page, newest first. `nextBefore` pages back and stays stable as new bids arrive. `getLotStatus` gives open or ended, how it ended, and the closing note.\n\n**Files**\n- `src/lot-flow.ts` is the process itself.\n- `src/app.ts` starts the Worker and the Client.\n- `src/controller.ts` has `openLot`, `placeBid`, `endAuction`, `getLotStatus` and `listBids`.\n- `src/main.ts` is a demo that runs every action.\n- `test/auction.test.ts` has the six tests. They also skip the 30-day Timer to test the unsold path.\n\n**Known limits**\n- A bid shows in the list a moment after it is accepted, because a background step records it. \"Accepted\" means durably queued.\n- For a few milliseconds around an ending, the status can read ended while the last queued bids are still being recorded. I narrowed this but did not remove it.\n- A bidder who retries after a lost response would place the bid twice, because bids have no request ID. You didn't ask for one.\n- A bid or a second close sent after the lot has ended is refused with \"ended or does not exist\". A bid sent in the moment between the seller's end request and the close is still accepted and recorded."
+}

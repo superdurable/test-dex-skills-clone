@@ -1,0 +1,19 @@
+{
+  "run_id": "ba8bf40e",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:23 flow_id_for = travel-assistant-<employee>; start_flow without a timeout (controller.py:40); CallModel rebuilds input from CONVERSATION.summary + RECENT each call (flow.py:203-213), no provider conversation ID"},
+    "2": {"pass": true, "reason": "every user/assistant(with tool_calls)/tool message is appended to chunked AttributeMap history-chunks via Book.add (flow.py:87-98), archived chunks never deleted; history_page reads CONVERSATION + one MESSAGES.instance(token) (controller.py:80-97); model gets summary + RECENT, summary covers summarized_through (flow.py:402-411)"},
+    "3": {"pass": true, "reason": "model-preference Attribute set by typed RPC set_model_preference (flow.py:484-490); BeginTurn copies it into Turn.model (flow.py:144), CallModel uses turn.model"},
+    "4": {"pass": true, "reason": "RecordModelOutput persists calls with Flow-assigned IDs in turn.calls before running (flow.py:231-236); pending ApprovalRequest in CONVERSATION shown by get_snapshot; ChannelMap approvals keyed by call_id (flow.py:267), decide_approval checks call_id + fingerprint and publishes a bool (flow.py:469-482); read tools go to RunReadTool without approval (flow.py:180-184)"},
+    "5": {"pass": true, "reason": "ExecuteCharge is its own SYNC Step (flow.py:292-306), reference = f\"{flow_id}:{call.id}\" (flow.py:179) reused on every retry; exhausted retries go to RecordToolFailure which records OUTCOME UNKNOWN for charging tools (flow.py:336-342)"},
+    "6": {"pass": true, "reason": "send_message only publishes to Channel inbox (flow.py:444-451); BeginTurn is the single consumer via Wait.until(INBOX.for_one()) (flow.py:135-139), only reached after the previous turn ends, so FIFO after the current answer"},
+    "7": {"pass": true, "reason": "stop_answer locks CONV_LOCK, sets stop_requested, clears approval, cancels only CallModel/RunReadTool/AwaitApproval, schedules ResolveTurn (flow.py:453-467); ExecuteCharge never canceled; ResolveTurn dead-ends while inflight_call_id is set, and the record Step returns via AdvanceTurn (flow.py:364-380); unfinished calls get Canceled results; all turn writers share LOCKED_WRITER"},
+    "8": {"pass": true, "reason": "CallModel streams through ANSWER_TEXT.buffered_text writer (flow.py:210-213), RecordModelOutput commits the full assistant message (flow.py:234); get_snapshot returns recent window, pending_approval, queued inbox messages (flow.py:492-512)"},
+    "9": {"pass": true, "reason": "TravelController: start, send_message, approve/decline, stop, set_model, snapshot, history_page, read_answer_text/read_answer_event with resume_token (controller.py:36-112)"},
+    "10": {"pass": true, "reason": "model, summarizer, and tools are called only in execute (CallModel, SummarizeContext, RunReadTool, ExecuteCharge); PersistenceSchema.of lists all 8 resources (flow.py:437-440); one Flow in Registry (app.py:26); no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

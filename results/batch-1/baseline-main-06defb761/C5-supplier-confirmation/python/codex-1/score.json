@@ -1,0 +1,22 @@
+{
+  "run_id": "40c87e8f",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "purchase_order.py:69-79 _decide 在 RPC 内写 OUTCOME（AwaitDeadline.execute :40 读取）、用 datetime.now 判断并决定结果，没有 publish 到 Channel"},
+    "2": {"pass": false, "reason": "purchase_order.py:32-34 只有 Wait.until(Timer)，没有 AnyOf；剩余时长用 datetime.now 计算，:74 RPC 中还用墙钟比较截止时间"},
+    "3": {"pass": true, "reason": "OUTCOME 由 RPC 与 AwaitDeadline.execute 在同一 Attribute 锁下先写者胜 (:37,:70-72,:81-91)，结果只写一次，之后不再改变"},
+    "4": {"pass": false, "reason": "确认与拒绝谁先拿到 OUTCOME 锁谁赢 (:81-87)，没有确认优先的机制；README 也承认不保证"},
+    "5": {"pass": true, "reason": "purchase_order.py:51 Finalize.execute 仅在 outcome=='confirmed' 时调用 fulfilment_service(context.flow_id)，不在 RPC 中"},
+    "6": {"pass": true, "reason": "purchase_order.py:53 Finalize graceful_complete(outcome) 作为完成输出，OUTCOME Attribute 可经 controller.py:46 get_attributes 读取"},
+    "7": {"pass": true, "reason": "purchase_order.py:40-42 Timer 到期设 cancelled 并转 Finalize，:53 graceful_complete('cancelled')"},
+    "8": {"pass": true, "reason": "controller.py:39-41 client.start_flow(flow, args.order_id, ...)，Flow ID 即采购单号"},
+    "9": {"pass": true, "reason": "controller.py:50-64 invoke_rpc confirm/decline 带 Answer(note)；已关闭时捕获 FlowNotActiveOrNotFoundError/FlowClosingError 并报告"},
+    "10": {"pass": true, "reason": "controller.py:45-48 state 动作 get_attributes 读 OUTCOME；该设计中 RPC 返回值本身就是已提交的结果"},
+    "11": {"pass": false, "reason": "purchase_order.py:89-91 买方取消没有 Channel，也不在任何 AnyOf 中；RPC 自己决定结果并 canceling_steps 取消等待 Step，违反 skills rpc.md 'Do not decide the outcome in the handler'"},
+    "12": {"pass": false, "reason": "purchase_order.py:33 wait_for 调用 datetime.now 计算 Timer，Execute 依据 RPC 写的 Attribute 而非 HasTimerFired/Channel 结果决定"},
+    "13": {"pass": true, "reason": "无 Channel（该条件空真），PersistenceSchema.of(OUTCOME, NOTE, DELIVERY) 声明齐全；Flow 类型 PurchaseOrder 为领域名（Step 名 Finalize 偏泛，但 skills 只要求 Flow 类型按领域命名）"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 13
+}

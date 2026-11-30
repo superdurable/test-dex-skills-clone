@@ -1,0 +1,18 @@
+{
+  "run_id": "59e29a44",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: controller.go:77-103 flowID(enrollment) + StartFlow with request ID, no timeout; closed as one unit via RequestClosure -> closeRequests -> awaitGymClosure GracefulComplete (flow.go:135-149, controller.go:106-127); members/check-ins are Flow Attributes."},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: members AttributeMap keyed by base64(canonical card) (flow.go:20,270); controller loads and locks exactly that instance (controller.go:186-190) and LookupMember reads only that instance (controller.go:147); no scan or whole-map load."},
+    "3": {"pass": true, "reason": "Single cardIdentity (flow.go:257-271: strip all whitespace, ToUpper) used by RPCs (flow.go:153,177,215) and controller (controller.go:142,181,214) before building the key."},
+    "4": {"pass": true, "reason": "Register/UpdateMember lock only the target member instance via RPCInvokeOptions.LockAttributeMapInstances (controller.go:187); same-member concurrency gets RPCLockConflictError or revision-conflict via ExpectedRevision (flow.go:188-190), so no change is lost and the loser is told to retry."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2 (no partition count)."},
+    "6": {"pass": true, "reason": "Sequential chunks: check_in_head state + 'current' chunk; RecordCheckIn locks logHead, loads current, and at 100 entries archives the chunk to an immutable instance chunkKey(n) and deletes current in the same call (flow.go:214-248)."},
+    "7": {"pass": true, "reason": "CheckIns (controller.go:243-306) reads only current + at most 2 archived chunk instances; token = run:endSequence anchors absolute sequences, entries newest first, NextToken = first-1; archived chunks immutable and current append-only, so token pages are stable (page spans two chunks; allowed). Client read instead of RPC, same guarantee."},
+    "8": {"pass": true, "reason": "Controller starts the Flow (controller.go:77), register/update with instance lock+load (controller.go:186-190), lookup via one-instance GetAttributes (controller.go:147), check-in RPC with lock-conflict retry (controller.go:209-234), paging (controller.go:243), close (controller.go:106); demo.go exercises all."},
+    "9": {"pass": true, "reason": "PersistenceSchema lists members, enrollment_run, check_in_head, check_in_chunks and channel close_requests (flow.go:90-95); single GymFlow in the Registry (controller.go:35)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

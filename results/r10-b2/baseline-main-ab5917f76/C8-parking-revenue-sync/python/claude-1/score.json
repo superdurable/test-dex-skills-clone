@@ -1,0 +1,21 @@
+{
+  "run_id": "0be83d93",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per agreement (api.py:24 flow_id_for); AwaitNextExport.wait_for uses durable Timer.by_duration (flow.py:133); total_exports from start input bounds schedule via more = number < total (flow.py:150); positive check at the start boundary api.py:22 (not inside the Flow)"},
+    "2": {"pass": true, "reason": "Timer/command decision returns go_to_many(AwaitNextExport, RunExport) in one commit (flow.py:167-169); anchored schedule next_due = due + 6h (flow.py:142), so export time never shifts the rhythm"},
+    "3": {"pass": true, "reason": "export_now/skip_next_export publish to Channel operator-commands (flow.py:266,269-275); wait is any_of(Timer, COMMANDS.for_one()) (flow.py:133); one Channel with a command value is an equivalent design; now restarts rhythm (flow.py:145-146), skip counts done+skipped and starts next wait (flow.py:152-156)"},
+    "4": {"pass": true, "reason": "Last occurrence returns go_to(RunExport) with no next wait (flow.py:170); RecordExportOutcome graceful_complete only when done (booked+skipped, incl. skipped failed) >= TOTAL (flow.py:240-241), so pending operator waits block completion; no ForceComplete"},
+    "5": {"pass": true, "reason": "book_in_ledger is in RunExport.execute (flow.py:194) with reference f\"{flow_id}:export:{number}\" built once and passed as Step input (flow.py:163), stable across retries and operator retry"},
+    "6": {"pass": true, "reason": "RetryPolicy maximum_attempts=3, total_duration=9h covering 3 x 2.5h attempt timeout + backoff (flow.py:181-188); on_execute_failure_proceed_to(RecordExportFailure) stores number and recovery_error.detail in AttributeMap failed-exports (flow.py:189,202-207)"},
+    "7": {"pass": true, "reason": "AwaitOperatorDecision waits on ChannelMap key for retry|skip value (flow.py:215, equivalent to AnyOf(retry, skip)); retry go_to(RunExport, same input/reference) (flow.py:220-221); skip goes to RecordExportOutcome which ends the branch with dead_end (flow.py:222,242)"},
+    "8": {"pass": true, "reason": "ChannelMap failed-export-decisions keyed by export number (flow.py:105,215,288); decide_failed_export checks entry exists and decision empty then claims it in the same commit (flow.py:282-288) under exact FAILED instance lock+load passed at invocation (api.py:46-49); schedule branch runs in parallel"},
+    "9": {"pass": true, "reason": "get_status read-only RPC returns done count and waiting failed exports with reasons (flow.py:291-301); progress counter written only under PROGRESS execute/RPC lock (flow.py:124,229,269,273)"},
+    "10": {"pass": true, "reason": "api.start uses start_flow with total_exports and Flow ID parking-sync-<agreement> (api.py:21-33); now/skip-next/retry/skip-failed via client.invoke_rpc (api.py:35-56); state via get_status RPC (api.py:58-59); wired in controller.py:67-80"},
+    "11": {"pass": true, "reason": "wait_for only reads PROGRESS and the clock, no external call (flow.py:126-133); production interval EXPORT_INTERVAL = timedelta(hours=6) (flow.py:21)"},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(TOTAL, PROGRESS, FAILED, COMMANDS, DECISIONS) declares every Attribute/AttributeMap/Channel/ChannelMap (flow.py:259); Registry holds one Flow ParkingSyncAgreementFlow (controller.py:52)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

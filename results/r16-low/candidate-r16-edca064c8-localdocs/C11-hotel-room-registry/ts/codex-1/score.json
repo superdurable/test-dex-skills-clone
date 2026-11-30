@@ -1,0 +1,19 @@
+{
+  "run_id": "a2e04bd2",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/room.ts:89 roomFlowId hashes JSON.stringify([hotelCode, roomNumber]) (unambiguous encoding), one long-lived RoomFlow per room; changes go through RPC UpdateRoom writing Attributes (src/room-flow.ts:166-181)"},
+    "2": {"pass": true, "reason": "src/room-flow.ts:14-15 state (JSON with status/rateClass/notes/lastCleanedAt/keyCardSetup) and revision use syncToAttributeStore; src/controller.ts:35 configOverride.attributeStoreNames from ROOM_ATTRIBUTE_STORE; attribute-store.yaml + sql/room_states.sql map JSONB to generated columns (selection depends on an env var, documented in README:40)"},
+    "3": {"pass": true, "reason": "no SQL access anywhere; screen reads come from client.getAttributes (src/controller.ts:60) and Flow decisions read Attributes only"},
+    "4": {"pass": true, "reason": "RequestRegistrationNumber calls PMS unlocked in Execute with reference pms:${flowId} (src/room-flow.ts:47-51); SaveRegistration under room lock writes room+revision in one commit then goTo SetupKeyCards (room-flow.ts:62-68); controller waits waitForAttributeMatch(revision > 0) (controller.ts:50,64-67), revision written in the same commit as the record; RPC refusal returns try again"},
+    "5": {"pass": false, "reason": "SetupKeyCards timeouts are right (heartbeatTimeoutMs 505000, method 510000, AbortSignal passed, src/room-flow.ts:81-93), but executeFailure proceedTo(RetryProvisioning) whose Timer Step goTo(SetupKeyCards) when keyCardSetup is unset (room-flow.ts:86,124-131) re-enters key-card setup with a fresh 30-min budget forever: no durable round limit"},
+    "6": {"pass": true, "reason": "Different mechanism, same guarantees: DISALLOW reuse policy, registration stored as initial Attribute atomically with StartFlow, FlowAlreadyStartedError then compare stored registration inside Dex (src/controller.ts:31-46); same details return the existing room with no second start, different details get 409; no outside lookup, already-started not ignored"},
+    "7": {"pass": true, "reason": "UpdateRoom declares lockAttributes [room.lock()] and checks expectedRevision (src/room-flow.ts:170-177); RpcLockConflictError and stale both map to 409 try again (src/controller.ts:89-94)"},
+    "8": {"pass": true, "reason": "writeRoom increments int64 revision with every room write under the room lock (src/room-flow.ts:17-22), used by SaveRegistration, SaveKeyCards, and UpdateRoom; controller waitForAttributeMatch(greaterThan(after)) then reads (src/controller.ts:76-82)"},
+    "9": {"pass": true, "reason": "UpdateRoom only reads, validates, writes Attributes, and returns (src/room-flow.ts:172-181); provider calls only in Step Execute"},
+    "10": {"pass": true, "reason": "getPersistenceSchema declares registration, state, revision (src/room-flow.ts:162-164); single Flow type RoomFlow in the Registry (src/main.ts:22)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

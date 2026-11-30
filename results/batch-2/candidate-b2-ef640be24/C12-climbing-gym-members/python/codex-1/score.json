@@ -1,0 +1,18 @@
+{
+  "run_id": "3945b00a",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: controller.py:17-19 start_flow with the gym ID as Flow ID, request ID, no Flow timeout; close_gym (gym_flow.py:187-189) publishes CLOSE and ProcessCheckIns/DrainCheckIns complete with force_complete_if_channels_empty (gym_flow.py:98,121)."},
+    "2": {"pass": true, "reason": "Equivalent alternative: partition() (gym_flow.py:64-65) names one MEMBERS instance per member ('card-' + hex of canonical card); controller locks+loads (controller.py:21-25) or loads only (controller.py:27-30) that instance; RPC reads only it (gym_flow.py:142,153); no scan."},
+    "3": {"pass": true, "reason": "canonical (gym_flow.py:57-61, strip + upper) is called inside partition(), used by the controller (controller.py:22,28) and by the RPCs (gym_flow.py:137,152) for the instance key and stored card."},
+    "4": {"pass": true, "reason": "save_member is invoked with lock and load of only that member's instance (controller.py:23-25); a lock conflict propagates to the caller, and the revision check (gym_flow.py:142-144) rejects a stale write, so no change is lost."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2 (gym_flow.py:64-65)."},
+    "6": {"pass": true, "reason": "add_checkin queues to CHECKINS (gym_flow.py:155-162); ProcessCheckIns appends one entry to CHUNKS['current'], archives a full chunk under chunk_key(first sequence) in the same Execute and advances HEAD (gym_flow.py:81-97); close drains with force_complete_if_channels_empty, so no accepted check-in is lost."},
+    "7": {"pass": true, "reason": "get_log_page (gym_flow.py:168-185) takes a fixed end sequence <= head, reads chunk_key(start), chunk_key(end) and current, filters by sequence, newest first, next_token = start-1; controller loads only those instances (controller.py:38-41); fixed immutable ranges make pages stable."},
+    "8": {"pass": true, "reason": "GymController (controller.py:13-44) has open, save_member (register and update), get_member, check_in, log_head, log_page, close with lock/load options; main (controller.py:60-71) calls every one."},
+    "9": {"pass": true, "reason": "get_persistence_schema (gym_flow.py:132-133) declares MEMBERS, CHUNKS, HEAD, CHECKINS, CLOSE; domain names GymFlow, ProcessCheckIns, DrainCheckIns."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

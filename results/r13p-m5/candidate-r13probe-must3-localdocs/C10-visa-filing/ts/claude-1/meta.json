@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must3-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-28T22:48:00Z",
+  "finished_at": "2026-11-28T22:52:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built and tested against a local `dexcli dev` I started on its own ports and state directory. I stopped only my own processes (by PID).\n\n**What I tested**\n- **Happy path:** the application was submitted, the check moved from \"in review\" to \"approved\", and one pickup slot was accepted. A second slot was rejected, and the application completed.\n- **Submission failure:** five forced refusals left the status \"submission failed\".\n- **Refused check:** the status became \"refused\".\n- **Overdue:** I held the check in review and skipped the 3-day timer. The status became \"check overdue\".\n- **Expiry:** I started an application with a 20-second flow timeout instead of 14 days. The status became \"expired\".\n- **Not confirmed:** I did not query the notification service. The staff and traveler notifications and the case withdrawal are not confirmed beyond their calls not raising errors.\n- **Not tested:** the live-update stream (`/watch`) and the process restarting mid-run.\n\n**What I built**\n- **Process (`src/flow.ts`):**\n  - Submit with the reference `visa-<application number>`. After 5 failed tries, record \"submission failed\" and notify staff.\n  - Poll the check on a timer, recording each status change. A separate 3-day timer records \"check overdue\" and notifies staff.\n  - After approval, wait for the traveler's pickup slot, then complete.\n  - A 14-day limit handler records \"expired\", withdraws the case if one exists and notifies the traveler.\n- **Live status:** each status change is written to a stream so a watching screen can update without reloading. The stored status is always the authoritative value, so anyone opening the screen later sees the current one.\n- **Controller (`src/controller.ts`, `src/main.ts`):** HTTP endpoints, with `GET /applications/:n/watch` giving live updates as server-sent events:\n  - `POST /applications`\n  - `GET /applications/:n`\n  - `POST /applications/:n/pickup-slot`\n  - `GET /applications/:n/result`\n- **Extras:** `scripts/scenarios.ts` reruns the overdue and expiry checks, and `README.md` has the run steps.\n\n**Assumptions I made**\n- The application number is the flow ID.\n- The check is polled every 2 seconds at first, doubling up to every 60 seconds.\n- A pickup slot is accepted once and only after approval. A second attempt, or an attempt on a closed application, returns a rejection message instead of an error.\n- A refused check is recorded as \"refused\" and staff are not notified.\n- The notification service has no way to prevent duplicates, so a retried attempt could send a message twice.\n- If the 14-day limit hits before the portal ever returned a case number, there is nothing to withdraw, and the application just closes as expired.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 80936,
+    "cache_read_input_tokens": 1818025,
+    "output_tokens": 20524,
+    "output_tokens_details": {
+      "thinking_tokens": 4767
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 80936,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 913,
+        "cache_read_input_tokens": 100288,
+        "cache_creation_input_tokens": 929,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 929
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7108825,
+  "num_turns": 27
+}

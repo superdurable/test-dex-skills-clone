@@ -1,0 +1,19 @@
+{
+  "run_id": "d5ebafce",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.ts:28-31 BeginDigitization returns goToMany(...completed.fork) with ReserveOcrBox and ReserveColorBox, each with its own {input, round}, plus the FinishDigitization join; box number lives in per-kind Attributes"},
+    "2": {"pass": true, "reason": "src/digitization.ts:51-55 RecognizeBox handles one box per Execute, then PauseOcr -> ReserveOcrBox -> RecognizeBox(box: done+1) (43); equivalent durable per-box loop"},
+    "3": {"pass": true, "reason": "src/digitization.ts:62 PauseOcr.waitFor Wait.anyOf(Timer.byDuration(60_000), ocrStop.forOne()); same 93; no sleep"},
+    "4": {"pass": true, "reason": "src/digitization.ts:111-117 requestStop RPC with lockAttributes stopRequested.lock() sets stop-requested and publishes wake-up Channels; no StopFlow or cancel"},
+    "5": {"pass": true, "reason": "src/digitization.ts:38-43 ReserveOcrBox under executeLockAttributes stopRequested.lock() checks the stop, sets ocr-stopped-early and endBranch before admitting a box; stronger admission boundary; running box never canceled"},
+    "6": {"pass": true, "reason": "src/digitization.ts:98-102 FinishDigitization waits completed.forAllBranches(round), then gracefulComplete; no ForceComplete"},
+    "7": {"pass": true, "reason": "src/digitization.ts:53 ocr-done committed with each box (executeDurability sync); box number in Step input; service key `${flowId}:ocr:${box}` (52) and :color: (83)"},
+    "8": {"pass": true, "reason": "src/digitization.ts:7-10 ocr-done/ocr-stopped-early and color-done/color-stopped-early, each written only by its own lane; controller.ts:21-23 reads them via getAttributes"},
+    "9": {"pass": true, "reason": "src/controller.ts:9-24 start ID CUSTOMER BOXES, stop invokes requestStop with lock-conflict retry, state reads both kinds' Attributes"},
+    "10": {"pass": true, "reason": "WaitFor only Timer/Channel/Join (62,93,101); all Attributes, Channels and the Join in PersistenceSchema (110); names DigitizationFlow, RecognizeBox, CorrectBox"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

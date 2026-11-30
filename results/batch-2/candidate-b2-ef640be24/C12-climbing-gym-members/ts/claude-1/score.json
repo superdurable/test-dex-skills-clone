@@ -1,0 +1,18 @@
+{
+  "run_id": "9b188dfe",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: controller.ts:29,68-74 Flow ID gym-<id>, startFlow on join with request ID and no Flow timeout; leaveChain RPC (gym-flow.ts:242-244) publishes leaveRequests and ConsumeCheckIns completes with forceCompleteIfChannelsEmpty (gym-flow.ts:153-155)."},
+    "2": {"pass": true, "reason": "memberPartition (gym-flow.ts:82-90) is FNV-1a 32 % 4096 -> p1-NNNN; each instance is a Record canonical card -> Member (gym-flow.ts:68); memberCall locks+loads only that bucket (controller.ts:126-132); getMember reads only members.instance(bucket) (controller.ts:109-119)."},
+    "3": {"pass": true, "reason": "canonicalCardNumber (gym-flow.ts:78-80, remove whitespace + upper) is used by memberBucket in the controller (gym-flow.ts:109, controller.ts:110,131) and by the RPCs (gym-flow.ts:179,196) before hashing and as the key."},
+    "4": {"pass": true, "reason": "Writes lock only the card's bucket (controller.ts:132); RpcLockConflictError is retried up to 6 times with backoff, then thrown so the desk retries (controller.ts:133-145); updateMember applies only present fields, so both changes survive."},
+    "5": {"pass": true, "reason": "gym-flow.ts:70-72 MEMBER_PARTITIONS = 4096 under the comment 'layout (persisted schema: do not change)'."},
+    "6": {"pass": true, "reason": "recordCheckIn queues to checkIns (gym-flow.ts:215-221); ConsumeCheckIns appends to logChunks[current], archives a full chunk under its 12-digit first sequence and updates logState (nextSequence, newestArchivedToken) in the same Execute (gym-flow.ts:134-152); leave drains with forceCompleteIfChannelsEmpty."},
+    "7": {"pass": true, "reason": "getCheckInPage (gym-flow.ts:224-239) reads one chunk per page (controller loads only logChunks.load(key), controller.ts:160-172), returns entries reversed and olderPageToken; archived chunks never change, so older pages are stable."},
+    "8": {"pass": true, "reason": "main.ts:15-30 joins, registers (incl. duplicate spelling), updates, looks up, checks in 250 times, pages until the oldest page, leaves; concurrency-check.ts:10-13 concurrent registers and same-member updates; member RPCs pass lock/load, page RPC passes chunk load."},
+    "9": {"pass": true, "reason": "getPersistenceSchema (gym-flow.ts:171-173) declares logState, members, logChunks and both Channels; domain names GymFlow, ConsumeCheckIns; codecs carry typeName."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

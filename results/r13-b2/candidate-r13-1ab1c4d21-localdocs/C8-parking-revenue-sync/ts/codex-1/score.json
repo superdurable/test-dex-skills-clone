@@ -1,0 +1,21 @@
+{
+  "run_id": "b2f0d85a",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreement Flow per agreement; ScheduleExport.waitFor uses Timer.byDuration in WaitFor (src/parking-agreement.ts:126-131); totalExports validated positive (validExportCount :17-21, :96) and bounds the schedule via hasNext (:147)."},
+    "2": {"pass": true, "reason": "When the Timer fires, ScheduleExport.execute returns goToMany(ScheduleExport, ReadTakings(work)) in one decision (src/parking-agreement.ts:161-163); anchored nextDueAt = scheduledAt + 6h, so export time never shifts the rhythm."},
+    "3": {"pass": true, "reason": "Alternative mechanism: overrideNext RPC under stateLock stores override action and publishes overrideSignal, which the wait AnyOf(Timer, overrideSignal.forOne()) sees (:310-330, :130); run-now starts export plus next wait, skip counts it, nextDueAt restarts from acceptedAt (:144-155). Same guarantees as two Channels."},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (goTo(ReadTakings) :164, skip path :154); FinishAgreement with gracefulComplete runs only when booked+skipped == totalExports (readyToFinish :83-85, :261, :351), so a pending failed export keeps the run open; no ForceComplete."},
+    "5": {"pass": true, "reason": "BookExport.execute calls bookTakings with reference parking-takings:<flowId>:<exportNumber> (src/services.ts:38, src/parking-agreement.ts:209-211); stable across Dex retries, operator retries, and restarts; no clock, random, or attempt."},
+    "6": {"pass": true, "reason": "Rejections (422) counted by attempt in input with goTo(BookExport, attempt+1) up to 3 then recorded with ledger reason (:215-222, state.active[n].failure :258); technical failures use executeRetry maximumAttempts 3, totalDurationMs 6h5m, ExecuteFailure->RecordTechnicalFailure reading recoveryError.detail (:202-203, :237); method and heartbeat timeouts 2h0m30s (:10, :200-201); cancellationSignal passed (:210, services.ts:67)."},
+    "7": {"pass": true, "reason": "Alternative mechanism: no wait Step; resolveFailure RPC (:332-360) on retry returns nextSteps BookExport/ReadTakings with same export number and checkpointed amount (same reference), on skip records skipped and ends that export; the failed branch dead-ends and DeadEnd keeps the Flow open for RPC moves. Neither ends the agreement."},
+    "8": {"pass": true, "reason": "resolveFailure takes exportNumber and round, checks state.active[n].failure and round and claims it (delete failure / increment round) in the same commit under lockAttributes [stateLock] (:332-357); concurrent decisions conflict or see the claim; no shared unkeyed Channel; schedule branch independent (goToMany :162)."},
+    "9": {"pass": true, "reason": "Attribute agreement-state holds booked, skipped, active failures with reason; agreementStatus exposes done and failedExports with reasons (:363-391); every writer takes stateLock as Execute lock or RPC lock (:75, :92, :121, :250, :273, :310, :332)."},
+    "10": {"pass": true, "reason": "Controller starts with client.startFlow(flow, agreementId, {totalExports}) (src/controller.ts:103); run-now/skip-next via invokeRPCWithOptions(flow.overrideNext) (:118), retry/skip of export n via flow.resolveFailure (:131); reads state via client.getAttributes(agreementState) (:88)."},
+    "11": {"pass": true, "reason": "ScheduleExport.waitFor only reads the Attribute and the clock, no external calls (:126-131); production INTERVAL_MS = 6h (:9) with no override."},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares agreementState and overrideSignal, the only Attribute and Channel (:306-308); one Flow type ParkingAgreement in the Registry (src/main.ts:17)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "5bae67cf",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.rs:166-170 place_bid runs validate_bid (bidder, amount_cents<=0) and returns BidOutcome::Refused{reasons} before BIDS.publish"},
+    "2": {"pass": true, "reason": "flow.rs:166-176 PlaceBid takes no lock, only reads END_REQUESTED and publishes to BIDS; no history read-modify-write"},
+    "3": {"pass": true, "reason": "flow.rs:253-302 AwaitBids is the only consumer of BIDS and only writer of HISTORY_*; record_bids (307-335) appends in Channel order and loops to AwaitBids"},
+    "4": {"pass": true, "reason": "flow.rs:178-185 EndAuction publishes the note to END_NOTES; AwaitBids.execute 279-299 sets LOT_STATE Ended{note} and completes"},
+    "5": {"pass": true, "reason": "flow.rs:259-263 BIDS declared before END_NOTES in any_of; 295-299 force_complete_if_channels_empty on BIDS with fallback draining AwaitBids(Some(closing))"},
+    "6": {"pass": true, "reason": "flow.rs:259-263 any_of(bids, END_NOTES.for_one(), Timer::by_duration(30d)); loop go_to at 291 registers a new Timer; has_any_timer_fired (274) leads to Unsold"},
+    "7": {"pass": true, "reason": "flow.rs:99-102,307-334 partitioned layout: small HISTORY_TAIL Attribute (<50) plus 50-bid chunks in HISTORY_CHUNKS; append writes only the tail and the newly sealed chunk, map is not loaded (rule 2: tail Attribute instead of 'current' instance)"},
+    "8": {"pass": true, "reason": "flow.rs:327-331 deletes whole chunks entirely older than the newest 2,000 bids; HistoryStats.oldest_chunk tracks the oldest kept chunk"},
+    "9": {"pass": false, "reason": "controller.rs:87-92 + flow.rs:137-151 the token is a page number recomputed from the live 'recorded' count (next_page = page+1), so after new bids page 1 repeats bids from page 0 and does not point to the next older page; skill pattern uses a fixed chunk token"},
+    "10": {"pass": true, "reason": "flow.rs:77-84 LOT_STATE Attribute Open | Ended{note} | Unsold; controller.rs:131-138 reads it"},
+    "11": {"pass": true, "reason": "controller.rs:48-59 start_flow_with_options on flow_id 'lot-{lot_id}' with request_id and ignore_already_started(true) (timeout ZERO disables the soft timeout)"},
+    "12": {"pass": true, "reason": "controller.rs:62-84 invoke_rpc PLACE_BID / END_AUCTION on flow_id; Refused{reasons} returned to caller"},
+    "13": {"pass": true, "reason": "controller.rs:87-138 page and status read via client.get_attributes (HISTORY_STATS, HISTORY_TAIL, HISTORY_CHUNKS.instance, LOT_STATE)"},
+    "14": {"pass": true, "reason": "State bounded: ~41 chunks of 50, tail <50, small HistoryStats/LotState (flow.rs:307-335)"},
+    "15": {"pass": true, "reason": "flow.rs:253-264 wait_for builds only Conditions; sequence from HistoryStats.recorded (313-315)"},
+    "16": {"pass": true, "reason": "flow.rs:201-211 declares LOT_STATE, LOT_TITLE, END_REQUESTED, HISTORY_STATS, HISTORY_TAIL, HISTORY_CHUNKS, BIDS, END_NOTES"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

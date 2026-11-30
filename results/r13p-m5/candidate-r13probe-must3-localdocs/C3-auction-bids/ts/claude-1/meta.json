@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must3-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-28T22:34:17Z",
+  "finished_at": "2026-11-28T22:39:34Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built and passes my integration test against a local `dexcli dev`. I did not get `dexcli visualize` to finish: it hung past two minutes and I stopped it, so the Flow graph is unchecked. The test covers validation, 300 concurrent bids, newest-first paging, ending by the seller, 2,300 bids with trimming, and the unsold path.\n\nI started one process, a `dexcli dev` (PID 3069), and stopped it by that PID. I also stopped the `visualize` task. Nothing else was touched.\n\n## What's built\n- **`src/auction-lot-flow.ts`:** `AuctionLotFlow` is one Flow per lot.\n  - `placeBid` refuses an invalid bid right away with a reason: no bidder, an amount that isn't a positive number, or a lot that has ended.\n  - A valid bid is added to a queue with no lock, so simultaneous bidders are never turned away.\n  - A single Step applies the queued bids in the order they were accepted.\n  - `endAuction` goes through the same queue, so every bid accepted before it still counts.\n  - The Step waits for a bid or a 30-day timer. The timer restarts on every pass, so each new bid restarts the 30 days.\n- **Bid storage:** bids are stored in chunks of 50, and whole chunks older than the newest 2,000 are dropped. Between 2,000 and 2,049 bids are kept.\n- **`src/controller.ts`:** `AuctionController` has `start`, `openLot`, `placeBid`, `endAuction`, `getLot`, `getBids(lotId, before?)` and `stop`.\n  - `getLot` returns open or ended, and how it ended (`ended-by-seller` or `unsold`).\n  - `getBids` returns 50 bids per page, newest first, and the cursor stays stable while new bids arrive.\n  - `placeBid` retries a transient error, such as the queue being full, under one request ID, so a bid is never refused or applied twice.\n\n## Assumptions\n- **Unsold:** I took \"nobody bids for 30 days → unsold\" literally. A lot that had bids and then goes quiet for 30 days also ends as `unsold`.\n- **Ended lots stay readable:** the Flow stays open after the lot ends, so bids can still be read after Dex's default 7-day retention for closed runs. It keeps draining the queue and accepts no new bids.\n- **Late bids:** a bid that was already queued when the end command was processed is still recorded and not dropped.\n- **Queue limit:** the queue holds 1,000 pending bids, so a very large burst depends on the controller's retry to avoid refusals.\n- **Amounts:** amounts are plain numbers in US dollars.\n\n## Running it\n`DEX_FLOW_SERVICE_ADDRESS=host:port npm test` runs the integration test against a running Dex server.",
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 88483,
+    "cache_read_input_tokens": 2569719,
+    "output_tokens": 23240,
+    "output_tokens_details": {
+      "thinking_tokens": 8474
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 88483,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 954,
+        "cache_read_input_tokens": 108317,
+        "cache_creation_input_tokens": 334,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 334
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8434318999999997,
+  "num_turns": 32
+}

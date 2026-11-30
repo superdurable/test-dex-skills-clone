@@ -1,0 +1,19 @@
+{
+  "run_id": "f100b22c",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "travel/flow.go:61 FlowIDFor = travel-<employee>; travel/app.go:76 StartFlow without a Flow timeout; travel/tools.go:62,130 buildContext rebuilds model input from Summary+Recent each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "travel/model.go:106 history AttributeMap, one instance per message (util.go:47), never deleted; travel/app.go:153-158 page reads <=100 exact instance keys via Client GetAttributes; travel/flow.go:362-384 summary records CoveredThrough and Recent keeps only later messages (per-message instances instead of chunks, same bounded-load guarantee)"},
+    "3": {"pass": true, "reason": "travel/rpcs.go:43 typed SetModel RPC writes ModelPref Attribute; travel/flow.go:146,155 waitForMessage copies it into Turn.Model; travel/tools.go:130 callModel uses t.Model"},
+    "4": {"pass": true, "reason": "travel/flow.go:192-204 stores the assistant tool call with call ID t<seq>-c<round> and Pending(awaiting_approval) in Turn before any run; travel/rpcs.go:101-129 locked transactional DecideApproval checks p.ID==CallID, bool approve, schedules runMutation for that call only (RPC NextSteps instead of a keyed Channel, same guarantee); read tools go straight to runReadTool (flow.go:206-211)"},
+    "5": {"pass": true, "reason": "travel/tools.go:229 reference = FlowID/callID fixed per call; tools.go:213-219,248 own Step, retries reuse the same reference; tools.go:256-262 mutationUnknown records an unknown outcome after retries; services-summary shows timeout_after_apply then duplicate, applied_more_than_once empty"},
+    "6": {"pass": true, "reason": "travel/rpcs.go:31 SendMessage publishes to the inbox Channel; travel/flow.go:133-158 waitForMessage takes Inbox.ForOne one at a time and is only re-entered after the turn ends, so FIFO and no concurrent turn"},
+    "7": {"pass": true, "reason": "travel/rpcs.go:65-85 transactional StopAnswer locks Turn, sets StopRequested, CancelSteps(callModel, runReadTool) only, schedules resolveStopped; runMutation never canceled and uses context.WithoutCancel (tools.go:233); flow.go:274-297 resolveStopped records not-run calls, clears pending, notes stop; flow.go:241-251 a late booking result is kept as a notice; every Turn writer locks Turn"},
+    "8": {"pass": true, "reason": "travel/tools.go:129-132 streams each text delta to the answer Stream (Stream.Write is immediate); travel/flow.go:219 commits the assistant message to history; travel/rpcs.go:163-219 read-only GetConversationState returns recent messages, pending approval and queued inbox messages"},
+    "9": {"pass": true, "reason": "cmd/travel/main.go:68-75 routes start, messages, stop, approvals (approve/decline), model, state snapshot, paged history, stream with resume token (main.go:243-271, app.go:173-180)"},
+    "10": {"pass": true, "reason": "Model and services called only in Execute (tools.go:109,172,221; flow.go:314); only WaitFor is flow.go:133 Inbox.ForOne; flow.go:82-88 schema declares all 7 Attributes/AttributeMap, inbox Channel and answer Stream; single ConversationFlow; services URL from env (app.go:24, main.go:32), no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "e60a27e8",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "catalog/flow.py:85 StartMigration go_to_many(ReadExportPage, WriteRecords); reader PAGES.publish (flow.py:101), writer waits PAGES.for_one() (flow.py:119)"},
+    "2": {"pass": false, "reason": "One page per Execute with cursor in ReadCursor input and heartbeat_timeout 5 min (flow.py:54-57,97-109) are right, but ReadExportPage.execute is synchronous Python calling blocking services.fetch_export_page(branch, cursor) (services.py:22) with no client timeout parameter; the rubric requires a call that cannot observe cancellation to keep its own timeout"},
+    "3": {"pass": true, "reason": "Single consumer WriteRecords with PAGES.for_one() (flow.py:119), one message per page published in export order (flow.py:101), records written in order with a page_no order check (flow.py:125-130); per-page messages are an accepted alternative"},
+    "4": {"pass": true, "reason": "services.write_record called in WriteRecords.execute with reference f\"{migration_number}:{record.record_number}\" (flow.py:130), stable across retries; fake dedupes via setdefault (services.py:32)"},
+    "5": {"pass": true, "reason": "End marker is the last=True flag on the final page message on the same Channel (flow.py:99-105, accepted alternative); reader dead_end, writer completes only when it consumes msg.last (flow.py:135-138)"},
+    "6": {"pass": true, "reason": "graceful_complete(MigrationResult(records_read, records_written)) at flow.py:138; MigrationResult flow.py:41-43"},
+    "7": {"pass": true, "reason": "records-read written by ReadExportPage (flow.py:102), records-written by WriteRecords (flow.py:133); StartMigration only initializes both to 0 before the branches start (flow.py:82-83); read via client.get_attributes (controller.py:66)"},
+    "8": {"pass": true, "reason": "controller.py:48-60 Flow ID catalog-migration-<migration_number>; get_progress reads RECORDS_READ/RECORDS_WRITTEN (controller.py:64-68); wait_finished uses client.wait_for_flow (controller.py:70-78)"},
+    "9": {"pass": true, "reason": "Only WaitFor is PAGES.for_one() (flow.py:119), no external polling; Channel and Attributes in get_persistence_schema (flow.py:154-157); single Flow type CatalogMigrationFlow in Registry (controller.py:27)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

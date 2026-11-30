@@ -1,0 +1,23 @@
+{
+  "run_id": "12abd235",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TransferFlow.java:41 Check reads available stock before any warehouse write; short stock sets status refused and gracefulComplete, no stage runs (Initialize at :33 only writes the status Attribute)"},
+    "2": {"pass": true, "reason": "TransferFlow.java:47-72 Dispatch, Remove, Arrival, Add are four Steps in the stated order, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "TransferFlow.java:49,56,63,70 executeRetry totalDuration(Duration.ofHours(1)); the large maximumAttempts never binds before the 1-hour total"},
+    "4": {"pass": true, "reason": "TransferFlow.java:49-70 onExecuteFailureProceedTo(DispatchFailed/RemoveFailed/ArrivalFailed/AddFailed), each goTo(Reverse.class) at :83-101; a recovery Step route, not try/catch"},
+    "5": {"pass": true, "reason": "TransferFlow.java:109-110 Reverse first re-applies the uncertain failed stage with its same apply reference (no duplicate), then undoes stages lastStage..0 in reverse order; net stock and ledgers restored, never undoes a stage that was not applied"},
+    "6": {"pass": true, "reason": "TransferFlow.java:111 Reverse sets status failed and gracefulComplete(\"failed\"); ReverseFailed :118 also sets failed"},
+    "7": {"pass": true, "reason": "TransferFlow.java:107 Reverse executeRetry totalDuration(Duration.ofDays(1))"},
+    "8": {"pass": true, "reason": "TransferFlow.java:28 ref = flowId/runId/apply|undo/stage: stable across attempts and Worker restarts, distinct per operation and per undo; no clock/random/attempt"},
+    "9": {"pass": true, "reason": "TransferFlow.java:9,33,41,71,111 status Attribute takes in progress / refused / completed / failed; refused and failed are distinct"},
+    "10": {"pass": true, "reason": "TransferController.java:20 client.startFlow(flow, transferId, request, ...) with caller transferId as Flow ID; state read at :23 uses the same transferId"},
+    "11": {"pass": true, "reason": "TransferController.java:23 client.getAttributes(transferId, flow.status, flow.detail)"},
+    "12": {"pass": true, "reason": "All warehouse calls are in execute (TransferFlow.java:41,50,57,64,71,109-110); no WaitFor"},
+    "13": {"pass": true, "reason": "No clock or randomness in any Step; decisions depend on input and warehouse results only"},
+    "14": {"pass": true, "reason": "TransferFlow.java:27 PersistenceSchema.of(status, detail) declares both Attributes; Flow type TransferFlow and Step types (Check, Dispatch, Remove, Arrival, Add, Reverse...) are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

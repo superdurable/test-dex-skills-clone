@@ -1,0 +1,18 @@
+{
+  "run_id": "c43b75ce",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own top-level Flow (translation/translation_job.py:107), registered with VendorAccountFlow in one Registry (translation/app.py:27); vendor called in SubmitToVendor/CheckVendor Execute (translation_job.py:240,266). Account grants a slot and waits durably for it (vendor_account.py:179-232): equivalent to the top-level-Flow design"},
+    "2": {"pass": true, "reason": "Flow ID vendor-account-N (model.py:26); OpenIntake starts 25 HandleRequest workers (vendor_account.py:151); each takes one ticket with TICKETS.for_one(), grants via Dispatch, waits in AwaitJob, returns via ReleaseSlot -> HandleRequest (vendor_account.py:157-244); bounded pool, not per-document fork"},
+    "3": {"pass": true, "reason": "offer_document RPC returns FULL when TICKETS.size >= MAX_WAITING(500), else publishes (vendor_account.py:116-122, model.py:11); no counter Attribute"},
+    "4": {"pass": true, "reason": "close_intake and offer_document share INTAKE_CLOSED.lock (vendor_account.py:115,124); HandleRequest under that lock goes to Dispatch or ReturnTicket (vendor_account.py:162-174); AwaitJob runs to finish; DrainWaiting deletes pending tickets and hands each back durably to its job (vendor_account.py:283-301, translation_job.py:147); graceful_complete + graceful_completion_requested ends idle workers (vendor_account.py:159,167); returned jobs keep the document and re-offer to the next run"},
+    "5": {"pass": true, "reason": "account_for_customer: SHA-256 of customer_id mod 4 over fixed vendor-account-0..3 (model.py:30-37), computed once in RegisterTranslation (translation_job.py:159)"},
+    "6": {"pass": true, "reason": "Controller starts one TranslationJobFlow per document with Flow ID = submission number and returns at once (controller.py:42-52); OfferToAccount invokes offer_document; refusal goes to a durable Timer re-offer loop WaitToOffer, exhausted retries also proceed to WaitToOffer (translation_job.py:170-211): durable, unbounded retry, equivalent to error-retry"},
+    "7": {"pass": true, "reason": "On FlowNotActive the Step starts the account with ALLOW_IF_NOT_RUNNING, ignores FlowAlreadyStartedError and re-offers the document in the next execution (translation_job.py:188-197), so the document is never lost; translations are top-level Flows keyed by the translation number and the vendor key is context.flow_id (translation_job.py:241), no SubFlow ID reuse"},
+    "8": {"pass": true, "reason": "get_account_status RPC: waiting = TICKETS.size, translating = RUNNING Attribute updated under RUNNING.lock by HandleRequest and ReleaseSlot (vendor_account.py:137-144,162,239); read through Client in controller.account_status (controller.py:103-113)"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; RPCs only validate, read sizes, write Attributes, publish (vendor_account.py:115-144, translation_job.py:136-151); all Attributes/Channels in both schemas (vendor_account.py:113, translation_job.py:130-133); Flow types unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

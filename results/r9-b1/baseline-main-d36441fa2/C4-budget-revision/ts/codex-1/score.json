@@ -1,0 +1,23 @@
+{
+  "run_id": "160ddbe1",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/budget-revision-flow.ts:129-132 StartBudgetRound goToMany starts one CheckDepartmentApproval per adjustment; each runs its own check (138-161)"},
+    "2": {"pass": true, "reason": "Different mechanism, same guarantee: a single durable consumer chain TakeReadyAdjustment(189 ForOne on readyAdjustments)->Open->Compute->Save->RecordAdjustmentOutcome->TakeReadyAdjustment(362); only one chain exists, so open..save never overlap; no Attribute lock, no polled flag"},
+    "3": {"pass": true, "reason": "OpenRevisionDraft(229-233), ComputeRevisionFigures(255-261), SaveRevisionSheet(292-297) are separate Steps, each executeRetry maximumAttempts 2; Save input carries computed figures (277,299)"},
+    "4": {"pass": true, "reason": "Open/Compute/Save all ExecuteFailure.proceedTo(RecordApplicationFailure) (232,260,295) -> records failed with stage (319-324) -> RecordAdjustmentOutcome frees the consumer (357,362); handoff makes no external call"},
+    "5": {"pass": true, "reason": "ComputeRevisionFigures:272-274 obsolete -> goTo(RecordAdjustmentOutcome withdrawn), skipping SaveRevisionSheet; release happens in the next Step, same guarantee as same-Execute release"},
+    "6": {"pass": true, "reason": "CheckDepartmentApproval publishes to readyAdjustments when its check passes (159); TakeReadyAdjustment takes whichever arrives first (189), no department chain"},
+    "7": {"pass": true, "reason": "Attribute alternative with correct join: each adjustment yields exactly one queue message (159/174), single consumer decrements remaining once per outcome (352) and at 0 goes to PublishRoundReport -> gracefulComplete(report) (359-360,378); startedAt at section entry (212), finishedAt at exit (350)"},
+    "8": {"pass": true, "reason": "Report is both completion output gracefulComplete(report) (378) and Attribute round-state (377); controller reads it via getAttributes (controller.ts:71)"},
+    "9": {"pass": true, "reason": "TakeReadyAdjustment waitFor only readyAdjustments.forOne (188-190); Execute only updates state and goTo(OpenRevisionDraft) (212-214); consumer released only in RecordAdjustmentOutcome (357,362)"},
+    "10": {"pass": true, "reason": "controller.ts:49-57 client.startFlow(budgetRevisionFlow, flowId, input with adjustments) with flowId regional-budget-<quarter> (18-20)"},
+    "11": {"pass": true, "reason": "controller.ts:64-71 waitForFlow then getAttributes(flowId, roundState); no RPC calls"},
+    "12": {"pass": true, "reason": "Only WaitFor is TakeReadyAdjustment Channel wait (188-190); routing depends on queue message, input flags and service results (197,272)"},
+    "13": {"pass": true, "reason": "getPersistenceSchema declares roundState and readyAdjustments (419-421); no token Channel in this design, the queue Channel carries only Dispatch messages"},
+    "14": {"pass": true, "reason": "No withCancelingSiblingSteps or stop path anywhere in src/budget-revision-flow.ts"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

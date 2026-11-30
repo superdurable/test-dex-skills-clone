@@ -1,0 +1,21 @@
+{
+  "run_id": "f9db4522",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "parking.py:77-82 BeginAgreement force_fail when count<1 (or >1000), one Flow per agreement; WaitForExport.wait_for :91-93 durable Timer to the due time; :109 stops at state.total"},
+    "2": {"pass": true, "reason": "anchored schedule: next due = moment+6h with moment = input.due on Timer (:100, :110); BookExport and next WaitForExport start in one go_to_many (:106-113)"},
+    "3": {"pass": true, "reason": "equivalent: Channel schedule-commands carrying now|skip in any_of(Timer, COMMANDS.for_one()) :93; RPCs trigger_export/skip_next_export publish under the STATE lock :184-196; command sets moment=now() so rhythm restarts; skip records slot skipped without booking :102-104"},
+    "4": {"pass": true, "reason": "last slot adds no next wait (:109); graceful_complete only when is_finished (all slots booked/skipped) in RecordBooking :140, WaitForExport :112, FinishAgreement :166 after skip_failed_export; failed slots keep the Flow open (step.md:90 DeadEnd does not close)"},
+    "5": {"pass": true, "reason": "parking.py:125 book_treasury(f\"{context.flow_id}:{input.number}\") in BookExport.execute; operator retry reuses the same number :205"},
+    "6": {"pass": true, "reason": ":119-121 maximum_attempts=3, total_duration 7h, method timeout 2h, on_execute_failure_proceed_to(RecordFailure); :149-154 records status failed + recovery_error.detail in agreement-state"},
+    "7": {"pass": true, "reason": "equivalent: no wait Step; RPC retry_failed_export :198-205 under STATE lock moves the failed slot back to BookExport (same reference) via next_steps; skip_failed_export :207-213 marks it skipped and starts FinishAgreement; agreement continues"},
+    "8": {"pass": true, "reason": "RPCs take the export number and, under lock_attributes=(STATE.lock(),), check status=='failed' and change it in the same commit (:198-213), so only one decision is accepted per failure and no message is left over; schedule branch unaffected"},
+    "9": {"pass": true, "reason": "Attribute agreement-state slots with status and error (:19-31); every writer Step uses execute_lock_attributes STATE.lock() (:89,:133,:147,:161); controller.py:68-69 derives done and awaiting list"},
+    "10": {"pass": true, "reason": "controller.py:56-58 start_flow(args.id, AgreementInput(count)); :72-74 invoke_rpc for now, skip-next, retry n, skip-failed n; :63 client.get_attributes(STATE)"},
+    "11": {"pass": true, "reason": "wait_for computes only a Timer from the stored due time and a Channel condition (:91-93); INTERVAL 6h constant :13"},
+    "12": {"pass": true, "reason": "parking.py:182 schema declares agreement-state and schedule-commands (the only persistence used); Flow/Step names are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

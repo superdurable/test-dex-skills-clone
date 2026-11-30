@@ -1,0 +1,23 @@
+{
+  "run_id": "9f984a15",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget/flow.go:252-256 startRound GoToMany puts one checkApproval branch per adjustment (plus the applier) in one decision; checks run concurrently"},
+    "2": {"pass": true, "reason": "alternative mechanism: budget/flow.go:252 starts exactly one applier chain applyNext->openDraft->computeRevision->saveRevision->applyNext (lines 305-418), so only one adjustment is ever inside open..save; same durability/no-race guarantee as a token, not an Attribute lock (the Records locks only guard the append)"},
+    "3": {"pass": true, "reason": "budget/flow.go:351-406 openDraft, computeRevision, saveRevision are separate Steps, each ExecuteRetry stageRetry() MaximumAttempts 2 (line 110-114); save retries do not recompute"},
+    "4": {"pass": true, "reason": "budget/flow.go:353,375,405 every stage Step has ProceedToOnExecuteFailure(failAdjustment{}) (same typed Work input per options.go:94); failAdjustment line 430-437 records failed and GoTo applyNext, freeing the section; applyNext does only Dex-internal work"},
+    "5": {"pass": true, "reason": "budget/flow.go:380-386 on ErrObsolete computeRevision records withdrawn and moves the applier on in the same Execute, skipping saveRevision"},
+    "6": {"pass": true, "reason": "budget/flow.go:317 applyNext takes CheckResults.ForOne() in arrival order after each check publishes (line 284); no department-to-department chain"},
+    "7": {"pass": true, "reason": "budget/flow.go:314-322 applier counts Resolved against Total and goes to buildReport, which completes with every record (line 446-459); StartedAt taken when the applier picks the item (line 339), FinishedAt at each section exit (382,413,433)"},
+    "8": {"pass": true, "reason": "budget/flow.go:452-459 Report is the GracefulComplete output and report-text Attribute (declared line 153); controller reads it via GetAttributes (cmd/controller/main.go:134)"},
+    "9": {"pass": true, "reason": "budget/flow.go:313-318 applyNext WaitFor only waits on the Channel; Execute calls no external service and only moves to openDraft (line 339); the next adjustment is taken only after a section exit"},
+    "10": {"pass": false, "reason": "cmd/controller/main.go:39,93-97 Flow ID defaults to fixed \"budget-round-demo\" and is not derived from the round (RoundInput has no quarter/region); Request ID is \"start-\"+id with IgnoreError, so a later round with the default ID silently attaches to the old run"},
+    "11": {"pass": true, "reason": "cmd/controller/main.go:115-141 WaitForFlow loop, then reads the report-text Attribute with GetAttributes; extra status RPC is read-only"},
+    "12": {"pass": true, "reason": "budget/flow.go:313-318 the only WaitFor is pure; time.Now only in Execute (line 116 used at 339,382,413,433); branch decisions use inputs and service results"},
+    "13": {"pass": true, "reason": "budget/flow.go:151-156 all four Attributes and the check-results Channel are declared; no token Channel exists, so the token-only rule is not violated"},
+    "14": {"pass": true, "reason": "budget/flow.go: no WithCancelingSiblingSteps or StopFlow anywhere; no section Step is canceled"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

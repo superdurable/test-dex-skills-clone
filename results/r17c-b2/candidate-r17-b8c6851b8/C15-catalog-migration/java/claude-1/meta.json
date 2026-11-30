@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C15-catalog-migration/PROMPT.java.md",
+  "started_at": "2026-11-30T03:40:52Z",
+  "finished_at": "2026-11-30T03:43:49Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration is built in Java with Dex and it works end to end. I ran it with the 1,200-record test branch, and it finished with 1,200 read and 1,200 written. I didn't check the write order, so that rests on the design. I also didn't run the 2-million-record case, a crash or retry mid-write, or `dexcli visualize` on the Flow.\n\n**Test setup:** my own `dexcli dev` failed to start because port 58801 was already in use, so the application ran against the Dex server already on that port, which I assume is the harness's. I didn't touch it. The only process I started that is still tracked is the application (PID in `/tmp/mydex/app.pid`), and I stopped it by that PID.\n\n**How it works** (`MigrationFlow.java`): each migration is one Dex Flow, `migration-<number>`, with two parallel chains.\n- **Reader:** it fetches export pages back to back. It parks each page in Dex state and announces it on a queue.\n- **Writer:** it takes pages from that queue one at a time, in export order. It writes records one per call, 100 per step, so the written count updates often. After a retry, repeated writes are ignored by the new catalog, because the record number is the reference.\n- **Finish:** the Flow completes only after the last page is fully written. Its output is the read and written counts.\n\n**Controller** (`Main.java`):\n- `POST /migrations` with `{\"migrationNumber\":7,\"branchId\":\"north\"}` starts a migration. Repeating the same request returns the same run, and the same number with a different branch returns 409.\n- `GET /migrations/7` returns `recordsRead`, `recordsWritten`, the page counts, `status` (RUNNING or COMPLETED) and the Flow's own status.\n- `POST /migrations/7/cancel` stops it.\n\n**Assumptions:**\n- **Reader back pressure:** Dex limits one run to 64 MiB of state. The reader therefore pauses when 24 MiB or 300 pages are read but not yet written, and resumes as the writer catches up. If writing is slower than reading, which is likely at 2 million records, reading can't run arbitrarily far ahead.\n- **Retry window:** a failing call is retried for up to 30 days.\n- **Out-of-order risk:** if a write attempt times out and is retried while the old attempt is still running, that old attempt could in theory write an earlier record after a later one.\n- **Server address and port:** the app reads `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`). The controller listens on `PORT` (default 8080).\n\nBuild with `mvn package`. The Dex SDK, `io.superdurable:dex-sdk` 1.45.2, is declared in `pom.xml`. The README has the run command.",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 93305,
+    "cache_read_input_tokens": 1010376,
+    "output_tokens": 20369,
+    "output_tokens_details": {
+      "thinking_tokens": 6638
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 93305,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 907,
+        "cache_read_input_tokens": 111509,
+        "cache_creation_input_tokens": 1008,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1008
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6780036,
+  "num_turns": 16
+}

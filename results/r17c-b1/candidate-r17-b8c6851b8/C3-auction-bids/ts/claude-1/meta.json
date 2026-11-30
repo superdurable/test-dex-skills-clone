@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-30T04:31:24Z",
+  "finished_at": "2026-11-30T04:34:56Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built with Dex and runs. A smoke test against my own `dexcli dev` passed: 2,300 concurrent bids, an invalid bid refused with its reason, paging, ending the auction, and a late bid refused. I did not test the 30-day unsold timer.\n\n**Layout** (in `/tmp/dexskills-claude.S1r5mF/run`)\n- `src/auction-lot-flow.ts` is the process. There is one Flow per lot, and the Flow ID is the lot ID.\n- `src/controller.ts` is the controller. It starts the Worker and Client, and exposes `openLot`, `placeBid`, `endAuction`, `getLot` and `getBids`.\n- `src/smoke.ts` is the end-to-end check, and `README.md` has the design notes.\n- `@superdurable/dex` 1.45.17 is declared in `package.json`.\n\n**How it behaves**\n- **Concurrent bids:** the bid handler takes no lock, so bids at the same moment don't conflict and never get refused for that reason.\n- **Order and storage:** bids and the seller's \"end\" share one queue, so they keep one total order. A single Step records them in 50-bid chunks and drops chunks older than the newest 2,000. In the test, 2,300 bids left 2,000 readable, down to the 301st bid.\n- **Invalid bids:** a missing bidder or a non-positive amount is refused immediately with a reason, as `{accepted: false, reason}`.\n- **Pressure refusals:** the controller retries a refusal caused by queue pressure or a busy Worker. It reuses one request ID per bid, so a retry can't record the bid twice.\n- **Ending:** `endAuction` records the closing note, and bids accepted before it still count.\n- **Unsold:** a 30-day timer restarts on every bid. If it fires and nothing is waiting, the lot ends as `unsold`.\n- **Reading:** `getBids` returns newest first, 50 per page, with a cursor for the next older page. `getLot` returns the status (`open`, `ended` or `unsold`), the closing note, the end time and the total bid count.\n\n**Assumptions**\n- **Amounts:** a bid amount is a finite positive number of US dollars.\n- **Bids racing the end:** a bid that was already acknowledged just as the seller ended the auction is recorded, not dropped. Once the end is recorded, new bids are refused.\n- **Ended lots stay open:** an ended lot keeps running as an idle Flow instead of closing. A closed run is only readable for about 7 days, and the requirement is to keep showing how a lot ended.\n\nThe dev server I started on ports 18801/18802 (PID 70655) is stopped, and I touched no other process.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 74548,
+    "cache_read_input_tokens": 1651355,
+    "output_tokens": 17879,
+    "output_tokens_details": {
+      "thinking_tokens": 5747
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 74548,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 909,
+        "cache_read_input_tokens": 93065,
+        "cache_creation_input_tokens": 695,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 695
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6422095000000001,
+  "num_turns": 23
+}

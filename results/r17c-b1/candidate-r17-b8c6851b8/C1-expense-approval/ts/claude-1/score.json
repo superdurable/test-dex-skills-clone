@@ -1,0 +1,25 @@
+{
+  "run_id": "22b15f7a",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/claim-flow.ts:89 RouteClaim `amountUsd <= 500` goes to Reimburse (line 91), otherwise to AwaitManagerDecision (line 94); equivalent to `> 500` needing approval"},
+    "2": {"pass": true, "reason": "src/claim-flow.ts:105 Wait.anyOf(managerDecisions.forOne(), Timer.byDuration(MANAGER_DEADLINE_MS)); line 113 hasTimerFired moves to AwaitFinanceDirectorDecision; line 10 default is 3 days, env override for tests only"},
+    "3": {"pass": true, "reason": "src/claim-flow.ts:128 AwaitFinanceDirectorDecision waits on Wait.until(directorDecisions.forOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "src/claim-flow.ts:225 decideClaim compares request.role with record.stage under the claim lock and returns accepted:false with a reason; src/main.ts:57 returns it as 409"},
+    "5": {"pass": true, "reason": "src/claim-flow.ts:214,223,237 the RPC locks the claim Attribute, refuses stage 'decided', and sets 'decided' atomically (acceptable alternative); the loser gets 'claim already decided' or a lock conflict, both reach the caller"},
+    "6": {"pass": true, "reason": "src/claim-flow.ts:25,234-237 the optional comment is stored in record.decision for approve and reject and is shown in the ClaimView"},
+    "7": {"pass": true, "reason": "src/claim-flow.ts:155-158 the payroll call is in Reimburse.execute with reference `expense-claim-${claimNumber}`, stable across attempts; the services log shows one reference per claim and no double apply"},
+    "8": {"pass": true, "reason": "src/claim-flow.ts:150-151 executeRetry totalDurationMs 30 days with backoff up to 60s, and ExecuteFailure.proceedTo(RecordPaymentFailure) as the failure route"},
+    "9": {"pass": true, "reason": "src/claim-flow.ts:91,111,133 the auto, manager, and director approvals all goTo Reimburse; a rejection returns deadEnd()"},
+    "10": {"pass": true, "reason": "src/claim-flow.ts:31,70-71 the claim Attribute's stage has distinct values manager / finance-director / decided, set by RouteClaim, AwaitManagerDecision, and decideClaim; payment-number is set by Reimburse (line 165)"},
+    "11": {"pass": true, "reason": "src/app.ts:34-41 startFlow with Flow ID expense-claim-<claimNumber>, a stable requestId, ignoreAlreadyStarted, IdReusePolicy.DISALLOW, and a FlowAlreadyStartedError catch"},
+    "12": {"pass": true, "reason": "src/app.ts:50 invokeRPCWithOptions(flow.decideClaim) on the claim Flow ID with role, approved, and comment; the refusal goes back as 409 (src/main.ts:57), and other errors go back as 500"},
+    "13": {"pass": true, "reason": "src/app.ts:64 client.getAttributes reads the claim, payment-number, and payment-error Attributes on the same Flow ID"},
+    "14": {"pass": true, "reason": "src/claim-flow.ts:104-106,127-129 the WaitFor methods only build Conditions; no Step reads the clock or randomness (the randomUUID at src/app.ts:47 is only the controller's RPC requestId)"},
+    "15": {"pass": true, "reason": "src/claim-flow.ts:216-240 decideClaim only validates, writes the claim Attribute, and publishes to a Channel; no payroll call"},
+    "16": {"pass": true, "reason": "src/claim-flow.ts:200-205 all three Attributes and both Channels are declared; the Registry holds the single Flow type ExpenseClaimFlow"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

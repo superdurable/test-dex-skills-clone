@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C18-translation-accounts/PROMPT.python.md",
+  "started_at": "2026-11-27T08:23:44Z",
+  "finished_at": "2026-11-27T08:36:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the translation service in Python on Dex SDK 1.45.17, and an end-to-end run against a local `dexcli dev` passed. The run covered normal translations, the 25 running / 2 waiting split, closing an account, reopening it, and a failed translation retried by its number. I ran it with the re-offer, account-end check and vendor poll set to 2–3 seconds instead of the 30/30/20 defaults, so the production timings were not exercised. `dexcli visualize` accepts all three Flows. It warns that the intake-closed flag is read and written by one RPC without a declared lock requirement, and that `AccountStart` can't be resolved for a Start form.\n\n**How it is built**\n- **Translation job:** it is a Flow of its own, and the translation number is its ID. Operators look it up, retry it and stop it by that number. It calls a fake vendor and sends heartbeats while it waits.\n- **Vendor account:** each account is one long-lived Flow, `vendor-account-0` to `vendor-account-3`.\n  - It has 25 workers, so at most 25 translations run at once.\n  - It refuses new documents when 500 are waiting or intake is closed.\n- **Customer to account:** the account is `sha256(customer_id) % 4`, so all of a customer's documents go to the same account.\n- **Submission:** each submission is a short Flow whose ID is the submission number, returned as soon as it starts.\n  - If the account refuses, it waits and offers again, indefinitely.\n  - If the account is shut down, sending to it starts it again.\n  - This state lives in Dex, so server restarts don't lose a document.\n- **Closing an account:** closing stops new starts, and waiting documents are handed back to their submissions straight away. Running translations finish, then the account shuts down. The next document sent opens it again.\n- **Operator view:** `get_counts` gives waiting and translating per account.\n\n**What I ran**\n- The test used a `dexcli dev` I started myself on ports 38801/38802 with its own state directory. I stopped it by its PID (39626) and touched no other process.\n- The code is in `translation/` (the job, account and submission Flows plus the fake vendor), `controller.py` and `verify.py`. The README has the commands and the model.\n- `controller.py` has a `run` command that starts the Worker, and commands for every user action and state read (submit, submission, accounts, close-account, translation, retry, stop).\n\n**Assumptions**\n- One submission is one document, and its translation number is `tr-<submission number>`.\n- The defaults are:\n  - a refused submission offers again after 30 seconds;\n  - an account notices an ended job within 30 seconds;\n  - the vendor is polled every 20 seconds.\n  \n  All three can be changed through environment variables.\n- Retry re-submits the document through its account under the same translation number. It is only allowed for failed or stopped jobs.\n- A document that is still waiting has no translation number yet, so it can't be stopped by number until it starts.\n- The vendor stand-ins return fixed results. Document ids starting `slow-` never finish and ids starting `bad-` fail, which is what I used to test counts and retry.\n- The account Flow is long-lived, so its history grows with traffic. Closing an account now and then starts a fresh run.\n- I did not add authentication.",
+  "usage": {
+    "input_tokens": 56,
+    "cache_creation_input_tokens": 116531,
+    "cache_read_input_tokens": 2541668,
+    "output_tokens": 46320,
+    "output_tokens_details": {
+      "thinking_tokens": 21210
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 116531,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1085,
+        "cache_read_input_tokens": 134488,
+        "cache_creation_input_tokens": 1255,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1255
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1836028000000003,
+  "num_turns": 28
+}

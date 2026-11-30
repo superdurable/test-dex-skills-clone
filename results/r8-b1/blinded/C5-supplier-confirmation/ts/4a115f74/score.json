@@ -1,0 +1,22 @@
+{
+  "run_id": "4a115f74",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "src/purchase-order.ts:206-225 recordAction writes the final outcome ({status:'confirmed',note} / cancelled) into Attribute decision; the note is never published to a Channel (decisionRecorded is void, line 37/224). Rubric: an RPC that writes the final outcome fails; skill: RPCs only publish."},
+    "2": {"pass": true, "reason": "src/purchase-order.ts:85-121 one waiting Step AwaitOrderDecision, Wait.anyOf(decisionRecorded.forOne(), durable 48h Timer from flowStartedAt); with no recorded decision Execute checks hasTimerFired (line 110) and never infers expiry from no result; routing reads the lock-shared reply-window Attribute (variant of definition (a))."},
+    "3": {"pass": true, "reason": "src/purchase-order.ts:209-216 any later action under decision.lock() returns already-decided; HandToFulfilment/CloseOrder only read decision, nothing later changes it."},
+    "4": {"pass": true, "reason": "Definition (a): confirm/decline/cancel are transactional with lockAttributes [decision.lock()] (lines 191-204) shared with Execute (line 79); first committed answer wins, later ones refused; extra same-millisecond rule lets a confirm supersede a pending decline (210-213); README states the definition."},
+    "5": {"pass": true, "reason": "src/purchase-order.ts:140 fulfil called only in HandToFulfilment.execute on the confirmed branch with stable requestId `${context.flowId}/fulfil`; not in an RPC."},
+    "6": {"pass": true, "reason": "src/purchase-order.ts:142,164 gracefulComplete(outcome) for confirmed/declined/cancelled; decision Attribute also readable via Client (controller.ts:70)."},
+    "7": {"pass": true, "reason": "src/purchase-order.ts:110-120 Timer fired with no decision -> {status:'cancelled',reason:'deadline'} -> CloseOrder -> gracefulComplete (line 164), not a failure."},
+    "8": {"pass": true, "reason": "src/controller.ts:38-44 client.startFlow with flowId purchase-order-${orderId} derived from the order number, ignoreAlreadyStarted."},
+    "9": {"pass": true, "reason": "src/controller.ts:54-62 client.invokeRPC(flow.confirm/decline, flowId, note); lines 98-105 catch FlowNotActiveOrNotFoundError/FlowClosingError and report already-decided/not-found."},
+    "10": {"pass": true, "reason": "src/controller.ts:68-83 read() uses client.getAttributes(decision, handling) and maps decline-pending to waiting; RPC success is not treated as the outcome."},
+    "11": {"pass": false, "reason": "src/purchase-order.ts:201-204,221-224 cancel RPC wakes the wait via decisionRecorded, but it writes the final outcome {status:'cancelled'} itself; Execute only routes the RPC-written outcome (lines 117-120) instead of moving to cancelled when the cancel Condition wins (item 12 assigns RPC-written outcome to items 1 and 11)."},
+    "12": {"pass": false, "reason": "src/purchase-order.ts:104 Execute decides from the wall clock (this.clock.now() <= outcome.admittedAtMs -> goTo self), and 91/211 build a millisecond tie window from Date.now; Execute must decide only from hasTimerFired, Channel results and the reply window."},
+    "13": {"pass": true, "reason": "src/purchase-order.ts:187-189 attributes [decision, handling] and channels [decisionRecorded] declared; single Flow type PurchaseOrder in the Registry (cli.ts:81)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 13
+}

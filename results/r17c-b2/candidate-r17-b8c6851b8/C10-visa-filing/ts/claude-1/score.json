@@ -1,0 +1,20 @@
+{
+  "run_id": "8eb334a9",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-application-flow.ts:59-60,64-65 submit in Execute with reference `${flowId}:submission`, executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailed); :79-89 recovery notifies staff via provided service and sets phase 'submission failed' (repeat only resends a note)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: :101-105 WaitFor returns only a Timer, :107-124 Execute makes one lookup with context.cancellationSignal (services.ts:16 plus 30s client timeout) inside 60s executeMethodTimeout, 'not ready' is a normal goTo self; loop bounded by the 14-day Flow timeout"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; the <1s lookup fits the 60s method timeout (:99); :109 commits the looked-up status to check-status each round, so every change is committed (same-value writes are harmless)"},
+    "4": {"pass": false, "reason": ":71 deadlineMs = Date.now()+3 days from the Worker clock carried in PollInput, checked only after a lookup in Execute (:118); no durable 3-day Timer or watchdog, so it cannot act while the Step backs off or retries (explicit fail case)"},
+    "5": {"pass": true, "reason": ":114-116 refused sets check-status and phase 'refused' and returns gracefulComplete, no retry"},
+    "6": {"pass": true, "reason": ":109 every observed status (received, in review, approved, refused) committed to check-status; controller.ts:71-72 waitForAttributeMatch notEqualTo, controller.ts:47 getState reads current Attributes for a fresh screen"},
+    "7": {"pass": true, "reason": ":203-214 RPC choosePickupSlot publishes to pickup-slot-choices Channel; :147-155 AwaitPickupSlot waits slotChoices.forOne() and completes"},
+    "8": {"pass": true, "reason": "controller.ts:28-29 timeoutMs FLOW_DEADLINE_MS (14 days) with FlowTimeoutPolicy.HANDLER; :187-201 handleTimeout withdraws by case number, notifies traveler, sets 'expired' (extra re-submit reconciliation at :191-195 noted)"},
+    "9": {"pass": true, "reason": "controller.ts:25-29 Flow ID visa-application-<number> with 14-day timeout; :41 invokeRPC choosePickupSlot; :47 getAttributes check-status/phase; :71 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "WaitFor methods (:101,:147) only return Timer/Channel conditions; the only lock is pickupSlot.lock() on the RPC (:203), no Step holds it across an external call"},
+    "11": {"pass": true, "reason": ":179-184 all six Attributes and the pickup-slot-choices Channel declared; no Stream used; single Flow type VisaApplicationFlow in the Registry (main.ts:16)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

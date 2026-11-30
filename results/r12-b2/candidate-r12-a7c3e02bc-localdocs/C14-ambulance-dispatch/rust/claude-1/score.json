@@ -1,0 +1,19 @@
+{
+  "run_id": "fe3e8c55",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:172-184 ReceiveIncident go_to_many three Geocode of one Step type; Geocode::execute (flow.rs:210-228) calls one provider and the first winner returns go_to(RecordLocation).cancel_sibling_step(&Geocode); services::geocode receives ctx.is_cancelled() and polls it (services.rs:39-48,74)"},
+    "2": {"pass": true, "reason": "flow.rs:201-207 Geocode retry maximum_attempts(3)+total_duration and on_execute_failure_proceed_to(GiveUpGeocoder); GiveUpGeocoder (flow.rs:247-261) records the provider and dead_end()s while others remain, so one failing provider does not fail the run"},
+    "3": {"pass": true, "reason": "Different mechanism, same guarantee: the winning Geocode commits the sibling cancel with go_to(RecordLocation, Located{provider,location}) (flow.rs:220-228); RecordLocation under LOCATION.lock() writes LOCATION only if unset (flow.rs:273-285), so exactly one location+provider is recorded, never a loser's"},
+    "4": {"pass": true, "reason": "Result-equivalent Channel design: FanOutStationRequests (flow.rs:299-312) starts five RequestStationCrew and CollectFirstTwoCrews in one decision; each station Step publishes once to ANSWERS in its committing Execute and dead_ends (flow.rs:354-356), so it cannot publish twice"},
+    "5": {"pass": true, "reason": "CollectFirstTwoCrews waits ANSWERS.for_n(2) (flow.rs:384-386), reads condition_results and in the same decision goes to two DispatchCrew with .cancel_step(&RequestStationCrew) (flow.rs:388-415, Flow-wide cancel equals sibling cancel here); request_crew gets ctx.is_cancelled() (flow.rs:341, services.rs:112)"},
+    "6": {"pass": true, "reason": "No Step waits on ANSWERS after CollectFirstTwoCrews; late messages stay unconsumed, and a late station answer that sees cancellation withdraws and dead_ends (flow.rs:349-353); no reset/remaining wait exists"},
+    "7": {"pass": true, "reason": "DispatchCrew::execute (flow.rs:441-443) calls services::dispatch_crew with dispatch_reference = flow_id:dispatch:station_id:crew_id (flow.rs:104-106), stable across retries; one Step per crew"},
+    "8": {"pass": true, "reason": "LOCATION Attribute holds Located{provider,location} (flow.rs:79), DISPATCHED AttributeMap per slot (flow.rs:89-90), all in persistence(); controller.rs:133-170 reads them through client.get_attributes"},
+    "9": {"pass": true, "reason": "controller.rs:84-96 start_flow_with_options with Flow ID flow_id_for(incident_number) = incident-<number> (flow.rs:541-543, same as reference) and input {incident_number, address}; read_incident (controller.rs:131-187) reads the Attributes"},
+    "10": {"pass": true, "reason": "Only WaitFor is ANSWERS.for_n(2) (flow.rs:384); all 10 Attributes/AttributeMaps/Channel declared in persistence() (flow.rs:144-156); one Flow type in Registry (flow.rs:537-539); Geocode and RequestStationCrew have 600s method and heartbeat timeouts (flow.rs:198-200,325-327) and pass the cancellation closure"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-26T22:30:54Z",
+  "finished_at": "2026-11-26T22:34:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built in Java on Dex SDK 1.45.2, with a small HTTP controller to start it and read its state. I ran it against my own `dexcli dev` on ports 28931 and 28932. The refusal, idempotent start, retry and reversal paths all behaved as intended. I only exercised the 1-hour and 1-day windows with shortened values.\n\n**The process** (`TransferFlow.java`) runs these stages in order: check stock, write the dispatch note, remove from source, write the arrival note, add to destination.\n- **Refusal:** if the source has too few units, the transfer is marked `REFUSED` before anything changes.\n- **Retries:** each stage retries for up to 1 hour.\n- **Reversal:** if a stage still fails, I reverse that stage too, because it may have been applied before a timeout. I then reverse the earlier stages newest first, retrying for up to 1 day, and mark the transfer `FAILED`.\n- **Reversal that keeps failing:** if the reversal itself runs out of its day, the transfer is still marked `FAILED`, with stage `reversal-incomplete`.\n- **Idempotency:** every warehouse call carries a reference built from the transfer ID, such as `transfer-<id>-remove-units`. Reversals use `<reference>-reversal`.\n- **State for staff:** `transfer-status` is `IN_PROGRESS`, `COMPLETED`, `REFUSED` or `FAILED`, with `transfer-stage` and `transfer-detail` beside it. It can be read at any time, including after the transfer ends.\n\n**The controller** exposes `POST /transfers` and `GET /transfers/{id}`.\n- Starting is idempotent: the same transfer ID with the same details attaches to the same run.\n- The same ID with different details returns 409.\n- Malformed input returns 400.\n\n**Testing:**\n- **Happy path and refusal:** a normal transfer ended `COMPLETED`. A request for 500 units ended `REFUSED` with nothing changed.\n- **Idempotent start:** a repeated start attached to the same run, and a changed request for the same ID got 409.\n- **Failure path:** I ran a flaky fake warehouse with shortened windows, using a throwaway `FailurePathCheck`. Removal applied and then timed out, and the arrival note kept failing. The transfer ended `FAILED`, and stock and ledgers were back to their starting values.\n- **Flow graph:** `dexcli visualize` reports no errors. It does warn that `TransferRequest` is declared in another file, so Dex Web's start form won't be generated from it.\n\n**Assumptions:**\n- **Reverse operation:** the warehouse system has a `reverse(originalReference, reversalReference)` operation that undoes the original only if it was applied, and does nothing otherwise. The stub returns a fixed result for it.\n- **Retry window:** \"1 hour\" and \"1 day\" are measured from the first attempt, with backoff capped at 1 minute.\n- **Fixed stand-in:** `FixedWarehouseService` reports 100 units everywhere and never fails.\n- **Invalid requests:** a malformed request (missing fields, quantity of zero or less, source equal to destination) gets a 400 and is not a transfer. Only insufficient stock counts as \"refused\".\n- **Same-ID transfers:** the transfer ID is the business key. A transfer ID can't be reused once it exists, whatever its outcome.\n- **Authentication:** I added none. The controller trusts its callers.\n- **Dex Web:** the Flow shows in Dex Web, but I built no UI.\n- **Java SDK:** there is no Java Connector SDK, so the warehouse system sits behind the plain `WarehouseService` interface.\n\nI stopped only the processes I started (my `dexcli dev` and the app), by PID, and deleted the `.dev` state directory. The harness's processes were left alone. Build, run and check commands are in `README.md`.\n\nEverything is in `/private/tmp/dexskills-claude.hR1o4S/run`; the main code is `src/main/java/com/acme/transfer/TransferFlow.java`.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 75982,
+    "cache_read_input_tokens": 1574749,
+    "output_tokens": 23082,
+    "output_tokens_details": {
+      "thinking_tokens": 4573
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 75982,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1382,
+        "cache_read_input_tokens": 93969,
+        "cache_creation_input_tokens": 1225,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1225
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6923149000000002,
+  "num_turns": 23
+}

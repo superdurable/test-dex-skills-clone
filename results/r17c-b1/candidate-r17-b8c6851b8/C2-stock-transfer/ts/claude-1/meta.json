@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-30T04:24:18Z",
+  "finished_at": "2026-11-30T04:32:40Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I've built the transfer process as a Dex Flow in TypeScript, with an HTTP controller to start transfers and read their state. I ran it against my own `dexcli dev` and the provided warehouse services. Refusal, retry through an outage, a timeout after apply, and failure with reversal all worked.\n\n- **Process (`src/flow.ts`):** One Flow per transfer, with the transfer ID as the Flow ID. It checks stock first, then runs the four stages in order.\n- **Refusal:** If the source has too few units, the transfer is marked `refused` and nothing changes.\n- **Retries and failure:** Each stage keeps retrying for up to 1 hour. If it still fails, every stage already attempted is reversed and the transfer is marked `failed`. Reversal retries for up to 1 day.\n- **No double application:** Every operation and every reversal uses a fixed reference built from the transfer ID and stage, so a retry or timeout never applies a change twice.\n- **Controller (`src/main.ts`):** `POST /transfers` starts a transfer and `GET /transfers/:id` reports `in_progress`, `completed`, `refused` or `failed`, plus a detail message and the number of stages attempted. Starting the same transfer ID again attaches to the same run.\n- **Packaging:** All dependencies are in `package.json`, and the README shows how to run it.\n\nI ran four scenarios, all with the expected result:\n- A normal transfer completed.\n- A transfer of 999,999 units was refused.\n- A transfer through a temporary outage completed after retrying.\n- A transfer with a timeout after apply completed.\n\nReaching the failure path normally takes a real hour, because the test faults expire after about 30 seconds. I added `STAGE_RETRY_MS` and `REVERSAL_RETRY_MS` overrides, which default to 1 hour and 1 day and are for testing only. With the stage budget at 20 seconds and an add-units outage, the transfer was marked `failed` after all four stages were reversed (two reversal calls timed out first).\n\nThe provided service never changed the stock numbers I read back (500 in both warehouses before and after), so I couldn't confirm the stock movement from the numbers.\n\nAssumptions:\n- If the stock check itself is unavailable for an hour, the transfer is `failed` with nothing to reverse.\n- If reversal fails for a full day, the status is `failed` and the detail says manual reconciliation is needed.\n- A transfer ID can't be reused.\n- A transfer from a warehouse to itself is rejected as invalid.\n\nI stopped only the two processes I started, my `dexcli dev` and the controller, and removed my scratch state directory. The test faults I registered are cleared.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 80704,
+    "cache_read_input_tokens": 1317303,
+    "output_tokens": 14836,
+    "output_tokens_details": {
+      "thinking_tokens": 2510
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 80704,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 897,
+        "cache_read_input_tokens": 99087,
+        "cache_creation_input_tokens": 829,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 829
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6029782999999999,
+  "num_turns": 20
+}

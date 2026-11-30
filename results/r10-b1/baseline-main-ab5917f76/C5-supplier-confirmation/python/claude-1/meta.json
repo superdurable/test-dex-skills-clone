@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C5-supplier-confirmation/PROMPT.python.md",
+  "started_at": "2026-11-27T04:45:45Z",
+  "finished_at": "2026-11-27T04:47:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase-order process is built with Dex in Python, and I ran it against a local `dexcli dev` of my own. In that run a confirmation, a decline, a buyer cancel and the 48-hour timeout each gave the right final outcome. The demo skips the 48-hour timer through the Client, so the real 48 hours never ran. I used `dex-python-sdk` 1.45.17, and `dexcli visualize` reports the Flow graph as valid. I wrote no automated tests, only `demo.py`.\n\n**How it works**\n- **Waiting step:** it races the supplier's confirm and decline, the buyer's cancel, and a durable 48-hour timer. The first of these to commit decides the outcome.\n- **Locked decision:** the answer calls and the waiting step share a lock on the stored decision. Any later answer, or the timeout, returns the existing outcome unchanged.\n- **After the decision:** a confirmed order goes to the fulfilment stand-in, which returns a fixed reference. A declined or cancelled order is closed.\n- **Outcome visibility:** the outcome is `awaiting`, `confirmed`, `declined` or `cancelled`, with the note and who decided (supplier, buyer or timeout). It stays readable after the order closes. A late confirm or decline on a closed order returns that final outcome instead of an error.\n- **Starting an order:** the flow ID is the order ID, and a retried start attaches to the same run.\n\n**Files** (all under `/private/tmp/dexskills-claude.4ONdf8/run`)\n- `po_app/purchase_order_flow.py` holds the Flow.\n- `po_app/services.py` holds the fulfilment stand-in.\n- `po_app/controller.py` starts an order, confirms, declines, cancels, reads the outcome and the fulfilment reference, waits for close, and has a test-only `skip_deadline`.\n- `demo.py HOST:PORT` runs every path against a running `dexcli dev`.\n- `README.md` has the run commands and the model.\n\n**Assumptions**\n- **Simultaneous confirm and decline:** whichever commits first wins, so an exact tie can't happen. This only approximates \"confirmation wins at the same moment\": a confirmation does not outrank a decline that committed first.\n- **Buyer cancel:** it ends as `cancelled` with reason `buyer`, and the timeout ends as `cancelled` with reason `timeout`.\n- **Not built:** caller authorization and any UI.\n\nI started one `dexcli dev` process on ports 18801 and 18802 and stopped it by its PID. The other `dexcli dev` on the machine was not touched.",
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 50891,
+    "cache_read_input_tokens": 621714,
+    "output_tokens": 10093,
+    "output_tokens_details": {
+      "thinking_tokens": 1420
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 50891,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 877,
+        "cache_read_input_tokens": 68880,
+        "cache_creation_input_tokens": 1223,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1223
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.36671739999999997,
+  "num_turns": 13
+}

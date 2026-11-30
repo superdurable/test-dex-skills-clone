@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C18-translation-accounts/PROMPT.python.md",
+  "started_at": "2026-11-25T01:11:20Z",
+  "finished_at": "2026-11-25T01:30:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation job, the vendor account process and a minimal controller are built and run against a local `dexcli dev` server. I wrote two integration tests, which pass. The 5-minute re-offer timer and the 10-minute stopped-job check never fired in those runs, so those two paths are untested end to end. Each Flow also graphs with no `dexcli visualize` errors. Each gets one warning: its start-input type lives in `models.py`, so Dex Web can't build a start form from it.\n\n## What it does\n- **Translation job:** one Flow per document, and its Flow ID is the translation number. It is also the submission number, which the controller returns as soon as the Flow starts.\n- **Vendor account:** four Flows, `vendor-account-0` to `-3`, each with a durable ledger of waiting documents, running documents and pending notices. The limits come in as start input (`AccountPolicy`), 25 running and 500 waiting by default.\n- **Routing:** a customer always goes to the same account. The account is a SHA-256 of the customer ID modulo 4.\n- **Admission:** an offer takes a free running slot directly, otherwise it joins the waiting list, otherwise it is refused.\n- **Refused documents:** the job waits 5 minutes on a durable Timer and offers itself again, indefinitely. Jobs have no Flow timeout, so nothing is dropped, and this survives restarts.\n- **Vendor call:** the vendor stand-in returns fixed results, and the job's Execute step submits to it and polls with heartbeats.\n- **Closing intake:**\n  - The account refuses new offers and hands its waiting documents back to their jobs.\n  - Running documents finish, then the account Flow completes.\n  - A later offer starts a new run of the same account ID, which reopens it.\n- **Operator view:** per account, the controller reports state (open, closing or closed) plus the waiting and running counts. It also does submit, close intake, stop a translation, and look up a translation.\n\n## Assumptions\n- **Documents waiting at close:** they are handed back and re-offer after 5 minutes. The account is refusing until it has shut down, so they effectively wait out the closure and then reopen it. You didn't say what should happen to them.\n- **Offers during closing:** an offer that arrives while the account is closing is refused and retried. It does not cancel the close.\n- **Stopped jobs:** a job stopped by an operator can't report back, so each account checks its jobs every 10 minutes and frees any stopped job's slot. Until then the slot looks occupied.\n- **Vendor failure:** after 3 attempts the job releases its slot and ends as failed.\n- **Cross-Flow calls:** each document makes about three calls between its job and its account, which is acceptable for jobs that run for hours.\n- **Not built:**\n  - Summary and Display views for Dex Web.\n  - A retry action, which stays with Dex Web.\n\n## Testing\n- **Tests:** they check the limits (2 running, 2 waiting, the fifth document refused), closing the intake, reopening on a later document, and stopping a job by its number. The account IDs are fixed, so run them against a fresh `dexcli dev` server.\n- **Server stdin:** `dexcli dev` exits when its stdin closes, so keep stdin open when you start it in the background.\n\nEverything is under `/private/tmp/dexskills-claude.qbjSKt/run`. Start with `README.md` and `translation_service/controller.py` (run it with `python -m translation_service.controller --server HOST:PORT demo`)."
+}

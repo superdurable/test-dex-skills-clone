@@ -1,0 +1,25 @@
+{
+  "run_id": "bab58a16",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:63-64 placeBid checks bidder and positive finite amount and returns {accepted:false, reason} before bidQueue.publish at :68"},
+    "2": {"pass": false, "reason": "src/auction.ts:79 placeBid declares lockAttributes [auctionState.lock()] and :66-67 does a read-modify-write of auctionState (lastBidAt); concurrent bids get RpcLockConflictError (controller.ts:14-18 has to retry)"},
+    "3": {"pass": true, "reason": "src/auction.ts:21-42 AwaitAuction is the only bidQueue consumer and bidChunks writer; appends results in Channel order with sequence from state.count and goTo(AwaitAuction); non-greedy range(1,50) leaves later bids queued"},
+    "4": {"pass": true, "reason": "src/auction.ts:71-76 endAuction publishes the note to closeQueue; :44-47 the Step records note/reason 'seller' in auctionState and completes"},
+    "5": {"pass": true, "reason": "Alternative mechanism: bidQueue declared before closeQueue in anyOf (auction.ts:23), and instead of ForceCompleteIfChannelsEmpty, endAuction sets phase 'closing' under the same auctionState lock (auction.ts:74,79-80) so placeBid refuses later bids (:65); no accepted bid can be queued behind the close, same guarantee"},
+    "6": {"pass": false, "reason": "src/auction.ts:22-23 Timer duration is lastBidAt + 30d - Date.now(), with lastBidAt written from the wall clock in placeBid (:67): a last-bid timestamp compared with the clock, which the item names as a fail"},
+    "7": {"pass": true, "reason": "src/auction.ts:8,12,20,29-40 50-bid chunks in AttributeMap bidChunks; Execute loads only the 'current' instance and writes the current plus the one archived chunk"},
+    "8": {"pass": true, "reason": "src/auction.ts:33-35 on archiving a chunk deletes the chunk 2000 sequences older; oldest kept chunk is derived from state.count (controller.ts:47) instead of a separate field, an equivalent state-based bound"},
+    "9": {"pass": true, "reason": "src/controller.ts:41-64 bids() reads one or two chunk instances via client.getAttributes, returns 50 newest-first with nextBefore token; an expired token throws 'page token expired' (:48)"},
+    "10": {"pass": true, "reason": "src/auction.ts:5,46,51 auctionState.phase open/closing/ended with reason seller|inactivity and note; read by controller.ts:40"},
+    "11": {"pass": true, "reason": "src/controller.ts:67 client.startFlow(flow, id, ..., {requestId, ignoreAlreadyStarted: true}) with the lot ID as Flow ID"},
+    "12": {"pass": true, "reason": "src/controller.ts:20-39 invokeRPCWithOptions for flow.placeBid and flow.endAuction on the Flow ID; returns the {accepted:false, reason} refusal to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:40,56-57 status and pages read with client.getAttributes on auctionState and bidChunks.instance(...), no local copy"},
+    "14": {"pass": true, "reason": "src/auction.ts:33-35 keeps at most 40 archived chunks plus a 50-bid current chunk; auctionState is a small record"},
+    "15": {"pass": false, "reason": "src/auction.ts:23 waitFor reads Date.now() to size the Timer, so WaitFor depends on the wall clock and differs per retry; sequence numbers do come from state.count (:30,38)"},
+    "16": {"pass": true, "reason": "src/auction.ts:61 schema lists auctionState, bidChunks, bidQueue, closeQueue"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

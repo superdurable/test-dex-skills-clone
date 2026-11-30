@@ -1,0 +1,23 @@
+{
+  "run_id": "bf845a11",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget/round.go:95-106 OpenRevisionRound returns GoToMany with one CheckDepartmentApproval movement per adjustment; each branch runs its own check Step"},
+    "2": {"pass": true, "reason": "budget/round.go:105,150-179,307 alternative mechanism: exactly one consumer chain (TakeNextAdjustment -> Open -> Compute -> Save -> RecordDepartmentOutcome -> TakeNextAdjustment) is the only path into the section, so at most one adjustment is between open and save; durable and race-free, no Attribute lock or polled flag"},
+    "3": {"pass": true, "reason": "budget/round.go:183-265 OpenSpreadsheetDraft, ComputeRevisedFigures, SaveRevisedSheet are separate Steps, each with ExecuteRetry twoAttempts (MaximumAttempts: 2, :310-315); save retries reuse work.RevisedCents without recomputing"},
+    "4": {"pass": true, "reason": "budget/round.go:192,221,252 all three section Steps route ExecuteFailure to ReportSpreadsheetFailure, which records Failed (:273-279) and RecordDepartmentOutcome returns the chain to TakeNextAdjustment (:307), the equivalent of releasing the token; handoff makes no external call"},
+    "5": {"pass": true, "reason": "budget/round.go:230-235 obsolete result goes straight to RecordDepartmentOutcome with Withdrawn and skips SaveRevisedSheet; leaving the section is the same no-external-call recorder that frees the consumer, same guarantee as publish+deadEnd"},
+    "6": {"pass": true, "reason": "budget/round.go:128,153 each check publishes to approval-results when it passes and TakeNextAdjustment takes ForOne in arrival order; no department-to-department chain"},
+    "7": {"pass": true, "reason": "budget/round.go:300-305 Remaining counter (initialized to len(adjustments) :91) decremented per outcome including approval failures (:162-165), then GracefulComplete(state) with every row; StartedAt set at section entry (:171-174), FinishedAt at save/withdraw/failure"},
+    "8": {"pass": true, "reason": "budget/round.go:10,305 report is both the round-state Attribute and the completion output; cmd/budgetround/main.go:204 reads it with client.GetAttributes"},
+    "9": {"pass": true, "reason": "budget/round.go:152-179 TakeNextAdjustment WaitFor only waits approvalResults.ForOne; Execute only updates State and goes to OpenSpreadsheetDraft; the section is freed only at RecordDepartmentOutcome after each exit"},
+    "10": {"pass": true, "reason": "cmd/budgetround/main.go:162-175 client.StartFlow with RoundInput (adjustment list) and FlowID regional-budget-<quarter> (budget/model.go:53-58)"},
+    "11": {"pass": true, "reason": "cmd/budgetround/main.go:185-215 WaitForFlow until FlowCompleted, then GetAttributes reads RoundState report; no RPC calls"},
+    "12": {"pass": true, "reason": "budget/round.go:152-154 only WaitFor waits on a Channel with no external call; branch decisions use input and service results (result.Failure, result.Obsolete); time.Now only in Execute"},
+    "13": {"pass": true, "reason": "budget/round.go:57-62 round-state Attribute and approval-results Channel declared; there is no token Channel and the queue Channel carries only approval results"},
+    "14": {"pass": true, "reason": "no WithCancelingSiblingSteps or cancel path anywhere in budget/round.go; failures route through ExecuteFailure"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

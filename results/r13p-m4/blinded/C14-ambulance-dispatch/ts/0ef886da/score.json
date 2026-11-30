@@ -1,0 +1,19 @@
+{
+  "run_id": "0ef886da",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StartLocating (src/incident-flow.ts:48) goToMany 3x LocateAddress; Execute calls provider with context.cancellationSignal (:69, services.ts:12 fetch signal); AwaitLocation takes first locateResults message and withCancelingSteps(LocateAddress, LocateGaveUp) (:98-101). Channel+consumer variant, same first-win guarantee; log shows losers aborted_by_client"},
+    "2": {"pass": true, "reason": "LocateAddress executeRetry maximumAttempts 4 + ExecuteFailure.proceedTo(LocateGaveUp) (:64-65); LocateGaveUp publishes failure and deadEnd (:83-84); run fails only when all 3 failed (:105)"},
+    "3": {"pass": true, "reason": "Only AwaitLocation writes location (incl. provider) from the first consumed message, in the same decision as withCancelingSteps (:96-101); losers write nothing"},
+    "4": {"pass": true, "reason": "Result-equivalent variant: FindStations goToMany 5 RequestCrew + AwaitCrews (:128-132); each RequestCrew publishes once to crewResults and deadEnds (:151-152); AwaitCrews cancels remaining RequestCrew in the deciding decision (:185-192)"},
+    "5": {"pass": true, "reason": "AwaitCrews accumulates answers in commit order; at 2 it goToMany 2x DispatchCrew with withCancelingSteps(RequestCrew, CrewRequestGaveUp) (:182-192); rostering call gets cancellationSignal (:150); log shows 3 aborted_by_client per incident"},
+    "6": {"pass": true, "reason": "After dispatch only AwaitDispatch waits on dispatchResults.forN(2) (:247); nothing waits on remaining crewResults, no reset"},
+    "7": {"pass": true, "reason": "DispatchCrew Execute calls dispatch with reference dispatch:<incidentNumber>:<crewId> from Step input, stable across retries (:216-223); log shows timeout_after_apply then duplicate with same reference"},
+    "8": {"pass": true, "reason": "Attributes incident-location (with provider), incident-dispatch-1/2 (:26,31-32) read by client.getAttributes in main.ts:36-50 (location, locatedBy, dispatchedCrews)"},
+    "9": {"pass": true, "reason": "main.ts:23-30 startFlow with Flow ID incident-<incidentNumber>, input {incidentNumber,address}; readIncident reads Attributes via client.getAttributes (main.ts:36)"},
+    "10": {"pass": true, "reason": "WaitFors only wait on Channels (:92,170,247); all Attributes/Channels in getPersistenceSchema (:267-271); one Flow type; LocateAddress heartbeat/method 4min > 3min (:62-63), RequestCrew 6min > 5min with maximumAttempts 3 (:143-145); signals passed to fetch"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

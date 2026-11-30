@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-26T21:51:51Z",
+  "finished_at": "2026-11-26T21:54:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room-registry app is built. I ran the demo against a local `dexcli dev` and a local Postgres, and every user action worked. It checks every requirement except one. Two people changing the same room at the same moment was only checked in a second run after the key-card step finished. In the first run both changes failed (see Assumptions).\n\nThe code is in `hotel/room_flow.py`, with fake services in `hotel/services.py`. The controller (start, register, change, read, watch) is `hotel/controller.py`. The demo is `hotel/demo.py`, and `README.md` has the run steps.\n\n- **Registering:** the register call asks the property management system for the registration number, using the room's ID as the reference. It saves the room record and returns. Key-card setup then runs as a separate step, without blocking the register call. Its result is added to the room when it is ready.\n- **Registering again:** the same details return the existing room, and key cards are set up only once. Different details for an existing room are refused (`RegistrationRefused`).\n- **Concurrent changes:** each change names the version the person last saw. When two people edit at once, one is applied and the other gets \"stale version, reload and try again\". Short lock contention is retried a few times and then also reported as \"try again\".\n- **Front-desk screen:** `watch_room(seen_version)` returns the latest state as soon as it is newer than the version the screen has. It may skip quick intermediate states but never returns an older one.\n- **Analyst table:** `room_states` (schema in `sql/schema.sql`) is filled by Dex Server from the room record, with a row per room. I confirmed in Postgres that the rows appear within a few seconds. Nothing in the app writes to the table. Give analysts read-only access.\n- **Flow graph:** `dexcli visualize` reports the graph as valid.\n\n**Assumptions**\n- Dex rejects `:` in a room ID, so the ID is `room~{hotel}~{room}`. Hotel codes and room numbers can't contain `~` or `/`.\n- Status values are `CLEAN_VACANT`, `OCCUPIED`, `NEEDS_CLEANING` and `OUT_OF_ORDER`.\n- Marking a room cleaned stamps the last-cleaned time with server time.\n- Housekeeping notes are replaced, not appended.\n- A room's record stays open indefinitely. There is no retire action.\n- Key-card setup is retried 3 times. After that the room's key-card status becomes \"failed\" with the reason.\n- In my first demo run both concurrent changes failed, because the key-card result was recorded in between and changed the version. The second run, after key-card setup had finished, applied one change and told the other to retry.\n\nI started two processes, a Postgres (PID 8121) and a `dexcli dev` (PID 8896), and stopped both by PID. An earlier `dexcli dev` of mine (PID 8144) was also stopped. I did not touch the harness's processes. If you rerun things, you need to start your own Postgres and `dexcli dev` as in the README.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 80064,
+    "cache_read_input_tokens": 1493690,
+    "output_tokens": 19161,
+    "output_tokens_details": {
+      "thinking_tokens": 5020
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 80064,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 987,
+        "cache_read_input_tokens": 98186,
+        "cache_creation_input_tokens": 1090,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1090
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6613190000000001,
+  "num_turns": 23
+}

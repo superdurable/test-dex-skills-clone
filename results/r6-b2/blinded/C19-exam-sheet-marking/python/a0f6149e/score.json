@@ -1,0 +1,18 @@
+{
+  "run_id": "a0f6149e",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "app.py:41 Grading is its own Flow (ScoreSheet calls score_sheet in Execute, :33-36), registered with MarkingSession in one Registry (:142); GradeInSession (:92-101) starts it as a top-level Flow with stable ID grade_id + request ID + DISALLOW/ignore_already_started and waits via client.wait_for_flow, publishing DONE in its commit; an allowed top-level-child design whose limit-10 and ending rule hold"},
+    "2": {"pass": true, "reason": "app.py:126,161-162 Flow ID session-<number>; AcceptFirstBatch (:51-55) publishes the batch to QUEUE then goes to CoordinateSession; controller refuses empty and >2000 first batches before the start (:158-159)"},
+    "3": {"pass": true, "reason": "app.py:62-83 single coordinator under COUNTS lock dispatches one GradeInSession per sheet only while counts.grading<10 and waits only on DONE at 10; equivalent durable bound, all 10 slots filled while sheets wait"},
+    "4": {"pass": true, "reason": "app.py:112-119 send_sheet is transactional with COUNTS.lock(), refuses 'full' at waiting>=2000, else publishes and bumps the counter; CoordinateSession locks the same Attribute (:61), so concurrent sends are serialized; controller prints the result and retries lock conflicts (:167-184)"},
+    "5": {"pass": true, "reason": "app.py:75-82 COUNTS.grading +1 on dispatch and -1 on DONE, both in CoordinateSession under execute_lock_attributes=COUNTS.lock(); at grading==0 with no sheet it returns force_complete_if_channels_empty(..., fallback CoordinateSession, QUEUE)"},
+    "6": {"pass": true, "reason": "app.py:174-183 FlowClosingError and FlowNotActiveOrNotFoundError become result 'ended' (DescribeFlow COMPLETED); send never starts a session, and start uses IdReusePolicy.DISALLOW (:161)"},
+    "7": {"pass": true, "reason": "app.py:20-24,187-188 Counts attribute holds graded, grading and waiting, read via client.get_attributes (also get_counts RPC :120-122); waiting is a lock-maintained counter instead of Channel size, equivalent visibility though it deviates from the skill's 'no separate waiting counter'"},
+    "8": {"pass": true, "reason": "app.py:157-188 controller actions start (first batch), send (send_sheet RPC), status (counts read), plus grade-status/regrade"},
+    "9": {"pass": true, "reason": "app.py:47,111 SCORE, COUNTS, QUEUE, DONE all in persistence schemas; no SubFlows (no dashed Step types); send_sheet only validates, publishes and updates the counter; only CoordinateSession consumes QUEUE (:69-73)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-30T04:41:49Z",
+  "finished_at": "2026-11-30T04:44:38Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built with Dex and works end to end. I tested one 3-photo order against my own `dexcli dev` with two forced 503s, and it came out `ready` with a packing summary of all 3 photos. I haven't tested the one-hour retry limit or an order where a photo fails for good.\n\n**How it works** (`src/order-flow.ts`, `PrintOrderFlow`, Flow ID `order-<orderNumber>`)\n- **Rendering:** each photo is rendered in its own step, all at the same time. A retry of one photo never re-renders the others, and a slow or failing photo doesn't hold up the rest.\n- **Retries:** each photo's render is retried for up to an hour. Each call to the render service times out at 5.5 minutes.\n- **Ready:** the order waits until every photo has reported once, then sets status `ready`. It stores the packing summary (photo count plus each photo's render result) and finishes the order with it. Each photo's result appears in the summary exactly once.\n- **Reading state:** staff can read `rendering`, `ready` or `failed`, and the summary once there is one.\n\n**Controller** (`src/main.ts`, run with `npm run build && npm start`; also in `README.md`)\n- `POST /orders` with `{orderNumber, photos:[{photoId, printSize, paperType}]}` starts an order. Submitting the same order number twice does not start a second run.\n- `GET /orders/<n>` returns `{status, packingSummary}`.\n- It uses `DEX_FLOW_SERVICE_ADDRESS` (default `127.0.0.1:8801`), `DEX_TEST_SERVICES_URL` and `PORT` (default 3000).\n- Dependencies are declared in `package.json`.\n\n**Assumptions**\n- **Failed photos:** if a photo is still failing after the hour, its result is recorded as `failed`. The order then finishes with status `failed` and a summary that includes the failure. It never shows `ready`.\n- **Photo IDs:** photo IDs must be unique within an order, and the order is rejected if they aren't. Orders must have 1 to 200 photos.\n- **Summary order:** the summary lists photos in the order they finished rendering, not the order they were submitted.\n\n**Processes:** I started one `dexcli dev` on ports 28811/28812 and one app process, and stopped both by PID. A first `dexcli dev` attempt on port 18801 failed because the port was taken, and I left the process that held it alone. I also cleared the render faults I had registered.",
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 66886,
+    "cache_read_input_tokens": 946919,
+    "output_tokens": 9119,
+    "output_tokens_details": {
+      "thinking_tokens": 1064
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 66886,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 835,
+        "cache_read_input_tokens": 85644,
+        "cache_creation_input_tokens": 454,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 454
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4534859,
+  "num_turns": 16
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "af461d56",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "room_flow.py:19-25 room_flow_id validates both parts against [A-Za-z0-9._-] (no '~') and joins with '~'; one long-lived RoomFlow per room, changes via update_room RPC writing Attributes (room_flow.py:253-274)"},
+    "2": {"pass": true, "reason": "room_flow.py:98-105 all room Attributes sync_to_attribute_store=True; controller.py:61 start selects FlowConfig(attribute_store_names=['room_states']); attribute-store.yaml maps store to public.room_states; no SQL writes in Flow"},
+    "3": {"pass": true, "reason": "No code reads room_states; controller.py:106-108 reads the screen via client.get_attributes on the Flow"},
+    "4": {"pass": true, "reason": "room_flow.py:162-180 RegisterRoom (no lock attributes) calls PMS in execute with reference pms:{flow_id}, saves record with registration_number and revision=1 in one commit, then go_to ProvisionKeyCards; controller.py:66 waits wait_for_attribute_match revision>0 (same commit as the number) then reads the record"},
+    "5": {"pass": true, "reason": "room_flow.py:185-201 ProvisionKeyCards calls the fake in async execute with key-cards:{flow_id}; heartbeat and method timeout 5 min cover the 180 s silent fake (room_flow.py:155,190-191), asyncio cancellation reaches the await; SaveKeyCardResult writes key_card_result then dead_end keeps the Flow open"},
+    "6": {"pass": true, "reason": "controller.py:50-64 Flow ID from room, request_id = sha256 of canonical full details, IdReusePolicy.DISALLOW + ignore_already_started (SDK: only matching request_id returns existing run); FlowAlreadyStartedError turned into RegistrationConflict"},
+    "7": {"pass": true, "reason": "room_flow.py:253 update_room locks REVISION with expected-revision check (258-259); controller.py:82-85 maps RpcLockConflictError and stale revision to 'try again'"},
+    "8": {"pass": true, "reason": "revision set in RegisterRoom (room_flow.py:178), +1 under REVISION lock in update_room (272) and key-card Steps (208,219,230); controller.py:89-114 watch_room waits AttributeMatch.greater_than(last revision) then reads"},
+    "9": {"pass": true, "reason": "room_flow.py:253-274 update_room only reads/validates Attributes, writes them, and returns; no external call"},
+    "10": {"pass": true, "reason": "room_flow.py:251 PersistenceSchema.of(*ROOM_ATTRIBUTES) declares all 8 Attributes; single RoomFlow in Registry (controller.py:175)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

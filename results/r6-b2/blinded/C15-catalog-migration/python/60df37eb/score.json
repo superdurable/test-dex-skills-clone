@@ -1,0 +1,18 @@
+{
+  "run_id": "60df37eb",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "migration.py:45 BeginMigration returns go_to_many(ReadPage, AwaitPage); reader publishes to PAGES (migration.py:64), writer AwaitPage consumes it (migration.py:74)"},
+    "2": {"pass": true, "reason": "migration.py:57-68 ReadPage fetches one page per Execute and go_to(ReadPage, ReadRequest(next_cursor)); StepOptions execute_method_timeout=90s and heartbeat_timeout=90s (migration.py:52-53), both above one minute"},
+    "3": {"pass": true, "reason": "Only AwaitPage consumes PAGES with for_one() (migration.py:74); one message per page in export order (migration.py:64); WriteRecord writes page records one by one by index (migration.py:93-98)"},
+    "4": {"pass": true, "reason": "write_record call is in WriteRecord.execute (migration.py:93) and passes the Record whose number is the dedup reference (services.py:25-26); retry is harmless"},
+    "5": {"pass": true, "reason": "Reader's last execution publishes QueuedPage(final=True) to the same Channel after the last page and dead_end (migration.py:65-67); writer completes only on the marker (migration.py:78-79)"},
+    "6": {"pass": true, "reason": "graceful_complete(MigrationResult(read, written)) at migration.py:79; controller wait prints single_output(MigrationResult) (app.py:80)"},
+    "7": {"pass": true, "reason": "READ set only by ReadPage (migration.py:63), WRITTEN only by WriteRecord (migration.py:94) besides the initial 0 in the start Step; controller state reads both via get_attributes (app.py:69)"},
+    "8": {"pass": true, "reason": "flow_id derived from migration number (app.py:20-21) used in start_flow (app.py:61); state reads READ/WRITTEN (app.py:69-73); wait uses wait_for_flow + single_output (app.py:76-80)"},
+    "9": {"pass": true, "reason": "Only WaitFor is Wait.until(PAGES.for_one()) (migration.py:74); PersistenceSchema.of(READ, WRITTEN, PAGES) (migration.py:111); domain names CatalogMigration, ReadPage, WriteRecord, records-read, export-pages"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

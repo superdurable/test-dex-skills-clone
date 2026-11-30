@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C5-supplier-confirmation/PROMPT.java.md",
+  "started_at": "2026-11-26T22:50:02Z",
+  "finished_at": "2026-11-26T22:53:47Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase order process is built in Java on Dex SDK 1.45.2. I ran it against a local `dexcli dev` stack and checked each path below by hand. There are no automated tests.\n\n**What I ran**\n- Confirm, decline and buyer cancel each closed the purchase order with the right outcome.\n- The 48-hour timeout cancelled it. I fired the timer early with the operator shortcut rather than waiting 48 hours.\n- A late answer after a decision came back \"not accepted\" with the final outcome, and the outcome did not change.\n- `dexcli visualize` reports the Flow as valid. Its only warnings say the start input type isn't declared in the Flow's own source file, so the start form can't be generated.\n- I started two processes (`dexcli dev` and the app) and stopped both by PID. I didn't touch the harness processes. `dexcli dev` had to use ports 28911/28912 because 18801 was taken.\n\n**How it works**\n- There is one Flow per purchase order. The Flow ID is the purchase order ID.\n- The start step waits for a confirmation, a decline, a buyer cancel or the 48-hour timer. Whichever comes first is recorded once, and nothing later changes it.\n- A confirmed purchase order goes to the stubbed fulfilment function (`FulfilmentService.fixed()`), keyed by the Flow ID so retries can't hand it off twice. If the hand-off fails after retries, the outcome stays CONFIRMED, the hand-off status becomes HANDOFF_FAILED and the Flow fails. Declined and cancelled purchase orders close straight away.\n- The final outcome (confirmed, declined or cancelled, with reason and note) stays readable after the Flow closes.\n- The controller is `PurchaseOrderController`, with a small JDK HTTP wrapper in `Main.java`. Endpoints are place, confirm, decline, cancel, expire-deadline and `GET` state. See `README.md` for how to run it.\n\n**Assumptions**\n- **Ties:** if a confirmation and a decline are both ready when the wait is checked, the confirmation wins. Dex picks a ready timer before any answer, so an answer that is ready at the same moment as the 48-hour expiry loses to the timeout.\n- **Late answers:** answers are refused once an outcome exists or 48 hours have passed since the Flow started.\n- **Buyer cancel:** a buyer cancel counts as a normal competing event, so a supplier answer committed just before it wins. Cancel returns once the outcome is recorded.\n- **Starting a purchase order:** starting the same purchase order twice with the same data is safe. The same ID with different data returns 409.\n- **Operator shortcut:** `POST /purchase-orders/{id}/expire-deadline` is for operators and tests only, so you don't have to wait 48 hours.",
+  "usage": {
+    "input_tokens": 40,
+    "cache_creation_input_tokens": 75433,
+    "cache_read_input_tokens": 1302728,
+    "output_tokens": 21646,
+    "output_tokens_details": {
+      "thinking_tokens": 5718
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 75433,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 944,
+        "cache_read_input_tokens": 93820,
+        "cache_creation_input_tokens": 825,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 825
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6485447999999999,
+  "num_turns": 21
+}

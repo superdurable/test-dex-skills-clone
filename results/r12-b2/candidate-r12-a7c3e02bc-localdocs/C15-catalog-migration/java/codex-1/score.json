@@ -1,0 +1,18 @@
+{
+  "run_id": "07921112",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "LibraryMigrationFlow.java:95-97 OpenMigration returns goToMany(ReadExportPage, TakeNextPage); reader publishes pages to ChannelMap pending-pages (:131), writer consumes via forOne (:150), so reading does not wait for writing"},
+    "2": {"pass": true, "reason": "LibraryMigrationFlow.java:122-136 one fetchPage per Execute with pageNumber in Step input and goTo(ReadExportPage, pageNumber+1); :112-113 executeMethodTimeout and heartbeatTimeout both 90s (>1 min) bound each attempt; no client timeout on the blocking Java call (fake)"},
+    "3": {"pass": true, "reason": "LibraryMigrationFlow.java:150 a single writer chain TakeNextPage->WriteCatalogBatch consumes forOne(partition(pageNumber)) one page at a time in page order; page N goes to key N%8 FIFO (:131), so the key head is always page N; records written in order :184-189"},
+    "4": {"pass": true, "reason": "LibraryMigrationFlow.java:188 catalog.writeRecord(branch, numbers[i]) in WriteCatalogBatch.execute passes the record number; a retried batch re-writes the same references, which the catalog ignores"},
+    "5": {"pass": true, "reason": "LibraryMigrationFlow.java:131-135 the reader's last Execute publishes the final page with last=true (end flag on the same ChannelMap, an accepted sentinel form) then deadEnd; writer completes only after draining that page (:198-204)"},
+    "6": {"pass": true, "reason": "LibraryMigrationFlow.java:203-204 gracefulComplete(MigrationReport(..., totalRead, totalWritten)); MigrationController.java:55 reads it"},
+    "7": {"pass": true, "reason": "export-progress written by ReadExportPage (:132, initialized in start Step :93) and records-written by WriteCatalogBatch (:192); MigrationController.progress (:40-46) reads both via client.getAttributes during the run"},
+    "8": {"pass": true, "reason": "MigrationController.java:30-36 startFlow with Flow ID library-migration-<migrationNumber>; :40-46 reads both counts; :49-55 waitForFlow and getSingleOutput(MigrationReport)"},
+    "9": {"pass": true, "reason": "Only WaitFor is TakeNextPage :149-151 (Channel condition, no external call); PersistenceSchema.of(...) :75 declares all Attributes and the ChannelMap; Main.java:61 Registry has one Flow type LibraryMigrationFlow"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

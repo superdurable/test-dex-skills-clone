@@ -1,0 +1,17 @@
+{
+  "run_id": "dd56a675",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:42 flow_id_for derives the Flow ID from meter_id (sha256); flow.py:38 READINGS has one consumer TakeReading using READINGS.for_one() (flow.py:94-95); start input handled first by AddConsumption"},
+    "2": {"pass": true, "reason": "flow.py:86-88 CheckForLeaks returns force_complete_if_channels_empty(completed, StepMovement.of(TakeReading, None), READINGS); fallback returns to the only consumer; split into two Steps is an allowed alternative"},
+    "3": {"pass": true, "reason": "flow.py:58-62 AddConsumption.execute posts /consumption/readings with reference meter_id:sequence (flow.py:33-35); flow.py:80 CheckForLeaks.execute posts the leak check; the RPC makes no service call"},
+    "4": {"pass": true, "reason": "controller.py:77-109 starts with ALLOW_IF_NOT_RUNNING, request_id start:<seq>, ignore_already_started=True; on FlowAlreadyStartedError invokes enqueue_reading; not-found/closing errors loop back (controller.py:110-118); start-first is the skill's documented shape with the same guarantees"},
+    "5": {"pass": true, "reason": "consumption reference meter_id:sequence (flow.py:34) plus ADMITTED receipts in RPC (flow.py:144-147) and pre-read in controller.py:95-101; services-summary shows no key applied twice"},
+    "6": {"pass": true, "reason": "flow.py:84-85 CheckForLeaks increments COMPLETED; controller.py:120-135 progress reads it with client.get_attributes"},
+    "7": {"pass": true, "reason": "flow.py:140-148 RPC validates and publishes; it writes only ADMITTED, which no Step reads or locks; TakeReading is the only READINGS consumer"},
+    "8": {"pass": true, "reason": "flow.py:138 PersistenceSchema.of(READINGS, METER_ID, ADMITTED, COMPLETED) declares all; Registry([flow]) holds one Flow type MeterReadings (controller.py:201)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

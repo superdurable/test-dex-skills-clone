@@ -1,0 +1,18 @@
+{
+  "run_id": "42dcffc6",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/migration.ts:81 BeginMigration goToMany(FetchExportPage, AwaitExportPage); reader publishes to ChannelMap readyPages (:119), writer AwaitExportPage consumes it (:134); reading never waits for writes"},
+    "2": {"pass": true, "reason": "src/migration.ts:90-125 one page per FetchExportPage execution, next cursor in Step input (:124); executeMethodTimeoutMs and heartbeatTimeoutMs 85s > 1 min (:96); cancellationSignal passed to fetch (:105, catalog.ts:71) plus 70s client timeout; default bounded retry policy"},
+    "3": {"pass": true, "reason": "single writer branch, AwaitExportPage waitFor readyPages.forOne(lane) (:134) and writes page records by offset in order (:157-178); 8 FIFO lanes by pageNumber%8 still deliver page N as lane head, and the writer checks readyPage === pageNumber (:139) - different channel shape, same ordering guarantee"},
+    "4": {"pass": true, "reason": "WriteCatalogRecord.execute calls catalog.writeRecord with record_number in body (migration.ts:164, catalog.ts:53-58); services-summary shows 1200 applied, 4 duplicate, applied_more_than_once empty"},
+    "5": {"pass": true, "reason": "writer completes only after writing the last record of the page whose next_cursor is null (migration.ts:175-176 -> ReportMigration gracefulComplete :196); that page reference is the last message on the lane, so it acts as the end marker; reader only deadEnds (:122)"},
+    "6": {"pass": true, "reason": "ReportMigration output MigrationResult carries recordsRead and recordsWritten (migration.ts:195-196)"},
+    "7": {"pass": true, "reason": "records-read set only in FetchExportPage (migration.ts:118), records-written set only in WriteCatalogRecord (:169); controller.status reads both via client.getAttributes (controller.ts:39-50)"},
+    "8": {"pass": true, "reason": "controller.ts:11 Flow ID catalog-migration-<migrationNumber>; startFlow (:22), status reads the two counts (:39), wait uses waitForFlow and singleOutput (:58-64)"},
+    "9": {"pass": true, "reason": "only WaitFor (migration.ts:133-135) waits on a Channel, no external call; Attributes and ChannelMap declared in getPersistenceSchema (:218-223); single Flow type CatalogMigration in Registry (main.ts:24)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

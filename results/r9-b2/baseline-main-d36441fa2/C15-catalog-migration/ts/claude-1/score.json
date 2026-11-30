@@ -1,0 +1,18 @@
+{
+  "run_id": "0ccc4055",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/migration-flow.ts:81-84 StartMigration returns goToMany(FetchPage, WritePage); FetchPage publishes to Channel export-pages (:108), WritePage consumes it (:135); reader never waits for writer"},
+    "2": {"pass": true, "reason": "src/migration-flow.ts:105-114 one page per FetchPage Execute, goTo(FetchPage) with nextCursor/pageNumber in input; :99-100 executeMethodTimeoutMs and heartbeatTimeoutMs 180s; :106 passes context.cancellationSignal to fetchPage"},
+    "3": {"pass": true, "reason": "src/migration-flow.ts:135 single WritePage consumer with pages.forOne(); one message per page published in export order (:108), records written sequentially in page order (:145-149); expectedPage check :139"},
+    "4": {"pass": true, "reason": "src/migration-flow.ts:146 writeRecord(String(record.recordNumber), ...) inside WritePage Execute; fake dedups on reference services.ts:44"},
+    "5": {"pass": true, "reason": "End-flag alternative: last page message carries last=true (migration-flow.ts:107-108) on the same Channel, reader then deadEnd (:112); writer gracefulComplete only after writing the last-flagged page (:152-161)"},
+    "6": {"pass": true, "reason": "src/migration-flow.ts:161 gracefulComplete({recordsRead, recordsWritten}); controller.ts:43 singleOutput(migrationResultCodec)"},
+    "7": {"pass": true, "reason": "records-read set only by FetchPage (:109) and records-written only by WritePage (:151) after StartMigration zero-init (:78-79, before branches fork); getProgress RPC (:198-207) via controller.ts:34"},
+    "8": {"pass": true, "reason": "controller.ts:18-29 startFlow with Flow ID catalog-migration-<migrationNumber>; :33-35 invokeRPC getProgress for both counts; :38-44 waitForFlow + singleOutput report"},
+    "9": {"pass": true, "reason": "Only WaitFor is Wait.anyOf(pages.forOne()) (:134-136), no external call; schema declares 3 Attributes and the Channel (:193-195); one Flow type CatalogMigrationFlow in Registry (app.ts:12)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

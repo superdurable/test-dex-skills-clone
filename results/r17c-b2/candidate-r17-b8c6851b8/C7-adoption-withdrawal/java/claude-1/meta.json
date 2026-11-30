@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C7-adoption-withdrawal/PROMPT.java.md",
+  "started_at": "2026-11-30T03:28:33Z",
+  "finished_at": "2026-11-30T03:35:29Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption process is built in Java on Dex SDK 1.45.2. I ran it against my own `dexcli dev` and the provided visit service and exercised these scenarios:\n\n- **Normal path:** visit pass, then counselor approval.\n- **Failed visit:** I used the `visit_fails` fault, and the application was declined automatically.\n- **Withdrawal during a visit:** the application closed as withdrawn, the visit was cancelled at the service, and the stopped visit number was recorded.\n- **Withdrawal after a decision:** it changed nothing.\n- **Partner-started visit:** I started one directly and stopped it by its visit number.\n\nI did not exercise the same-moment withdrawal race, the 21-day timeout, or a Worker restart. The same-moment rule rests on one lock that the withdraw, decide and record-result handlers share, so I haven't seen a race happen.\n\nIt builds with `mvn -q package` into a runnable jar. The code is under `src/main/java/com/shelter/adoption`, and the only runtime dependency is `dex-sdk`. Run it with `DEX_TEST_SERVICES_URL` set, plus optional `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`) and `PORT` (default 8080). The routes are listed in `README.md`.\n\n## How it works\n- **Applications:** `AdoptionApplicationFlow` uses the application number as its ID. Staff read its status, visit number, decline reason and stopped visit number through the controller.\n- **Home visits:** `HomeVisitFlow` is its own top-level job, identified by its visit number. Its booking reference is the flow ID plus the run ID, so a retry books once and a later reopen books again. It checks the visit at intervals that grow to 60 seconds.\n- **Stopping a visit:** the stop call cancels the visit at the service. A stopped visit ends as `CANCELLED`, and a finished visit keeps its result.\n- **Withdrawal:** the withdraw and decide handlers and the record-visit-result step share one lock on the application status, so a withdrawal always wins. Withdrawal stops the visit job and also cancels at the visit service directly. That covers a visit job that hasn't booked yet, because the service cancels a booking when it arrives.\n- **21-day limit:** the visit job checks its own age on each poll and cancels itself after 21 days. Starters also set a Dex flow timeout of 21 days plus an hour as a backstop.\n\n## Assumptions\n- **Visit number:** an application's visit number is `HV-<application number>`.\n- **Visit ended without pass or fail:** if the visit ended any other way (cancelled by the visit team, stopped, or timed out), the application is declined with a reason. Otherwise it would wait forever.\n- **Foreign visit number:** if a partner already started that visit number for a different application, this application fails.\n- **No run-ID pinning:** SDK 1.45.2 has no run-ID parameter on describe or attribute reads, so the application tracks its visit by flow ID.\n- **Polling cost:** polling is cheapest at 60 seconds. A visit result can take up to about 30 seconds to reach the application.\n- **Partner starts:** a partner shelter that starts a visit without the 21-day flow-timeout option only gets the in-flow age check.\n\n## Cleanup\nI started two processes of my own, on ports 18801 and 18080, and stopped only those by PID. I didn't touch the harness `dexcli dev` or the test services. My `dexcli dev` also launched a Connectors MCP helper I didn't track, so it may still be running.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 113393,
+    "cache_read_input_tokens": 2217353,
+    "output_tokens": 34587,
+    "output_tokens_details": {
+      "thinking_tokens": 13439
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 113393,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1200,
+        "cache_read_input_tokens": 132127,
+        "cache_creation_input_tokens": 478,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 478
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0212732999999998,
+  "num_turns": 25
+}

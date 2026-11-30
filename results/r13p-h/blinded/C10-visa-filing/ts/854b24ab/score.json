@@ -1,0 +1,20 @@
+{
+  "run_id": "854b24ab",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-flow.ts:41-50 SubmitApplication.execute calls portal.submit with reference visa-<applicationNumber> (src/services.ts:33), executeRetry maximumAttempts 5, ExecuteFailure.proceedTo(SubmissionFailed); SubmissionFailed (64-71) sets status 'submission failed' and calls notify.staff on the provided service; repeat only re-sets the status and may resend one notice (service has no key)."},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurity.waitFor (82-85) waits only on Timer.byDuration; execute (86-103) makes one portal.checkStatus with context.cancellationSignal plus a 20s client timeout (services.ts:13) inside a 60s method timeout, then goTo(CheckSecurity); not-ready is a normal branch; loop bounded by the 14-day Flow timeout."},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup (<=1s, 20s client cap) fits the 60s executeMethodTimeoutMs (80); status.set(context, result) at 101 commits the observed status each round, so the Attribute always reflects the latest change."},
+    "4": {"pass": false, "reason": "3-day bound is a Worker-clock deadline carried in the input: deadlineMs = Date.now() + CHECK_DEADLINE_MS (56), checked only after a lookup in execute (96); no durable Timer/watchdog started at submission; a rubric-listed fail (deadline from the Worker clock carried in the input)."},
+    "5": {"pass": true, "reason": "src/visa-flow.ts:92-95 refused sets status 'refused' and returns gracefulComplete('refused'), no retry."},
+    "6": {"pass": true, "reason": "Every observed status (received at 52, in review/received at 101, approved 89, refused 93) commits to the status Attribute; controller /watch uses client.waitForAttributeMatch(status, notEqualTo(seen)) (src/main.ts:78) and readState via getAttributes for a fresh screen (26-29, 73)."},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot (134-141) publishes the slot to Channel pickup-slot-chosen; AwaitPickup.waitFor slotChosen.forOne() and execute completes the application (108-117)."},
+    "8": {"pass": true, "reason": "src/main.ts:53-54 starts with timeoutMs 14 days and FlowTimeoutPolicy.HANDLER; handleTimeout (visa-flow.ts:144-152) withdraws via portal.withdraw only when case-number is set, notifies the traveler, sets status 'expired'."},
+    "9": {"pass": true, "reason": "src/main.ts:48-56 startFlow with Flow ID visa-<n> and 14-day timeout; 65 invokeRPC choosePickupSlot; 27 getAttributes reads status; 78 waitForAttributeMatch waits for a change."},
+    "10": {"pass": true, "reason": "CheckSecurity.waitFor (82-85) and AwaitPickup.waitFor (111) touch no external system; the only RPC lock (pickupSlot.lock(), 134) is not taken by any Execute across a status call."},
+    "11": {"pass": true, "reason": "getPersistenceSchema (129-131) declares status, case-number, traveler, pickup-slot and Channel pickup-slot-chosen; single Flow type VisaApplicationFlow in the Registry (main.ts:17)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

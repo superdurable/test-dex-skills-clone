@@ -1,0 +1,18 @@
+{
+  "run_id": "170772f9",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "main.go:22-34 Controller.Open starts one GymFlow per gym ID with RequestID and IgnoreError, no Flow timeout; members and check-ins are AttributeMap data of that run (gym.go:53-55); main.go:107 Close stops the whole run via StopFlow."},
+    "2": {"pass": true, "reason": "Per-member instance alternative: gym.go:77 memberKey = SHA-256 of canonical card names the Members instance; main.go:35-43 loads (and for writes locks) exactly that instance; gym.go:94/113/130 read only that instance, no scan."},
+    "3": {"pass": true, "reason": "gym.go:76 normalize (TrimSpace + ToUpper) is applied inside memberKey, used by both controller (main.go:36) and RPCs (gym.go:94,113,130)."},
+    "4": {"pass": true, "reason": "main.go:39 locks only the target member instance via RPCInvokeOptions.LockAttributeMapInstances (the documented Go pattern); different members never share a lock; same-member concurrent writes get RPCLockConflictError, plus revision check gym.go:120 rejects a stale update so no change is lost."},
+    "5": {"pass": true, "reason": "N/A: per-member instance alternative of item 2, no partition count."},
+    "6": {"pass": true, "reason": "gym.go:140-171 RecordCheckin locks log-state and the current chunk, appends with a sequence, and archives a full 100-entry current chunk to an immutable instance named by its zero-padded first sequence (gym.go:156-160) in the same call."},
+    "7": {"pass": true, "reason": "Token = high sequence snapshot (main.go:74-105, gym.go:176-211); a page loads only current plus at most two named chunks, returns entries newest first and Next = low-1; sequences and archived chunks never change, so any returned token rereads the same entries (pages may span two chunks, stable)."},
+    "8": {"pass": true, "reason": "main.go:22-109 Controller exposes Open, Register, Update, Member, Checkin, Page, Close with instance load/lock options; run() at main.go:153-189 exercises each."},
+    "9": {"pass": true, "reason": "gym.go:60-62 PersistenceSchema declares members, checkin-chunks, log-state; names are gym-domain names."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

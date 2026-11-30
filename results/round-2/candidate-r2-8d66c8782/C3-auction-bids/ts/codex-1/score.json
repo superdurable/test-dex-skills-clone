@@ -1,0 +1,25 @@
+{
+  "run_id": "104358fd",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.ts:55-56 placeBid validates bidder and positive amount and returns {accepted:false, reason} before bids.publish"},
+    "2": {"pass": false, "reason": "src/auction.ts:53 placeBid has lockAttributes:[state.lock()] and RunAuction holds executeLockAttributes on state (line 22); concurrent bids get RpcLockConflictError, which the controller retries (controller.ts:12-16)"},
+    "3": {"pass": true, "reason": "src/auction.ts:26-35 RunAuction is the only consumer of 'accepted-bids' and the only writer of bid-chunks, appends in Channel order with nextSequence, and loops via goTo(RunAuction) (line 45)"},
+    "4": {"pass": true, "reason": "src/auction.ts:62-68 closeAuction records the note in auction-state and publishes a close marker that wakes RunAuction; RunAuction completes at line 36-38"},
+    "5": {"pass": true, "reason": "Alternative mechanism: close marker shares the FIFO Channel with bids, closeAuction and placeBid are serialized on the state lock so no bid is accepted after closing (line 57), and RunAuction completes only when bids.size==0 (line 36), so every earlier bid is drained first"},
+    "6": {"pass": true, "reason": "src/auction.ts:23 Wait.anyOf(bids.range(1,50), Timer.byDuration(THIRTY_DAYS)); each goTo(RunAuction) registers a new Timer; hasTimerFired with an empty queue ends as inactivity (line 40-42)"},
+    "7": {"pass": false, "reason": "src/auction.ts:22 executeLoadAttributeMaps:[chunks] loads every chunk instance (up to 2,000 bids) on each execution instead of only the current chunk"},
+    "8": {"pass": true, "reason": "src/auction.ts:14,31-33 ring of 40 slot keys; a reused slot drops bids older than sequence-2000, so the total is bounded at 2,000; the oldest kept bid derives from nextSequence (line 75)"},
+    "9": {"pass": false, "reason": "src/auction.ts:70 getBidPage RPC uses loadAttributeMaps:[chunks], loading all chunks for every page instead of only the chunks the page needs"},
+    "10": {"pass": true, "reason": "src/auction.ts:5,37,41 auction-state holds status open/closing/ended with reason seller or inactivity and the note; getBidPage returns it (line 83)"},
+    "11": {"pass": true, "reason": "src/controller.ts:20 startFlow with the lot ID as Flow ID, ignoreAlreadyStarted:true and IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "src/controller.ts:24,27 invokeRPCWithOptions for placeBid and closeAuction on the lot Flow ID; the RPC refusal {accepted:false, reason} is returned to the caller"},
+    "13": {"pass": true, "reason": "src/controller.ts:28 read uses client.invokeRPC(auction.getBidPage), which returns the page and the status"},
+    "14": {"pass": true, "reason": "src/auction.ts:14,32 at most 40 slots of 50 bids; auction-state holds only status, reason, note and nextSequence"},
+    "15": {"pass": true, "reason": "src/auction.ts:23 WaitFor only builds Conditions; sequence numbers come from auction-state nextSequence (line 29)"},
+    "16": {"pass": true, "reason": "src/auction.ts:52 persistence schema declares auction-state, bid-chunks and the single accepted-bids Channel (bids and close share one Channel by design)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 16
+}

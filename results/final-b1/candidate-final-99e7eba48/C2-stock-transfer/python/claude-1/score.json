@@ -1,0 +1,23 @@
+{
+  "run_id": "6b59555e",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfers/flow.py:103-107 CheckSourceStock reads get_stock before any write; too few units sets REFUSED and graceful_complete, no stage or reversal runs"},
+    "2": {"pass": true, "reason": "transfers/flow.py:114-188 WriteDispatchNote -> RemoveFromSource -> WriteArrivalNote -> AddToDestination, one effect per Step"},
+    "3": {"pass": false, "reason": "transfers/flow.py:14 STAGE_RETRY_LIMIT is 1 hour, but failure_demo.py:6 monkeypatches it to 5 seconds so the demo can shorten the business retry window (owner rule: shortened business duration fails the item)"},
+    "4": {"pass": true, "reason": "transfers/flow.py:122,142,161,181 on_execute_failure_proceed_to(ReverseTransfer)"},
+    "5": {"pass": true, "reason": "transfers/flow.py:66-69 calls every undo newest first with the original reference; undo of a never-applied operation is a no-op by contract (warehouse.py:5-7), same as the reference design"},
+    "6": {"pass": true, "reason": "transfers/flow.py:70-73 STATUS set to failed and graceful_complete(TransferOutcome(FAILED))"},
+    "7": {"pass": true, "reason": "transfers/flow.py:57 ReverseTransfer RetryPolicy(total_duration=REVERSAL_RETRY_LIMIT) = 1 day"},
+    "8": {"pass": true, "reason": "transfers/flow.py:41-43 ref = transfer_id/<op>, distinct per op and undo (dispatch-note, undo-dispatch-note, ...), stable across attempts"},
+    "9": {"pass": false, "reason": "transfers/flow.py:12 defines IN_PROGRESS but no Step or start option ever writes it; a running transfer reads STATUS as empty string (controller.py:61), contradicting TransferState's documented in_progress value"},
+    "10": {"pass": true, "reason": "transfers/controller.py:49-53 client.start_flow(flow, request.transfer_id, request, ...); state read uses the same transfer_id"},
+    "11": {"pass": true, "reason": "transfers/controller.py:58 client.get_attributes(transfer_id, STATUS, STAGE, REASON, REVERSAL)"},
+    "12": {"pass": true, "reason": "transfers/flow.py all warehouse calls inside execute; no WaitFor"},
+    "13": {"pass": true, "reason": "transfers/flow.py no clock or randomness in Step code (uuid4 only in main.py demo IDs)"},
+    "14": {"pass": true, "reason": "transfers/flow.py:207 PersistenceSchema.of(STATUS, STAGE, REASON, REVERSAL); StockTransferFlow and Step types are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

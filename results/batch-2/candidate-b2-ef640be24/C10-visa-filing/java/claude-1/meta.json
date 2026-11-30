@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C10-visa-filing/PROMPT.java.md",
+  "started_at": "2026-11-24T21:58:20Z",
+  "finished_at": "2026-11-24T22:04:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in Java on the released Dex SDK 1.45.2. Both integration tests pass against a local `dexcli dev` server, and `dexcli visualize` reports the flow as valid with no diagnostics.\n\nThe two tests cover:\n- **Happy path:** a received, in review, approved check streams each change in turn. The traveler then picks a pickup slot, a second pick is rejected, and the application ends as pickup scheduled.\n- **Submission refusal:** the portal refuses five times, the application is recorded as submission failed, and staff are notified.\n\nI did not test the 3-day check-overdue path or the 14-day expiry. The 14-day expiry can't be tested without waiting 14 days, and I didn't try skipping the 3-day timer.\n\n**Process (`VisaApplicationFlow.java`)**\n- **Submission:** the flow ID is the portal reference, so retries count as one submission. The submission gets 5 attempts. If all fail, the application is recorded as submission failed and staff are notified.\n- **Check:** a poll step and a 3-day timer start together. The poll step looks up the portal every 30 seconds and finishes each time the status changes. It records the new status, then loops, approves or refuses. On approval it cancels the timer. If the timer fires first, the application is recorded as check overdue and staff are notified.\n- **Pickup:** after approval, an RPC `choosePickupSlot` accepts one slot, and only once the application is approved.\n- **Expiry:** the flow timeout is 14 days. On expiry the handler withdraws the case by our reference, records \"expired\", and notifies the traveler. Each effect uses a fixed key, so a retry doesn't repeat it.\n- **Live status:** each change is written to a stream and to an attribute, and both are committed with the step. A watcher reads the stream and anyone opening the screen later reads the attribute.\n\n**Controller and stand-ins**\n- **`VisaApplicationController`:** it provides `startApplication` (a repeat start is harmless), `choosePickupSlot`, `getApplicationState` and `awaitCheckStatusChange`.\n- **Stand-ins:** `FixedConsulatePortal` and `FixedNotifications` return fixed results and call nothing.\n- **Wiring:** `VisaApplicationApp` wires the worker and client, and its `main` runs a sample application.\n- **Tests:** `VisaApplicationIntegTest` needs a running server. Run `DEX_ADDRESS=127.0.0.1:8801 mvn test` against `dexcli dev`.\n\n**Things to know**\n- **Watcher lag:** a stream notice can arrive a moment before the status attribute commits. A watcher should open with `getApplicationState`, then loop on `awaitCheckStatusChange`.\n- **Unspecified portal errors:** the spec doesn't say what happens if status lookups keep erroring. Lookups retry 5 times, and after that the flow fails visibly in Dex Web. I added no recovery route, so staff aren't notified in that case.\n- **Withdraw on unknown reference:** expiry withdraws by reference, even if the submission never finished. This assumes the real portal accepts a withdrawal for an unknown reference.\n- **No Actions or Summary views:** the Java SDK has no Action API for Dex Web, and I added no Summary or Display views. The flow carries only the `dex:group` and `dex:explanation` directives.\n\nI did not use `dex:` directives or syntax that the FDG reference doesn't list for Java. I couldn't reach that reference page, so the directive choice follows the Java example project."
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "27a4449b",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingJobFlow (grading_job.py:69) is its own top-level Flow, registered in the same Registry (controller.py:67), started by StartGradingJob via Client with stable Flow ID grading-<session>-<sheet> and request_id (marking_session.py:164-179), waited on durably by a Timer polling loop in AwaitGradingJob (marking_session.py:188-208); ScoreSheet.execute calls score_sheet (grading_job.py:64); limit and ending rule hold (items 3, 5)"},
+    "2": {"pass": true, "reason": "Flow ID session-<number> (controller.py:80); OpenMarkingSession hands the first 10 sheets to StartGradingJob and publishes the rest to WAITING, then starts DispatchSheets (marking_session.py:97-118); controller refuses an empty batch and more than 2,010 (10 running + 2,000 waiting) before the start (controller.py:72); an RPC before the first Step returns starting and the controller retries, nothing is lost"},
+    "3": {"pass": true, "reason": "Counter SessionState.grading under SESSION_STATE lock; exactly one DispatchSheets exists while grading<10 (marking_session.py:116,150,231) and it takes at most 10-grading sheets (for_range at_most, marking_session.py:129-132); RecordGradingEnd re-arms the dispatcher when a full pool frees a slot, so all 10 slots are used; equivalent bounded mechanism to the worker pool"},
+    "4": {"pass": true, "reason": "submit_sheet is transactional with lock on SESSION_STATE (marking_session.py:257), checks the waiting counter >= 2000 and returns retry_later (278-279), else publishes and increments the counter in the same commit (284-294); the check is serialized with Steps that take the same lock; two 1,000-message ChannelMap instances (queue_channel, line 81); controller reports retry_later and maps RpcLockConflictError retries to retry_later (controller.py:185,199)"},
+    "5": {"pass": true, "reason": "RecordGradingEnd under SESSION_STATE lock decrements grading and force_completes only when grading==0 and waiting==0 (marking_session.py:217-229); waiting counts every published sheet until DispatchSheets' locked Execute moves it to grading, and the RPC's publish+increment shares the lock, so a sheet accepted at that moment either commits first (blocks the close) or sees a completed Flow; equivalent atomic guarantee to ForceCompleteIfChannelsEmpty, not an unlocked Channel size check"},
+    "6": {"pass": true, "reason": "_submit maps FlowClosingError and FlowNotActiveOrNotFoundError (with describe_flow not RUNNING) to closed (controller.py:187-194); send_sheet never starts a new session run and start uses IdReusePolicy.DISALLOW (controller.py:83)"},
+    "7": {"pass": true, "reason": "SessionState Attribute holds graded, grading and waiting counters (marking_session.py:50-54), read via client.get_attributes in session_status (controller.py:100-115); waiting is a locked Attribute counter instead of Channel size, which gives the same count readable through the Client"},
+    "8": {"pass": true, "reason": "Controller.start_session, send_sheet (invoke_rpc submit_sheet), session_status (controller.py:70-116) and CLI commands start/send/session (controller.py:249-276)"},
+    "9": {"pass": true, "reason": "No SubFlows, Step types are class names without '-'; submit_sheet only validates, checks the counter, publishes and updates bookkeeping Attributes (no external call); SESSION_STATE, SHEET_STATUS, REGRADES, WAITING declared (marking_session.py:255) and JOB, SCORE (grading_job.py:77); Flow types MarkingSessionFlow and GradingJobFlow unique; only DispatchSheets consumes WAITING (marking_session.py:136)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

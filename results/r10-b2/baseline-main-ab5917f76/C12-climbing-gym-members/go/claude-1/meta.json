@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C12-climbing-gym-members/PROMPT.go.md",
+  "started_at": "2026-11-27T03:41:51Z",
+  "finished_at": "2026-11-27T03:44:45Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The gym directory and check-in log are built in Go on the released Dex SDK (v1.45.16), with a controller that runs every action. I ran the controller against my own `dexcli dev` and it passed.\n\nWhat the controller run showed:\n- **Card numbers:** `\" abc-12345\"` and `\"ABC-12345\"` registered and looked up as the same member, and a duplicate registration was rejected.\n- **Same-member updates:** two simultaneous updates to one member (tier and belay certification) both survived.\n- **Different members:** 20 members registered at once without trouble.\n- **Check-in paging:** after 250 check-ins, the three pages held 50, 100 and 100 entries, newest first. Reading a page twice returned the same entries.\n- **Gym leaving:** after the gym left, the status read \"closed\" and member and log reads were refused.\n\n`dexcli visualize` renders the Flow with no errors. It does show lock warnings, because this SDK version has no option to declare lock requirements on Attributes. I stopped my dev stack by its PID (26040), and the harness processes were untouched.\n\n**How it works.** Each gym is one long-lived Flow (`gym-<gymID>`). It opens when the gym joins and closes the whole directory and log together when the gym leaves.\n- **Directory:** members are spread over 1024 fixed partitions by a hash of the cleaned card number (spaces removed, upper-cased). A lookup reads one partition, never the whole directory. An update locks only its own partition, so different members never block each other, and two updates to one member queue up. If the lock stays busy after 8 retries, the caller gets \"try again\".\n- **Log:** check-ins are stored in blocks of 100, and full blocks never change. The newest page grows until it reaches 100 entries. Each page gives the token for the next older one.\n\n**Assumptions I made:**\n- No external services were needed, so I stubbed none.\n- Check-ins aren't checked against the directory.\n- The log keeps every check-in with no pruning.\n- A duplicate registration and an update to an unknown card are both rejected.\n- A write that races the leave request can still land just before the Flow closes.\n\nTo run it, start `dexcli dev`, then `go run ./cmd/controller -addr 127.0.0.1:<port>`. The code is in `gym/flow.go`, `gym/service.go` and `cmd/controller/main.go`, and `README.md` has the design notes.",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 75107,
+    "cache_read_input_tokens": 1399524,
+    "output_tokens": 20806,
+    "output_tokens_details": {
+      "thinking_tokens": 3685
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 75107,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 794,
+        "cache_read_input_tokens": 93261,
+        "cache_creation_input_tokens": 1058,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1058
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6485244000000001,
+  "num_turns": 22
+}

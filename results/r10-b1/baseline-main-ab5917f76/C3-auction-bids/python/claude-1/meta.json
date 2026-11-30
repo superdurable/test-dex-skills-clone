@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-27T04:27:41Z",
+  "finished_at": "2026-11-27T04:31:43Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built and runs. `demo.py` drives it end to end against a local Dex server, and the `dexcli visualize` check on the Flow reports no errors.\n\n**What I ran (all passed):**\n- Invalid bids (no bidder, zero or negative amount) are refused immediately with a reason.\n- 230 bids placed at the same moment were all accepted, with none refused for contention. All were recorded, and page 1 held bids 230 down to 181.\n- The seller ended the auction. State then showed ended, with the note and how it ended. A later bid and a second end request were both refused.\n- 2,330 bids on one lot (the optional `RETENTION=1` run): page 40, the last page guaranteed to be kept, had a full 50 bids. Pages past about page 46, which hold only dropped bids, came back empty.\n- The unsold path ended the lot as unsold after I skipped the 30-day timer through the Client. That skip is a test hook in `demo.py`, not part of the controller. I did not wait out a real 30 days.\n\nI started one `dexcli dev` on ports 18801/18802 with its own temp state directory, and stopped only that PID (8013 in the last plain run).\n\n**How it works:**\n- There is one Dex Flow per lot, with Flow ID `lot-<id>`. The model is in the docstring of `auction/lot_flow.py`.\n- Bidding takes no lock, so a bid never conflicts with another bid.\n- A bid counts as accepted once it is queued. It is then numbered and written to history shortly after, so a read can lag for a moment.\n- Every recorded bid restarts the 30-day timer.\n- History is kept in chunks of 50 bids, and chunks older than the newest 2,000 bids are deleted. Pages are 50 bids, newest first.\n- The controller is `auction/service.py` (`AuctionController`). It has `start`, `open_lot`, `place_bid`, `end_auction`, `get_state`, `get_bids(page)` and `close`.\n\n**Assumptions** (also in `README.md`):\n- Amounts are integer US cents, not floats.\n- Between 2,000 and 2,049 bids are kept, because whole chunks are dropped.\n- Reading a closed lot works only while the server still retains the closed run.\n- Right at the 30-day expiry, a bid accepted at that exact moment is still recorded, and the lot is still labelled unsold.\n- No external services were involved, so there are no stand-in functions.\n- Opening a lot with an ID that already exists attaches to the existing lot.\n\nTo run it:\n\n`PYTHONPATH=. .venv/bin/python demo.py`\n\nThe virtual environment is `.venv`, with `dex-python-sdk==1.45.17`.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 71492,
+    "cache_read_input_tokens": 1476060,
+    "output_tokens": 24415,
+    "output_tokens_details": {
+      "thinking_tokens": 8930
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 71492,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 901,
+        "cache_read_input_tokens": 89647,
+        "cache_creation_input_tokens": 1057,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1057
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.677816,
+  "num_turns": 23
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C20-travel-assistant/PROMPT.go.md",
+  "started_at": "2026-11-27T02:38:48Z",
+  "finished_at": "2026-11-27T02:48:05Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built in Go on the Dex SDK v1.45.16, and all seven end-to-end tests pass. They ran against my own `dexcli dev` on port 58801. I also started the HTTP controller and walked a booking through it, including the live stream. `dexcli visualize` reports the Flow as valid.\n\n## How it works\n\nEach employee has one long-lived Flow, `travel-<employeeId>`.\n\n- **Queued messages:** a message is queued first and saved to history only when its answer starts. Answers therefore come out in the order sent.\n- **Approval:** a booking or cancellation stores the exact request and a digest of it. The approval must echo that digest, and it is accepted only once.\n- **Never twice:** the provider reference comes from the Flow ID and the call ID, so every retry sends the same reference. If the booking service times out after booking, the retry returns the first booking. If retries run out, the assistant looks the reference up and saves what actually happened, or `unknown` if it can't confirm.\n- **Stop:** it ends the model call and any approval wait at once. A booking or cancellation that has already started finishes and keeps its result. Calls that never started get a `cancelled` result.\n- **History:** every message is kept in 50-message pages that can be read by token. The model receives only a running summary plus at most 30 recent messages.\n- **Reload:** `get_snapshot` returns the newest history, any pending approval, the queued messages and the current state.\n- **Model switch:** the fast/careful choice is copied into the answer when it starts, so a switch applies from the next answer.\n\n## What's in it\n\n- **Process:** `travel/flow.go`, with helpers in `travel/history.go`.\n- **Fakes:** `travel/services.go` has the fixed-result services. Flights `FL-TIMEOUT`, `FL-SLOW` and `FL-SOLDOUT` let you trigger the awkward cases.\n- **Controller:** it is a set of Go methods in `travel/app.go` and an HTTP server in `cmd/travel/main.go`. It starts the conversation, sends messages, stops, approves, switches model, reads state, history and live text.\n- **Tests and docs:** `travel/e2e_test.go` and `README.md`. The README has the model, run instructions and limits.\n\n## Assumptions\n\n- The controller trusts the employee ID it is given. Authenticating employees is left to the caller.\n- A Stop that arrives after a booking or cancellation has been handed to its Step does not cancel it.\n- The partial text streamed before a Stop is not saved. Only a notice that the answer was stopped is.\n- There is no continue-as-new for a Flow that runs for years, so its run history grows with the number of turns.\n- `summary.through` reads 0 when no summary exists yet. Use `summary.text == \"\"` to tell.\n- The analyzer still warns that `turn` and `pending-approval` have several writers. They all share one lock, but this SDK version has no way to declare that.\n- It also warns that `reconcileTool` is reached only through a failure route, which is expected.\n\n## Processes\n\nI started `dexcli dev` (PID 37418) and the controller (PID 39346). I stopped both by PID, and nothing of mine is still running. I did not touch the harness's processes, and I deleted my local state and log files afterwards.",
+  "usage": {
+    "input_tokens": 84,
+    "cache_creation_input_tokens": 141118,
+    "cache_read_input_tokens": 4474741,
+    "output_tokens": 66571,
+    "output_tokens_details": {
+      "thinking_tokens": 22921
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 141118,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1091,
+        "cache_read_input_tokens": 158383,
+        "cache_creation_input_tokens": 1947,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1947
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.6778241000000003,
+  "num_turns": 43
+}

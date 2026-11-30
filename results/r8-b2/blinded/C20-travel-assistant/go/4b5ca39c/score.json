@@ -1,0 +1,19 @@
+{
+  "run_id": "4b5ca39c",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "travel/app.go:14 FlowIDFor = travel-<employeeId>; app.go:96 StartFlow sets no Flow timeout; flow.go:384-405 generateAnswer rebuilds model input from SummaryAttr + RecentAttr each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.go:91-132 appendHistory writes sequential chunks (current + immutable 0000000N archives, never deleted) with HistoryMetaAttr; app.go:147-181 History reads one map instance per page; flow.go:740-779 compaction only trims RecentAttr, SummaryState.ThroughSeq records the summarized range"},
+    "3": {"pass": true, "reason": "flow.go:223-231 SetModel RPC stores ModelChoiceAttr; flow.go:332-339 awaitUserMessage copies it into TurnState.Model, generateAnswer uses turn.Model (flow.go:403)"},
+    "4": {"pass": true, "reason": "flow.go:487-498 commitAnswer stores PendingApproval (ActionID, ToolCallID, Kind, Args, Digest) in TurnAttr and the tool-call message in history before anything runs; ApproveAction (flow.go:158-185) requires matching ActionID+Digest under turn lock; awaitApproval (flow.go:538) ignores decisions for other ActionIDs; only Approve=true approves; search/policy run without approval (flow.go:425)"},
+    "5": {"pass": true, "reason": "flow.go:586-620 performAction is its own Step; reference BookingReference(TRV-, FlowID-tN-aM) (types.go:148, flow.go:489,554) is fixed in the Step input so all 6 retries reuse it and it is unique across Flows; exhausted retries go to actionUnconfirmed (flow.go:591,631-636) which records unconfirmed without rebooking"},
+    "6": {"pass": true, "reason": "flow.go:141-150 SendMessage only publishes to the UserMessages Channel; awaitUserMessage (flow.go:319-350) takes ForOne in FIFO order and is reached only after the previous turn ends (compactContext/applySummary -> awaitUserMessage); no second turn starts concurrently"},
+    "7": {"pass": false, "reason": "StopAnswer (flow.go:193-220) correctly cancels generateAnswer/awaitApproval under turn lock and never cancels performAction, but resolveStopped (flow.go:697-716) only appends a stopped note: the book/cancel tool call committed by commitAnswer (flow.go:474) gets no canceled tool result, so the never-started call is not recorded as canceled and leaves a dangling tool call in the model window"},
+    "8": {"pass": true, "reason": "flow.go:395-405 BufferedTextStream writes AnswerText while the model produces it; commitAnswer persists the assistant message (flow.go:474); GetConversation (flow.go:270-301) returns turn (pending approval), recent messages and queued Channel messages; older history via app.go History"},
+    "9": {"pass": true, "reason": "cmd/controller/main.go:74-119 start, send, approve/reject, stop, model, state (snapshot), history [cursor], watch; app.go:204-211 WatchText passes the ReadStream resume token"},
+    "10": {"pass": true, "reason": "Model and tool calls only in Execute (flow.go:402,425,601,745); WaitFor only returns Channel conditions (flow.go:319,520); GetPersistenceSchema (flow.go:52-58) lists every Attribute, AttributeMap, Channel and Stream; single Flow type TravelAssistantFlow; Flow input is dex.None, no credentials"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

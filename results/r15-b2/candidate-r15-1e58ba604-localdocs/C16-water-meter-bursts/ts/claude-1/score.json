@@ -1,0 +1,17 @@
+{
+  "run_id": "0b0f6afb",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:18-19 Flow ID meter-<meterId>; meter-flow.ts:32 single Channel reading-queue consumed only by HandleReading via queue.forOne() (meter-flow.ts:58), start input handled first"},
+    "2": {"pass": true, "reason": "meter-flow.ts:78 forceCompleteIfChannelsEmpty(\"idle\", StepMovement.of(this, {}), queue) after each reading, fallback loops to HandleReading with empty input"},
+    "3": {"pass": true, "reason": "meter-flow.ts:70-71 addToConsumption then checkLeak inside execute; services.ts:30 reference `${meterId}:${sequence}`; RPC submitReading only publishes"},
+    "4": {"pass": true, "reason": "controller.ts:32-52 start-first variant (same guarantees, and the skill's own drain-external-Channel pattern): ALLOW_IF_NOT_RUNNING + requestId start:<key> + ignoreAlreadyStarted; on FlowAlreadyStartedError invokes submitReading RPC; on FlowNotActiveOrNotFoundError/FlowClosingError loops to start again; other errors rethrown; bounded loop returns unconfirmed (503), not swallowed"},
+    "5": {"pass": true, "reason": "services.ts:30 stable reference meterId:sequence makes consumption idempotent; meter-flow.ts:67-68 also skips sequences in recent-sequences; services-summary shows no key applied twice"},
+    "6": {"pass": true, "reason": "meter-flow.ts:34,72 handled-count Attribute written by HandleReading; read via describeProgress RPC (meter-flow.ts:104-112) through Client in controller.getProgress (controller.ts:58-60)"},
+    "7": {"pass": true, "reason": "meter-flow.ts:98-101 submitReading only publishes, writes no Attribute; describeProgress is read-only; HandleReading is the only consumer of reading-queue"},
+    "8": {"pass": true, "reason": "meter-flow.ts:94 schema declares handled-count, leak-count, recent-sequences and reading-queue; Registry holds only MeterReadingsFlow (app.ts:12)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

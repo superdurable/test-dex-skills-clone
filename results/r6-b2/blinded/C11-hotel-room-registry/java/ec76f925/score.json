@@ -1,0 +1,19 @@
+{
+  "run_id": "ec76f925",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "RoomFlow.roomFlowId (RoomFlow.java:62) builds room-{hotel}-{room}; RoomDetails.validate (RoomDetails.java:10) forbids '-' in hotelCode, so the first dash splits uniquely and two registered rooms never share a Flow; changes are the applyRoomChange RPC writing Attributes (RoomFlow.java:217). Note: changeRoom/readRoom do not re-validate, so hotel 'A-B' room 'C' is routed to hotel A room B-C, but that room can never be registered."},
+    "2": {"pass": true, "reason": "status/rate_class/housekeeping_notes/last_cleaned_at/key_card_result marked syncToAttributeStore (RoomFlow.java:29-40); startFlow selects configOverride attributeStoreNames(\"room_states\") (RoomController.java:75); ops/attribute-store.yaml maps store room_states to public.room_states; no SQL writes in code."},
+    "3": {"pass": true, "reason": "No code reads room_states; readRoom/readRegisteredDetails use client.getAttributes on the Flow (RoomController.java:122,163)."},
+    "4": {"pass": false, "reason": "PMS call in first Step Execute with Flow ID reference (RoomFlow.java:111) and number saved with revision bump in SaveRegistrationNumber (RoomFlow.java:131-132) is fine, but the controller waits on revision > 0 (RoomController.java:86) while applyRoomChange also advances revision from 0 (RoomFlow.java:225,248, no refusal before the number is saved): a device change with expectedRevision=0 during the PMS seconds makes registerRoom return REGISTERED with registrationNumber null, so the match does not prove the number is saved."},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls keyCardSetup(context.getFlowId(), ...) in Execute with 20 min method and heartbeat timeout, maximumAttempts 3, totalDuration 70 min (RoomFlow.java:148-163); SaveKeyCardResult writes result under room_lock and returns deadEnd so the Flow stays open (RoomFlow.java:183-186)."},
+    "6": {"pass": true, "reason": "Flow ID from room, requestId = SHA-256 of all four registration fields (RoomController.java:62,169-171), ignoreAlreadyStarted + IdReusePolicy.DISALLOW (RoomController.java:66-68); FlowAlreadyStartedException is turned into REFUSED_DIFFERENT_DETAILS after reading registered_details from the Flow itself, not an outside lookup (RoomController.java:77-83)."},
+    "7": {"pass": true, "reason": "applyRoomChange declares lockAttributes {\"room_lock\"} (RoomFlow.java:217), same lock as every writing Step (lockedShortStep, RoomFlow.java:77); RpcLockConflictException retried at most 3 times then returned as TRY_AGAIN (RoomController.java:106-110); expectedRevision check also refuses stale edits."},
+    "8": {"pass": true, "reason": "Integer revision bumped under room_lock in SaveRegistrationNumber, SaveKeyCardResult, RecordKeyCardSetupFailure and the RPC (RoomFlow.java:132,185,207,248); watchRoom waits waitForAttributeMatch(revision greaterThan shownRevision) then reads all Attributes (RoomController.java:150,158)."},
+    "9": {"pass": true, "reason": "applyRoomChange only validates, sets Attributes and returns (RoomFlow.java:218-250); Instant.now() only records a timestamp, which the skill allows; no external call."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of lists all 10 Attributes (RoomFlow.java:73-74); Flow RoomFlow and Steps AskPropertyManagementForRegistrationNumber, SaveRegistrationNumber, SetUpKeyCards, SaveKeyCardResult, RecordKeyCardSetupFailure are domain names."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

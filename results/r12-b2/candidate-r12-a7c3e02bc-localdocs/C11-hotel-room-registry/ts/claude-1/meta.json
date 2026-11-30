@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C11-hotel-room-registry/PROMPT.ts.md",
+  "started_at": "2026-11-27T21:01:09Z",
+  "finished_at": "2026-11-27T21:10:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built and checked against a real local Dex server and PostgreSQL. The demo registered rooms, ran every user action, and showed the SQL rows. The Flow graph analyzer reports it valid, with one warning because the start-input type lives in `model.ts`.\n\nI used TypeScript with `@superdurable/dex@1.45.16`. The external services are fakes in `src/services.ts`. The demo is `src/main.ts` (`npm run demo`). The controller is `src/controller.ts`.\n\n## How it behaves\n- **One record per room.** Each room is one long-lived Flow with the ID `room.<hotel>.<room>`. Dex doesn't allow `:` or `/` in Flow IDs, so I used `.`. Hotel codes and room numbers are limited to letters, digits, `_` and `-`.\n- **Registering a room.**\n  - The Flow asks the property management system for the registration number, using the Flow ID as the reference.\n  - It saves the record, and the register call returns at that point. Key-card set-up then runs as a separate step.\n  - The key-card result is added to the room when it is ready.\n  - In the demo, with a 1.5 s simulated delay, register returned in about 30 ms.\n- **Registering again.** Identical details return the existing room, and the property management and key-card systems were each called once. Different details are refused with `RoomConflictError`.\n- **Re-registering after a failure.** A registration that failed can be registered again.\n- **Concurrent changes.**\n  - All changes go through one RPC that locks a `revision` counter, so no change is silently lost.\n  - In the demo, one of two simultaneous changes was applied and the other got `try_again`, with nothing applied.\n  - A caller can pass the revision it saw, and a stale one also gets `try_again`.\n  - Invalid moves, such as checking in an occupied room, come back as `rejected`.\n- **Front-desk refresh.** `watchRoom` yields the current state and then waits for the revision to change. It can skip quickly replaced states but never stays on an old one. In the demo it saw revisions 1 through 10, including the late key-card result.\n- **Analyst table.** Every field is projected into PostgreSQL `room_states`, with hotel code and room number taken from the Flow ID. I confirmed the rows appear and that a `SELECT`-only `analyst` role can't write to the table.\n\n## Assumptions\n- **Status transitions.**\n  - A new room starts `clean_vacant`.\n  - Check-in moves it to `occupied`, and check-out moves it to `needs_cleaning`.\n  - Mark cleaned moves it back to `clean_vacant` and stamps the time.\n  - Out of order is not allowed from `occupied`, and return to service goes to `needs_cleaning`.\n- **What counts as the same details.** A registration's details are hotel, room number, rate class and initial notes. Housekeeping notes are appended, never overwritten.\n- **Timestamps in SQL.** `last_cleaned_at` is stored as ISO text rather than a timestamp column.\n- **Key-card failure.** If key-card set-up fails after its retries, `key_card_result` shows `failed: …`.\n- **Docs site.** The Dex docs site was unreachable, so I took the Attribute Store YAML shape from the installed server and checked it by running it.\n- **TypeScript version.** The Flow graph analyzer crashes on TypeScript 7, so the project pins 5.9.\n- **PostgreSQL setup.** Dex also needs its own fencing table, which `sql/room_states.sql` creates.\n\n## Cleanup and setup\nI stopped only the `dexcli dev` and Postgres processes I started, by PID. Your harness processes were left alone. `README.md` has the model and the run steps. It starts `dexcli dev` with `dex-attribute-store.yaml` on a free port.",
+  "usage": {
+    "input_tokens": 104,
+    "cache_creation_input_tokens": 110826,
+    "cache_read_input_tokens": 4758024,
+    "output_tokens": 37384,
+    "output_tokens_details": {
+      "thinking_tokens": 10553
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 110826,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1282,
+        "cache_read_input_tokens": 129819,
+        "cache_creation_input_tokens": 219,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 219
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2931544000000001,
+  "num_turns": 54
+}

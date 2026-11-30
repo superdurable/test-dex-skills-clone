@@ -1,0 +1,20 @@
+{
+  "run_id": "6ee458ef",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:149 submit uses reference context.getFlowId() (visa-<appNo>); :134 maximumAttempts(5); :140 onExecuteFailureProceedTo(RecordSubmissionFailed); :175-180 sets SUBMISSION_FAILED, notifies staff with stable key, forceComplete; safe to repeat"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor :197 Timer(1h), execute :212 one lookupStatus, unchanged -> goTo itself :236 (normal branch); 30s executeMethodTimeout :203 bounds the call; bounded by CheckDeadline watchdog and 14-day Flow timeout; no client timeout on the blocking Java call (fake)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup inside the 30s method timeout (:203); change detected against committed check-status/status Attributes :221-226"},
+    "4": {"pass": true, "reason": "SubmitApplication :152-154 goToMany(PollSecurityCheck, CheckDeadline); CheckDeadline.waitFor :264 durable Timer(3 days) from submission, independent of polling rounds; execute :269-276 records CHECK_OVERDUE + notifies staff; no shared lock, but approved cancels CheckDeadline in its committed decision (:230) and refused forceComplete closes the Flow, so Dex discards a late overdue result (different mechanism, same recorded-state guarantee)"},
+    "5": {"pass": true, "reason": "PollSecurityCheck.execute :217 refused -> status REFUSED :225, :232-234 forceComplete(REFUSED), not a retry"},
+    "6": {"pass": true, "reason": "Every observed change (received, in review, approved, refused) committed to status/check-status :221-226; VisaController.watchStatus :57 waitForAttributeMatch notEqualTo(lastSeen); getApplication :40 reads current Attributes for a fresh screen"},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot :86 publishes to pickup-slot-choices Channel; ChoosePickupSlot.waitFor :290 forOne, execute :295-298 records slot and completes"},
+    "8": {"pass": true, "reason": "startOptions :108-110 timeout(14 days) + FlowTimeoutPolicy.HANDLER, used by VisaController.startApplication :27; handleTimeout :93-101 withdraws by stable reference (portal idempotent on reference), sets EXPIRED, notifies traveler with stable key"},
+    "9": {"pass": true, "reason": "VisaController :20 flowId visa-<appNo>, :27 startFlow with 14-day startOptions; :34 invokeRPC choosePickupSlot; :40 getAttributes(status...); :57 waitForAttributeMatch for change"},
+    "10": {"pass": true, "reason": "No WaitFor calls the portal (only Timer/Channel conditions :197,:264,:290); no Step or RPC declares a lock, so no lock is held across the status call"},
+    "11": {"pass": true, "reason": "getPersistenceSchema :72 declares all 6 Attributes and the pickup-slot-choices Channel; Registry has a single VisaApplicationFlow (DexRuntime/Main)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

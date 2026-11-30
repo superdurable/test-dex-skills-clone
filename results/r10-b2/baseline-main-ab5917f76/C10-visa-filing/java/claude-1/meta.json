@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C10-visa-filing/PROMPT.java.md",
+  "started_at": "2026-11-27T03:19:29Z",
+  "finished_at": "2026-11-27T03:23:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in Java on Dex SDK 1.45.2. The approval, check overdue and expired paths ran correctly against a local Dex server. The refused and submission failed paths were not run. The fake services return fixed successes, so those two branches are untested.\n\n`dexcli visualize` reports no errors or warnings. I never re-ran the demo after the last edit, which changed the portal reference to the Flow ID. I only recompiled and re-ran `dexcli visualize` after it.\n\n## What it does\n- **Submit:** the application goes to the portal using the Flow ID (`visa-<applicationNumber>`) as the reference. After 5 failed tries it is recorded as submission failed and staff are notified.\n- **Check:**\n  - A status lookup runs once an hour.\n  - A 3-day watchdog runs alongside it. If the check is unfinished when it fires, the application is recorded as check overdue and staff are notified.\n  - A refused check closes the application as refused.\n- **Pickup:** after approval the traveler picks a slot through `choosePickupSlot`, which is rejected before approval.\n- **Expiry:** after 14 days anything still open is closed as expired. The consulate case is withdrawn through the portal and the traveler is notified.\n- **Screen:** `watchStatus` waits until the status differs from the one the screen last saw, so quick intermediate statuses can be skipped. `getApplication` returns the current state for anyone opening the screen later.\n\n## Files\nEverything is in `/tmp/dexskills-claude.sxOIfu/run`:\n- `src/main/java/com/agency/visa/VisaApplicationFlow.java`: the process.\n- `src/main/java/com/agency/visa/VisaController.java`: starts the process, triggers the pickup choice and reads state.\n- `src/main/java/com/agency/visa/Main.java`: demo that runs the approval path.\n- `src/main/java/com/agency/visa/ConsulatePortal.java`, `Notifier.java`, `FakeConsulatePortal.java`, `FakeNotifier.java`: the service interfaces and their fixed-result fakes.\n- `src/main/java/com/agency/visa/DexRuntime.java`: starts the Dex Worker and Client.\n- `pom.xml`, `README.md`.\n\n## Assumptions\n- A lookup that keeps failing after 3 tries is skipped and the next hourly round tries again. The 3-day limit still applies.\n- The 3-day limit counts from the successful submission.\n- Refused, check overdue, expired and submission failed all close the application as completed. The outcome is in the `status` field and the Flow's output.\n- If the application expires before submission succeeded, the withdrawal still goes out under the same reference, since the submission may have reached the portal.\n\n## Processes\nI started one `dexcli dev` on port 58801 with its own state directory (PID 90151) and stopped it by that PID. I stopped nothing else. The state directory and a scratch test remain under `/tmp/dexskills-claude.sxOIfu/` (`verify/`, `scratch/`).",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 91510,
+    "cache_read_input_tokens": 2131722,
+    "output_tokens": 24263,
+    "output_tokens_details": {
+      "thinking_tokens": 6481
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 91510,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1025,
+        "cache_read_input_tokens": 109716,
+        "cache_creation_input_tokens": 1006,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1006
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8219502,
+  "num_turns": 28
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C16-water-meter-bursts/PROMPT.python.md",
+  "started_at": "2026-11-27T21:30:13Z",
+  "finished_at": "2026-11-27T21:32:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the process, a minimal controller and a demo script. The demo ran against my own local Dex server. It accepted all 65 sent readings (the 60 distinct readings, with 5 of them sent again), and the late reading started a fresh run. I did not check how many readings each service call actually handled. `dexcli visualize` reports the Flow as valid.\n\n**How it works**\n- **One Flow per meter:** the Flow ID is the meter ID, built with the `dex-python-sdk` 1.45.17 package.\n- **Handling a reading:** `AddConsumption` takes one reading and adds it to the consumption record. `CheckLeak` then runs the leak check and adds one to the meter's `done-count`. Both calls pass the meter ID and sequence number, so repeats are ignored by the consumption service.\n- **Order:** readings go through a FIFO Channel with a single consumer, so a meter's readings are handled in the order they were accepted.\n- **No lost readings:** the controller starts the meter's Flow, or publishes to its active run. `CheckLeak` closes the Flow only if no reading is waiting. A reading that arrives while the previous ones are finishing is handled in the same run.\n- **Quiet meters:** once every received reading is handled, the Flow completes and nothing runs for that meter until the next reading starts a new run.\n- **Resends:** each reading carries a request ID built from the meter and sequence, so a resend from the gateway is accepted without creating a second run.\n- **Progress:** the controller's `done_count(meter_id)` reads the Flow's `done-count` while the readings are being handled.\n\n**Assumptions**\n- A reading resent within a run is handled again. This is harmless only if the leak service tolerates repeated calls, which I assumed. The consumption service ignores repeats.\n- `done-count` covers the meter's latest run only and starts again at zero when a new run begins.\n- Order means the order in which readings were accepted, not sequence-number order.\n- \"Accepted\" means a run holds the reading, not that it has been handled yet.\n- `ingest` returns False if it could not confirm acceptance after three tries, and the gateway should send that reading again.\n- The two services are fixed-result functions in `services.py`.\n\n**Running it**\n- Ports 18801 and 18802 were already used by the harness's `dexcli dev`, so I started my own on 28801 and 28802 with its own state directory. I stopped it by PID, 90569, and left the harness's server alone.\n- To run it again, start `dexcli dev -dex-port 28801 -web-port 28802 -zd-data-dir <dir>`. Then run `cd meter_app && PYTHONPATH=. ../.venv/bin/python main.py 127.0.0.1:28801`.\n\nEverything is in `/private/tmp/dexskills-claude.B0SEs2/run`. The files are in `meter_app/`:\n- `meter_flow.py`\n- `controller.py`\n- `main.py`\n- `services.py`\n\nThe README is at `README.md`.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 51721,
+    "cache_read_input_tokens": 868429,
+    "output_tokens": 10615,
+    "output_tokens_details": {
+      "thinking_tokens": 2114
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 51721,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 992,
+        "cache_read_input_tokens": 70201,
+        "cache_creation_input_tokens": 732,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 732
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.3999489,
+  "num_turns": 18
+}

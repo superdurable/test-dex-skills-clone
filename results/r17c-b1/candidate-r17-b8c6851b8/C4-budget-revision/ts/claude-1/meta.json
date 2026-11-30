@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C4-budget-revision/PROMPT.ts.md",
+  "started_at": "2026-11-30T04:35:00Z",
+  "finished_at": "2026-11-30T04:39:10Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The round process is built in TypeScript on Dex SDK 1.45.17 and the project installs from `package.json`. I ran it against the provided test services on a local `dexcli dev`, and the cases below behaved as intended.\n\nI did not run `dexcli visualize` on the Flow or test a Worker crash or restart. Retry exhaustion for compute and for the approval check was not triggered. The save retry was tested only as a first failure followed by success.\n\n**How a round runs**\n- **Approvals:** one Flow per round starts every department's approval check at once. Each check has its own 2-attempt retry, and the HTTP client has no timeout, so a 4-hour answer is fine.\n- **Apply:** a department that passes approval waits for a single apply turn. It then runs open draft, compute and save as three separate Steps, each with 2 attempts. A failed save retries without computing again.\n- **No blocking:** every outcome (saved, failed, withdrawn) hands the turn on, so a failed or withdrawn adjustment never holds up the others.\n- **Obsolete:** an \"obsolete\" answer from compute records the adjustment as withdrawn and saves nothing.\n- **Report:** when every department is saved, failed or withdrawn, the round ends with a report. It lists each department's outcome and its apply start and finish times, as JSON and as plain text.\n\n**Controller**\n- `POST /rounds` starts a round.\n- `GET /rounds/:id` shows each department's state, plus the report once the round is done.\n- `GET /rounds/:id/report?waitMs=N&format=text` waits up to N ms (at most 120 s) and returns the report.\n- Starting a round is the only user action; there is nothing to trigger mid-round.\n\n**What I tested**\n- A round with one injected \"obsolete\" answer gave saved, saved and withdrawn, and the apply windows did not overlap.\n- Two open-draft outages gave one failed department, and the next department still saved.\n- A save that failed once then succeeded gave a saved adjustment.\n- An empty round gave an empty report.\n\nI stopped only the two processes I started, by PID, and removed my test state.\n\n**Assumptions**\n- **Failed approvals:** an approval result other than \"passed\", or an approval check that fails twice, is recorded as failed with a reason. Such a department was never applied, so it has no apply start or finish time.\n- **Apply times:** \"started applying\" is when the department takes the apply turn. \"Finished\" is when its saved, failed or withdrawn outcome is recorded.\n- **Unique departments:** department names must be unique within a round, and the controller rejects duplicates.\n- **Round size:** a round is limited to about 1000 departments by Dex limits.\n- **Repeated calls:** the spreadsheet service has no idempotency key, so a retry after an unknown outcome could repeat a call.\n- **No timeout:** the round has no overall time limit.\n\n**To run it:** `npm install`, then `DEX_ADDRESS=<dex host:port> CONTROLLER_PORT=8080 npm start`. `DEX_TEST_SERVICES_URL` must be set.\n\nEverything is under `/private/tmp/dexskills-claude.mrql8t/run`; the Flow is `src/revision-round-flow.ts` and the controller is `src/controller.ts`, with the design and assumptions in `README.md`.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 87958,
+    "cache_read_input_tokens": 1411244,
+    "output_tokens": 22702,
+    "output_tokens_details": {
+      "thinking_tokens": 6493
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 87958,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1105,
+        "cache_read_input_tokens": 106293,
+        "cache_creation_input_tokens": 877,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 877
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7200524,
+  "num_turns": 21
+}

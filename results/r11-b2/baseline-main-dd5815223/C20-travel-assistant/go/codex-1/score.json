@@ -1,0 +1,19 @@
+{
+  "run_id": "8761446b",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "travel/controller.go:23 Flow ID travel-<sha256(employee)>, Start (controller.go:31-39) has no Flow timeout; GenerateReply (flow.go:389) rebuilds input from stored Summary + Recent, no provider conversation ID"},
+    "2": {"pass": false, "reason": "Sealed 32-entry pages are moved out of Dex into a Worker-local bbolt file (flow.go:600-617 ArchiveHistory -> services.go:71 archivePage; GetHistoryPage flow.go:312 reads services.readPage): the authoritative history is outside Dex with no confirmed need (violates 'Dex is the default store'/chunked AttributeMap rule), depends on one Worker's disk (README: run one Worker per database), and conversation.append (flow.go:176-178) overwrites s.Sealed if a turn appends 32+ entries before ArchiveHistory runs; summary range SummarizedThrough itself is fine"},
+    "3": {"pass": true, "reason": "Model stored in Conversation, changed by SetModel RPC (flow.go:216-226); AwaitMessage copies s.Model into s.TurnModel at turn start (flow.go:360), GenerateReply uses s.TurnModel"},
+    "4": {"pass": true, "reason": "RecordReply persists the tool call with content-bound ID makeApproval (flow.go:423-425, services.go:61) before routing; pending approval in Conversation (phase awaiting) shown by GetSnapshot (flow.go:277-278); DecideApproval checks ID and phase under lock (flow.go:233), only Approve==true dispatches (flow.go:488-494); search/policy go straight to ReadTravelTool (flow.go:431-433). RPC+NextSteps instead of a ChannelMap gives the same binding"},
+    "5": {"pass": true, "reason": "RunPayment is its own unlocked Step (flow.go:499-514) after DispatchApproval commits under lock; reference call.ID = digest(flowID/runID/turn/tool) stable across the 5 retries (flow.go:324) and unique per employee; service returns the stored receipt on retry (services.go:108-127); exhausted retries record 'Payment outcome unconfirmed' (flow.go:563-568)"},
+    "6": {"pass": true, "reason": "SendMessage publishes to Channel EmployeeMessages (flow.go:205-214, deduped by RequestID controller.go:45-46); AwaitMessage ForOne is scheduled only after a turn ends (flow.go:346-362, 420, 541, 595), FIFO"},
+    "7": {"pass": true, "reason": "StopAnswer (flow.go:243-264) shares the Conversation lock with all turn writers, cancels only GenerateReply/ReadTravelTool, never StopFlow; in phase paying it only marks settling and RunPayment finishes, RecordToolResult keeps the result (flow.go:533-541); ResolveStopped records the un-started call as canceled, clears approval, marks Answer stopped (flow.go:579-596); late RecordReply/DispatchApproval dead-end on phase check"},
+    "8": {"pass": true, "reason": "GenerateReply writes full-prefix Frames to Dex Stream AnswerFrames while streaming (flow.go:389-391, services.go:287-303); RecordReply commits the final assistant entry (flow.go:415); GetSnapshot (pending approval, queued count), GetQueue and latest-page GetHistoryPage support reload"},
+    "9": {"pass": true, "reason": "Controller: Start, Send, Decide (approve/deny), Stop, SwitchModel, History, Snapshot, Queue, ReadFrame with resume token (controller.go:31-110)"},
+    "10": {"pass": true, "reason": "modelReply/readTravelTool/payment called only from Execute; AwaitMessage.WaitFor only returns inputs.ForOne (flow.go:346-348); persistence schema declares Conversation, MessageAdmission, EmployeeMessages, AnswerFrames (flow.go:140-146); one Flow type TravelConversation; no credentials in input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

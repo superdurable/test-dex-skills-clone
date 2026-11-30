@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-25T01:50:06Z",
+  "finished_at": "2026-11-25T01:55:28Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption process is built with Dex in Python (`dex-python-sdk==1.45.17`), and I ran it against a local `dexcli dev` stack. The 5 pytest journeys pass. The controller demo shows an approval, a failed visit, a withdrawal during a visit and a late withdrawal. `dexcli visualize` reports both Flows valid with no diagnostics.\n\n**What's there**\n- **Application Flow** (`adoption/application_flow.py`): the Flow ID is the application number. It starts the visit, waits for the result, and then waits for the counselor's decision.\n- **Home-visit Flow** (`adoption/home_visit_flow.py`): the Flow ID is the visit number, so the visit team and partner shelters can look it up, retry it, start it and stop it directly. The visit job asks the visit service for the result. When an application started it, it reports back to that application.\n- **21-day limit**: a deadline Timer inside the visit Flow fails the visit after 21 days, so it applies to partner-started visits too.\n- **Controller** (`adoption/controller.py`): it submits, withdraws and decides applications. It starts and stops visits directly, and reads application and visit state. `python -m adoption.controller` runs a demo.\n- **Stubs** (`adoption/services.py`): the visit service returns fixed results by visit number. A number ending in `-fail` fails, one ending in `-slow` never finishes, and anything else passes.\n- **Tests** (`tests/test_adoption.py`): they cover the passed-then-declined, failed-visit, withdrawal-during-visit, withdrawal-during-review, late-withdrawal and 21-day journeys.\n\n**How the rules are handled**\n- **Withdrawal wins**: the withdrawal call sets the status to withdrawn under the same lock the Flow takes when it applies a visit result or decision. A withdrawal accepted before the Flow applies one overrides it.\n- **Stopping the visit**: if the visit was still running, a step stops it by its visit number. Staff see `stopped_visit`, plus `visit_stop_outcome` (`stopped`, `already_ended` or `not_needed`).\n- **Late withdrawal**: after the decision it returns `no_change`.\n- **Staff view**: the controller's `get_application_state` shows status, visit number, stopped visit and decision note. Dex Web also lists the counselor decision as the action \"Record counselor decision\", with permission `adoption.decide`.\n\n**Assumptions**\n- The visit number is `visit-<application number>`.\n- A visit that hits the 21-day limit, or is stopped by the visit team, counts as failed, so the application is declined.\n- A withdrawal wins until the Flow has applied the counselor's decision, not just until the decision call is accepted.\n- The application checks the visit itself once a day, in case a report was lost.\n- No Summary/Display view calls were added, because `dexcli visualize` didn't require them for Python.\n- A withdrawal call that collides with the Flow on the status lock fails with a lock conflict. The controller retries it a few times.\n\nRun it with `dexcli dev` in one terminal and the controller or `python -m pytest tests` in another (see `README.md`). Everything is under the current directory."
+}

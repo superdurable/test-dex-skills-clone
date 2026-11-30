@@ -1,0 +1,24 @@
+{
+  "run_id": "4f89a3c0",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "round_flow.py:116-119 StartRound go_to_many starts one CheckApproval per adjustment in parallel (plus one NextApproval consumer branch)"},
+    "2": {"pass": true, "reason": "Different mechanism: a single consumer chain NextApproval->OpenDraft->ComputeFigures->SaveSheet/ApplicationFailed->ContinueRound->NextApproval (round_flow.py:151-245), started once in StartRound:117; every Step moves to exactly one next Step, so at most one adjustment is ever between open and save; durable, no lock Attribute or polling flag"},
+    "3": {"pass": true, "reason": "OpenDraft, ComputeFigures, SaveSheet are separate Steps (round_flow.py:167,186,207), each with provider_options RetryPolicy(maximum_attempts=2) (round_flow.py:96-105); save retries alone"},
+    "4": {"pass": true, "reason": "All three section Steps use on_execute_failure_proceed_to(ApplicationFailed) (round_flow.py:172,191,212); ApplicationFailed records failed and goes to ContinueRound, which frees the consumer; the handoff NextApproval Execute is pure and cannot fail on a service"},
+    "5": {"pass": true, "reason": "ComputeFigures round_flow.py:197-199: 409 obsolete records withdrawn with finished_at and goes to ContinueRound in the same Execute, skipping SaveSheet"},
+    "6": {"pass": true, "reason": "NextApproval round_flow.py:152-160 takes whichever approval result arrives first on the APPROVALS Channel; no fixed department order"},
+    "7": {"pass": true, "reason": "Different join: ContinueRound round_flow.py:237-245 completes only when every department in the report Attribute is saved/failed/withdrawn; the single consumer is the only writer, so no race; started_at set at section entry (NextApproval:159), finished_at on every section exit; CompleteReport graceful_complete(report) :250-254"},
+    "8": {"pass": true, "reason": "Report is the completion output (round_flow.py:254) and the round-report Attribute (round_flow.py:70), read via Client in controller.py:140,144-148"},
+    "9": {"pass": true, "reason": "NextApproval.wait_for only waits APPROVALS.for_one() (round_flow.py:152-153); its Execute only updates the Attribute and goes to OpenDraft; the consumer is freed only at section exits (SaveSheet, ComputeFigures obsolete, ApplicationFailed)"},
+    "10": {"pass": false, "reason": "controller.py:44,135 starts every round under one constant FLOW_ID 'regional-budget-revision' with ALLOW_IF_NOT_RUNNING; the quarter is only in request_id, so the Flow ID is not per round: a round cannot be addressed by quarter, and a re-start of an older quarter after a newer round started runs it again with new run-scoped idempotency keys"},
+    "11": {"pass": true, "reason": "controller.py:144-148 wait_for_flow then single_output(RoundReport); status reads the Attribute via get_attributes :140; no RPCs"},
+    "12": {"pass": true, "reason": "Only WaitFor (round_flow.py:152-153) waits on a Channel; all service calls are in Execute; decisions depend on input, Channel results, and service responses"},
+    "13": {"pass": true, "reason": "PersistenceSchema.of(REPORT, APPROVALS) round_flow.py:283-284; no token Channel in this design, and APPROVALS carries only approval results"},
+    "14": {"pass": true, "reason": "No with_canceling_sibling_steps, force-complete, or stop path; all branches dead_end or reach graceful_complete (round_flow.py:138,146,254)"},
+    "15": {"pass": true, "reason": "provider_options round_flow.py:96-105 with services.py:8-10: CheckApproval method and heartbeat timeout 4h30s (>4h), ComputeFigures 5m30s (>5m), maximum_attempts=2 plus bounded total_duration; async httpx call under asyncio.timeout and httpx timeout (services.py:31-35) observes cancellation"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 15
+}

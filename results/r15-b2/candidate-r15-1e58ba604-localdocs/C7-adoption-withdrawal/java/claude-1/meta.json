@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C7-adoption-withdrawal/PROMPT.java.md",
+  "started_at": "2026-11-29T01:06:45Z",
+  "finished_at": "2026-11-29T01:13:45Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption flow is built and works against the provided visit service. It has two Dex Flows in Java and an HTTP controller that starts it, triggers every user action and reads its state.\n\nI ran it against my own `dexcli dev` and the provided services. These cases behaved as specified:\n- A visit that passes goes on to the counselor, and approval is applied.\n- A failed visit (forced with the `visit_fails` fault) declines the application.\n- A withdrawal during the visit cancels the booking at the service, and the visit job ends as cancelled.\n- A withdrawal after the counselor's decision changes nothing.\n- A visit started directly under its own visit number can be stopped and then reopened with a fresh booking.\n- A visit that hits its time limit is cancelled and ends as timed out. I tested this with a 3-second limit, not 21 days.\n\nI did not test the case where a withdrawal and a decision or visit result arrive at the same moment.\n\n`dexcli visualize` reports no errors on either Flow. I stopped only the app and the `dexcli dev` I started, by PID.\n\n**How it fits together**\n- **Application:** `AdoptionApplicationFlow` has Flow ID `application-<n>`. It starts the home visit as a separate Flow, waits for the result, then waits for the counselor.\n- **Home visit:** `HomeVisitFlow` is its own job with the visit number as its ID (`visit-<n>` for our applications; partners use their own numbers).\n  - It books the visit with a reference built from its Flow ID and run ID, so retries book once and a reopened visit books again.\n  - It polls the status with growing delays: 1 second at first, then 5 seconds doubling up to 1 hour.\n  - It is stopped through a `stopVisit` call, which cancels the booking at the visit service.\n  - A Flow timeout of 21 days cancels the booking and ends it as timed out.\n- **Race between withdrawal and decision:** the withdraw call, the decide call and the steps that record a visit result or decision share one lock. A withdrawal arriving before the counselor's decision has been applied wins. After that, it returns \"no change\".\n- **Staff view:** `GET /applications/{n}` returns the status, the visit result, the reason, and `stoppedVisitNumber`. `visitStopConfirmed` becomes true once the stop has completed.\n- **Endpoints:**\n  - `POST /applications`\n  - `GET /applications/{n}`\n  - `POST /applications/{n}/decision` with `{\"decision\":\"approve\"|\"decline\"}`\n  - `POST /applications/{n}/withdrawal`\n  - `POST /visits` (direct start)\n  - `GET /visits/{n}`\n  - `POST /visits/{n}/stop`\n\n**Assumptions**\n- A visit that ends without pass or fail (stopped by the visit team, closed on its own, or timed out) declines the application. The brief doesn't cover this case.\n- The 21-day limit is set by `HomeVisitFlow.start`, which both the application and `POST /visits` use. A partner that starts a visit straight on Dex without that option gets no limit.\n- A raw Dex stop of a visit Flow does not cancel the booking at the visit service. The `stopVisit` call does, and so does the withdrawal.\n- If a withdrawal or decision call finds the lock held, the controller retries for a short time and then answers 503.\n\nThe code is under `/private/tmp/dexskills-claude.zmMNkJ/run`; start with `README.md`, which also has the run command and environment variables. The SDK is `io.superdurable:dex-sdk` 1.45.2.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 132045,
+    "cache_read_input_tokens": 2929645,
+    "output_tokens": 42536,
+    "output_tokens_details": {
+      "thinking_tokens": 18180
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 132045,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1195,
+        "cache_read_input_tokens": 149996,
+        "cache_creation_input_tokens": 1261,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1261
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2466124999999995,
+  "num_turns": 28
+}

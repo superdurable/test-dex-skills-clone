@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C9-refill-reminders/PROMPT.rust.md",
+  "started_at": "2026-11-25T02:18:41Z",
+  "finished_at": "2026-11-25T02:25:00Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The refill-reminder app is built in Rust on Dex SDK 1.45.8 and runs against a local `dexcli dev` server. I ran four things: three prescriptions through the CLI, the four parser unit tests (they pass), `cargo build`, and `dexcli visualize` (valid, no diagnostics).\n\nI did not test the 3-day repeat. A real 3-day Timer can't be waited out, and the CLI has no way to skip it. I also didn't force an SMS retry or a failed-reminder slot, because the SMS stub always accepts.\n\n**What ran against the server**\n- **Unreadable time:** \"garbage time\" sent the first reminder right away. The pharmacist-facing state shows `first-time-unreadable=true` and a note.\n- **Past time:** a time that was already past also sent immediately, without being marked unreadable.\n- **Future time:** a December time was scheduled for the right UTC instant, 08:00 for 09:00 Berlin.\n- **Ending reminders:** a refill and a STOP each ended a Flow and showed which one did. The second ending action then reported \"already ended\" instead of failing.\n- **Repeat start:** starting the same prescription twice was harmless.\n\n**How it works**\n- **One Flow per prescription:** `rx-reminder-<id>`, in `src/reminders/flow.rs`.\n- **Repeats:** after each send, a durable Timer is armed for the next one 3 days later. The waiting Step also wakes immediately when the refill or STOP action arrives.\n- **Stop guarantee:** the refill and STOP actions each record why reminders ended, first one wins. The send Step holds the same lock and re-checks before sending. No reminder starts after an accepted ending. If an ending arrives mid-send, it retries briefly and lands after that reminder.\n- **No double sends:** the SMS reference is `<flow-id>-reminder-<n>`, fixed per reminder. A retry after a gateway timeout can't send twice.\n- **Counts:** two counters, `reminders-sent` and `reminders-failed`. They stay small over many months, and there is no Flow timeout.\n- **Controller:** `src/main.rs` with `serve`, `start`, `refill`, `stop` and `status` commands. `README.md` has the run steps.\n\n**Assumptions (you didn't specify these)**\n- Text is read as `YYYY-MM-DD HH:MM <IANA zone>`.\n- A time that happens twice when clocks go back uses its first occurrence.\n- A time that doesn't exist (the clocks-forward gap) counts as unreadable.\n- A time more than a year ahead counts as unreadable.\n- A time already in the past is due immediately but not marked unreadable.\n- If the gateway fails all 5 attempts, that reminder is counted in `reminders-failed` and skipped. The next one still goes out 3 days later.\n- Dex Rust has no pharmacist-action support in its management UI, so ending a reminder happens only through the controller.\n- The SMS gateway is a stub that always accepts. There is no real gateway, authentication or phone-number validation."
+}

@@ -1,0 +1,17 @@
+{
+  "run_id": "07ee40ac",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "main.go:25-28 flowID = \"meter-\"+sha256(meterID); readings Channel consumed only by processReading with readings.ForOne() (meter.go:66)"},
+    "2": {"pass": true, "reason": "meter.go:99 processReading returns ForceCompleteIfChannelsEmpty([readings]) with fallback MovementOf(processReading{}, nil) back to itself"},
+    "3": {"pass": true, "reason": "meter.go:82-87 addConsumption then checkLeak in Execute; the consumption call receives the Reading carrying MeterID and Sequence (implicit reference, stub)"},
+    "4": {"pass": true, "reason": "main.go:35-58 start-first variant: StartFlow(IDReuseAllowIfNotRunning, RequestID reading/<seq>, IgnoreError); AlreadyStarted -> RPC; NotActive/Closing -> retry start. Same guarantees as RPC-first (IgnoreError matches only the same RequestID, per sdk-go options.go:535-538), one extra round trip per burst reading"},
+    "5": {"pass": true, "reason": "resend of the start reading returns the same run via RequestID+IgnoreError (main.go:36); other resends reach the consumption call whose Reading carries meterId+sequence"},
+    "6": {"pass": true, "reason": "completed Attribute written by processReading (meter.go:96), read via client.GetAttributes (main.go:115)"},
+    "7": {"pass": true, "reason": "SubmitReading (meter.go:31-36) only publishes, writes no Attribute; only processReading consumes readings"},
+    "8": {"pass": true, "reason": "meter.go:25-27 schema declares completed and readings; domain type names MeterFlow, Reading, processReading"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

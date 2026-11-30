@@ -1,0 +1,18 @@
+{
+  "run_id": "b9359f6f",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow with Flow ID = fieldwork number (fieldwork/fieldwork.go:118); study startFieldwork.Execute starts it with stable RequestID start-fieldwork-<study>-<panel> + IgnoreError (study/study.go:265-267), on FlowAlreadyStartedError claims only when Assignment StudyNo/PanelID match else records PanelRejected (study.go:268-277); results tracked by reconcile reads via DescribeFlow/GetAttributes into States Attribute (study.go:420-451); reuse policy AllowIfPreviousFailed rejects an active run"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (app/app.go:49), study passes fieldwork.Input matching the start Step input (study.go:265), panel ResponseCount call is in collectResponses.Execute and ends with GracefulComplete(count) or failFieldwork ForceFail (fieldwork.go:252-299)"},
+    "3": {"pass": true, "reason": "fieldwork.Start, used by the study and the controller, sets Timeout 30*24h with TimeoutHandler (fieldwork.go:17,117-120); HandleTimeout closes the panel and returns ForceFail (fieldwork.go:90-105); no Timer Step"},
+    "4": {"pass": true, "reason": "awaitFieldwork wakes on a durable Timer and reads each running child's terminal state through the Client (study.go:310-325,420-451); terminated/timed-out/failed all recorded as PanelFailed, full study requires ended==admitted (study.go:333-366); rejected panels listed in report, not waited for"},
+    "5": {"pass": true, "reason": "required = min((n+1)/2, admitted) (study.go:351-354); ended counts completed|failed per distinct PanelState, terminated by team is recorded failed via reconcile, rejected excluded (study.go:333-341); admitted==0 closes at once via ForceFail with States listing rejections (study.go:342-350)"},
+    "6": {"pass": true, "reason": "stopRemainingFieldwork calls fieldwork.Stop -> Client StopFlow(Terminate) for every still-running claimed fieldwork, treats not-active/closing via reconcileAfterStop, records PanelStopped numbers and completes only after all stops succeed (study.go:384-417, fieldwork.go:129-141); Client comes via late-bound provider passed to NewFlow (study.go:122, app.go:47)"},
+    "7": {"pass": true, "reason": "Report stored in Attribute study-report and returned as GracefulComplete output (study.go:481-490,365,416); read via Client GetAttributes in study.Read (study.go:195-214)"},
+    "8": {"pass": true, "reason": "controller POST /studies starts with Flow ID study-<no> (study.go:68,173-182; cmd/controller/main.go:99-117), GET /studies/{no}/report reads the Attribute (main.go:130-143)"},
+    "9": {"pass": true, "reason": "No RPC locks at all; awaitFieldwork.WaitFor only returns a Timer and collectResponses.WaitFor only reads its own Attribute (study.go:310-312, fieldwork.go:239-250); all Attributes declared in schemas (fieldwork.go:85-87, study.go:168-170); Flow types StudyFlow and FieldworkFlow unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C19-exam-sheet-marking/PROMPT.python.md",
+  "started_at": "2026-11-27T02:25:34Z",
+  "finished_at": "2026-11-27T02:39:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the marking session process in Python with the Dex SDK (dex-python-sdk 1.45.17). `verify.py` passed against my own `dexcli dev` stack, and `dexcli visualize` reports both Flows valid. I didn't run `run_demo.py`, and the 2000-sheet backlog was not drained.\n\n**Design**\n- **Session:** `MarkingSessionFlow` is one Flow per session, with ID `marking-session-<n>`. It queues the first batch and runs 10 worker Steps, which is the licence cap.\n- **Sheet grading:** `SheetGradingFlow` is a separate Flow per sheet, with the grading number as its ID. It calls the stubbed scoring service and reports back to the session. Markers look sheets up and regrade them by that number.\n- **Counters and cap:** one counter record holds accepted, graded, failed and being-graded. The station RPC, the worker's take step and the record step share one lock on it, so the 2000-waiting cap holds exactly.\n- **Ending:** the session ends itself when nothing is waiting or being graded. A sheet accepted just before the end is graded first. A sheet sent after the end gets `SESSION_ENDED`.\n- **Failed gradings:** `failed` is a fourth count I added. A sheet whose grading fails after 3 attempts moves from \"being graded\" to `failed`.\n\n**Controller**\n`marking/controller.py` has `MarkingController`, which starts the Worker and Client. Its actions are `start_session`, `submit_sheets`, `get_session_status`, `get_grading`, `regrade` and `wait_session_ended`. `run_demo.py` drives each action once.\n\n**What `verify.py` showed**\n- **Concurrency:** at most 10 sheets of a session were graded at once.\n- **Waiting cap:** 2000 sheets waited, and the sheets beyond that got `FULL`.\n- **Session end:** a small session ended, then refused a late sheet with `SESSION_ENDED`.\n- **Lookup and regrade:** looking up a sheet by grading number and regrading it both worked.\n- **Race test:** 15 sessions with sends racing the end lost no accepted sheet.\n- **Empty first batch:** a session started with no sheets ended at once.\n- **Speed and cleanup:** draining 2000 sheets takes about 15 minutes on the local dev server, about 2 sheets a second, so that test only waited for the first 30 to finish. I stopped only my own server, PID 17256. The `dexcli dev` processes I didn't start were left alone.\n\n**Assumptions**\n- **Waiting list:** the server caps one Channel at 1000 messages, so the 2000-sheet waiting list is two balanced Channels.\n- **Sheet IDs:** I assumed they are unique within a session, so there is no duplicate check. Resending a sheet after `FULL` is fine.\n- **First batch:** it is limited to 2000 sheets. An empty first batch ends the session at once.\n- **Regrade:** it runs under the same grading number only when no grading is active for that number, and it does not change session counts.\n- **Scoring timeouts:** the scoring call allows 70 minutes with 3 attempts. The grading Flow times out after 6 hours.\n\nTo run it, follow `README.md`. Start `dexcli dev` and pass the Server address it prints to `run_demo.py` or `verify.py`.\n\nThe code is in `marking/` (`flows.py`, `controller.py`, `scoring.py`), next to `run_demo.py`, `verify.py`, `README.md` and `requirements.txt`.",
+  "usage": {
+    "input_tokens": 70,
+    "cache_creation_input_tokens": 95390,
+    "cache_read_input_tokens": 2903950,
+    "output_tokens": 36616,
+    "output_tokens_details": {
+      "thinking_tokens": 15011
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 95390,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1199,
+        "cache_read_input_tokens": 113128,
+        "cache_creation_input_tokens": 1474,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1474
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.038255,
+  "num_turns": 36
+}

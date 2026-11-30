@@ -1,0 +1,20 @@
+{
+  "run_id": "f9012e4e",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization.py:41 LaunchDigitization returns go_to_many(StepMovement.of(AdmitOCR, input), StepMovement.of(AdmitColor, input)); two distinct branches (AdmitOCR/RecognizeBox/PauseOCR vs AdmitColor/CorrectBox/PauseColor) advance independently"},
+    "2": {"pass": true, "reason": "digitization.py:64-72,105-113 one box per RecognizeBox/CorrectBox Execute, then loops Pause->Admit->Box; box number advances via committed OCR/COLOR done Attribute instead of self-GoTo, equivalent guarantee"},
+    "3": {"pass": true, "reason": "digitization.py:78-79,119-120 PauseOCR/PauseColor WaitFor Timer.by_duration(1 minute) (any_of with a stop wake Channel); no sleep in Execute"},
+    "4": {"pass": true, "reason": "digitization.py:142-147 stop_digitization RPC sets stop-requested Attribute under its lock and publishes wake Channels; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "digitization.py:47-55,88-96 AdmitOCR/AdmitColor check STOP under execute_lock_attributes shared with the RPC before the next box, record stopped_early and graceful_complete; running box never canceled (stronger admission boundary)"},
+    "6": {"pass": true, "reason": "digitization.py:54,71,95,112 every branch end is graceful_complete, so the run completes only after both branches end; no ForceComplete"},
+    "7": {"pass": true, "reason": "digitization.py:66-69,107-110 done count committed in OCR/COLOR Attribute with each box; calls take context.flow_id and box number, kind implied by the separate service function"},
+    "8": {"pass": true, "reason": "digitization.py:23-24 per-kind ocr-progress/color-progress Attributes (done, stopped_early) written only by their own branch; controller.py:59 reads them"},
+    "9": {"pass": true, "reason": "controller.py:45-61 start (flow_id, customer_id, boxes), stop via invoke_rpc(flow.stop_digitization), status via get_attributes(OCR, COLOR, STOP)"},
+    "10": {"pass": true, "reason": "digitization.py:62,79,103,120 WaitFor only Timers/Channels; digitization.py:140 schema declares all Attributes and Channels; domain names Digitization, RecognizeBox, CorrectBox etc."},
+    "11": {"pass": false, "reason": "digitization.py:60-72,101-113 RecognizeBox/CorrectBox set no StepOptions: no execute method timeout, heartbeat timeout, or bounded retry budget for 5-20 minute service calls; README relies on default retries, service time faked as a 5-minute WaitFor Timer"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

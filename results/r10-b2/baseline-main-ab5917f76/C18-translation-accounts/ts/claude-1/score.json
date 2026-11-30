@@ -1,0 +1,18 @@
+{
+  "run_id": "b5c4d47a",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own Flow type in the shared Registry (registry.ts:38), Flow ID = translation number (submission-flow.ts:49), vendor called in SubmitToVendor.execute (translation-job-flow.ts:88); top-level variant: account triggers it via beginTranslation RPC and waits durably on slotDone + reconcile Timer (account-flow.ts:129,150)"},
+    "2": {"pass": true, "reason": "one VendorAccountFlow per account (config.ts:47); OpenAccount goToMany starts maxRunning=25 TakeDocument workers (account-flow.ts:75) each taking waitingList.forOne() and holding the slot until the job reports or is not running (account-flow.ts:92,150-168); job only calls vendor after beginSignal (translation-job-flow.ts:64)"},
+    "3": {"pass": true, "reason": "admitDocument under gateLock returns refused-full when waitingList.size >= maxWaiting=500, else publishes (account-flow.ts:281-284)"},
+    "4": {"pass": true, "reason": "closeIntake sets intakeClosed under gateLock shared with admitDocument (account-flow.ts:268,289-296); TakeDocument locks gateLock and routes to ReturnDocument after close (account-flow.ts:89,102); running AwaitTranslation continues; idle workers end via AnyOf(forOne, GracefulCompletion.requested()) + deadEnd (account-flow.ts:92-98); waiting docs handed back as new submission Flows (account-flow.ts:199-204); CloseAccount gracefulComplete ends the run when branches end (account-flow.ts:220)"},
+    "5": {"pass": true, "reason": "FNV-1a hash of customerId modulo accountCount=4 in one place, accountIndexFor (config.ts:38-45), used once by submitDocument (controller.ts:66)"},
+    "6": {"pass": true, "reason": "controller starts DocumentSubmissionFlow submit-<number> and returns at once (controller.ts:64-69,181-186); OfferToAccount invokes admitDocument and on refusal loops through a durable Timer WaitBeforeOffer with capped backoff, unbounded (submission-flow.ts:77-103,131-137); durable equivalent of Step retry; admit dedups by number (account-flow.ts:276-279)"},
+    "7": {"pass": true, "reason": "on FlowNotActive the Step starts the account with ALLOW_IF_NOT_RUNNING, swallows AlreadyStarted, and re-offers after a Timer while the doc stays in the submission Flow (submission-flow.ts:90-120); translations are top-level Flows with IDs from the document, vendor key number:attempt (translation-job-flow.ts:92), so no SubFlow ID reuse across account runs"},
+    "8": {"pass": true, "reason": "getAccountStats RPC returns waiting = waitingList.size and translating = runningSlots.getMapSize derived from per-slot worker state (account-flow.ts:307-318), read through Client in controller.ts:166"},
+    "9": {"pass": true, "reason": "no SubFlows, Step types have no '-'; RPCs only read/validate, set Attributes, publish (account-flow.ts:265-318, translation-job-flow.ts:239); all Attributes/Channels declared in each getPersistenceSchema (account-flow.ts:257-262, translation-job-flow.ts:230-235, submission-flow.ts:161-163); Flow types unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

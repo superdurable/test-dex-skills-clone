@@ -1,0 +1,25 @@
+{
+  "run_id": "7bd6802d",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:108-111 place_bid 在 publish 前校验 bidder 与 amount_cents，返回 Admission(False, 原因)"},
+    "2": {"pass": true, "reason": "auction.py:106-113 place_bid 为普通 @rpc，无锁，只 COMMANDS.publish"},
+    "3": {"pass": true, "reason": "auction.py:58-93 RunAuction 是 COMMANDS 唯一消费者与 bid_chunks 唯一写者，按 Channel 顺序追加后 go_to(RunAuction)"},
+    "4": {"pass": true, "reason": "auction.py:115-118 end_auction publish close 命令（同一 FIFO Channel 到达等待 Step）；auction.py:84-91 记录 closing_note 到 STATE 后完成运行"},
+    "5": {"pass": true, "reason": "单一 FIFO Channel 保证 close 前接受的 bid 先被记录；auction.py:88-91 用 force_complete_if_channels_empty(COMMANDS) 回流 RunAuction 排空，关闭意图保存在 STATE.end_reason"},
+    "6": {"pass": true, "reason": "auction.py:58-59 AnyOf(COMMANDS, Timer 30d)，每轮 go_to(RunAuction) 新建 Timer；auction.py:86-87 has_timer_fired 走 inactivity 结束"},
+    "7": {"pass": false, "reason": "auction.py:55 execute_load_attribute_maps=(CHUNKS,) 每次加载整张 map；auction.py:76-83 每个 bid 还重写最老块，不是只加载并写当前 chunk"},
+    "8": {"pass": true, "reason": "auction.py:74-83 超过 2000 条后裁剪最老块，块空即 delete；最老保留位置由 STATE.next_sequence 推导（controller.py:45），总量恰好 2000"},
+    "9": {"pass": true, "reason": "controller.py:39-57 先读 STATE，再用 get_attributes 只读覆盖该页的 1-2 个 chunk instance，逆序返回并给出 before 游标；已丢弃游标返回空页（controller.py:46-47）"},
+    "10": {"pass": true, "reason": "auction.py:33-35 STATE.status（open/ended）、end_reason（seller/inactivity）与 closing_note；controller.py:36-37 用 get_attributes 读取"},
+    "11": {"pass": true, "reason": "controller.py:23-26 start_flow 以 auction_id 作 Flow ID，request_id 由 ID 派生，ignore_already_started=True、DISALLOW"},
+    "12": {"pass": true, "reason": "controller.py:28-34 invoke_rpc 调 place_bid/end_auction，返回 RPC 的 Admission 拒绝原因"},
+    "13": {"pass": true, "reason": "controller.py:36-57 状态与分页都通过 client.get_attributes"},
+    "14": {"pass": true, "reason": "auction.py:74-83 map 恰好保留 2000 条；AuctionState（auction.py:32-36）只有状态与序号"},
+    "15": {"pass": true, "reason": "auction.py:57-59 WaitFor 不调外部系统；序号来自 STATE.next_sequence（auction.py:66,73）"},
+    "16": {"pass": true, "reason": "auction.py:103-104 PersistenceSchema.of(STATE, CHUNKS, COMMANDS) 声明了全部用到的原语"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

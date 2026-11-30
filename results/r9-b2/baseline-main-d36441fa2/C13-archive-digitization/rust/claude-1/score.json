@@ -1,0 +1,20 @@
+{
+  "run_id": "a14e4572",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:148-153 BeginDigitization returns go_to_many with two ProcessBox movements, each with its own BoxWork{kind}; one Step type with a kind input, progress Attribute and idempotency key separated by kind (flow.rs:85-90, 206)"},
+    "2": {"pass": true, "reason": "src/flow.rs:206-223 one box per Execute, then go_to(ProcessBox, next_box+1); no loop over boxes"},
+    "3": {"pass": true, "reason": "src/flow.rs:177-186 WaitFor of the next box uses Timer::by_duration(PAUSE_BETWEEN_BOXES=60s), any_of with the stop Channel; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/flow.rs:124-133 StopDigitization RPC sets the stop-requested Attribute durably and publishes stop-wake per kind; cancels no Step; controller.rs:79 invokes it"},
+    "5": {"pass": true, "reason": "src/flow.rs:193-197 Execute checks STOP_REQUESTED before the service call, sets state Stopped and returns graceful_complete; running box is never canceled"},
+    "6": {"pass": true, "reason": "src/flow.rs:196,201,217,240 every branch end is graceful_complete (incl. RecordKindFailure), so the run ends only after both kinds end; no ForceComplete"},
+    "7": {"pass": true, "reason": "src/flow.rs:213-223 boxes_done Attribute and next_box input commit with the box; key = flow_id/kind/box (flow.rs:206) passed to services.rs:16,24"},
+    "8": {"pass": true, "reason": "src/flow.rs:74-77 per-kind ocr-progress/color-correction-progress Attributes {boxes_done, state} written only by that kind's Step; controller.rs:89-99 reads them and derives stopped_early"},
+    "9": {"pass": true, "reason": "src/controller.rs:55-75 start(collection, box_count), 78-84 stop via StopDigitization RPC, 86-101 status reads both kinds' Attributes"},
+    "10": {"pass": true, "reason": "src/flow.rs:177-186 WaitFor only Timer and Channel; persistence flow.rs:108-114 declares all three Attributes and the ChannelMap; lib.rs:8 registers one DigitizationFlow"},
+    "11": {"pass": true, "reason": "src/flow.rs:165-174 execute_method_timeout and heartbeat_timeout both 30 min (>20 min), retry maximum_attempts(3) with total_duration bounded; fixed stand-ins have no client timeout (noted, not scored)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

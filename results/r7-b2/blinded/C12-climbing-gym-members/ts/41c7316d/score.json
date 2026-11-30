@@ -1,0 +1,18 @@
+{
+  "run_id": "41c7316d",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: controller.ts:7-8 startFlow with Flow ID gym-<sha256(gymId)>, no timeout option; controller.ts:9 closeGym uses client.stopFlow; members and check-ins are written only through the Flow's RPCs in gym-flow.ts:29-40"},
+    "2": {"pass": true, "reason": "gym-flow.ts:12,20 AttributeMap members, instance p<FNV-1a(canonical) % 4096>, value Record<card, Member>; controller.ts:11-13 loads only map.load(partition(card)); RPCs gym-flow.ts:30-34 read only members.get(ctx,key)"},
+    "3": {"pass": true, "reason": "gym-flow.ts:16-18 canonical() trims and upper-cases; partition() at :20 hashes canonical(card), and the RPCs at :30,:32,:34 key the dictionary by canonical(input.card); controller.ts:11-13 calls the same partition()"},
+    "4": {"pass": true, "reason": "controller.ts:11-12 RegisterMember and UpdateMember lock only map.lock(key) of the target partition and retryLock retries RpcLockConflictError (:10); UpdateMember additionally rejects a stale expectedRevision (gym-flow.ts:32), so no change is lost and the loser is told to retry"},
+    "5": {"pass": true, "reason": "gym-flow.ts:3-4 export const PARTITIONS = 4096 with comment that changing the count or hash requires migration"},
+    "6": {"pass": true, "reason": "gym-flow.ts:13-14,35-36 log_state Attribute {next} plus checkin_chunks current; RecordCheckIn locks logState and chunks current, archives a full 100-entry chunk under its first sequence in the same call"},
+    "7": {"pass": true, "reason": "gym-flow.ts:39-40 ReadCheckInPage returns a fixed sequence range start:end newest first with nextToken older range; controller.ts:15 loads only current plus at most two chunk instances; ranges are anchored to a head snapshot and read archived chunks when current rolls over, so revisited tokens are stable (spanning two chunks is allowed by the rubric)"},
+    "8": {"pass": true, "reason": "controller.ts:8-15 openGym, registerMember/updateMember with lock+load partition options, getMember with load option, recordCheckIn, readCheckInPage with chunk load options, closeGym; demo at :24-26 exercises all"},
+    "9": {"pass": true, "reason": "gym-flow.ts:28 getPersistenceSchema declares members, checkin_chunks and log_state; Flow type GymFlow and attribute names are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "7b143f65",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Gym Flow per gym, Flow ID gym-<b64(gymId)> (controller.py:53-57,72-73), no Flow timeout; AwaitGymDeparture waits graceful_completion_requested and leave() calls stop_flow GRACEFUL_COMPLETE (gym_flow.py:135-140, controller.py:78-86); members and check-ins are Attributes of that run written by its RPCs."},
+    "2": {"pass": true, "reason": "Equivalent alternative: one MEMBERS instance per member named member_key(canonical card) (gym_flow.py:35-36,120); controller loads/locks only that exact instance via RPCInvokeOptions (controller.py:60-65), RPCs read only MEMBERS.get(context, key) (gym_flow.py:160,167,172), no scan."},
+    "3": {"pass": true, "reason": "normalize_card strips all whitespace and upper-cases (gym_flow.py:28-32); member_key uses it on both controller (controller.py:61) and RPC sides (gym_flow.py:157-159,167,171) and the stored card_number is canonical."},
+    "4": {"pass": true, "reason": "register/update lock only the target member instance (controller.py:64, write=True at 92,108); different cards never conflict; same-card race gets RpcLockConflictError reported as exit 75 'Busy. Retry' (controller.py:264-265); update applies only supplied fields (gym_flow.py:175) so a retry keeps both changes."},
+    "5": {"pass": true, "reason": "Not applicable: the per-member instance alternative of item 2 has no partition count."},
+    "6": {"pass": true, "reason": "LOG_SIZE state Attribute + LOG_CHUNKS 'current' chunk; on 100 entries the full chunk is archived as str(chunk_index) and a new current written in the same RPC commit under the LOG_SIZE singleton lock (gym_flow.py:121-122,180-203)."},
+    "7": {"pass": true, "reason": "get_checkin_page reads at most two chunks for the fixed range [end-99,end] anchored by token run_id:end (gym_flow.py:94-110,214-233), returns entries reversed (newest first) and an older token; controller loads only those chunk instances (controller.py:142-153); append-only ranges make repeated pages stable, no map enumeration."},
+    "8": {"pass": true, "reason": "GymController: join/start_flow, register/update/lookup with member load+lock options, check_in with member load + request_id, log with chunk load options, leave with stop_flow (controller.py:72-153)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of(MEMBERS, LOG_SIZE, LOG_CHUNKS) declares every Attribute and AttributeMap (gym_flow.py:150-151); Registry([Gym()]) has one Flow type (controller.py:49-50)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

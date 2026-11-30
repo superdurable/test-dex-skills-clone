@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-27T21:49:48Z",
+  "finished_at": "2026-11-27T21:51:50Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built as one Dex Flow per claim, using the released `dex-python-sdk` 1.45.17. I ran the controller's demo against a local `dexcli dev` and it worked for three claims:\n- **Auto-approved claim:** a 120 USD claim was approved and paid with payment number `PAY-EXP-2-A`.\n- **Manager decision:** a 900 USD claim went to the manager, and two decisions arrived at the same moment. One was accepted and the other was told \"Not accepted: claim already closed (PAID)\". The claim was then paid.\n- **Escalation:** a 2,500 USD claim moved to the finance director after I fired the 3-day deadline early. The manager's late decision was refused, and the director's rejection counted.\n\nThe payroll-down and timeout retry path was not exercised; the fake payroll service always succeeds. `dexcli visualize` reports the Flow as valid, with one warning about writes to the claim state that aren't covered by a lock. The Steps that make those writes run one after another, so they never overlap the decision path that is locked.\n\n- **Claim state:** everything readers need is in one value: who has to decide, approved, rejected or paid, who decided and in which role, the comment, and the payroll payment number. Employees, managers and the finance director read it through `get_claim`, and it can be read after the claim closes.\n- **Single decision:** the decision action and the manager's 3-day deadline check share a lock on the claim, so only one decision counts. A decision that arrives after escalation, from the wrong person, or after the claim has closed comes back as not accepted with a reason.\n- **Payroll:** the payment reference is `expense-<claim number>`, the same on every retry, so a timeout after payroll has already paid can't pay twice. Retries back off up to 15 minutes apart for 24 hours. After that the claim stays approved with a payment problem noted, and finance can trigger another attempt with `retry_payment`.\n- **Controller:** it submits a claim (retrying the same submission attaches to the same run), records manager and director decisions, retries a payment, and reads state. `skip_manager_deadline` is a test hook I added.\n\nAssumptions I made:\n- Amounts are held in cents, and exactly 500.00 USD counts as auto-approved.\n- The finance director's ID is a constant in the controller (`finance.director`).\n- Only the claim's own manager may decide as manager.\n- I added no Dex Web Summary or Display views, since no UI was requested.\n\nI started one process, a `dexcli dev` on ports 18801 and 18802 with its own state directory (PID 250), and stopped it by that PID. I also removed its log and state files, so to run the demo yourself you start `dexcli dev` first; the README has the steps. I did not touch the harness's processes.\n\nEverything is in `/private/tmp/dexskills-claude.H6EJgF/run`: `README.md`, and `expense/expense_claim_flow.py`, `expense/fake_services.py` and `expense/controller.py`.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 61109,
+    "cache_read_input_tokens": 906841,
+    "output_tokens": 15651,
+    "output_tokens_details": {
+      "thinking_tokens": 3872
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 61109,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 995,
+        "cache_read_input_tokens": 79324,
+        "cache_creation_input_tokens": 997,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 997
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4916941,
+  "num_turns": 17
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "85e14e25",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "placeBid validates trimmed bidder and finite positive amount and returns {accepted:false, reason} before commands.publish (src/auction-lot-flow.ts:145-150)."},
+    "2": {"pass": true, "reason": "placeBid declares no lock and only publishes to the commands Channel (src/auction-lot-flow.ts:142-156); controller retries RESOURCE_EXHAUSTED/UNAVAILABLE with a stable requestId but stops after 8 tries (src/controller.ts:82-89), allowed for a Channel design."},
+    "3": {"pass": true, "reason": "CollectBids is the only consumer of commands (atLeast(1)) and only writer of bid-chunks; appends in Channel order with seq from bid-count and goTo(CollectBids) (src/auction-lot-flow.ts:92-122)."},
+    "4": {"pass": false, "reason": "endAuction publishes the note and CollectBids records closing-note (src/auction-lot-flow.ts:103-108, 164), but no Step ever ends the run: the end path returns goTo(CollectBids) and waits forever on Wait.until(commands.atLeast(1)) (lines 77, 122)."},
+    "5": {"pass": true, "reason": "Bids and end share one ordered commands Channel; every bid published before the end command is in the same or an earlier batch and is appended (src/auction-lot-flow.ts:102-114); run never completes, so no close drops a bid."},
+    "6": {"pass": true, "reason": "waitFor is anyOf(commands.atLeast(1), Timer.byDuration(30 days)) rebuilt on every loop (src/auction-lot-flow.ts:78); the Timer path is identified by an empty batch, valid because the only other Condition consumes at least one message (line 83), not a clock comparison."},
+    "7": {"pass": false, "reason": "Bids are chunked 50 per AttributeMap instance, but StepOptions executeLoadAttributeMaps:[bidChunks] loads the complete map (~41 chunks, ~2,050 bids) on every execution, and getAllInstanceKeys enumerates it (src/auction-lot-flow.ts:72, 119); the append does not load only the current chunk."},
+    "8": {"pass": true, "reason": "After each batch, whole chunks below floor((bid-count-2000)/50) are deleted (src/auction-lot-flow.ts:118-121); the oldest kept chunk is derived deterministically from the bid-count state field, equivalent to a stored oldest-chunk field."},
+    "9": {"pass": true, "reason": "getBids reads bid-count then only the 1-2 needed chunk instances via client.getAttributes(bidChunks.instance(...)), sorts newest first, 50 per page, with a seq cursor; a dropped chunk reads as an empty page (src/controller.ts:110-133)."},
+    "10": {"pass": true, "reason": "lot-status Attribute holds open/ended/unsold, with closing-note and ended-at (src/auction-lot-flow.ts:54-56, 87, 105); unsold is set only when no command is pending (line 85)."},
+    "11": {"pass": true, "reason": "openLot calls client.startFlow with Flow ID = lotId, requestId open-<lotId>, ignoreAlreadyStarted and IdReusePolicy.DISALLOW, and swallows FlowAlreadyStartedError (src/controller.ts:67-78)."},
+    "12": {"pass": true, "reason": "placeBid and endAuction call client.invokeRPCWithOptions on the lot Flow ID and return the BidResult/EndResult with the refusal reason to the caller (src/controller.ts:81-96)."},
+    "13": {"pass": true, "reason": "getLot and getBids read lot-status, bid-count and chunk instances with client.getAttributes (src/controller.ts:98-133), no local copy."},
+    "14": {"pass": true, "reason": "Retention keeps about 41 chunks of 50 bids (src/auction-lot-flow.ts:118-121); other Attributes are small scalars (lines 54-59)."},
+    "15": {"pass": true, "reason": "waitFor only reads the lot-status Attribute and calls no external system (src/auction-lot-flow.ts:75-79); seq comes from the bid-count Attribute (line 92), not the clock or randomness."},
+    "16": {"pass": true, "reason": "getPersistenceSchema declares lot-status, closing-note, ended-at, lot-title, bid-count, bid-chunks and the commands Channel, every resource used (src/auction-lot-flow.ts:135-140)."}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

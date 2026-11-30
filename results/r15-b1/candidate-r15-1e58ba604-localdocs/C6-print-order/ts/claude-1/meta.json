@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-29T03:36:44Z",
+  "finished_at": "2026-11-29T03:39:54Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The order process is built and works. I tested it end to end on my own `dexcli dev`, which I've since stopped (ports 18801 and 18802, state in `/tmp/myorders-dev`). I ran one 3-photo order with two injected render failures. Both were retried, the order went from \"rendering\" to \"ready\", and the packing summary listed each photo once. I didn't test a photo that fails for a full hour, a Worker crash, or a 200-photo order.\n\n**What's in `src/`**\n- `order-flow.ts` holds the process, `PrintOrderFlow`. The order number is the Flow ID.\n  - **Start:** one start Step creates a parallel Step for each photo and a \"PackOrder\" Step that waits for all of them.\n  - **Render:** each photo's Step calls `POST /render/photos` with a 5-minute call limit. A failed render retries for up to an hour on that photo only, so the other photos are never rendered again and aren't held up.\n  - **Pack:** once every photo has reported, PackOrder builds the summary (photo count plus one render result per photo) and finishes the order with it. Results are keyed by position in the order, so each appears exactly once, even if a photo ID is repeated.\n- `app.ts` wires the worker and client.\n- `controller.ts` has three commands, each also exported as a function:\n  - `serve` runs the worker.\n  - `submit <order.json>` starts an order. Submitting the same order number twice is safe and starts nothing new.\n  - `status <orderNumber>` shows \"rendering\", \"ready\" or \"failed\", plus the packing summary once ready. It still works after the order has finished.\n\n**To run it:** set `DEX_FLOW_SERVICE_ADDRESS` (default `127.0.0.1:8801`) and `DEX_TEST_SERVICES_URL`, then use `node --import tsx src/controller.ts <command>`.\n\n**Assumptions**\n- If a photo is still failing after its hour of retries, the order is not ready. Its status becomes \"failed\" and the Flow fails, naming the photo IDs. Every other photo still finishes rendering first.\n- Orders must have 1 to 200 photos, and each photo needs a photo ID, print size and paper type. Anything else is rejected at submit.\n- There is no overall Flow timeout. The only time limits are the per-photo ones.\n- `dexcli visualize` was not run.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 80086,
+    "cache_read_input_tokens": 1300930,
+    "output_tokens": 10745,
+    "output_tokens_details": {
+      "thinking_tokens": 1481
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 80086,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 785,
+        "cache_read_input_tokens": 99092,
+        "cache_creation_input_tokens": 206,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 206
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5579590000000001,
+  "num_turns": 19
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C13-archive-digitization/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:30:02Z",
+  "finished_at": "2026-11-25T02:33:32Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization process with Dex in TypeScript, and the 2 integration tests pass against a real local Dex server. The FDG check (`dexcli visualize`) reports no diagnostics.\n\nThe tests run with the real 1-minute pauses, skipped through the Dex client. They cover a 3-box run that completes (with a repeated start attaching to the same run), and a stop partway through a 5-box run. I stopped my local dev server afterwards.\n\n**How it works**\n- **One Flow per collection**, ID `digitization-<collectionId>`. It runs two parallel chains, `RecognizeBoxText` (OCR) and `CorrectBoxColors` (color correction). Neither waits for the other.\n- **One Step run per box** in each chain. The 1-minute pause is a Dex Timer before every box except the first, so it survives restarts.\n- **Restart safety:** each box's \"done\" count is saved in the same step that moves to the next box, so a restart never reprocesses a finished box. A service call that dies mid-box can be repeated, so each call carries a key (`<flowId>:ocr:<box>`) that a real service can use to de-duplicate.\n- **Stop:** the `stopDigitization` action sets a flag. Each chain finishes its current box and starts no more. A kind that already finished stays \"completed\".\n- **State:** per kind, boxes done, status, and whether it stopped early. It can be read while running and after the Flow has ended.\n- **Controller:** `src/controller.ts` has start, stop, state, and wait-until-ended. `src/main.ts` runs the Worker (`serve`) or the `start`, `stop` and `state` commands.\n- **Fixed results:** `src/services.ts` has the stand-ins for OCR and color correction.\n\nRun it with `dexcli dev`, `npm run serve`, then `node dist/main.js start <collection> <customer> <boxes>`. The README has the stop and state commands.\n\n**Assumptions**\n- One collection belongs to one customer, and each service has its own 1-minute pause. The pause comes after each box and before the next.\n- A stop takes effect at the next check, before or after a box. Within the 1-minute pause it is noticed when the pause ends, so \"stopped\" can show up to a minute after the request.\n- Retries: a box has a 25-minute timeout and 3 attempts. After the last failure that kind ends with status `failed`, and the other kind continues. This is my own addition.\n- An archivist's stop on a Flow that has already ended returns \"already-finished\" instead of an error.\n- A collection of 2,000 boxes makes a long Flow history, about 4,000 steps in each chain. I did not test at that size.\n- I pinned TypeScript to 5.9.3 because `dexcli visualize` fails on TypeScript 7.\n- I used SDK 1.45.16, the latest on npm, with `dexcli` 1.48.0-dev.\n- I did not run the version check. I could not reach the docs server at `127.0.0.1:48733`, so I worked from the installed SDK type definitions and the skill references.\n\nEverything is under `/private/tmp/dexskills-claude.aGXmgn/run`."
+}

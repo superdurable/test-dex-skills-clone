@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C17-survey-fieldwork/PROMPT.ts.md",
+  "started_at": "2026-11-29T00:35:40Z",
+  "finished_at": "2026-11-29T00:40:47Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The process code and a minimal HTTP controller are built under `/private/tmp/dexskills-claude.XBtEQd/run` and type-check. I ran them against my own `dexcli dev`. The tests ran against the faster test environment, so the 30-day limit, the 60-second study reconciliation and the quick study's stopping of unfinished fieldwork were never exercised.\n\n**What I tested:**\n- A full study with three panels closed with a report of response counts.\n- A quick study with four panels closed with a report. All panels ended before it closed, so it had nothing to stop.\n- Stopping a fieldwork by its number ended it as stopped.\n- Retrying that fieldwork started a new run.\n\nI did not try a panel failure by registering a fault (the one quick-study panel that failed did so without one).\n\n**How it works**\n- **`FieldworkFlow`:** the Flow ID is the fieldwork number.\n  - It starts the panel fieldwork, then polls its status every 20 seconds.\n  - A stop request ends the panel's fieldwork and records the status as stopped.\n  - A 30-day Handler timeout stops the panel fieldwork and records `timed_out`.\n  - Whoever starts fieldwork must use `fieldworkStartOptions`, because the 30-day limit is a start option.\n- **`StudyFlow`:** it starts fieldwork on all panels, with Flow ID `study-<n>` and fieldwork numbers `FW-<study>-<panel>`.\n  - Each fieldwork job reports its outcome back, and the study also checks each job's own status every 60 seconds.\n  - A full study closes when every panel has ended. A quick study closes at half rounded up.\n  - On a quick close it stops each unfinished fieldwork by calling the panel service directly and by asking the job to stop. The report lists the ended panels and the stopped fieldwork numbers.\n- **Controller (`src/main.ts`):**\n  - `POST /studies`\n  - `GET /studies/:n`\n  - `GET /studies/:n/report` (returns 409 until the study closes)\n  - `POST /fieldwork`\n  - `GET /fieldwork/:n`\n  - `POST /fieldwork/:n/stop`\n  - `POST /fieldwork/:n/retry`\n\n**Run it:** `npm i && npm run build`, then `DEX_FLOW_SERVICE_ADDRESS=... PORT=... node dist/main.js`. `DEX_TEST_SERVICES_URL` must be set.\n\n**Assumptions**\n- Panel ids are unique within a study. The controller rejects duplicates and panel counts outside 2 to 500.\n- A fieldwork stopped by someone else, or timed out, counts as ended. It appears in the report with that status.\n- If fieldwork is already running under the same number, the study joins it instead of failing.\n- If a fieldwork was restarted after the study began tracking it, the study cannot read the old run's outcome and reports it as failed. The SDK can't read a specific run's outcome.\n- I started my own `dexcli dev` and app and stopped only those two processes.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 89194,
+    "cache_read_input_tokens": 1744162,
+    "output_tokens": 28742,
+    "output_tokens_details": {
+      "thinking_tokens": 10794
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 89194,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1025,
+        "cache_read_input_tokens": 107767,
+        "cache_creation_input_tokens": 639,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 639
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8187041999999999,
+  "num_turns": 25
+}

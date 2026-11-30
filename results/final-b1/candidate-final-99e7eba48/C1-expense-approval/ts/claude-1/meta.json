@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C1-expense-approval/PROMPT.ts.md",
+  "started_at": "2026-11-25T02:39:54Z",
+  "finished_at": "2026-11-25T02:44:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built with Dex in TypeScript. The type check passes, the Flow analyzer reports no diagnostics, and 4 integration tests pass against a local `dexcli dev` server. I did not try a payroll outage lasting hours.\n\nThe tests cover:\n- auto-approval at exactly 500 USD;\n- manager approval and two simultaneous manager decisions, where exactly one counts;\n- a wrong-person decision, which is rejected;\n- escalation to the finance director, using the SDK's skip-timer call rather than a shortened deadline;\n- a finance director rejection;\n- payroll timing out after it already paid, which still ends in exactly one payment.\n\n**How it behaves**\n- **Routing:** each claim is one Flow, `ExpenseClaimFlow`, with ID `expense-claim-<claimNumber>`. Claims of 500 USD or less are approved by the Flow itself. Larger claims go to the manager.\n- **Escalation:** the manager has a 3-day durable timer. When it fires, the claim moves to the finance director, who has no deadline. After that, only the finance director's decision is accepted. Each recorded decision says whether it came from the manager, the finance director or the automatic rule.\n- **Simultaneous decisions:** the decision RPC and the escalation step take the same status lock, and the decision is accepted only if the claim is still waiting for that decider. A decision that loses is told it was not accepted: `ALREADY_DECIDED`, `NOT_THIS_DECIDERS_TURN` or `NOT_AUTHORIZED`. The controller returns `ALREADY_DECIDED` if the Flow has already closed. If the lock is still busy after 5 tries, it returns `DECISION_IN_PROGRESS_RETRY`.\n- **Payroll:** the payment reference is `expense-claim-<claimNumber>` on every attempt. Four quick retries come first. After that the claim pauses 15 minutes on a durable timer and tries again, so a payroll outage of hours does not lose the claim. While it waits, the state shows the claim as approved with a payment issue note.\n- **State:** `getClaimState` returns the claim, its status, who has to decide, the decision, the payroll payment number and any payment issue. The status is one of `RECEIVED`, `PENDING_MANAGER`, `PENDING_FINANCE_DIRECTOR`, `APPROVED`, `REJECTED` or `PAID`. It still works after the claim closes.\n\n**Assumptions**\n- **Finance director:** the finance director is one configured person (`financeDirectorId`), supplied to the controller rather than stored in the claim.\n- **Caller identity:** the controller trusts the `actorId` and role it is given and checks them against the claim's manager and the configured finance director. A real deployment needs an authentication layer in front of it.\n- **Amounts:** `amountUsd` is a number with at most two decimals. The 500 USD limit is inclusive.\n- **Resubmitting:** submitting the same claim number again attaches to the existing claim instead of creating a second one.\n- **Dex Web:** I did not add Dex Web Actions or Summary/Display views, since you asked for no UI and the controller covers every user action.\n- **Pinned versions:** `@superdurable/dex` is 1.45.16. `dexcli` is a local dev build, 1.48.0-dev.\n- **Analyzer compiler:** the analyzer needs a TypeScript 5 compiler directory. The TypeScript 7 in this project has no main entry, so I used a separate TypeScript 5 install in `/tmp`.\n- **Docs:** the Dex reference site was unreachable here, so I relied on the skill references, the SDK type declarations and the analyzer output.\n\nEverything is in `/private/tmp/dexskills-claude.w3I8i5/run`. Start with `src/expense-claim-flow.ts` and `src/expense-claim-controller.ts`. `README.md` has the commands, including the integration-test setup. `npm start` runs a small demo."
+}

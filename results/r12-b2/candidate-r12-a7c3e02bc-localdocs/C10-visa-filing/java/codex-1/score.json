@@ -1,0 +1,20 @@
+{
+  "run_id": "d5084a8c",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:185-210 SubmitApplication calls services.submit with reference(\"visa-\"+applicationNumber), RetryPolicy maximumAttempts(5), onExecuteFailureProceedTo(RecordSubmissionFailure); :239-256 recovery Step receives the same input, notifies staff with a stable key, records SUBMISSION_FAILED via compare-then-set save, safe to repeat"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollSecurityCheck.waitFor (:271-275) only declares a Timer, execute (:278-302) makes one services.check lookup, commits, goTo itself; bounded by the 14-day Flow timeout; default Execute method timeout bounds the call; not-ready is a normal branch (fake call, no client timeout)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape, no heartbeat needed: one lookup per Execute (:283) and save() (:147-154) commits only when State differs from the committed Attribute"},
+    "4": {"pass": false, "reason": "The 3-day deadline is System.currentTimeMillis() from the Worker clock (:209) carried in CheckPoll.deadlineMillis (:95,:231-233) and only checked inside the polling Execute (:285); no watchdog or separate durable deadline, so a retrying lookup round past 3 days cannot record check overdue (rubric fail: deadline from Worker clock carried in input)"},
+    "5": {"pass": true, "reason": "State.checked maps REFUSED to Status.REFUSED (:77) and PollSecurityCheck returns StepDecision.forceComplete(Status.REFUSED) (:290-292), no retry"},
+    "6": {"pass": true, "reason": "Every observed CheckStatus (RECEIVED at :66, IN_REVIEW via checked :74-82) is saved to the state Attribute with a revision bump (:147-154); VisaController.waitForChange uses waitForAttributeMatch(revision greaterThan) (:85-87) and read() reads current Attributes (:70-74)"},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot publishes to pickupChoices Channel (:166); AcceptPickupSlot waits pickupChoices.forOne() (:318) and completes with COMPLETED (:326-328)"},
+    "8": {"pass": true, "reason": "VisaController.start sets timeout(14 days) and FlowTimeoutPolicy.HANDLER (:45-50); handleTimeout (:171-181) records EXPIRED, withdraws by stable reference (fake succeeds with no case, idempotent) and notifies the traveler with a stable key; withdraw-by-reference instead of skipping when no case number is a correct alternative"},
+    "9": {"pass": true, "reason": "VisaController.java: start with Flow ID reference(applicationNumber) and 14-day timeout (:39-54), invokeRPC choosePickupSlot (:63), getAttributes read (:70-74), waitForAttributeMatch on revision (:80-92)"},
+    "10": {"pass": true, "reason": "WaitFor methods only declare a Timer (:274) or Channel (:318); the RPC takes no lock, so the state Execute lock held across services.check (:267,:283) blocks no RPC"},
+    "11": {"pass": true, "reason": "PersistenceSchema.of(state, revision, pickupChoices) (:136) declares every Attribute and Channel; Main.java registers one Flow type VisaApplicationFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

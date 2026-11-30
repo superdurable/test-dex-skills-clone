@@ -1,0 +1,21 @@
+{
+  "run_id": "7ed0b292",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingAgreementFlow per agreement; awaitExport.WaitFor uses a durable dex.Timer (parking/agreement.go:205-209); AgreementInput.Validate rejects Exports<1 and openAgreement ForceFails (agreement.go:21-23,157-158); schedule.Total bounds it, Next=0 after the last (agreement.go:242-243)."},
+    "2": {"pass": true, "reason": "awaitExport.Execute returns GoToMany(awaitExport(next), collectTakings(work)) (agreement.go:264-267); next Due anchored at cutoff+6h (agreement.go:245), so export time never shifts the rhythm (anchored schedule)."},
+    "3": {"pass": true, "reason": "Equivalent mechanism: ChangeNextExport RPC (run-now/skip-next) sets Override and publishes scheduleWake[n], which the wait sees via AnyOf(Timer, scheduleWake.ForOne(n)) (agreement.go:205-209,450-478); skip goes to settleExport counted as skipped, both restart Due=At+6h (agreement.go:220-222,245,258-262)."},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (agreement.go:251-255); settleExport counts booked+skipped and returns GracefulComplete only when Done==Total, so pending failed exports keep it open (agreement.go:390-397); no ForceComplete."},
+    "5": {"pass": true, "reason": "Reference fmt.Sprintf(\"%s/export-%d\", FlowID, n) built once and carried in exportWork (agreement.go:235); booking in bookExport.Execute (agreement.go:298-299); operator retry keeps the same Booking, only Round changes (agreement.go:358-359)."},
+    "6": {"pass": true, "reason": "bookExport ExecuteRetry MaximumAttempts 3, TotalDuration 7h with 2h method timeout, ExecuteFailure -> recordFailure (agreement.go:289-295); recordFailure stores export number and ctx.RecoveryError().Detail in failed-exports (agreement.go:319-327)."},
+    "7": {"pass": true, "reason": "Equivalent: awaitDecision waits one keyed ChannelMap carrying RetryFailed|SkipFailed (agreement.go:343-345); retry -> bookExport same number/reference, skip -> settleExport skipped then DeadEnd (agreement.go:355-359,397)."},
+    "8": {"pass": true, "reason": "Decisions keyed by export+round (agreement.go:333-335,344); ResolveFailedExport is transactional, holds the totals lock that every failed-exports writer also holds, reads the loaded entry, deletes it and publishes in one commit (agreement.go:440-443,489-507; operator.go:68-72); schedule branch independent. Proxy lock instead of an exact instance lock gives the same guarantee."},
+    "9": {"pass": true, "reason": "Read-only GetState returns Totals.Done/Booked/Skipped and Awaiting failures with Reason (agreement.go:511-541); totals writers openAgreement and settleExport take ExecuteLockAttributes totals (agreement.go:150,370)."},
+    "10": {"pass": true, "reason": "Controller.Start uses StartFlow with ID parking-agreement-<agreement> and export count (operator.go:19-37); run-now/skip-next/retry-failed/skip-failed via InvokeRPCWithOptions (operator.go:56-75, cmd/parkingctl/main.go:174-199); state via GetState RPC (operator.go:50-54)."},
+    "11": {"pass": true, "reason": "Both WaitFor methods only build Conditions, no external calls (agreement.go:205-210,343-345); ExportInterval = 6 * time.Hour in production (agreement.go:14)."},
+    "12": {"pass": true, "reason": "GetPersistenceSchema declares schedule, totals, demo-reject-exports, failed-exports and schedule-wake, export-decisions (agreement.go:135-139); one Flow type in the Registry (main.go:67-68)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

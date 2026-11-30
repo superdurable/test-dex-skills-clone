@@ -1,0 +1,23 @@
+{
+  "run_id": "e9c98016",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_round/flow.py:94-98 OpenRevisionRound go_to_many over Join.fork with one CheckDepartmentApproval branch per adjustment"},
+    "2": {"pass": true, "reason": "flow.py:93 publishes exactly one LEDGER_TOKEN before the fork; EnterLedger waits LEDGER_TOKEN.for_one() (flow.py:137-138); SaveRevisedSheet publishes it back (flow.py:190)"},
+    "3": {"pass": true, "reason": "OpenRevisionDraft, ComputeRevision, SaveRevisedSheet are separate Steps, each with maximum_attempts=2 (flow.py:63, 151-152, 163-169, 185-186); save reuses input.figures"},
+    "4": {"pass": true, "reason": "EnterLedger, OpenRevisionDraft, ComputeRevision, SaveRevisedSheet all on_execute_failure_proceed_to(ReleaseLedgerAfterFailure), which records FAILED and publishes the token (flow.py:141, 152, 169, 186, 208-217); WithdrawObsoleteAdjustment is itself a release-type exit Step like the release Step"},
+    "5": {"pass": true, "reason": "Alternative mechanism: ComputeRevision routes obsolete to WithdrawObsoleteAdjustment (flow.py:173-174), which only records WITHDRAWN, publishes the token and ends the branch (flow.py:196-203); nothing is saved and the guarantees equal the in-Execute form"},
+    "6": {"pass": true, "reason": "CheckDepartmentApproval goes straight to EnterLedger (flow.py:119); no department order"},
+    "7": {"pass": true, "reason": "WriteRoundReport waits Join for_all_branches and completes with all branch_results (flow.py:226-238); started_at stamped on entering (flow.py:144-145), finished at each exit"},
+    "8": {"pass": true, "reason": "RoundReport is the completion output and ROUND_REPORT Attribute (flow.py:236-238); controller reads single_output (controller.py:31-35)"},
+    "9": {"pass": true, "reason": "EnterLedger wait_for only returns the token condition, execute only stamps time and moves to OpenRevisionDraft (flow.py:137-145)"},
+    "10": {"pass": true, "reason": "controller.py:19-24 start_flow with RoundRequest(adjustments) and a per-round Flow ID; round_id can be supplied, but the default is a random uuid4 and main() never passes one (weakness, see notes)"},
+    "11": {"pass": true, "reason": "controller.py:31-35 wait_for_flow then single_output(RoundReport); read_state also reads ROUND_REPORT"},
+    "12": {"pass": true, "reason": "wait_for methods only return conditions (flow.py:137, 226); decisions use input flags and fake service results"},
+    "13": {"pass": true, "reason": "PersistenceSchema.of(outcomes Join, LEDGER_TOKEN, ROUND_REPORT) (flow.py:263-264); token carries only \"ledger\""},
+    "14": {"pass": true, "reason": "No canceling movement or stop path in flow.py"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

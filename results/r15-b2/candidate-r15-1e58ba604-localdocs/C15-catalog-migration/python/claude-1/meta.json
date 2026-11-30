@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C15-catalog-migration/PROMPT.python.md",
+  "started_at": "2026-11-29T01:31:07Z",
+  "finished_at": "2026-11-29T01:34:10Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration is built and works against the provided services. I ran one migration end to end against the test instance. It read all 1,200 records, and reading finished while writing was still in progress. It then wrote all 1,200 and reported 1,200 read and 1,200 written.\n\nI did not check write order, because the new catalog has no read endpoint. I did not run `dexcli visualize` on the Flows, and I did not test a Worker crash or retries.\n\n**What it does**\n- **Flow:** each migration is one Flow with ID `migration-<number>`, started with the branch.\n- **Reading:** one loop fetches export pages back to back and never waits for writing.\n- **Writing:** the other loop writes records one call at a time, in the exact export order, 50 per commit. A repeated write is harmless because the new catalog ignores a repeated record number.\n- **Finishing:** the Flow completes only when reading is done and every page is written. Its output is the records read and records written.\n- **Live counts:** the controller's `status` command shows records read and written while the migration runs.\n\n**Page buffer.** Each page that has been read but not yet written is held in its own small Flow (`migration-<n>-page-<k>`), and the writer stops it once the page is written. I did this because writing is slower than reading, so up to about 2 million records could be waiting. One Flow's 64 MiB state limit could not hold that. I did not test it at that scale.\n\n**Running it** (details in `README.md`)\n- `worker.py` is the process code.\n- `controller.py` has `start <number> <branch>`, `status <number>` and `wait <number>`.\n- Starting the same migration number twice returns the same run.\n- Set `DEX_SERVER_ADDRESS` to your Dex server (default `localhost:8801`).\n- The SDK is `dex-python-sdk` 1.45.17, pinned in `requirements.txt`.\n\n**Assumptions**\n- You asked for no cancel or pause, so the only user actions are start, status and wait.\n- A failing service call is retried for up to 14 days. There is no overall Flow timeout, and permanent errors are not told apart from temporary ones.\n- The written count is committed every 50 records, so it moves in steps of 50.\n\n**Processes.** I ran my own `dexcli dev` (PID 24969, ports 38801 and 38802) and my own Worker, and stopped both by PID. The other processes on the machine were left alone.",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 73180,
+    "cache_read_input_tokens": 868827,
+    "output_tokens": 16255,
+    "output_tokens_details": {
+      "thinking_tokens": 6166
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 73180,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 783,
+        "cache_read_input_tokens": 91530,
+        "cache_creation_input_tokens": 862,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 862
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5422087,
+  "num_turns": 16
+}

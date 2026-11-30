@@ -1,0 +1,20 @@
+{
+  "run_id": "9fe4e048",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/orders/flow.rs:103-120 StartRendering builds one RenderPhoto movement per photo from the input and PHOTO_RENDERED.fork + StepDecision::go_to_many; each photo is its own Step with its own retries"},
+    "2": {"pass": true, "reason": "src/orders/flow.rs:232-234 CompleteOrder.wait_for waits on PHOTO_RENDERED.for_all_branches(&input.round)"},
+    "3": {"pass": true, "reason": "src/orders/flow.rs:236-251 CompleteOrder.execute builds PackingSummary{photo_count, results} from branch_results, writes PACKING_SUMMARY and graceful_complete(summary)"},
+    "4": {"pass": true, "reason": "src/orders/flow.rs:196 and :220 each branch reports once via PHOTO_RENDERED.end_branch in the Execute that ends it (success or RecordRenderFailure route); no shared read-modify-write"},
+    "5": {"pass": true, "reason": "src/orders/flow.rs:132-163 render call in RenderPhoto.execute; execute_method_timeout 6 min and heartbeat_timeout 7 min both exceed the 5-minute silent call; retry total_duration 1 h with failure route; ureq timeout_global 5m30s bounds the blocking call"},
+    "6": {"pass": true, "reason": "src/orders/flow.rs:57-60,101,245-251 ORDER_STATUS Attribute (rendering/ready/failed) and PACKING_SUMMARY Attribute plus the run output"},
+    "7": {"pass": true, "reason": "src/main.rs:27-29,46-54 start_flow_with_options(PrintOrderFlow, \"order-<order_number>\", order, ...) with the photo list as input"},
+    "8": {"pass": true, "reason": "src/main.rs:72-82 client.get_attributes(&id, (&ORDER_STATUS, &PACKING_SUMMARY)) reads status and summary through Attribute reads; no RPC"},
+    "9": {"pass": true, "reason": "src/orders/flow.rs:43-49,112 RenderInput carries only order_number, index, its own Photo, and the JoinRound, not the whole order"},
+    "10": {"pass": true, "reason": "src/orders/flow.rs:103-120,236-251 branch set derived only from order.photos; no clock or randomness in branching or results"},
+    "11": {"pass": true, "reason": "src/orders/flow.rs:84-89 .join(&PHOTO_RENDERED) in PersistenceSchema; src/registry.rs:6 registers only PrintOrderFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

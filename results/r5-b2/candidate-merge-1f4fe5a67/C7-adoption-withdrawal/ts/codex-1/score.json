@@ -1,0 +1,23 @@
+{
+  "run_id": "08fd68cb",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow; StartVisit.execute starts it via client.startFlow under stable visitId (flows.ts:27) and ReportVisit sends the result back through the reportVisitResult RPC to the visit-results Channel (flows.ts:107): the accepted alternative"},
+    "2": {"pass": true, "reason": "One Registry with both Flows (main.ts:8); VisitInput {visitNumber, applicationNumber} matches (flows.ts:27); askVisitService in AskVisitService.execute (flows.ts:94); pass/fail read from the Channel in AwaitVisit.execute"},
+    "3": {"pass": true, "reason": "withdrawApplication publishes to withdrawals (flows.ts:79); AwaitVisit waits anyOf(withdrawals, visits) (:35), AwaitCounselor anyOf(withdrawals, decisions) (:50)"},
+    "4": {"pass": true, "reason": "StopVisit.execute calls client.stopFlow on the visit before gracefulComplete (flows.ts:67-70), treating FlowNotActiveOrNotFound and FlowClosing as stopped (:68); the Client reaches the Flow through the Dependencies object passed to the constructor (flows.ts:75, main.ts:5-12)"},
+    "5": {"pass": true, "reason": "withdrawals declared before visits and decisions (flows.ts:35, :50) and checked first in Execute (:37, :52); no Timer in the waits"},
+    "6": {"pass": false, "reason": "After the decision is consumed, AwaitCounselor closes with forceCompleteIfChannelsEmpty(status, AwaitCounselor, withdrawals) (flows.ts:57) and the withdraw RPC is unguarded (:79), so a withdrawal after the decision loops back and ends the application withdrawn"},
+    "7": {"pass": true, "reason": "submitCounselorDecision publishes to counselor-decisions (flows.ts:80); a failed visit sets declined without the counselor (:42-43)"},
+    "8": {"pass": true, "reason": "timeoutMs: 21 days on the application start (flows.ts:27) and the partner start (main.ts:26); handleTimeout marks failed and reports (flows.ts:119-124)"},
+    "9": {"pass": true, "reason": "application-state Attribute: status visit (initial attribute main.ts:23), counselor, approved, declined, withdrawn, plus stoppedVisitNumber (flows.ts:4, :69), read via getAttributes (main.ts:28)"},
+    "10": {"pass": true, "reason": "client.startFlow(application, appId(number) = application-<base64url(number)>, ...) (main.ts:23)"},
+    "11": {"pass": true, "reason": "invokeRPCWithOptions(withdrawApplication / submitCounselorDecision, appId(...)) (main.ts:32, :35)"},
+    "12": {"pass": true, "reason": "GET /applications/:n reads application-state via client.getAttributes (main.ts:28); no StopFlow on the application"},
+    "13": {"pass": true, "reason": "waitFor methods only build Conditions; startFlow, stopFlow, waitForFlow and the visit service are in execute"},
+    "14": {"pass": true, "reason": "All Attributes and Channels declared (flows.ts:78, :118); domain Flow types AdoptionApplication and HomeVisit; Step types have no '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-29T01:46:45Z",
+  "finished_at": "2026-11-29T01:51:32Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the visa process as one Dex Flow in Python, plus a controller that starts it, triggers the user action and reads its state. I ran it against my own `dexcli dev` on ports 18801/18802 with its own state directory, and it worked in these runs:\n\n- **Happy path:** submit, security check approved, slot picked, \"completed\".\n- **Refused check:** recorded as \"refused\".\n- **Submission failure:** five refused submissions end as \"submission failed\". Two refusals followed by acceptance carry on normally.\n- **Check overdue:** I skipped the 3-day Timer by hand and got \"check overdue\".\n- **Expiry:** I shortened the 14-day limit to 25 seconds to get \"expired\". That run showed the status and the Flow's closed state. I didn't confirm the consulate withdrawal or the traveler notification in the services.\n\nThe 14-day limit itself was not run, only the shortened version. I also didn't confirm that the staff notices for \"submission failed\" and \"check overdue\" reached the notification service. I stopped my dev server by its PID and left the other processes alone.\n\nMost of the code is in `visa/flow.py`, with `visa/controller.py` as the controller. It also works as a command line (`start`, `pick-slot`, `state`, `watch`, `worker`). The scenario scripts I ran are `e2e.py`, `e2e2.py` and `e2e3.py`, and `README.md` has setup notes.\n\nHow it behaves:\n- **Identity:** the Flow ID is the application number. The portal reference is `visa-<application number>`, so retries count as one submission.\n- **Security check:** it is looked up straight away, then every 5 seconds, doubling up to every 15 minutes. A separate 3-day Timer branch records \"check overdue\" and notifies staff. The branch that finishes first cancels the other.\n- **Pickup slot:** after approval the status is \"awaiting pickup slot\". Picking a slot sets \"completed\".\n- **14-day limit:** when it fires, the Flow withdraws the consulate case if there is one, notifies the traveler, and records \"expired\".\n- **Live status:** a `version` number goes up on every visible change. `wait_for_change` waits on it, so a watcher sees updates without reloading. `get_state` gives the current status to anyone opening the screen later.\n\nAssumptions I made:\n- **Where outcomes live:** the outcome (\"refused\", \"expired\" and so on) is in the `status` Attribute. The Flow itself ends as completed in each of those cases.\n- **Slot format:** a pickup slot is a free-text string.\n- **Second slot:** only the first slot after approval is accepted. A later call returns false.\n- **Refusal notice:** a refused check notifies no one, because you didn't ask for it.\n- **Duplicate notifications:** a notification can be sent twice if its reply is lost and the call is retried. The notification service has no way to deduplicate.",
+  "usage": {
+    "input_tokens": 40,
+    "cache_creation_input_tokens": 78077,
+    "cache_read_input_tokens": 1483221,
+    "output_tokens": 18538,
+    "output_tokens_details": {
+      "thinking_tokens": 5655
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78077,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 956,
+        "cache_read_input_tokens": 96375,
+        "cache_creation_input_tokens": 914,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 914
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6460901000000001,
+  "num_turns": 22
+}

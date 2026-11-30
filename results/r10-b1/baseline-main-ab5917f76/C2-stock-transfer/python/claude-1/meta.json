@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C2-stock-transfer/PROMPT.python.md",
+  "started_at": "2026-11-27T04:24:43Z",
+  "finished_at": "2026-11-27T04:27:13Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built in Python with Dex. The success path, the refusal path and the reversal path all ran against a local Dex dev server. The reversal ran with the retry windows cut from 1 hour and 1 day to 8 seconds.\n\n- **Success and refusal:** a transfer of 5 units completed. A request for 500 units was refused with \"insufficient stock: 100 available, 500 requested\". Re-sending an identical start request attaches to the same run instead of creating a second transfer.\n- **Reversal:** with the add-units stage failing every time, the transfer ended as `failed`. The reversals ran in the right order — add, arrival note, remove, dispatch note — each with its own reversal reference.\n- **Not run at real durations:** the full 1-hour stage retry and the 1-day reversal retry windows were never run at real length. The retry windows are set in the code, but I only watched them expire at the shortened length.\n- **Graph:** `dexcli visualize` on the flow gives `valid: true`.\n\nHow it works:\n- **Stages:** each transfer is one Dex flow whose ID is `transfer-<id>`. It checks stock, writes the dispatch note, removes units, writes the arrival note, adds units, and then marks the transfer completed.\n- **Retries and failure:** each stage retries for up to 1 hour. If one still fails, the transfer reverses that stage and every earlier one in reverse order, then is marked failed. Each reversal retries for up to 1 day.\n- **No double application:** every stage uses a reference like `<id>:remove`. Every reversal uses `<id>:remove:reverse` and names the original reference, so repeats never apply twice.\n- **Status:** staff can read `in_progress`, `completed`, `refused` or `failed` at any time, along with the current stage and a reason.\n\nAssumptions I made:\n- Reversing a stage that never took effect does nothing. The stage that ran out of retries is reversed too, since it may have been applied just before a timeout.\n- If a reversal still fails after 1 day, the transfer is marked `failed` with \"REVERSAL INCOMPLETE, needs manual action\" in the detail.\n- If the first stock check keeps failing for an hour, the transfer is `failed` with nothing to reverse.\n- If the source warehouse rejects the removal for lack of stock, I treat that as permanent. It reverses straight away instead of retrying for an hour.\n\nThe stand-in warehouse system always reports 100 units in stock.\n\nRun `controller.py` with `worker`, `start`, `status` or `demo` (start, wait, then show status). The README has the full commands.\n\nI started a local `dexcli dev` on ports 18801/18802, with the Dex Web UI at http://127.0.0.1:18802, and a worker, and left both running. Their PIDs are in `.local/dexcli.pid` and `.local/worker.pid`. The worker is stopped. The second `dexcli dev` I started for the reversal check (PID in `/tmp/dexchk/dex.pid`) is also stopped. The first dev server (`dexcli` PID in `.local/dexcli.pid`) is still running. I didn't touch any harness processes.\n\nFiles are in `/private/tmp/dexskills-claude.2JAjo0/run`:\n- `controller.py`\n- `README.md`\n- `warehouse_transfer/transfer_flow.py`\n- `warehouse_transfer/warehouse_system.py`",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 65715,
+    "cache_read_input_tokens": 792899,
+    "output_tokens": 17877,
+    "output_tokens_details": {
+      "thinking_tokens": 4518
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 65715,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1132,
+        "cache_read_input_tokens": 84153,
+        "cache_creation_input_tokens": 774,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 774
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5209759,
+  "num_turns": 16
+}

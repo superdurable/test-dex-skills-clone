@@ -1,0 +1,23 @@
+{
+  "run_id": "e5020bcb",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow; StartVisit.execute starts it with client.start_flow under stable visit_id (flows.py:118); ReportVisit sends the result back through the record_visit RPC to the visit-report Channel (flows.py:91-93): the accepted alternative"},
+    "2": {"pass": true, "reason": "One Registry with both Flows (controller.py:19); Visit(number, application_number, result) start input matches (flows.py:117); ask_visit_service in ConductVisit.execute (flows.py:72); pass/fail read from the Channel in AwaitVisit.execute"},
+    "3": {"pass": true, "reason": "withdraw_application publishes to withdraw (flows.py:198); AwaitVisit waits any_of(WITHDRAW, REPORT) (:125), AwaitCounselor any_of(WITHDRAW, DECISION) (:139)"},
+    "4": {"pass": false, "reason": "StopVisit.execute calls client.stop_flow (flows.py:152) but catches only FlowNotActiveOrNotFoundError (:154); FlowClosingError is not treated as already stopped"},
+    "5": {"pass": true, "reason": "WITHDRAW declared before REPORT and DECISION (:125, :139) and checked first in Execute (:127, :141); no Timer in the waits"},
+    "6": {"pass": false, "reason": "FinalizeApproval/FinalizeDecline close with force_complete_if_channels_empty(..., WITHDRAW) and fall back to AwaitCounselor/AwaitWithdrawal (flows.py:165, :172, :176-180); the withdraw RPC is unguarded (:197-199), so a withdrawal after the consumed decision overrides it"},
+    "7": {"pass": true, "reason": "decide_application publishes to counselor-decision (flows.py:203); a failed visit goes to FinalizeDecline without the counselor (:131)"},
+    "8": {"pass": true, "reason": "visit_options sets timeout=21 days with HANDLER policy (flows.py:56) for the application start and the partner start (controller.py:64); handle_timeout records fail and ends via ReportVisit (flows.py:106-109)"},
+    "9": {"pass": true, "reason": "application-state Attribute holds status (starting via start options controller.py:60, home_visit, awaiting_counselor, approved, declined, withdrawn) and stopped_visit_number (flows.py:35-38, :157)"},
+    "10": {"pass": true, "reason": "client.start_flow(runtime.application, app_id(number) = application-<sha256(number)>, ...) (controller.py:61)"},
+    "11": {"pass": true, "reason": "invoke_rpc(withdraw_application / decide_application, app_id(number), ...) (controller.py:66-68)"},
+    "12": {"pass": true, "reason": "'state' reads application-state (status and stopped visit number) via client.get_attributes (controller.py:70); no StopFlow on the application"},
+    "13": {"pass": true, "reason": "wait_for methods only build Conditions; start_flow, stop_flow, describe_flow and the service call are in execute"},
+    "14": {"pass": true, "reason": "All Attributes and Channels declared (flows.py:105, :195); domain Flow and Step type names, no '-'"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

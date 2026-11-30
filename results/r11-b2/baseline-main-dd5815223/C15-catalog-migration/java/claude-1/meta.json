@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C15-catalog-migration/PROMPT.java.md",
+  "started_at": "2026-11-27T09:37:25Z",
+  "finished_at": "2026-11-27T09:39:31Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration process is built in Java on Dex SDK 1.45.2 and works end to end. I ran it against a local `dexcli dev` I started myself. With a fake export of 1,250 records, it returned `Report[migrationNumber=7, recordsRead=1250, recordsWritten=1250]`. `dexcli visualize` reports the Flow as valid. I stopped only the two processes I started, the dev server and the controller, by PID. I did not write any tests.\n\n**How it works** (`MigrationFlow.java`)\n- **One Flow per migration:** the Flow ID is `migration-{number}`.\n- **Parallel Steps:** a start Step fans out into `ReadPage` and `WritePage`.\n- **Reading:** `ReadPage` fetches one 500-record page per run and puts it on an ordered queue. It updates the read count in the same commit and never waits for the writer. The Step allows 3 minutes per fetch, to cover the one-minute fetch time.\n- **Writing:** `WritePage` takes one page at a time from the queue, so records go out in export order. It writes each record with its record number as the reference. A retry repeats the page and the new catalog ignores the repeats.\n- **Finish:** the last page carries a flag. When it has been written, the Flow completes with the report of records read and records written.\n- **Progress:** the `getProgress` RPC and the `records-read` and `records-written` Attributes show the counts while the migration runs.\n\n**Controller** (`MigrationController.java`)\n\n| Call | Does |\n| --- | --- |\n| `POST /migrations/{n}?branch=X` | Starts the migration. A repeated start with the same details attaches to the existing run. |\n| `GET /migrations/{n}` | Returns records read and written. |\n| `GET /migrations/{n}/result` | Waits up to 30 seconds for the final report. |\n\nThe old export and the new catalog are replaced by fixed-result fakes in `Services.java`. `README.md` has the build and run commands.\n\n**Assumptions**\n- The written count updates once per page, not per record.\n- The reader may run ahead of the writer without limit. For 2 million records that is up to 4,000 queued pages. I didn't check this against the server's size limits.\n- A permanently failing write retries up to 50 attempts or 24 hours, and a failing fetch up to 20 attempts or 12 hours. After that the Flow fails, because skipping a record would break the ordering. I did not build a manual-recovery Step.\n- Start with the same migration number but different details is rejected.\n- The record count of the fake export comes from `FAKE_TOTAL_RECORDS`, default 1,250.",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 54521,
+    "cache_read_input_tokens": 694251,
+    "output_tokens": 11747,
+    "output_tokens_details": {
+      "thinking_tokens": 2177
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 54521,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 873,
+        "cache_read_input_tokens": 73278,
+        "cache_creation_input_tokens": 455,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 455
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4050351000000001,
+  "num_turns": 16
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "cb64d1b0",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type started by StartHomeVisit via Client with stable ID home-visit-<visitNumber> (AdoptionApplicationFlow.java:140, HomeVisitFlow.java:60); result returns durably via recordVisitResult RPC -> visitReports Channel (AdoptionApplicationFlow.java:115-125); this is the rubric's named alternative"},
+    "2": {"pass": true, "reason": "Same Registry (Main.java:46); Visit input built in StartHomeVisit matches HomeVisitFlow.Visit (AdoptionApplicationFlow.java:140-141); visitService.apply in CheckVisit.execute (HomeVisitFlow.java:93); pass/fail returned via ReportVisit RPC and Flow output gracefulComplete(observed) (HomeVisitFlow.java:120-125), covered by the item-1 alternative"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes withdrawals Channel (AdoptionApplicationFlow.java:85); AwaitHomeVisit waits anyOf(withdrawals, visitReports, Timer) (line 154); AwaitCounselor waits anyOf(withdrawals, counselorDecisions) (line 238)"},
+    "4": {"pass": false, "reason": "StartHomeVisit.execute (AdoptionApplicationFlow.java:136-142) has no execute lock and is at-least-once: attempt 1 starts the visit, its result does not commit (Worker crash or startFlow response error -> retry), withdraw sets WITHDRAWING, the retry goes to WithdrawApplication(null) and stopVisit is skipped (line 269), so the application closes withdrawn while the visit keeps running; the deterministic visitNumber was available but not passed. Normal path does stopFlow in Execute with not-found/closing handling (lines 278-294)"},
+    "5": {"pass": true, "reason": "withdrawals declared before counselorDecisions and visitReports (lines 154, 238); withdraw RPC sets WITHDRAWING atomically with publish (line 84) and every Execute checks WITHDRAWING first under the state execute lock (lines 210, 249); the 5-minute Timer, which wins by canonical order, falls through to DecideVisitOutcome which checks WITHDRAWING first, so withdrawal still wins every tie"},
+    "6": {"pass": false, "reason": "Withdrawal ends WITHDRAWN via gracefulComplete (line 274), but withdraw RPC checks only status, never candidate (lines 81-90); a lock never covers a WaitFor, so after AwaitCounselor's WaitFor consumed the decision and before its Execute takes the lock, withdraw flips status to WITHDRAWING and Execute (line 249) closes the run withdrawn, overriding a consumed decision"},
+    "7": {"pass": true, "reason": "decide RPC publishes counselorDecisions (AdoptionApplicationFlow.java:110); DecideVisitOutcome maps a non-PASS visit straight to DECLINED and gracefulComplete without the counselor (lines 220-226)"},
+    "8": {"pass": true, "reason": "HomeVisitFlow.start sets timeout(Duration.ofDays(21)) with FAIL policy (HomeVisitFlow.java:64-65), used by both the application Step and the partner start (ShelterController.java:82)"},
+    "9": {"pass": true, "reason": "application-state Attribute (State with status HOME_VISIT/COUNSELOR_REVIEW/APPROVED/DECLINED/WITHDRAWN and stoppedVisitNumber) set initially in start options (ShelterController.java:38-44) and updated in each Step (lines 222, 255, 273); readable via getAttributes"},
+    "10": {"pass": true, "reason": "client.startFlow with Flow ID JobIds.application(number) = application-<number> (ShelterController.java:40)"},
+    "11": {"pass": true, "reason": "client.invokeRPC(stub::withdraw) and client.invokeRPC(stub::decide, decision) on application-<number> (ShelterController.java:56, 67)"},
+    "12": {"pass": true, "reason": "applicationState reads application-state via client.getAttributes (ShelterController.java:50); controller stopFlow targets only visits (line 101), withdraw goes through the RPC"},
+    "13": {"pass": true, "reason": "WaitFor methods only build Conditions or read an Attribute (AdoptionApplicationFlow.java:153-156, 237-239; HomeVisitFlow.java:85-89); visit service and stopFlow are in Execute (HomeVisitFlow.java:93, AdoptionApplicationFlow.java:283)"},
+    "14": {"pass": true, "reason": "All Attributes and Channels declared (AdoptionApplicationFlow.java:70, HomeVisitFlow.java:48); Flow types AdoptionApplicationFlow and HomeVisitFlow unique; no SubFlow and Step class names contain no '-'"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

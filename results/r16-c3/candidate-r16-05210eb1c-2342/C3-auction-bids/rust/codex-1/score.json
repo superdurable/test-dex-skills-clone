@@ -1,0 +1,78 @@
+{
+  "run_id": "27adc311",
+  "case": "C3-auction-bids",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "src/auction.rs:119 校验去除空白后的 bidder 和正数金额，PlaceBid 在读取或写入状态前返回带具体原因的 Rejected（src/auction.rs:175）。"
+    },
+    "2": {
+      "pass": true,
+      "reason": "src/auction.rs:162 用 AUCTION 锁串行接纳出价；锁队列满或等待超时返回 RpcLockConflict 时，控制器复用同一 request_id，带抖动退避并持续重试（src/controller.rs:77）。"
+    },
+    "3": {
+      "pass": true,
+      "reason": "src/auction.rs:197 在接纳锁内从 accepted_count 分配下一序号，写入 BIDS 并更新计数后才返回 Accepted，同一 RPC 提交保证接纳顺序与记录顺序一致。"
+    },
+    "4": {
+      "pass": true,
+      "reason": "src/auction.rs:237 将卖家备注存入 SellerClosed 并调度 FinishAuction，后者读取已提交的结束原因并完成 Flow（src/auction.rs:330）。"
+    },
+    "5": {
+      "pass": true,
+      "reason": "出价与卖家关闭共用 AUCTION 锁（src/auction.rs:162），超时关闭也取得该锁（src/auction.rs:293）；每笔成功出价在接纳时已写入 BIDS，没有待排空的出价。"
+    },
+    "6": {
+      "pass": true,
+      "reason": "开拍时持久化首个 30 天期限（src/controller.rs:25），每笔成功出价续期（src/auction.rs:212）；旧 Timer 唤醒后在锁内复核最新期限，尚未到期就重新等待（src/auction.rs:309）。"
+    },
+    "7": {
+      "pass": true,
+      "reason": "src/auction.rs:207 按序号将每笔出价写入独立的 AttributeMap 实例，等价于每块一笔的分区布局，追加无需加载或重写历史窗口。"
+    },
+    "8": {
+      "pass": true,
+      "reason": "src/auction.rs:208 在同次提交中删除序号为 sequence - 2000 的实例，最早保留序号由持久化的 accepted_count 推得（src/auction.rs:269）。"
+    },
+    "9": {
+      "pass": true,
+      "reason": "src/controller.rs:60 以排他游标确定最多 50 个待加载实例，src/auction.rs:273 按保留边界截取并倒序返回，整页过期时返回空页且无后续游标。"
+    },
+    "10": {
+      "pass": true,
+      "reason": "src/auction.rs:249 的 GetStatus 从 AUCTION 返回 Open、带备注的 SellerClosed 或 InactivityUnsold，截止时间与出价接纳使用相同的到期判定。"
+    },
+    "11": {
+      "pass": false,
+      "reason": "src/controller.rs:29 用 lot 作 Flow ID 并设置 IdReusePolicy::Disallow，能阻止重复开拍，但未处理 FlowAlreadyStarted；重复 start 的错误由 src/main.rs:96 的 ? 直接传出。",
+      "cause": "agent-slip",
+      "defect": "other"
+    },
+    "12": {
+      "pass": true,
+      "reason": "src/controller.rs:39 和 src/controller.rs:47 分别向指定 lot 调用 PLACE_BID 与 CLOSE_AUCTION，CLI 将含拒绝原因的 BidReply 打印给调用者（src/main.rs:115）。"
+    },
+    "13": {
+      "pass": true,
+      "reason": "src/controller.rs:55 通过 Client 调用 GET_STATUS，src/controller.rs:67 通过 Client 调用加载指定 BIDS 实例的 LIST_BIDS，两条读取路径均使用 Dex 状态。"
+    },
+    "14": {
+      "pass": true,
+      "reason": "src/auction.rs:81 的 AuctionState 只保存计数、截止时间和可选结局，结束备注有长度上限（src/auction.rs:222），出价实例随窗口滑动删除（src/auction.rs:209）。"
+    },
+    "15": {
+      "pass": true,
+      "reason": "src/auction.rs:296 的 wait_for 仅读取 AUCTION 并按剩余时长声明 Timer；出价序号由持久化计数递增生成（src/auction.rs:197）。"
+    },
+    "16": {
+      "pass": true,
+      "reason": "src/auction.rs:154 的 PersistenceSchema 声明了实现使用的 AUCTION Attribute 与 BIDS AttributeMap，整个 Flow 未使用 Channel。"
+    }
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C7-adoption-withdrawal/PROMPT.ts.md",
+  "started_at": "2026-11-29T01:09:06Z",
+  "finished_at": "2026-11-29T01:21:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption flow is built and works end to end against the provided visit service and a local `dexcli dev`. The 21-day visit limit was only tested with a shortened limit (`VISIT_MAX_MS=15000`): the visit ended as `timed_out` and the application was declined. It has no automated tests. I checked it by hand with curl:\n\n- **Pass:** a passed visit, then the counselor approving.\n- **Fail:** a failed visit declining the application.\n- **Withdrawal during the visit:** the visit was cancelled, so no visitor goes, and `stoppedVisitNumber` was recorded.\n- **Withdrawal while the counselor decides:** the application closed as withdrawn.\n- **Withdrawal after a decision:** nothing changed.\n- **Direct start and stop:** a partner-style start of a visit, then stopping it by its visit number.\n\nI did not test two things:\n- **Same-moment withdrawal:** a withdrawal racing a visit result or a counselor decision. The code is built so withdrawal wins, but I never triggered a real collision.\n- **Failed visit:** I registered a `visit_fails` fault for one booking, but two visits (A3 and A4) failed, so I can't say the fault behaved as documented.\n\n**What was built**\n- **Home-visit job:** one Flow per visit number, which the visit team or a partner can look up, retry, or stop by that number. It books once per run, polls the visit service, and ends with `pass` or `fail`. A stop cancels the booking so no visitor is sent. It also ends on its own after 21 days, with an in-Flow deadline plus a Flow timeout as a backstop.\n- **Application:** one Flow per application number. It starts the visit and then reads how the visit's run ended. After a pass it waits for the counselor. Withdrawal and the counselor's decision share a lock, and withdrawal is ranked first in each wait.\n- **Controller:** a small JSON-over-HTTP server, no UI.\n  - `POST /applications`\n  - `GET /applications/:n`\n  - `POST /applications/:n/withdraw`\n  - `POST /applications/:n/decision`\n  - `POST /visits`\n  - `GET /visits/:v`\n  - `POST /visits/:v/stop`\n- **Staff view:** application state includes the stage, visit result, decision, and `stoppedVisitNumber` after a withdrawal.\n- **Start and setup:** the code is in `src/`, and `README.md` has the start commands and environment settings.\n- **Dex version:** it uses `@superdurable/dex` 1.45.16.\n\n**Assumptions** (also in the README)\n- A visit that is cancelled by the visit team, times out, or whose run closes abnormally declines the application.\n- \"Same moment\" means whichever commit the Dex server orders first, and the controller retries when the lock is busy.\n- `stoppedVisitNumber` is set only when a still-running visit was actually stopped. If the visit had already finished, it stays empty.\n- A withdrawal or decision on an already-closed application changes nothing and returns `outcome: \"closed\"`.\n\n`dexcli visualize` reported no errors. I started my own `dexcli dev` (ports 41871/41872) and the app, and stopped only those by PID. The harness's `dexcli dev` was left alone.",
+  "usage": {
+    "input_tokens": 68,
+    "cache_creation_input_tokens": 120513,
+    "cache_read_input_tokens": 3493296,
+    "output_tokens": 43981,
+    "output_tokens_details": {
+      "thinking_tokens": 19692
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 120513,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1093,
+        "cache_read_input_tokens": 139572,
+        "cache_creation_input_tokens": 153,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 153
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2713275999999996,
+  "num_turns": 35
+}

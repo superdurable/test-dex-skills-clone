@@ -1,0 +1,20 @@
+{
+  "run_id": "83ecbb13",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization-flow.ts:88 BeginDigitization returns goToMany(AdmitOcrBox, AdmitColorBox), each with its own input; lanes keep separate Step types and Attributes (ocr-progress / color-progress)."},
+    "2": {"pass": true, "reason": "src/digitization-flow.ts:132-138 and 182-188: one box per RecognizeBoxText/CorrectBoxColor execution, then goTo the lane's Admit Step with number + 1; no loop over boxes."},
+    "3": {"pass": true, "reason": "src/digitization-flow.ts:105/155 AdmitOcrBox/AdmitColorBox WaitFor uses a durable Timer.byDuration(60s) before each box after the first; no sleep in Execute."},
+    "4": {"pass": true, "reason": "src/digitization-flow.ts:221-227 transactional requestStop RPC sets the stop-requested Attribute and publishes wake Channels; it cancels nothing."},
+    "5": {"pass": true, "reason": "src/digitization-flow.ts:108-113 Admit Steps check stopRequested under executeLockAttributes shared with the RPC (stronger admission boundary), record stoppedEarly, and gracefulComplete; running box Steps are never canceled."},
+    "6": {"pass": true, "reason": "src/digitization-flow.ts:112/137/162/187 every lane end is gracefulComplete, so the run closes only after both lanes end; no ForceComplete."},
+    "7": {"pass": false, "reason": "src/fake-services.ts:15-23 and src/registry.ts:7-8: the service calls take only readyAtMs and context; no reference built from Flow ID, kind, and box number, so a retried box after an uncommitted success has no dedupe key for the real service."},
+    "8": {"pass": true, "reason": "src/digitization-flow.ts:42-43 per-kind ocr-progress/color-progress Attributes (boxesDone, stoppedEarly) written only by that lane; read in src/controller.ts:66-76."},
+    "9": {"pass": true, "reason": "src/controller.ts:21-36 startFlow with boxCount, :38-60 invokeRPC(requestStop), :62-82 getAttributes for both lanes' progress."},
+    "10": {"pass": true, "reason": "src/digitization-flow.ts:103-106 WaitFor only builds Channel/Timer waits; :214-219 declares all 4 Attributes and 2 Channels; src/registry.ts:10 one Flow type CityArchiveDigitization."},
+    "11": {"pass": true, "reason": "src/digitization-flow.ts:61-66 executeMethodTimeoutMs 25 min, heartbeatTimeoutMs 45s with src/fake-services.ts:5-13 heartbeat every 10s while the call runs and observing cancellationSignal; retry bounded (5 attempts, 150 min)."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

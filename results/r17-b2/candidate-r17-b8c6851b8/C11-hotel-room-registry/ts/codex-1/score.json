@@ -1,0 +1,19 @@
+{
+  "run_id": "6f5f24d5",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "model.ts:66-69 roomFlowId = hotel-room-<sha256(JSON.stringify([hotel, room]))>, unambiguous encoding; one long-lived RoomFlow per room, changes via editRoom RPC writing Attributes (room-flow.ts:175-191); no direct SQL writes"},
+    "2": {"pass": true, "reason": "room-flow.ts:12-15 state (JSON with status, rateClass, notes, lastCleanedAt, keyCard result) and revision marked syncToAttributeStore; controller.ts:40 configOverride.attributeStoreNames from DEX_ROOM_ATTRIBUTE_STORE (README sets room_states); postgres/attribute-store.yaml maps to public.room_states with generated columns; .verify/projected-final.json shows a live projected row"},
+    "3": {"pass": true, "reason": "No code reads room_states; controller.ts:64-70 reads via client.getAttributes, Flow decisions read only Attributes"},
+    "4": {"pass": true, "reason": "room-flow.ts:33-55 unlocked RequestRegistrationNumber calls PMS in Execute with reference `${flowId}:pms`; SaveRegistration (74-88) saves state with registrationNumber and revision=1 in one commit under the revision lock, then goTo SetUpKeyCards; controller.ts:54 waits waitForAttributeMatch(revision > 0), written in the same commit as the record; refused editRoom gets 409/503 try again"},
+    "5": {"pass": false, "reason": "room-flow.ts:99-106 heartbeat/method timeouts 10 min, reference `${flowId}:key-cards`, AbortSignal passed, but executeFailure proceedTo RetryKeyCards (119-129), a 60 s Timer Step that goTo SetUpKeyCards again with no round counter, Flow timeout, or deadline: the failure route re-enters key-card setup without a durable limit"},
+    "6": {"pass": true, "reason": "controller.ts:36-50 Flow ID from room, IdReusePolicy.DISALLOW, details stored as initial Attribute registration_request; on FlowAlreadyStartedError reads that Attribute from Dex and compares (sameRegistration) -> existing room or 409. Alternative to a Request ID that the skill allows (read the starter's initial Attribute in the AlreadyStarted branch); no outside lookup, no second run"},
+    "7": {"pass": true, "reason": "room-flow.ts:187-191 editRoom declares lockAttributes [roomRevision.lock()] plus expectedRevision check (179-181); controller.ts:132-134 maps RpcLockConflictError (also expired wait / full queue) to 409 'Reload it and try again', conflict -> 409 (159-161)"},
+    "8": {"pass": true, "reason": "room-flow.ts:24-29 saveRoom increments revision in every writer (SaveRegistration, SaveKeyCardSetup, editRoom) under the revision lock in the same commit; controller.ts:72-89 waitForAttributeMatch(revision > after) then reads"},
+    "9": {"pass": true, "reason": "room-flow.ts:175-184 editRoom only validates, writes Attributes, returns; no external call"},
+    "10": {"pass": true, "reason": "room-flow.ts:171-173 schema declares registration_request, state, revision; Registry has one Flow type RoomFlow (controller.ts:188)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

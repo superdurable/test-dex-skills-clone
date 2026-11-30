@@ -1,0 +1,23 @@
+{
+  "run_id": "77974423",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (HomeVisitFlow.java:14); StartVisit starts it through the Client with stable Flow ID HV-<app> and request ID (AdoptionApplicationFlow.java:265-274) and PollVisit waits durably on a Timer + describeFlow (:161-181), the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (Main.java:22), VisitRequest input matches (AdoptionApplicationFlow.java:269); BookVisit books with reference flowId:runId (HomeVisitFlow.java:77), AwaitVisit polls GET status with a durable Timer until pass/fail (:92-117); application reads visit-result after COMPLETED (AdoptionApplicationFlow.java:178-179)"},
+    "3": {"pass": true, "reason": "Different mechanism, same guarantees (rule 2): withdrawApplication under the application lock writes WITHDRAWN and in the same commit moves to StopVisit with withCancelingSteps on every visit Step (AdoptionApplicationFlow.java:88-104); the counselor phase has no waiting Step, the RPC itself acts, so nothing is left un-woken"},
+    "4": {"pass": true, "reason": "StopVisit.execute re-claims the visit (handles a cancelled StartVisit whose start went out) and calls the visit Flow's cancelVisit RPC treating not-active/closing as stopped (AdoptionApplicationFlow.java:231-236), then waits for the visit to close (:238); the child cancels at the service in CancelAtService (HomeVisitFlow.java:131); stop-RPC instead of StopFlow is endorsed by flow.md:139; Client injected as Supplier via constructor like the reference"},
+    "5": {"pass": true, "reason": "Definition (a) stated in README Assumptions; withdraw and decide RPCs share lockAttributes application with RecordVisitResult/ReserveVisit Execute locks, check status before writing and cannot overwrite a recorded outcome (AdoptionApplicationFlow.java:76-105, 187-214)"},
+    "6": {"pass": true, "reason": "Withdrawal ends with status WITHDRAWN and gracefulComplete(WITHDRAWN) (AdoptionApplicationFlow.java:96, 241); after a decision status is APPROVED/DECLINED so withdrawApplication refuses (:92-93), no grace window"},
+    "7": {"pass": true, "reason": "decideApplication records the decision under the shared lock and moves to CloseApplication (AdoptionApplicationFlow.java:76-86), the rubric's 5(a) record-the-outcome variant instead of a Channel; failed visit declines at once with gracefulComplete(DECLINED) (:210-213)"},
+    "8": {"pass": false, "reason": "No server-enforced 21-day Flow timeout on the application-started visit (claimVisit start options, AdoptionApplicationFlow.java:270-274); the self-end check runs in AwaitVisit.execute only after service.status succeeds (HomeVisitFlow.java:105 before :113) and only while a Worker runs, so it is not the same guarantee (polling-and-timers.md:62); partner start uses 22 days (Controller.java:146)"},
+    "9": {"pass": true, "reason": "Record Attribute application carries status PENDING_VISIT/AWAITING_DECISION/APPROVED/DECLINED/WITHDRAWN and stoppedVisitNumber (Dtos.java:24-36), initial value in start options (AdoptionApplicationFlow.java:59), read through Client getAttributes (Controller.java:115)"},
+    "10": {"pass": true, "reason": "Controller.startApplication -> client.startFlow with Flow ID = applicationNumber, stable request ID (AdoptionApplicationFlow.java:55-60, Controller.java:107-111)"},
+    "11": {"pass": true, "reason": "Controller invokes decideApplication and withdrawApplication via client.invokeRPC on the application Flow ID (Controller.java:66-70, 122)"},
+    "12": {"pass": true, "reason": "Status and stoppedVisitNumber read through client.getAttributes (Controller.java:114-116); withdrawal only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "WaitFor methods only declare Timers/Channels (AdoptionApplicationFlow.java:161-163, HomeVisitFlow.java:64-67, 92-97); booking, status lookups, cancel, startFlow and cancel RPC are all in Execute"},
+    "14": {"pass": true, "reason": "Schemas declare application (AdoptionApplicationFlow.java:71) and visit-result, visit-application-number, visit-cancel-requests (HomeVisitFlow.java:40); Flow types AdoptionApplicationFlow and HomeVisitFlow unique; no Step type has '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

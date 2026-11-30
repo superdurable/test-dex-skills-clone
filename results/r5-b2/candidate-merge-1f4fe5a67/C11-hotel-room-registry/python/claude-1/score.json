@@ -1,0 +1,19 @@
+{
+  "run_id": "7cf1c689",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "hotel/models.py:26-31 Flow ID room~<hotel>~<room>, parts may not contain '~' (or '/',':'), so unambiguous and matches rowKey; changes go through RPC change_room (hotel/room_flow.py:112-133)."},
+    "2": {"pass": true, "reason": "hotel/room_flow.py:19-26 all room Attributes sync_to_attribute_store=True; controller.py:56 FlowConfig(attribute_store_names=[\"roomStates\"]); config/attribute-store.yaml maps to public.room_states."},
+    "3": {"pass": true, "reason": "Reads use client.get_attributes (hotel/controller.py:105-117); nothing reads SQL."},
+    "4": {"pass": true, "reason": "Alternative mechanism: room facts and revision=1 are initial Attributes committed with the start (room_flow.py:31-38, controller.py:58-65); start_flow returns after the save, key cards run later in SetUpKeyCards."},
+    "5": {"pass": true, "reason": "SetUpKeyCards.execute calls provisioner with context.flow_id (room_flow.py:59); 15 min method+heartbeat, 3 attempts/50 min, failure route (room_flow.py:49-53); RecordKeyCardResult writes result under lock and dead_end keeps Flow open (room_flow.py:69-73)."},
+    "6": {"pass": true, "reason": "controller.py:51-67 request_id = SHA-256 of all RoomDetails fields, ignore_already_started, DISALLOW; FlowAlreadyStartedError -> RoomConflictError refusal."},
+    "7": {"pass": true, "reason": "@rpc(lock_attributes=(REVISION.lock(),)) change_room (room_flow.py:112); controller.py:94-95 RpcLockConflictError -> TryAgainError; stale expected_revision also -> TryAgainError."},
+    "8": {"pass": true, "reason": "int REVISION incremented under the lock by change_room, RecordKeyCardResult and RecordKeyCardFailure (room_flow.py:72,84,132); watch_room waits greater_than(seen) then reads (controller.py:129-140)."},
+    "9": {"pass": true, "reason": "change_room only validates, writes Attributes, returns (room_flow.py:113-133)."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of lists all seven Attributes (room_flow.py:104-108); domain names RoomFlow, SetUpKeyCards, RecordKeyCardResult, RecordKeyCardFailure."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

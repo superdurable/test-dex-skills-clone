@@ -1,0 +1,23 @@
+{
+  "run_id": "e3a5db58",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow (homeVisitFlow.ts:85); StartHomeVisit starts it via Client with stable Flow ID visit-<applicationNumber> and requestId (applicationFlow.ts:39-50), result comes back durably via recordVisitResult RPC -> visitReports Channel (homeVisitFlow.ts:22, applicationFlow.ts:169): the accepted alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (registry.ts:9); start input VisitInput matches (applicationFlow.ts:42); visit service call in PollVisit.execute (homeVisitFlow.ts:52); pass/fail returns as a Channel message via RPC plus ReconcileVisit Attribute fallback (applicationFlow.ts:89), which item 1's alternative allows instead of the Flow output"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes to withdrawals Channel (applicationFlow.ts:178); AwaitHomeVisit waits anyOf(withdrawals, visitReports, Timer) (line 63); AwaitCounselor waits anyOf(withdrawals, decisions) (line 118)"},
+    "4": {"pass": false, "reason": "StopVisit.execute stops the visit and maps NotActiveOrNotFound/NotFound/Closing (applicationFlow.ts:135-139), but the Client comes from an exported mutable module-level holder (shared.ts:45) set after construction (registry.ts:21-23) and read in Steps (applicationFlow.ts:38,79,135; homeVisitFlow.ts:20-22); no Flow constructor takes a Client provider, violating 'no global set later'"},
+    "5": {"pass": false, "reason": "Visit race is fine (withdrawals declared first, line 63; Execute checks withdrawal/status first, line 66; ConcludeVisit re-checks under lock, line 102), but the counselor race is first-commit-wins: decide sets final status in the RPC (line 186), so a decide committed just before a withdraw, both before AwaitCounselor evaluates, makes withdraw return changed:false (line 176) and the decision wins (MODEL.md:8)"},
+    "6": {"pass": true, "reason": "Withdrawal ends with status withdrawn and gracefulComplete(\"withdrawn\") (applicationFlow.ts:177,143); after a decision AwaitCounselor completes with it (line 122) and no later Step waits"},
+    "7": {"pass": true, "reason": "decide RPC publishes to counselor-decisions Channel (applicationFlow.ts:187); failed visit goes to declined in ConcludeVisit without the counselor (lines 107-108)"},
+    "8": {"pass": true, "reason": "Visit Flow started with timeoutMs VISIT_LIMIT_MS = 21 days and HANDLER policy in StartHomeVisit (applicationFlow.ts:47-48) and partner start (controller.ts:66-67); handleTimeout ends it (homeVisitFlow.ts:98-104)"},
+    "9": {"pass": true, "reason": "application-status set at each stage: initial awaiting-visit (controller.ts:34), awaiting-counselor/declined (applicationFlow.ts:104,107), approved/declined/withdrawn in RPCs (lines 177,186); stopped-visit-number Attribute (line 142) read via getAttributes (controller.ts:54)"},
+    "10": {"pass": true, "reason": "client.startFlow with Flow ID = app.applicationNumber (controller.ts:30)"},
+    "11": {"pass": true, "reason": "invokeRPC for decide and withdraw on the application Flow ID (controller.ts:45,50)"},
+    "12": {"pass": true, "reason": "getAttributes(status, visitNumberAttr, stoppedVisitAttr) (controller.ts:54-56); withdrawal goes through the RPC, the application itself is never stopped"},
+    "13": {"pass": true, "reason": "waitFor methods only build Conditions (applicationFlow.ts:61-63,117-118; homeVisitFlow.ts:48-49); visit service and stopFlow calls are in execute (homeVisitFlow.ts:52, applicationFlow.ts:135)"},
+    "14": {"pass": true, "reason": "All Attributes/Channels declared (applicationFlow.ts:163-166; homeVisitFlow.ts:95); Flow types AdoptionApplicationFlow and HomeVisitFlow unique; no SubFlow start Step, StartHomeVisit has no '-'"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 14
+}

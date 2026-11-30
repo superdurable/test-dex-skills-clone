@@ -1,0 +1,18 @@
+{
+  "run_id": "4d89d2f4",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own top-level Flow (job_flow.py:118), Flow ID tr-<submission>, registered in the same Registry (app.py:54); vendor called in TranslateDocument.execute (job_flow.py:69); account starts it via Client with stable ID/request_id (account_flow.py:100-110) and learns the outcome durably via report RPC + reconcile Timer (skill's direct-record variant)"},
+    "2": {"pass": true, "reason": "One VendorAccountFlow per account (vendor-account-N); DispatchTranslations starts only while len(running)<25 under the ACCOUNT_STATE lock (account_flow.py:96) and is re-woken by WAKE on every finish/offer (account_flow.py:166,175), refilling slots at once; equivalent durable bounded mechanism, not a Timer-polled counter or Client-side limit"},
+    "3": {"pass": true, "reason": "offer_document RPC under ACCOUNT_STATE lock refuses at len(waiting)>=500 (account_flow.py:42,161-167); the Attribute list is the queue itself, popped by the dispatcher under the same lock, so it cannot drift (hard limit)"},
+    "4": {"pass": false, "reason": "Close RPC under the shared lock and running jobs finishing are correct (account_flow.py:177-183,118-119), but documents waiting at the close keep the run alive in shut_down forever (_needs_work false, waits on WAKE; account_flow.py:48-52,122) and are neither handed back nor retried automatically, only resumed if some new document reaches that account; the run does not end (README.md:19); also a close RPC before OpenAccountRun makes _admit drop the start document (account_flow.py:40-41,62)"},
+    "5": {"pass": true, "reason": "account_id_for_customer: sha256(customer_id) mod 4 in one place (models.py:20-26), used by submission_flow.py:42 and app.py:126"},
+    "6": {"pass": true, "reason": "submit_document starts DocumentSubmissionFlow with Flow ID = submission number and returns at once (app.py:74-83); OfferDocument on refusal goes to WaitBeforeReoffer (durable 60 s Timer) and on error via on_execute_failure_proceed_to, looping without limit (submission_flow.py:35,65,70-75); durable alternative to Step retry with the same guarantee"},
+    "7": {"pass": true, "reason": "OfferDocument first start_flows the account with the document as input and ALLOW_IF_NOT_RUNNING (submission_flow.py:45-54), OpenAccountRun admits it (account_flow.py:61-64); an already-started run (different request_id raises FlowAlreadyStartedError) falls to the offer RPC; translations are top-level Flows with IDs from the document and vendor key doc.key (account_flow.py:102, job_flow.py:69), so a reopened run never reuses old results"},
+    "8": {"pass": true, "reason": "ACCOUNT_STATE holds waiting and running lists changed under one lock; get_account_overview reads it via Client get_attributes and returns len(waiting)/len(running) (app.py:161-171)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only read/write ACCOUNT_STATE and publish WAKE (account_flow.py:161-183); all Attributes/Channels in schemas (account_flow.py:159, job_flow.py:131, submission_flow.py:87-89); Flow/Step names are domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

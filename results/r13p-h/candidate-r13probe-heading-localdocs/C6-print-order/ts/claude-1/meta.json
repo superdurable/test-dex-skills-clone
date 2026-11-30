@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-heading-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-28T19:24:54Z",
+  "finished_at": "2026-11-28T19:27:17Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built, and it worked end to end on my own `dexcli dev`. I ran one 3-photo order with two injected 503s from the render service. Both failed photos retried on their own and the order reached `ready` with a packing summary of 3 photos. I did not test an order that fails permanently, one with 200 photos, or the one-hour retry limit.\n\n**How it works**\n- **Parallel rendering:** each photo gets its own render step, and all of an order's photos start at the same time. A retry or failure touches only that photo, never the others.\n- **Retries:** each render call has a 5.5-minute timeout, and a photo is retried for up to 1 hour.\n- **Ready:** the order is ready only after every photo's render result has arrived. It then builds the packing summary (photo count plus each photo's render result, one entry per photo) and finishes the order with it.\n- **Status:** the order status is stored as `rendering`, `ready` or `failed`, and the summary is stored once ready.\n\n**Controller**\n- `POST /orders` with `{orderNumber, photos:[{photoId,printSize,paperType}]}` starts an order. It accepts 1–200 photos, and posting the same order number again is harmless.\n- `GET /orders/<orderNumber>` returns `{status, packingSummary}`, or 404 for an unknown order.\n\n**Assumptions**\n- If a photo still fails after the full hour of retries, I fail the whole order (status `failed`, no packing summary), since an order is ready only when every photo is rendered. Staff would have to resubmit it.\n- Each order is one Dex run with the ID `print-order-<orderNumber>`, and an order number can't be reused.\n- The controller reads the Dex server address from `DEX_FLOW_SERVICE_ADDRESS` (default `127.0.0.1:8801`) and the render service from `DEX_TEST_SERVICES_URL`.\n\nThe code is in `src/order-flow.ts` and `src/main.ts`, with run instructions in `README.md`. I stopped only the two processes I started (my own `dexcli dev` and the controller) and removed the test faults I had registered.",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 66689,
+    "cache_read_input_tokens": 845021,
+    "output_tokens": 8369,
+    "output_tokens_details": {
+      "thinking_tokens": 634
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 66689,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 702,
+        "cache_read_input_tokens": 85428,
+        "cache_creation_input_tokens": 473,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 473
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4350041000000001,
+  "num_turns": 16
+}

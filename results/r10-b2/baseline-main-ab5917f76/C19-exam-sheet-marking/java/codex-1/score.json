@@ -1,0 +1,18 @@
+{
+  "run_id": "a3f06fcf",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow is its own top-level Flow (GradingFlow.java:13), scoring in ScoreSheet.execute (GradingFlow.java:61), same Registry (Main.java:26); LaunchGrade starts it via Client with stable ID grading-<session>.<sheet> and requestId (MarkingSessionFlow.java:214), AwaitGrade waits durably on report ChannelMap + reconcile Timer (MarkingSessionFlow.java:246); limit and ending rule hold (items 3, 5)"},
+    "2": {"pass": true, "reason": "One Flow per session, ID marking-<session> (MarkingController.java:147); OpenSession publishes the first batch to the waiting Channels and goes to the dispatcher (MarkingSessionFlow.java:110-117); controller refuses empty or >2,000 batches before start (MarkingController.java:35)"},
+    "3": {"pass": true, "reason": "Equivalent durable mechanism: single DispatchSheets reserves available = SLOTS - beingGraded under the progress lock and takes min(available, waiting) sheets (MarkingSessionFlow.java:135-158, 183); slot released only via finished Channel; all 10 slots refilled while sheets wait"},
+    "4": {"pass": true, "reason": "submitSheet is @RPC(lockAttributes=progress), refuses at waiting >= 2,000 else publishes and increments in one commit (MarkingSessionFlow.java:51-78); DispatchSheets locks the same Attribute (line 129); two lanes waitingEven/waitingOdd for the 1,000 Channel limit (line 94); controller maps refusal and lock conflict to RETRY_LATER (MarkingController.java:120-123)"},
+    "5": {"pass": true, "reason": "Equivalent atomic design: beingGraded and waiting counters change only under the progress lock (dispatcher +assigned / -completed, RPC +1 in the same commit as publish); close sets closed=true and gracefulComplete in one locked commit (MarkingSessionFlow.java:183-190), and the RPC refuses once closed (line 54), so an accepted sheet is never lost; not a snapshot Channel-size check"},
+    "6": {"pass": true, "reason": "submit catches FlowNotActiveOrNotFound/FlowClosing/FlowNotFound and returns CLOSED from the retained progress Attribute (MarkingController.java:125-132); start uses IdReusePolicy.DISALLOW, never a new run (MarkingController.java:102)"},
+    "7": {"pass": true, "reason": "SessionStatus(graded, beingGraded, waiting, failed, closed) Attribute progress (Marking.java:13, MarkingSessionFlow.java:18) read by Client getAttributes (MarkingController.java:139-141); waiting is a lock-maintained counter updated in the same commits as publish and consume, an equivalent to the Channel size read"},
+    "8": {"pass": true, "reason": "MarkingController.startSession (line 32), submitSheet (line 45), sessionStatus (line 50); CLI wiring in Main.java:38-46"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; RPCs only validate, record receipts/counters, and publish (MarkingSessionFlow.java:51-88); all Attributes and Channels in getPersistenceSchema (MarkingSessionFlow.java:47, GradingFlow.java:40); unique Flow types; only DispatchSheets consumes the waiting Channels"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

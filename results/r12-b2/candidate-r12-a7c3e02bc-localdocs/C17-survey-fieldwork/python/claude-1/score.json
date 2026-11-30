@@ -1,0 +1,18 @@
+{
+  "run_id": "950a2fc5",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow is top-level with Flow ID = fieldwork number, started in StartFieldwork.execute with stable request_id and REJECTED state (flows.py:194-209), but the number fieldwork-{study}-{panel} (models.py:79-80) and request_id study-start-{number} (flows.py:200) are not bound to the complete request: study 'S-1'/panel '2-A' and study 'S-1-2'/panel 'A' share both, so ignore_already_started returns the other study's run without FlowAlreadyStartedError and the FW_PANEL/FW_STUDY identity check never runs; the run is claimed as RUNNING"},
+    "2": {"pass": true, "reason": "FieldworkFlow is in the same Registry (app.py:22), input FieldworkRequest matches what StartFieldwork passes (flows.py:196), panel call in CollectResponses.execute (flows.py:57), completes with the outcome or a failed outcome via RecordFailure (flows.py:64-92)"},
+    "3": {"pass": true, "reason": "fieldwork_start_options sets timeout=30 days with FlowTimeoutPolicy.HANDLER for every start (flows.py:114-123); handle_timeout records failure and force_complete closes at once (flows.py:107-111), no Timer Step"},
+    "4": {"pass": true, "reason": "CollectEndings records pushed FieldworkEnded and an hourly reconcile reads describe_flow/FW_OUTCOME through the Client (flows.py:159-176, 221-243); failed/timed-out/stopped become ENDED with failed=True; full closes when ended>=n or running==0 (flows.py:252-254), report lists failures (flows.py:311-313)"},
+    "5": {"pass": false, "reason": "partial admission (ended>=ceil(n/2) or running==0), distinct counting (state==RUNNING guard, flows.py:248) and reconcile are correct, but with zero admitted StartFieldwork always goes to CollectEndings (flows.py:212) whose WaitFor needs a Channel message or the 1-hour Timer (flows.py:221-225), so the study closes only after an hour, not at once"},
+    "6": {"pass": true, "reason": "CollectEndings commits RUNNING->STOPPING (flows.py:255-261), StopRemaining calls client.stop_flow for each, tolerates not-active/closing, records STOPPED numbers before CloseStudy (flows.py:277-300); REJECTED never stopped; Client provider ClientHolder injected via constructor (flows.py:270-272)"},
+    "7": {"pass": true, "reason": "CloseStudy writes REPORT Attribute and graceful_complete(report) (flows.py:319-321); controller reads it via get_attributes (controller.py:58-60)"},
+    "8": {"pass": true, "reason": "start_study uses Flow ID study-<number> with stable request_id (controller.py:31-37, models.py:83-84); study_report reads REPORT and wait_closed waits for the output (controller.py:58-74)"},
+    "9": {"pass": true, "reason": "WaitFor only returns conditions (flows.py:221-225); no locks declared anywhere, so Client calls in Execute never hold an RPC lock; RPC fieldwork_ended only publishes (flows.py:340-344); all Attributes and the Channel are in the schemas (flows.py:105, 338); two distinct Flow types (app.py:22)"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

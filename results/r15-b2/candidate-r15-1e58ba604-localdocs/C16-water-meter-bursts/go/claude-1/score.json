@@ -1,0 +1,17 @@
+{
+  "run_id": "b25a9705",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "meter/flow.go:42 FlowID(\"meter-\"+meterID); single Channel Readings consumed only by handleReading via Readings.ForOne() (flow.go:122)"},
+    "2": {"pass": true, "reason": "meter/flow.go:176-177 (and 145-146 on the skip path) returns ForceCompleteIfChannelsEmpty on Readings with fallback MovementOf(handleReading, StepInput{})"},
+    "3": {"pass": true, "reason": "meter/flow.go:150-153 AddReading then CheckLeak both in Execute, not the RPC; meter/services.go:52 reference \"<meterId>:<sequence>\" to the provided service"},
+    "4": {"pass": true, "reason": "meter/controller.go:72-98 starts first then publishes on AlreadyStarted and restarts on NotActive/NotFound (order differs from reference but same guarantees); IDReuseAllowIfNotRunning + stable RequestID + AlreadyStarted.IgnoreError (controller.go:73-77) so a resend of the reading that started the latest run returns success"},
+    "5": {"pass": true, "reason": "meter/services.go:52 reference meterId:sequence makes the consumption repeat harmless, plus LastSequence skip at meter/flow.go:143; services-summary.json shows no business key applied twice"},
+    "6": {"pass": true, "reason": "DoneCount Attribute written by handleReading (meter/flow.go:161), read through Client.InvokeRPC on read-only RPC GetProgress (flow.go:79, controller.go:105), which also reports pending Channel messages"},
+    "7": {"pass": true, "reason": "SubmitReading (meter/flow.go:63-68) only publishes and writes no Attribute; GetProgress only reads PendingMessages; handleReading is the only consumer of Readings"},
+    "8": {"pass": true, "reason": "meter/flow.go:48-53 schema declares DoneCount, LastSequence, LeakSuspected and Readings; one Flow type MeterReadingsFlow in the Registry (controller.go:28)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

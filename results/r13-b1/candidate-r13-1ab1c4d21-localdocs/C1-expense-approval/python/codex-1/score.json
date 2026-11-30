@@ -1,0 +1,25 @@
+{
+  "run_id": "d9f91b8c",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense_flow.py:109 RouteClaim.execute: amount_cents <= 50_000 goes to ReimburseClaim, otherwise go_to EscalateClaim (line 113) and the run waits for the decide RPC; equivalent to > 500 USD"},
+    "2": {"pass": true, "reason": "Alternative mechanism: EscalateClaim.wait_for (expense_flow.py:123-126) holds a durable Timer to the stored submit+3-day deadline (controller via initial_state line 85, timedelta(days=3)); decide RPC accepts under the STATE lock and cancels EscalateClaim (line 254), Execute under the same lock escalates only if still awaiting_manager (line 130); no sleep or polling, race-free"},
+    "3": {"pass": true, "reason": "After escalation EscalateClaim dead_ends (line 132) and the Flow stays open; the director decides through decide RPC (line 238-239) with no Timer anywhere on that path"},
+    "4": {"pass": true, "reason": "expense_flow.py:236-244 decide compares (role, actor) with the role implied by the status Attribute (plus a hard-cutoff clock check against the stored deadline, line 97); mismatches return accepted=False with a reason the caller sees"},
+    "5": {"pass": true, "reason": "decide @rpc(lock_attributes=STATE.lock()) at line 232 checks awaiting status and sets the decided status in the same commit (line 248); a second caller gets lock conflict or 'claim already decided' (line 241), controller exits 2 (controller.py:262)"},
+    "6": {"pass": true, "reason": "Decision.comment: str | None = None (expense_flow.py:50); stored in ClaimState.decision on both outcomes (line 248) and returned by status (controller.py:148)"},
+    "7": {"pass": true, "reason": "post_payment runs only in ReimburseClaim.execute (expense_flow.py:192-197); reference f\"{claim_id(claim_number)}-payroll\" (line 140) is a hash of the claim number, no UUID, clock or attempt"},
+    "8": {"pass": true, "reason": "execute_retry total_duration=12h (line 184-189) and on_execute_failure_proceed_to(RetryPayroll) which waits 2 min and goes back to ReimburseClaim (line 208-214): retries indefinitely; only 4xx is recorded as payroll_error, never marked paid"},
+    "9": {"pass": true, "reason": "Auto path go_to(ReimburseClaim) (line 110); manager and director approvals both StepMovement.of(ReimburseClaim) in decide (line 250-251); rejected has no movement"},
+    "10": {"pass": true, "reason": "claim-state Attribute holds awaiting_manager / awaiting_finance_director (set by EscalateClaim line 131) / approved / rejected (set by decide line 248); payroll-payment-number set by ReimburseClaim (line 202); 'paid' is derived from the payment number in current_status (line 95)"},
+    "11": {"pass": true, "reason": "controller.py:90-101 start_flow with Flow ID claim_id(claim_number), IdReusePolicy.DISALLOW, ignore_already_started=True, request_id fingerprint of the claim; FlowAlreadyStartedError mapped to a conflict error"},
+    "12": {"pass": true, "reason": "controller.py:113 invoke_rpc(self.flow.decide, flow_id, decision) with role, actor, comment (line 256); accepted=False printed and exit code 2 (line 261-262), closed Flow mapped to 'claim is closed'"},
+    "13": {"pass": true, "reason": "controller.py:123 get_attributes(flow_id, STATE, PAYMENT_NUMBER, PAYROLL_ERROR) on the same Flow ID; no history parsing or local copy"},
+    "14": {"pass": true, "reason": "WaitFors only build Timers (line 123-126, 209-211; logging only); Timer duration computed from the clock to a fixed stored deadline is result-equivalent; decide's clock check against the stored deadline is the skill's hard-cutoff rule; payment keyed by a stable reference"},
+    "15": {"pass": true, "reason": "decide (expense_flow.py:233-254) does validation, a STATE write and Step movements/cancel only; no payroll call"},
+    "16": {"pass": true, "reason": "PersistenceSchema.of(STATE, PAYMENT_NUMBER, PAYROLL_ERROR) at line 230 covers every Attribute; no Channels; one Flow type ExpenseClaimFlow in Registry (controller.py:232)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

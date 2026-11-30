@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C11-hotel-room-registry/PROMPT.java.md",
+  "started_at": "2026-11-24T22:03:09Z",
+  "finished_at": "2026-11-24T22:07:28Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room process is built in Java and works end to end against a local Dex dev server and PostgreSQL. I ran `RoomApp` once and it exercised every action. I changed one demo loop condition afterwards and only re-compiled, so the final `RoomApp` has not been run since that change. I did not write automated tests.\n\n**How it meets each requirement**\n- **Registration:** `RoomController.registerRoom` returns as soon as the room's record is saved. The key-card setup runs afterwards as the process's first step. When it finishes, it writes the result onto the room. Until then the room's key-card result reads `PENDING`.\n- **Repeat registration:** The same details return the existing room. The request ID is a SHA-256 of all the details. The key-card call also carries a per-room idempotency key. Different details throw `RoomConflictException`. The demo showed all three cases.\n- **Concurrent changes:** `applyRoomChange` needs the revision the person was looking at. If someone else changed the room first, nothing is applied and the caller gets `TRY_AGAIN`. In the demo, a front-desk change and a housekeeper change raced. One applied, the other got `TRY_AGAIN` and succeeded when retried with the new revision.\n- **Front-desk screen:** `awaitRoomChange(hotel, room, lastSeenRevision, timeout)` waits until the room's revision is above the one the screen has, then returns the latest state. It can skip quickly replaced states but never stays on an old one.\n- **Analysts:** Every room field is copied into `room_states`, and nothing else writes to that table. In the demo run the row matched the final state. `last_cleaned_at` arrived as `timestamptz`.\n\n**Things to know**\n- **Flow ID:** it is `hotelCode.roomNumber`. The server rejected `:` as reserved. The `room_states` key columns come from that format, so changing it later means migrating rows.\n- **Last-cleaned time:** the device supplies it, and it is required when a room becomes clean and vacant. The process never reads the clock.\n- **Not covered:** a failed key-card setup writes `FAILED: …` on the room, and there is no retry action. I did not add a Dex Web graph description for Java; I couldn't confirm Java supports one, and `dexcli visualize` only renders Go and Python source.\n- **Not run against production config:** the SDK is 1.45.2 and `dexcli` is 1.48.0. I did not run `dexcli version check` or the Dex Skills version check. Replace the key-card function in `RoomApp` and set the real `dsn` in `config/attribute-store.yaml` before deploying.\n- **Setup order:** create `room_states` and the fencing table from `sql/room_states.sql` before the Dex server starts.\n\nI stopped the local dev server and the temporary PostgreSQL afterwards. Everything is in `/private/tmp/dexskills-claude.tqAjEg/run`. `README.md` has the run steps. The process code is in `src/main/java/com/hotel/rooms/RoomFlow.java`, and the controller and demo are `RoomController.java` and `RoomApp.java` in the same folder."
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C11-hotel-room-registry/PROMPT.java.md",
+  "started_at": "2026-11-25T02:11:57Z",
+  "finished_at": "2026-11-25T02:15:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the room process as a Java Dex application in `/private/tmp/dexskills-claude.7V3tej/run`. I ran it end to end against `dexcli dev` and a temporary local PostgreSQL. Every action worked, and the final room row appeared in `room_states`.\n\n- **Structure:** each room is one Dex process. Its ID is `room-{hotel}-{room}`, and that record is the only thing that ever changes a room. It uses `io.superdurable:dex-sdk:1.45.2`.\n- **Registering:** the call returns as soon as the room record is saved. Key cards are set up afterwards, and the result is added to the room when ready. That step has a 10-minute limit, 3 attempts, and a recorded failure result if it never succeeds.\n- **Registering twice:** the same details return the existing room and set up key cards once. Different details for an existing room throw `RoomConflictException`.\n- **Simultaneous changes:** every change carries the revision the person last saw. A change from an outdated view, or one that collides with another in-flight change, is not applied and comes back as `STALE`, meaning \"try again\". Nothing is overwritten silently.\n- **Front-desk screen:** `watchRoom` waits until the room's revision is above the one the screen has, then returns the latest state. It can skip quick intermediate states but never misses a change.\n- **Analysts:** the Dex server copies every field into `room_states` by itself, a second or so after each change. Nothing else writes to the table, and an `analyst` role with read-only access is in `sql/room_states.sql`.\n\n`App.java` starts the worker and runs every user action (register, check-in, check-out, mark clean, out of order, return to service, rate class, notes, read and watch) against the stubbed key-card function. `README.md` has the details.\n\nAssumptions I made:\n- **IDs:** the hotel code is letters and digits only. The room number is letters, digits, `_` or `-`.\n- **Status changes:** new rooms start clean and vacant. The allowed moves are:\n  - clean and vacant → occupied, needs cleaning, or out of order\n  - occupied → needs cleaning\n  - needs cleaning → clean and vacant, or out of order\n  - out of order → needs cleaning\n- **Cleaned time:** change handlers can't read the clock, so the controller supplies the \"last cleaned\" time. It is stored as RFC 3339 text, which analysts can cast with `::timestamptz`.\n- **Room lifetime:** rooms never time out, and removing a room isn't covered.\n\nI added no automated tests and did not run `dexcli visualize`, so the Dex Web flow graph annotations for Java are unchecked.\n\nBefore the Dex Server starts, run `sql/room_states.sql` and set the database connection string in `DEX_ZD_ATTRIBUTE_STORE_DSN_ROOM_STATES`. `config/attribute-store.yaml` is the server-side mapping to `room_states`."
+}

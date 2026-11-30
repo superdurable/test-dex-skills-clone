@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-29T00:20:56Z",
+  "finished_at": "2026-11-29T00:28:41Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The process and a minimal controller are built in Go on the released Dex SDK (sdk-go v1.45.16). Full studies, failures, direct start, retry and stop worked against the provided panel service and a `dexcli dev` I started myself. I did not exercise the quick-study stop path, so that code is unrun.\n\n**What I ran**\n- Full studies (including one with a stopped panel and one with a failed panel).\n- Quick studies, including one with 500 panels.\n- A direct fieldwork start, retry and stop, plus a stop for a fieldwork number that had never started.\n- One `fieldwork_fails` fault.\n\n**What I did not run**\n- **Stop path of a quick study:** fieldwork in the test environment ended before any study's first check, so no quick study had still-running fieldwork to stop.\n- **30-day timeout:** I did not run the 30-day timeout handler either.\n\n**How it works**\n- **Fieldwork job:** each fieldwork is its own job with the fieldwork number as its ID, formatted `FW-<study>-<panel>`. It starts fieldwork on the panel service, then polls its status until it ends. Each start uses a reference built from the job's ID and run ID, so a repeated start does nothing and a retried job starts fieldwork again.\n- **30-day limit:** the job has a 30-day timeout that stops the panel fieldwork and records it as stopped. If the start or status calls keep failing for an hour, the job stops the fieldwork and records it as failed, so respondents are never left being paid.\n- **Stopping:** stopping fieldwork stops it at the panel at once and wakes the job so it records the result. A stop for a number that never started goes straight to the panel service, which holds it until the start arrives. A stop for fieldwork that already ended changes nothing.\n- **Study:** a study has ID `study-<number>`. It starts fieldwork on every panel and checks each running one every few seconds.\n- **Full study:** it closes when every panel's fieldwork has ended, with each panel's response count or failure in the report.\n- **Quick study:** it closes once half the panels (rounded up) have ended. It first stops every fieldwork still going, then reports the panels that ended and the fieldwork numbers it stopped.\n- **Controller:** `POST /studies`, `GET /studies/{n}`, `GET /studies/{n}/report`, `POST /fieldwork`, `POST /fieldwork/{fw}/retry`, `GET /fieldwork/{fw}` and `POST /fieldwork/{fw}/stop`. `README.md` has the environment variables and defaults.\n\n**Assumptions**\n- **Joining running fieldwork:** if someone else already started a fieldwork number the study needs, the study joins it when the panel and questionnaire match. If they differ, the study reports that panel as failed.\n- **Fieldwork ended by others:** fieldwork that someone else stopped or failed counts as ended.\n- **Restarted by someone else:** if someone restarts a fieldwork while the study is still open, its earlier result can't be read and the study reports it as failed.\n- **Report retention:** a study's report can be read for 7 days after it closes (Dex's default retention). I did not add a separate archive.\n- **No Dex Web views:** the Dex Web summary and display views are not provided, since you asked for no UI, so `dexcli visualize` still reports errors for them.\n\nI stopped only the two processes I started, the controller and my own `dexcli dev`, by PID, and deleted the local state I created. The harness's processes were not touched.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 113697,
+    "cache_read_input_tokens": 2269764,
+    "output_tokens": 39117,
+    "output_tokens_details": {
+      "thinking_tokens": 13696
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 113697,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1168,
+        "cache_read_input_tokens": 133145,
+        "cache_creation_input_tokens": 1046,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1046
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0730304,
+  "num_turns": 25
+}

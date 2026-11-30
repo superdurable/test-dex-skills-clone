@@ -1,0 +1,20 @@
+{
+  "run_id": "48f3db57",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/visa-application-flow.ts:238-244 submit in Execute with reference = flowId (portalReference:116), maximumAttempts 5, ExecuteFailure.proceedTo(RecordSubmissionFailed); RecordSubmissionFailed:268-275 sets 'submission failed', notifies staff with stable key, forceComplete; safe to repeat"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: PollCheckStatus:297-304 waits 30-min Timer, Execute makes one lookup with 15 s withTimeout, goTo RecordCheckStatus which returns to PollCheckStatus (352) carrying round; not-ready is a normal branch; no round cap but the 3-day watchdog cancels polling and ends the Flow (378), which skills patterns.md:339 accepts as a deadline"},
+    "3": {"pass": true, "reason": "Timer shape: one lookup with SHORT_CALL_MS 15 s inside executeMethodTimeoutMs 30 s (112, 291); change detected in RecordCheckStatus:338 against committed check-status Attribute under the stage lock"},
+    "4": {"pass": true, "reason": "WatchCheckDeadline started with polling at submission (247-250), durable Timer 3 days (370), executeLock on stage shared with RecordCheckStatus (331, 366); records 'check overdue' only while stage == CHECKING (374-377), approval cancels the watchdog (346); RecordCheckOverdue:396-402 notifies staff"},
+    "5": {"pass": true, "reason": "RecordCheckStatus:348-350 refused -> stage 'refused' and forceComplete(Stage.REFUSED), no retry"},
+    "6": {"pass": true, "reason": "RecordCheckStatus:338-343 writes check-status Attribute and Stream message together only on change, for every status incl. received/in review; controller.ts:128-158 reads Attributes first, then readStream with resumeToken and sequence dedupe"},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot:185-203 publishes slot to pickupSlotRequests Channel; AwaitPickupSlot:419-427 waits forOne and gracefulComplete"},
+    "8": {"pass": true, "reason": "startOptionsFor:207-219 timeoutMs 14 days + FlowTimeoutPolicy.HANDLER; handleTimeout:169-182 withdraws by our reference (documented no-op when no case, services.ts:13), notifies traveler with stable key, stage 'expired'; handler failure routes to RecordExpiryCleanupFailed"},
+    "9": {"pass": true, "reason": "controller.ts:88-95 startFlow with flowIdFor(applicationNumber) and startOptionsFor (14 days); 99-101 invokeRPC choosePickupSlot; 104-116 getAttributes; 137 readStream with resume token"},
+    "10": {"pass": true, "reason": "WaitFor only waits Timer (298, 370) or Channel (420); the lookup is in Execute (302); PollCheckStatus holds no lock; locks only on short Steps RecordCheckStatus, WatchCheckDeadline Execute, AwaitPickupSlot"},
+    "11": {"pass": true, "reason": "getPersistenceSchema:160-166 declares all 6 Attributes, pickup-slot-requests Channel, check-status-changes Stream; domain names (VisaApplicationFlow, SubmitToConsulate, WatchCheckDeadline, ...)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

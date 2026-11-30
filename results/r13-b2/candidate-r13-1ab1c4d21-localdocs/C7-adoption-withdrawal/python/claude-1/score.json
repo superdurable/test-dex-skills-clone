@@ -1,0 +1,23 @@
+{
+  "run_id": "aa82e233",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (home_visit.py:68); StartVisit.execute starts it via Client with stable Flow ID visit-<n> and request_id (application.py:76-91, home_visit.py:86-94); AwaitVisit waits durably by Timer-polled reads of the visit Flow's visit-outcome Attribute (application.py:103-129): acceptable alternative of a top-level Flow plus durable wait"},
+    "2": {"pass": true, "reason": "Same Registry (app.py:36); input VisitRequest matches (application.py:81); BookVisit books with reference flow_id:run_id stable over retries (home_visit.py:40-43); TrackVisit Timer loop looks up status each round until pass/fail (home_visit.py:50-65); output graceful_complete(state) and VISIT_OUTCOME read by the application (application.py:117)"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes to Channel wake (application.py:223); AwaitVisit waits any_of(WAKE, poll Timer) (application.py:108-111), AwaitDecision waits WAKE (application.py:156); one shared wake Channel plus a locked status outcome is an equivalent design, the withdrawal always wakes the waiting Step"},
+    "4": {"pass": true, "reason": "withdraw records visit-to-stop (application.py:221); CloseApplication.execute stop_flow on the visit, treating FlowNotActiveOrNotFoundError/FlowClosingError as stopped, then visit_service.cancel unconditionally before graceful_complete (application.py:170-180); Client via ClientRef holder passed in the constructor (app.py:33-39), same holder pattern as the reference"},
+    "5": {"pass": true, "reason": "Definition (a) variant: decide and withdraw take STATUS_LOCK, check the open status and record the outcome plus publish in one commit (application.py:201-224); AwaitVisit/AwaitDecision Execute hold the same lock and route by status first (application.py:100-146,152-161); README states commit-first wins; the visit result is only applied in locked Execute, so a withdrawal committed first wins"},
+    "6": {"pass": true, "reason": "Withdrawal sets status withdrawn and CloseApplication returns graceful_complete(withdrawn) (application.py:222,180); after decide sets approved/declined, withdraw returns the status unchanged (application.py:218-219) and AwaitDecision goes to CloseApplication with no further wait"},
+    "7": {"pass": true, "reason": "decide RPC records approved/declined and publishes to wake (application.py:202-212); a non-pass visit outcome sets declined and goes straight to CloseApplication (application.py:141-143)"},
+    "8": {"pass": true, "reason": "start_visit uses StartFlowOptions(timeout=21 days, timeout_policy=HANDLER) for both application and partner starts (home_visit.py:14,88-94); handle_timeout cancels at the service and force_completes (home_visit.py:79-83)"},
+    "9": {"pass": true, "reason": "status Attribute: visit_pending (initial attribute, controller.py:35), awaiting_decision, approved, declined, withdrawn (application.py:18-22); stopped-visit-number Attribute set after the stop (application.py:63,179), read via get_attributes (controller.py:67-82)"},
+    "10": {"pass": true, "reason": "Controller.start_application calls client.start_flow with flow_id_for(application_number) = application-<n> (controller.py:30-41)"},
+    "11": {"pass": true, "reason": "Controller.decide and withdraw call client.invoke_rpc on the application Flow ID (controller.py:43-65)"},
+    "12": {"pass": true, "reason": "get_state reads status and stopped-visit-number via client.get_attributes (controller.py:67-82); withdrawal goes through the RPC, never stop_flow on the application"},
+    "13": {"pass": true, "reason": "Booking in BookVisit.execute, cancel in TrackVisit.execute/CloseApplication.execute/handle_timeout, StopFlow in CloseApplication.execute; AwaitVisit.wait_for only makes read-only Dex reads (get_attributes, describe_flow) (application.py:113-129); TrackVisit.wait_for only waits"},
+    "14": {"pass": true, "reason": "Application schema declares all 9 Attributes and Channel wake (application.py:195-199); visit schema declares both Attributes (home_visit.py:76-77); distinct Flow types AdoptionApplicationFlow/HomeVisitFlow; Step StartVisit has no '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

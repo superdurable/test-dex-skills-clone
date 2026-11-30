@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C9-refill-reminders/PROMPT.ts.md",
+  "started_at": "2026-11-29T02:12:53Z",
+  "finished_at": "2026-11-29T02:26:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the reminder process as a Dex Flow in TypeScript, with a minimal controller. The tests pass against a real Dex server and your SMS gateway: 5 pass, 0 fail. I didn't run `dexcli visualize` on the Flow source.\n\n**What the tests covered**\n- An unreadable time sends the first reminder right away and records that it was unreadable.\n- An injected gateway timeout still ends in exactly one reminder, because the retry reuses the same reference.\n- STOP ends the reminders. A refill after that doesn't overwrite it.\n- A readable future time waits without sending, and a refill ends it with no reminder sent.\n- After the first reminder, the next one is scheduled 3 days later. Skipping that timer sends a second, different message.\n- The time parser handles zones, DST gaps and overlaps, and a set of malformed inputs.\n\nI did not test a reminder that is already being sent when the patient ends reminders, or restarting the Worker while a Flow waits.\n\n**How it works**\n- **Flow:** `src/flow.ts` has one Flow per prescription, with the prescription ID as the Flow ID. It parses the time, waits, then sends, and loops every 3 days.\n- **Ending:** The refill and STOP actions record which one ended the reminders, and the first one wins. No new reminder starts after that, and only a message already being sent can still arrive.\n- **No duplicates:** Each reminder is sent with the reference `rx-<prescriptionId>-reminder-<n>`, so a gateway retry can't produce a second message.\n- **Pharmacist view:** The state read returns:\n  - how many reminders were sent, and when the last one was sent;\n  - who ended the reminders, and when;\n  - the next due time;\n  - the time the pharmacy entered, and whether it was unreadable.\n- **Controller:** `src/controller.ts` can start a prescription, mark a refill, record a STOP reply and read the state. It also has a small HTTP wrapper over those four actions, described in `README.md`.\n\n**Assumptions**\n- **Time format:** The text must be `YYYY-MM-DD HH:mm` (seconds optional) followed by an IANA zone name. Anything else, such as an impossible date or an unknown zone, counts as unreadable.\n- **Odd times:** A local time that doesn't exist because of a DST change moves forward. A time that occurs twice uses the earlier one. A time in the past sends right away.\n- **Cadence:** Reminders are fixed at the first time plus n×3 days. If the system is down and misses slots, they are skipped rather than sent in a burst afterwards.\n- **No overall deadline:** A prescription reminds until it is refilled or the patient replies STOP.\n- **Long waits:** The Dex timers only accept whole seconds, and a long single timer was rejected in my tests. Waits are therefore rounded up to whole seconds and split into hops of at most 7 days.\n- **Message text:** The reminder text is a generic refill message ending with \"Reply STOP to stop these reminders.\"\n- **STOP reply:** Receiving the patient's STOP reply from the SMS provider isn't wired up. The controller exposes it as an action the caller triggers.\n\nI started my own `dexcli dev` on ports 28801/28802 (PID 80066) and stopped it by that PID when I was done. I left the harness's other processes alone. I also started a `dexcli visualize` run, which hung, and stopped it via its background-task ID.\n\nTo run it, start a Dex server, then run `npm start` with `DEX_FLOW_SERVICE_ADDRESS` and `DEX_TEST_SERVICES_URL` set. `npm test` needs the same two variables. Details are in `README.md`.",
+  "usage": {
+    "input_tokens": 94,
+    "cache_creation_input_tokens": 99304,
+    "cache_read_input_tokens": 4239578,
+    "output_tokens": 32794,
+    "output_tokens_details": {
+      "thinking_tokens": 9299
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 99304,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1233,
+        "cache_read_input_tokens": 117559,
+        "cache_creation_input_tokens": 957,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 957
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1493018000000002,
+  "num_turns": 48
+}

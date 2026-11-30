@@ -1,0 +1,21 @@
+{
+  "run_id": "b01f9dae",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "One Flow + durable 6h Timer in ScheduleExport.waitFor (src/flow.ts:109-114), count bounds via hasMore (flow.ts:122), but positivity is only checked in the controller (src/controller.ts:56); StartAgreement (flow.ts:89-99) accepts 0/negative/NaN unvalidated, unlike the skill cron recipe (validate in the start Step, else forceFail); a NaN start never completes"},
+    "2": {"pass": true, "reason": "flow.ts:136-140 goToMany(RunExport(job), ScheduleExport(next)); anchored dueAtMs = toMs + 6h (flow.ts:132-135), so export time never shifts the rhythm"},
+    "3": {"pass": true, "reason": "requestExportNow/requestSkipNextExport publish to Channels (flow.ts:270-282); wait is anyOf(exportNow.forOne, skipNext.forOne, Timer) (flow.ts:110-114); skip counts the slot and restarts at now+6h (flow.ts:124-129), export-now sets nextDue = now+6h (flow.ts:131-135)"},
+    "4": {"pass": true, "reason": "last occurrence starts no next wait (flow.ts:127-129, 141); CountResolvedExports gracefulCompletes only when booked+skipped >= total (flow.ts:231-233), and failed exports count only once booked or skipped, so pending operator waits keep the agreement open"},
+    "5": {"pass": true, "reason": "RunExport.execute books with reference `${context.flowId}:export:${job.slot}` (flow.ts:166-169), stable across retries, operator retries, and Worker restarts"},
+    "6": {"pass": true, "reason": "executeRetry maximumAttempts 3, totalDurationMs 3*2.5h+1h, method and heartbeat timeouts 2.5h, executeFailure proceedTo RecordExportFailure (flow.ts:156-162); RecordExportFailure stores slot and recoveryError.detail in AttributeMap failed-exports (flow.ts:182-188)"},
+    "7": {"pass": true, "reason": "AwaitExportDecision waits on the per-export ChannelMap carrying retry|skip (flow.ts:199-201, equivalent to AnyOf(retry, skip)); retry goTo RunExport(same job, same reference), skip publishes a skipped resolution and deadEnds only that branch (flow.ts:202-209)"},
+    "8": {"pass": true, "reason": "ChannelMap failed-export-decisions keyed by slot (flow.ts:80, 200); RPCs take the slot (flow.ts:285-294); decide() checks the failed-exports/<n> entry, deletes it and publishes in one commit (flow.ts:309-315) under an exact instance lock + load passed at invocation (controller.ts:127-130); the schedule branch is independent"},
+    "9": {"pass": true, "reason": "exports-booked/exports-skipped Attributes written by the single writer CountResolvedExports (flow.ts:222-230, no lock needed); waiting failed exports with reasons via read-only RPC listFailedExportsWaitingForDecision (flow.ts:297-306); controller getStatus combines them (controller.ts:84-107)"},
+    "10": {"pass": true, "reason": "controller.ts:55-66 startFlow with {totalExports} and Flow ID parking-sync-<agreementId>; invokeRPC for export-now/skip-next (68-74), invokeRPCWithOptions for retry/skip failed export(n) (76-82, 121-131); reads via getAttributes + RPC (84-107)"},
+    "11": {"pass": true, "reason": "waitFor methods only build Conditions (flow.ts:109-114, 199-201, 219-221); EXPORT_INTERVAL_MS is 6h (flow.ts:33); scripts/verify.ts skips the Timer through client.skipTimer"},
+    "12": {"pass": true, "reason": "getPersistenceSchema declares all 5 Attributes/AttributeMap and 4 Channels/ChannelMap (flow.ts:261-266); domain names such as failed-exports, export-now-requests, failed-export-decisions"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

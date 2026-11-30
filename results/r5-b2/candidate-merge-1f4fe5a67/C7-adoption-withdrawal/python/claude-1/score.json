@@ -1,0 +1,23 @@
+{
+  "run_id": "8e67af32",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow; StartHomeVisit.execute starts it via client.start_flow with stable ID visit-<n> (adoption_application_flow.py:128-136); ReportVisitResult sends the outcome back through record_visit_result to the visit-results Channel (home_visit_flow.py:183-185): the accepted alternative"},
+    "2": {"pass": true, "reason": "One Registry with both Flows (app.py:42); VisitRequest(applicant, animal, flow_id) start input matches (adoption_application_flow.py:130); the service call is in PollVisitResult.execute (home_visit_flow.py:117-119); passed/failed read from the Channel in AwaitHomeVisitResult.execute"},
+    "3": {"pass": true, "reason": "withdraw_application publishes to withdrawals (adoption_application_flow.py:291); AwaitHomeVisitResult waits any_of(WITHDRAWALS, VISIT_RESULTS, Timer) (:153-157), AwaitCounselorDecision any_of(WITHDRAWALS, COUNSELOR_DECISIONS) (:195)"},
+    "4": {"pass": false, "reason": "CloseWithdrawn._stop_visit calls client.stop_flow (adoption_application_flow.py:239) but catches only FlowNotActiveOrNotFoundError (:244); FlowClosingError is not treated as already stopped"},
+    "5": {"pass": true, "reason": "WITHDRAWALS declared first in both waits and Execute checks results or pending_messages first (:163, execute_load_channels :150), so even the 22-day fallback Timer winning a tie still closes withdrawn"},
+    "6": {"pass": true, "reason": "CloseWithdrawn sets status withdrawn and graceful_complete('withdrawn') (:228-233); after the decision AwaitCounselorDecision completes gracefully with the decision (:206) and no later Step reads the withdrawal Channel"},
+    "7": {"pass": true, "reason": "decide_application publishes to counselor-decisions (:282); a failed visit sets DECLINED and completes without the counselor (:174-178)"},
+    "8": {"pass": true, "reason": "Equivalent mechanism: HomeVisitFlow's VisitDeadline Step waits a 21-day Timer and ends the visit as failed (home_visit_flow.py:141-147, started by OpenHomeVisit :87-90) for every start, including partner starts"},
+    "9": {"pass": true, "reason": "application-state Attribute carries status (awaiting_home_visit, awaiting_counselor, approved, declined, withdrawn) and stopped_visit_number (adoption_application_flow.py:49-57, :228-232); first status written by StartHomeVisit"},
+    "10": {"pass": true, "reason": "submit_application: client.start_flow with application_flow_id -> application-<number> (controller.py:32-41)"},
+    "11": {"pass": true, "reason": "invoke_rpc(withdraw_application / decide_application, application_flow_id(...)) (controller.py:43-58)"},
+    "12": {"pass": true, "reason": "get_application_state reads application-state (status and stopped visit number) via client.get_attributes (controller.py:64-73); no StopFlow on the application"},
+    "13": {"pass": true, "reason": "wait_for methods only build Conditions; start_flow, stop_flow, get_attributes and the visit service are in execute"},
+    "14": {"pass": true, "reason": "All Attributes and Channels in the persistence schemas (adoption_application_flow.py:264, home_visit_flow.py:210); domain names, no '-' in Step types"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

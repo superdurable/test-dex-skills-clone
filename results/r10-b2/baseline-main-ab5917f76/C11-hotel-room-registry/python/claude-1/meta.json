@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-27T03:31:20Z",
+  "finished_at": "2026-11-27T03:34:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built and working end to end. I ran it against my own `dexcli dev` and a private PostgreSQL, and both are now stopped.\n\n**What I checked**\n- **Registration:** it returns as soon as the registration number is saved. The key-card result arrives later, after a 3-second fake delay in the demo, and shows up in the room.\n- **Repeat and conflicting registration:** registering again with the same details returns the existing room. Registering with different details is refused.\n- **Simultaneous changes:** 15 simultaneous changes based on the same version gave 1 applied and 14 told to try again.\n- **Front-desk feed:** it saw each new version, including the key-card update. I only watched version numbers and didn't test a burst of changes during a watch.\n- **Analyst table:** `room_states` filled correctly, with the key-card result and the latest version.\n- **Flow graph:** `dexcli visualize` reports it valid with no warnings. There are no automated tests; `check_concurrency.py` is a script you run against a live stack.\n\n**Design**\n- **One flow per room:** each room is one long-lived Dex Flow with ID `room-{hotel}-{number}`. It is the only writer of that room's state.\n- **Registering:**\n  - Step 1 asks the property management system for the number, using the Flow ID as the reference. The Flow is long-lived and keyed by the room, so a repeat request with the same details attaches to the existing run.\n  - Step 2 saves the whole record in one commit.\n  - Key cards are set up in a later step that holds no lock, so room changes keep working meanwhile.\n- **Changes:** every change carries the room version the person saw. A stale version, or a busy room after a few short retries, raises `TryAgainError`, and nothing is applied.\n- **Front-desk screen:** `watch_room` waits for the version to pass the last one seen, then reads the room. It can skip quickly replaced states but never stays on an old one.\n- **Analysts:** the room's attributes are copied into `room_states` by Dex's PostgreSQL sync, a few seconds behind. Nothing else writes the table.\n\n**Assumptions**\n- **Hotel and room codes:** hotel codes are letters and digits only, because the table's key columns are split out of the Flow ID. Room numbers are alphanumeric plus `. _ -`.\n- **New room:** it starts as `needs_cleaning` with empty notes.\n- **Changing status:** moving a room to `clean_vacant` stamps `last_cleaned_at`. Any status transition is allowed.\n- **Same details:** this means the original registration details. After later edits, re-registering with those original details returns the current room.\n- **Version on every change:** every change needs the version the person saw, even for unrelated fields. This is safe but conservative.\n- **Retiring rooms:** there is no way to retire a room yet, so its Flow stays open.\n\n**Processes:** I started `dexcli dev` (PID 10961) and Postgres (PID 10907) and stopped only those two. The harness's `dexcli dev` was not running when I looked, and I didn't touch it.\n\nEverything is under `/private/tmp/dexskills-claude.kP87Uu/run`. Run `python -m hotel_rooms.controller` for the walk-through; `README.md` has the setup steps.\n- `hotel_rooms/flow.py`: the room Flow.\n- `hotel_rooms/services.py`: the fake property management and key-card services.\n- `hotel_rooms/controller.py`: the controller.\n- `schema.sql` and `attribute-store.yaml`: the `room_states` table and its sync config.\n- `check_concurrency.py`: the concurrency check.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 79485,
+    "cache_read_input_tokens": 1743471,
+    "output_tokens": 22652,
+    "output_tokens_details": {
+      "thinking_tokens": 5762
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79485,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1276,
+        "cache_read_input_tokens": 97349,
+        "cache_creation_input_tokens": 1348,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1348
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7189071,
+  "num_turns": 25
+}

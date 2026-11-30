@@ -1,0 +1,22 @@
+{
+  "run_id": "b07b5ba5",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:162-184 confirm/decline RPCs read orderStatus and publish AnswerNote to po-confirmations/po-declines; no external call, write nothing the waiting Step reads"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:72-103 AnyOf(confirmations, declines, buyerCancellations, Timer 48h constant); hasTimerFired is checked last (:100), not first, but only the winning AnyOf alternative consumes (skills core/step.md:69-70), so Timer and Channel results are mutually exclusive and the order is equivalent; the Timer is checked explicitly and an empty result throws, not treated as expiry"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:83-111 outcome decided once in AwaitSupplierAnswer.execute; no later Step consumes Channels; publishAnswer ignores input after a decision (:178-181)"},
+    "4": {"pass": true, "reason": "PurchaseOrderFlow.java:74-77 confirmations.forOne() declared before declines.forOne(); confirmed checked before declined (:84-95)"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:135-138 HandOffToFulfilment.execute calls fulfilment with stable key flowId+\"-fulfilment\", reached only from the confirmed branch (:90)"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:87,106-110 order-status/outcome-note Attributes plus completion output Outcome; read via PurchaseOrderController.getState getAttributes (:66-73)"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:100-101,106-110 Timer branch sets CANCELLED and completes with forceComplete(Outcome CANCELLED); a completion with that output, not a failure"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:25-35 startFlow with Flow ID \"purchase-order-\"+purchaseOrderId, requestId, ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:39-63 confirm/decline via newRpcStub+invokeRPC with AnswerNote(note); FlowNotActiveOrNotFoundException/FlowClosingException caught and the stored outcome returned"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:66-73 getState reads order-status and related Attributes; RPC return documented as AWAITING or already-decided state, Main reads state separately (Main.java:18-21)"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:172-175,78,96-98 cancelPurchaseOrder publishes to po-buyer-cancellations, 3rd Condition of the same AnyOf; Execute moves to CANCELLED; controller cancel() uses invokeRPC (PurchaseOrderController.java:51-54); no StopFlow"},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:72-80 WaitFor only sets an Attribute (allowed Dex state write, core/step.md WaitFor rules) and builds the Wait; Execute decides only from hasTimerFired and Channel results"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:59-60 all three Channels and five Attributes in PersistenceSchema; domain names (po-confirmations, AwaitSupplierAnswer, HandOffToFulfilment)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

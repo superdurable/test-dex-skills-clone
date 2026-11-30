@@ -1,0 +1,68 @@
+{
+  "run_id": "b204c136",
+  "case": "C7-adoption-withdrawal",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "HomeVisitFlow is its own Flow type (home-visit-flow.ts:94); StartHomeVisit starts it via Client startFlow with stable Flow ID visit-<n> and requestId (application-flow.ts:86-96), then waits durably on the visit-reports Channel fed by the recordVisitResult RPC (application-flow.ts:132-134,284): the rubric's accepted Client-start alternative"
+    },
+    "2": {
+      "pass": true,
+      "reason": "Both Flows in one Registry (app.ts:35); start input HomeVisitRequest matches (application-flow.ts:88, model.ts:17); visit service called in AwaitVisitResult.execute (home-visit-flow.ts:47); pass/fail recorded as visit-outcome and forceComplete output, reported back to the application Channel (home-visit-flow.ts:79,86) and also read by ReconcileVisit (application-flow.ts:175); a report arriving before visit-run-id commits is only delayed until the daily ReconcileVisit, never lost or wrong"
+    },
+    "3": {
+      "pass": true,
+      "reason": "withdrawApplicationRpc publishes to the withdrawals Channel (application-flow.ts:271); AwaitVisitResult waits anyOf(withdrawal, visit-report, timer) (application-flow.ts:132-136) and AwaitCounselorDecision waits anyOf(withdrawal, decision) (application-flow.ts:195)"
+    },
+    "4": {
+      "pass": true,
+      "reason": "WithdrawApplication.execute reads the stored visit-number and calls client.stopFlow before gracefulComplete (application-flow.ts:221-234), treating FlowNotActiveOrNotFoundError/FlowClosingError as already ended (line 231); Client reaches Steps through a late-bound ClientHolder provider passed in the Flow constructor (application-flow.ts:247-251, app.ts:21-33), which skills patterns.md endorses"
+    },
+    "5": {
+      "pass": true,
+      "reason": "Withdrawal Channel declared before visit-report and decision Channels (application-flow.ts:133,195); every deciding Execute checks withdrawalWins first using executeLoadChannels [withdrawals] pending size (application-flow.ts:39,57-59,139,198), so even the reconcile Timer that wins by canonical order still yields to a queued withdrawal"
+    },
+    "6": {
+      "pass": true,
+      "reason": "Withdrawal sets status withdrawn and closed, then WithdrawApplication ends with gracefulComplete(\"withdrawn\") (application-flow.ts:140-141,234); after the decision is consumed the run closes with gracefulComplete(decision) and no later Step waits; the withdraw RPC under the closed lock returns already-decided (application-flow.ts:205-206,270)"
+    },
+    "7": {
+      "pass": true,
+      "reason": "decideApplication publishes to the counselor-decisions Channel (application-flow.ts:279); a non-pass visit report goes straight to declined with gracefulComplete (application-flow.ts:150-151)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "Both the application's start and the controller's partner start pass timeoutMs HOME_VISIT_TIMEOUT_MS (21 days) with FlowTimeoutPolicy.HANDLER (application-flow.ts:93-94, controller.ts:154-155); handleTimeout routes to ReportVisitOutcome which forceCompletes (home-visit-flow.ts:116-118,86)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "status Attribute written at home-visit, awaiting-counselor, approved, declined, withdrawn (application-flow.ts:99,147,45-49); stopped-visit-number Attribute set after a successful stop (application-flow.ts:228); both read via client.getAttributes (controller.ts:129-131)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "submitApplication calls client.startFlow with applicationFlowId(applicationNumber) = application-<n> (controller.ts:72, model.ts:55)"
+    },
+    "11": {
+      "pass": true,
+      "reason": "controller invokes invokeRPC(withdrawApplicationRpc) and invokeRPC(decideApplication) on the application Flow ID (controller.ts:89,111)"
+    },
+    "12": {
+      "pass": true,
+      "reason": "getApplication reads status and stopped-visit-number through client.getAttributes (controller.ts:129-131); withdraw goes through the RPC, the controller never stops the application Flow (controller.ts:85-103)"
+    },
+    "13": {
+      "pass": true,
+      "reason": "WaitFor methods only build Waits (application-flow.ts:131-136,194-196; home-visit-flow.ts:41-43); the visit service call and stopFlow are in Execute (home-visit-flow.ts:47, application-flow.ts:227); locked Steps make no external calls"
+    },
+    "14": {
+      "pass": true,
+      "reason": "All 8 Attributes and 3 Channels in AdoptionApplicationFlow schema (application-flow.ts:261-266) and 3 Attributes in HomeVisitFlow schema (home-visit-flow.ts:111-113); Flow types AdoptionApplicationFlow and HomeVisitFlow are unique; StartHomeVisit has no '-'"
+    }
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

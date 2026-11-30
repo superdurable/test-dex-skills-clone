@@ -1,0 +1,19 @@
+{
+  "run_id": "110f1e6b",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization/flow.py:121-129 StartDigitization returns go_to_many of LANE_FINISHED.fork with RecognizeBoxText and CorrectBoxColors (distinct Step types, own LaneInput each) plus the join Step; each lane advances on its own"},
+    "2": {"pass": true, "reason": "flow.py:138-151/172-185 one box per RecognizeBoxText/CorrectBoxColors execution; the lane loops via its Pause Step back to itself with the next box from the committed done count, no loop over all boxes"},
+    "3": {"pass": true, "reason": "flow.py:156-158/190-192 the pause is Timer.by_duration(1 minute) in the WaitFor of PauseBeforeNextOcrBox/ColorBox (equivalent durable wait in a separate Step), no sleep in Execute"},
+    "4": {"pass": true, "reason": "flow.py:236-247 stop_digitization RPC sets OCR/COLOR_STOP_REQUESTED Attributes and publishes wake-up Channels; no StopFlow or Step cancellation"},
+    "5": {"pass": true, "reason": "flow.py:140-141/174-175 Execute checks the stop Attribute before the service call and ends the branch via LANE_FINISHED.end_branch; box Steps set 30-minute method and heartbeat timeouts (flow.py:93-103) so a 20-minute box is never timed out"},
+    "6": {"pass": true, "reason": "flow.py:202-208 FinishDigitization waits LANE_FINISHED.for_all_branches and only then graceful_complete; each lane ends with end_branch (dead end)"},
+    "7": {"pass": true, "reason": "flow.py:139-146 box number is the OCR_DONE/COLOR_DONE Attribute committed with each box decision; service reference f\"{flow_id}:{kind}:{done}\" (flow.py:143/177)"},
+    "8": {"pass": true, "reason": "flow.py:82-88 per-kind ocr-/color-boxes-done and ocr-/color-status (stopped -> stopped_early, lane_state flow.py:258) written only by that lane; controller.get_state reads them via get_attributes (controller.py:54-62)"},
+    "9": {"pass": true, "reason": "controller.py:25-62 start(collection, customer, box_count), stop via invoke_rpc(stop_digitization), get_state reads both kinds' Attributes"},
+    "10": {"pass": true, "reason": "WaitFors only use Timer/Channel (flow.py:157,191,203); all Attributes/Channels/Join in get_persistence_schema (flow.py:229-234); DigitizationFlow, RecognizeBoxText, CorrectBoxColors are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

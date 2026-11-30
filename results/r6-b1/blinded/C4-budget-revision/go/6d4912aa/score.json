@@ -1,0 +1,23 @@
+{
+  "run_id": "6d4912aa",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget/flow.go:78-83 BeginRound returns GoToMany with one CheckApproval movement per adjustment; checks run as parallel branches"},
+    "2": {"pass": true, "reason": "budget/flow.go:75 publishes one token once in the fork Step; EnterSheet waits token.ForOne (flow.go:121); leave() publishes it back at section exits (flow.go:211); no Attribute lock"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeRevision/SaveSheet are separate Steps, each ExecuteRetry=retry with MaximumAttempts 2 (flow.go:37,135,156,176); save retries without recomputing"},
+    "4": {"pass": true, "reason": "EnterSheet, OpenDraft, ComputeRevision, SaveSheet all route ExecuteFailure to ReleaseFailed (flow.go:118,135,156,176), which records failed and publishes the token (flow.go:197-211)"},
+    "5": {"pass": true, "reason": "ComputeRevision on Obsolete calls leave(ctx,a,\"withdrawn\") publishing outcome and token in the same Execute, then DeadEnd, skipping SaveSheet (flow.go:159-164)"},
+    "6": {"pass": true, "reason": "CheckApproval goes directly to EnterSheet (flow.go:96), which takes the token by ForOne with no chain between departments"},
+    "7": {"pass": true, "reason": "FinishRound waits finished.ForN(n) with n=len(adjustments) (flow.go:82,219), completes with all records; Started set on section entry (flow.go:124), Finished at exit (flow.go:204-208)"},
+    "8": {"pass": true, "reason": "Report is both the GracefulComplete output and the FinalReport Attribute (flow.go:231-234); controller reads it via GetAttributes (cmd/budget/main.go:110)"},
+    "9": {"pass": true, "reason": "EnterSheet WaitFor only waits the token; Execute only stamps Started and moves to OpenDraft (flow.go:120-126); token released only in leave() at section exits"},
+    "10": {"pass": true, "reason": "cmd/budget/main.go:84 client.StartFlow with the Round input (adjustment list) and a per-round Flow ID from -id (README example quarter-2026q4), IDReuseDisallow"},
+    "11": {"pass": true, "reason": "cmd/budget/main.go:92-105 WaitForFlow loop then GetAttributes(FinalReport) at main.go:110; no RPC calls"},
+    "12": {"pass": true, "reason": "WaitFors only use token.ForOne and finished.ForN (flow.go:121,219); branching depends on input flags and Step results only"},
+    "13": {"pass": true, "reason": "flow.go:45 declares balance, report Attributes and token, finished Channels; token Channel carries only the string \"sheet\" (flow.go:75,211)"},
+    "14": {"pass": true, "reason": "No canceling of sibling Steps or stop path anywhere in budget/flow.go; every section exit is a normal DeadEnd"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

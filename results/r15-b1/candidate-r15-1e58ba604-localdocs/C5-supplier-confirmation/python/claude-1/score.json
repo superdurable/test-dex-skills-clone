@@ -1,0 +1,22 @@
+{
+  "run_id": "2a425971",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "po_app/purchase_order_flow.py:140-157 confirm/decline RPCs only publish Answer(note) to CONFIRMATIONS/DECLINES; they read STATUS but write nothing and make no external call"},
+    "2": {"pass": true, "reason": "purchase_order_flow.py:57-62 Wait.any_of(Timer.by_duration(48h), CONFIRMATIONS, DECLINES, BUYER_CANCELS); execute line 70 checks has_timer_fired() first, then Channel results"},
+    "3": {"pass": false, "reason": "purchase_order_flow.py:65,75-79 Execute loads CONFIRMATIONS pending_messages (not consumed by the winning Condition); unlocked RPCs (140-145) still accept while STATUS is awaiting, so a confirmation committed after a decline/cancel won the wait flips the outcome to confirmed"},
+    "4": {"pass": true, "reason": "Definition (b): purchase_order_flow.py:59-60 CONFIRMATIONS.for_one() declared before DECLINES.for_one(), so a confirmation ready in the same check wins; the extra late-pending check is scored in item 3"},
+    "5": {"pass": true, "reason": "purchase_order_flow.py:111-121 HandOffToFulfilment.execute POSTs /fulfilment/purchase-orders with purchase_order_number=input (PO number, stable), reached only via go_to on the confirmed branch (line 90); not in an RPC"},
+    "6": {"pass": true, "reason": "purchase_order_flow.py:87-94 branch Steps set STATUS confirmed/declined/cancelled and graceful_complete(PurchaseOrderOutcome); controller.py:67-80 reads it via get_attributes"},
+    "7": {"pass": true, "reason": "purchase_order_flow.py:69,91-94 Timer fired -> STATUS cancelled, reason supplier_timeout, graceful_complete with cancelled outcome"},
+    "8": {"pass": true, "reason": "controller.py:33-39 client.start_flow(PURCHASE_ORDER_FLOW, po, po, ...) with Flow ID = PO number, ignore_already_started"},
+    "9": {"pass": true, "reason": "controller.py:41-60 invoke_rpc(confirm/decline_purchase_order, po, Answer(note, by)); FlowNotActiveOrNotFoundError/FlowClosingError reported as too_late"},
+    "10": {"pass": true, "reason": "controller.py:66-80 state()/outcome() read STATUS Attribute; RPC 'accepted' is shown alongside state, not taken as the outcome"},
+    "11": {"pass": false, "reason": "cancel_purchase_order (purchase_order_flow.py:155-157) publishes to BUYER_CANCELS in the same AnyOf, but when the cancel wins, lines 77-79 take a confirmation committed afterwards and route to HandOffToFulfilment, so Execute does not always move to cancelled when the cancel wins"},
+    "12": {"pass": true, "reason": "purchase_order_flow.py:54-62 WaitFor only returns Conditions; Execute uses has_timer_fired, Channel results and a durable pending snapshot; no clock or external polling (pending-snapshot harm scored in 3 and 11)"},
+    "13": {"pass": true, "reason": "purchase_order_flow.py:135-138 PersistenceSchema.of declares STATUS, NOTE, REASON, FULFILMENT_NUMBER and all three Channels; registry.py:8-9 one PurchaseOrderFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

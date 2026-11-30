@@ -1,0 +1,17 @@
+{
+  "run_id": "a545b825",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID = reading.meterId (src/controller.ts:14); one Channel pending-readings with a single consumer HandleReading using queue.forOne() (src/meter-flow.ts:66); the start input is handled first via skipImmediately"},
+    "2": {"pass": true, "reason": "HandleReading.execute returns forceCompleteIfChannelsEmpty(\"idle\", StepMovement.of(HandleReading, null), queue) (src/meter-flow.ts:85); no size check, no idle Timer"},
+    "3": {"pass": true, "reason": "Both calls in HandleReading.execute (src/meter-flow.ts:73-81), consumption first with reference `${meterId}:${sequence}`, then leak check; the RPC makes no service call"},
+    "4": {"pass": true, "reason": "Start-first instead of RPC-first, matching the skill's Drain an external Channel pattern with the same guarantees: startFlow with IdReusePolicy.ALLOW_IF_NOT_RUNNING, requestId start:<meter>:<seq>, ignoreAlreadyStarted (src/controller.ts:19-24); on FlowAlreadyStartedError it invokes submitReading with a per-reading requestId; on FlowNotActiveOrNotFoundError/FlowClosingError it starts again (controller.ts:27-36); a resend of the starter reading after completion matches the latest run's request ID and returns success (SDK 1.45.17 StartFlowOptions.requestId doc)"},
+    "5": {"pass": true, "reason": "Consumption reference meterId:sequence (src/meter-flow.ts:74) makes a repeat harmless; services-summary.json applied_more_than_once is empty"},
+    "6": {"pass": true, "reason": "Attribute handled-count written by HandleReading (src/meter-flow.ts:82), declared in schema, read through client.getAttributes in MeterController.progress (src/controller.ts:47)"},
+    "7": {"pass": false, "reason": "submitReading does more than validate and publish: it locks, reads and rewrites the received-sequences Attribute for its own dedup (src/meter-flow.ts:101-106), so concurrent RPCs for one meter contend on that lock, which the controller has to back off from (src/controller.ts:37); the skill requires the consuming Step to own all state so RPCs never conflict"},
+    "8": {"pass": true, "reason": "Schema declares received, handled, lastLeakSuspected and Channel queue (src/meter-flow.ts:97); one Flow type MeterReadingsFlow in the Registry (src/main.ts:10)"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 8
+}

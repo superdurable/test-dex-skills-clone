@@ -1,0 +1,22 @@
+{
+  "run_id": "10ac5972",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "item 1 variant: purchase_order_flow.py:100-118 _record runs under @rpc(lock_attributes=(OUTCOME.lock(),)) shared with AwaitSupplierAnswer execute lock (:64), records outcome only if unset and publishes WAKE in the same commit; no external call"},
+    "2": {"pass": false, "reason": "purchase_order_flow.py:69-77 execute never calls context.has_timer_fired(); it infers the Timer from OUTCOME being unset (:71-74), which the rubric fails explicitly even under the item 1 variant"},
+    "3": {"pass": true, "reason": "purchase_order_flow.py:101-103 rejects any RPC once OUTCOME is set; execute decides once and no later Step consumes Channels or changes OUTCOME"},
+    "4": {"pass": true, "reason": "definition (a): all three RPCs check and set OUTCOME under one lock and publish in the same commit (:100-118), so the first committed answer wins; README.md:6 states it"},
+    "5": {"pass": true, "reason": "HandOffToFulfilment.execute (:82-86) is reached only on confirmed (:75-76) and uses stable reference FUL-<po_id> (:52); not in an RPC"},
+    "6": {"pass": true, "reason": "OUTCOME Attribute set by the admitted RPC or the Timer branch (:74, :104) plus graceful_complete(status); controller.py:42-50 reads it with client.get_attributes"},
+    "7": {"pass": true, "reason": "timeout path sets cancelled and graceful_complete(\"cancelled\") (:73-77), not a failure"},
+    "8": {"pass": true, "reason": "controller.py:29-39 start_flow with flow ID purchase-order-<po_id>"},
+    "9": {"pass": true, "reason": "controller.py:80-90 invoke_rpc confirm/decline/cancel on flow_id(po) with Reply(note); catches FlowNotActiveOrNotFoundError/FlowClosingError and reports the retained outcome"},
+    "10": {"pass": true, "reason": "controller.py:91-92 outcome command reads the OUTCOME Attribute via get_attributes; the RPC ack is only accepted plus the recorded outcome, consistent with the item 1 variant"},
+    "11": {"pass": true, "reason": "cancel_purchase_order (:116-118) records cancelled under the shared OUTCOME lock only while unset and publishes WAKE, whose for_one() is in the same any_of as the Timer (:67); controller triggers it via invoke_rpc"},
+    "12": {"pass": true, "reason": "wait_for is pure (:66-67); execute decides only from the locked OUTCOME (item 1 variant); no clock use"},
+    "13": {"pass": true, "reason": "PersistenceSchema.of(OUTCOME, FULFILMENT, WAKE) (:98); single Flow type PurchaseOrderFlow in Registry([flow]) (controller.py:60)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "bebf188b",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "GymFlow per gym (flows.py:199, app.py:64 Flow ID gym-<id>, no timeout), but the log lives in LogSegmentFlow runs that the gym Flow starts (flows.py:154) and does not close: app.py:70-79 close_gym stops the gym run and then each segment run one by one from the caller, guessing the count, so a split closed step by step by the caller fails the rubric"},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: MEMBERS AttributeMap with one instance per canonical card (flows.py:121); controller locks and loads exactly MEMBERS.lock/load(key) (app.py:90-93), lookup reads only MEMBERS.instance(key) via Client get_attributes (app.py:112), no scan"},
+    "3": {"pass": true, "reason": "normalize_card removes all whitespace and upper-cases (flows.py:31-36), used by controller (app.py:89,111) and by every RPC as the instance key (flows.py:213,227,246)"},
+    "4": {"pass": true, "reason": "register/update lock only the member's instance through RPCInvokeOptions (app.py:90-93); a same-member collision gets RpcLockConflictError, retried with backoff then raised as Busy 'try again' (app.py:95-102); update merges only changed fields (flows.py:235-241)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2 has no partition count"},
+    "6": {"pass": true, "reason": "Check-ins numbered by NEXT_SEQ (flows.py:146-167) and appended to LOG_CHUNKS instances named by zero-padded chunk index of 100 entries (flows.py:23,47,189-194) under SEGMENT_COUNT lock; full chunks are never rewritten; no ever-growing single Attribute"},
+    "7": {"pass": true, "reason": "log_page (app.py:126-144) reads at most two chunk instances by name, sorts newest first, returns an absolute-sequence cursor; entries below the committed NEXT_SEQ are immutable, so older pages are stable (pages spanning two chunks allowed if stable); newest page is a live view"},
+    "8": {"pass": true, "reason": "controller.py:29-50 opens the gym, registers, updates concurrently, looks up (single-instance Client read, an accepted alternative to a lookup RPC), checks in, pages three times and re-reads a page, then closes the gym"},
+    "9": {"pass": true, "reason": "GymFlow schema declares MEMBERS, CHECKINS, NEXT_SEQ (flows.py:207); LogSegmentFlow declares LOG_CHUNKS, SEGMENT_COUNT (flows.py:179); Flow types GymFlow and LogSegmentFlow are unique in the Registry (app.py:47)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

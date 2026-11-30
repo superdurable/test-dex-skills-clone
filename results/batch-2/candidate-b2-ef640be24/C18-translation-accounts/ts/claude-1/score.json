@@ -1,0 +1,18 @@
+{
+  "run_id": "7ad31e4d",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow (src/translation-job-flow.ts:225) is its own Flow type with the translation number as Flow ID, registered with VendorAccountFlow in one Registry (src/application.ts:11); vendor call in TranslateWithVendor.execute (:129-150), not in account Steps"},
+    "2": {"pass": true, "reason": "One Flow per account vendor-account-N (src/accounts.ts:12); ServeIntake takes waitingDocuments.forOne only while runningDocuments < 25 (src/vendor-account-flow.ts:51-59) and grants a slot by RPC before the job translates (:70-73, translation-job-flow.ts:102-113); equivalent durable bound"},
+    "3": {"pass": true, "reason": "offerTranslation returns \"full\" when waitingDocuments.size >= 500, else publishes (src/vendor-account-flow.ts:183-188)"},
+    "4": {"pass": true, "reason": "closeAccountIntake and offerTranslation share intakeLock (src/vendor-account-flow.ts:215-218), offers refused after close (:184); ServeIntake wakes on closeRequests and starts nothing new (:63-69); DrainAccountForClose hands waiting documents back to their jobs, waits for running ones, then forceCompleteIfChannelsEmpty ends the run (:88-107); jobs re-offer later (translation-job-flow.ts:110-112)"},
+    "5": {"pass": true, "reason": "FNV-1a % 4 in accountFlowIdForCustomer (src/accounts.ts:24-31), used once at submit (src/controller.ts:49)"},
+    "6": {"pass": true, "reason": "Controller starts the per-document job Flow (ID = submission/translation number) and returns at once (src/controller.ts:44-59); a refusal or exhausted retry goes to a durable 5-minute Timer re-offer loop (src/translation-job-flow.ts:50-66, 89-98); a duplicate queue entry is harmless (slotHeld lock, running.includes)"},
+    "7": {"pass": true, "reason": "On not-found the job starts the account with ALLOW_IF_NOT_RUNNING and an initial open intake, then offers again, otherwise re-offers later (src/translation-job-flow.ts:67-84, src/directory.ts:27-37); translations are top-level Flows with document IDs and the vendor key is flowId:attempt (src/translation-job-flow.ts:132)"},
+    "8": {"pass": true, "reason": "getAccountLoad RPC returns waitingDocuments.size and runningDocuments length (src/vendor-account-flow.ts:203-212), read by the controller (src/controller.ts:108-121)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, read sizes, write Attributes, and publish (src/vendor-account-flow.ts:183-212, src/translation-job-flow.ts:259-282); all Attributes and Channels declared (vendor-account-flow.ts:175-180, translation-job-flow.ts:249-256); domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

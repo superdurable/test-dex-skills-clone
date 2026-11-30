@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.ts.md",
+  "started_at": "2026-11-25T03:05:01Z",
+  "finished_at": "2026-11-25T03:06:45Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print-order process is built and works end to end. On a local `dexcli dev` stack, a 3-photo demo order went from \"rendering\" to \"ready\" with a complete packing summary. I didn't test failures, retries, a 200-photo order or rejected orders, and there are no automated tests.\n\n**How it works** (`src/order-flow.ts`, one Flow, `PrintOrderFlow`)\n- **Start:** the first Step checks the order. It needs 1–200 photos, non-empty photo fields and unique photo IDs. A bad order ends in state `rejected` with the reason stored. A good one sets the state to `rendering`.\n- **Rendering:** it then starts one `RenderPhoto` Step per photo at once. Retries are per photo: a failing photo is retried on its own and never re-renders the others, so one slow or failing photo doesn't hold up the rest.\n- **Retry budget:** each photo gets a 10-minute timeout per attempt and exponential backoff. Attempts stop once an hour has passed.\n- **Failed photos:** a photo that still fails after the hour is recorded as `failed` instead of blocking the order. Every photo reports exactly one result, which is how each result appears in the summary once.\n- **Packing:** `PackOrder` waits for all the photos. It then builds the summary, sets the state to `ready` and finishes the order with that summary. The summary has the photo count and each photo's result, in the order the photos were listed.\n\n**Controller** (`src/controller.ts`, demo in `src/main.ts`)\n- **Starting:** `startOrder` uses a stable Flow ID and request ID, so resubmitting the same order doesn't start it twice.\n- **Reading:** `getOrder` returns `rendering`, `ready` with the summary, `rejected`, or `unknown`.\n- **Waiting:** `waitUntilFinished` blocks until the order finishes.\n- **User actions:** an order has none after it starts, so starting is the only action.\n- **Fake service:** the render service is a function with a fixed result (`src/render-service.ts`), and it is injected.\n\n**Checks**\n- **Type check:** it passes.\n- **Flow analyzer (`dexcli visualize`):** valid, with one warning. The Dex Web start form can't be generated for the photo list, and I didn't need a form.\n- **How to run:** `npm run build`, then `DEX_FLOW_SERVICE_ADDRESS=<dex address> npm start`.\n- **Dex Web:** its Run/Action/History views weren't opened.\n\n**Assumptions**\n- **Duplicate IDs:** a duplicate photo ID rejects the whole order, because the summary lists each photo exactly once.\n- **Failed photos:** a photo that still fails after an hour counts as `failed`, and the order becomes `ready` with that result in the summary. You didn't say what should happen to such an order. If you'd rather hold it for staff to resolve, that needs a manual-recovery step.\n- **Order ID:** the order ID is the order's identity, and resubmitting it reuses the same run.\n- **TypeScript version:** I pinned TypeScript 5. The Flow analyzer crashed on TypeScript 7."
+}

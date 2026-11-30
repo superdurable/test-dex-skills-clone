@@ -1,0 +1,23 @@
+{
+  "run_id": "458ec7ca",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budgetround/flow.go:172-176 startRound GoToMany with one checkApproval movement per adjustment plus the lane"},
+    "2": {"pass": true, "reason": "budgetround/flow.go:172,221-238,418-419 different mechanism: a single awaitApproved lane started once and re-entered only after an adjustment resolves gives one-at-a-time over openDraft/computeFigures/saveSheet; the ResolvedCount ExecuteLockAttributes (flow.go:321-326) guards only the counter, not the section"},
+    "3": {"pass": true, "reason": "budgetround/flow.go:134-137,247-308 openDraft, computeFigures, saveSheet are separate Steps, each with ExecuteRetry MaximumAttempts 2; save input carries NewBalanceCents so a save retry does not recompute"},
+    "4": {"pass": false, "reason": "budgetround/flow.go:217-238 handoff awaitApproved has no GetStepOptions/ExecuteFailure although its Execute returns errors (GetConditionResults, explicit fmt.Errorf at flow.go:231); exhausted retries kill the only lane and fail the Flow (skill patterns.md Critical section: ExecuteFailure on every section Step including the handoff); open/compute/save do route to recordStageFailure"},
+    "5": {"pass": true, "reason": "budgetround/flow.go:286-288 obsolete compute goes to recordOutcome (withdrawn) and frees the lane, skipping saveSheet; a separate record Step instead of the same Execute, same guarantee (durable GoTo, lane never lost)"},
+    "6": {"pass": true, "reason": "budgetround/flow.go:207,221-222 checks publish to ApprovedQueue; awaitApproved takes ForOne in arrival order, no department chain"},
+    "7": {"pass": true, "reason": "budgetround/flow.go:390-423,448-461 accepted alternative: AttributeMap outcomes plus a lock-guarded ResolvedCount; exactly one resolver sees count reach total and publishReport completes with every row; start at section entry (flow.go:234), finish when leaving (flow.go:397)"},
+    "8": {"pass": true, "reason": "budgetround/flow.go:460 ForceComplete(report) is the completion output, also stored in round-report Attribute; controller decodes it (app.go:148) and reads attributes (app.go:128)"},
+    "9": {"pass": true, "reason": "budgetround/flow.go:221-238 awaitApproved WaitFor only waits ForOne and Execute only moves to openDraft; the lane continues only from recordOutcome/recordStageFailure"},
+    "10": {"pass": true, "reason": "budgetround/app.go:109-116 StartFlow with RoundInput adjustment list and Flow ID budget-round-<roundID> per round"},
+    "11": {"pass": true, "reason": "budgetround/app.go:134-152 WaitForFlow with DecodeSingleOutput into RoundReport, plus GetAttributes; ReadOutcomes RPC is a read-only progress view, no user action"},
+    "12": {"pass": true, "reason": "budgetround/flow.go:221-223 the only WaitFor waits on a Channel; decisions depend on service results and attribute counts read in Execute"},
+    "13": {"pass": true, "reason": "budgetround/flow.go:117-122 all Attributes, the AttributeMap, and ApprovedQueue Channel are declared; no token Channel exists in this lane design"},
+    "14": {"pass": true, "reason": "budgetround/flow.go:460 ForceComplete runs only after every adjustment is resolved, so it cancels at most the idle awaitApproved handoff, never a section Step"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

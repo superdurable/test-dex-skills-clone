@@ -1,0 +1,22 @@
+{
+  "run_id": "e75ec826",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:21-32 confirmOrder/declineOrder publish the note to confirmations/declines; they only write response-window (never read by the waiting Step) and make no external call, as the skill's Decision with Deadline pattern prescribes"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:47 AnyOf(confirmations, declines, cancellations, Timer 48h); :50 checks hasTimerFired first, then Channel results via route() :33-40; when the timer fired it routes an answer admitted before the locked window close to TakeAdmittedAnswer (:51,:60-64), exactly the skill pattern, so no polling or clock comparison"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:28-30 the first admitted action closes response-window and later RPCs return \"closed\"; AwaitAnswer :49 closes it under the same lock; the outcome is set once in route() and no later Step consumes other Channels"},
+    "4": {"pass": true, "reason": "PurchaseOrderFlow.java:47 confirmations.forOne() is declared before declines.forOne(), and route() :37 checks confirmations first; the window gate makes two ready answers rare, but this matches the skill pattern"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:69 FulfilOrder.execute calls FixedServices.fulfil(id) with the purchase order number input, reached only from the confirmed branch :37; not in an RPC"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:9,37-39,52 the outcome Attribute is set to confirmed/declined/cancelled with the note; read through client.getAttributes in PurchaseOrderController.java:20, and a closed run stays readable"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:52-53 the Timer branch sets outcome cancelled and goes to CloseOrder, which ends with gracefulComplete(\"closed\") :75, not a failure"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:10,12-15 startFlow with flowId \"purchase-order-\"+orderId, a deterministic requestId, and ignoreAlreadyStarted"},
+    "9": {"pass": false, "reason": "PurchaseOrderController.java:17-19 call invokeRPC on the Flow ID with the note, but do not catch FlowNotActiveOrNotFoundException; an answer after the run completed throws to the caller instead of being reported (the \"closed\" return at Flow :28 covers only the open-run gap)"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:20 reads the outcome Attribute with client.getAttributes; RPC return values are not treated as the outcome"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:25-26 cancelOrder publishes to cancellations, the fourth member of the same AnyOf :47, and route() :39 moves it to cancelled; the controller calls it via invokeRPC at Controller:19; a later cancel gets \"closed\"; no stopFlow"},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:47,62 the WaitFor methods are pure; Execute :48-56 decides only from hasTimerFired, Channel results, and Channel size"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:19 PersistenceSchema.of declares all three Channels and both Attributes; the names confirmations/declines/cancellations/outcome are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

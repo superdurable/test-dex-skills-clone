@@ -1,0 +1,23 @@
+{
+  "run_id": "0ade18a8",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget/flow.go:143-155 startRound builds one checkApproval branch per adjustment via BranchDone.Fork and returns dex.GoToMany"},
+    "2": {"pass": true, "reason": "flow.go:19,140 single DraftToken published once in startRound; awaitTurn waits DraftToken.ForOne (flow.go:228); returned only in saveRevision (flow.go:305) and releaseDraftSection (flow.go:322)"},
+    "3": {"pass": true, "reason": "openDraft/computeRevision/saveRevision are separate Steps, each ExecuteRetry stepRetry MaximumAttempts 2 (flow.go:114,246,270,297); a save retry reruns only saveRevision"},
+    "4": {"pass": true, "reason": "awaitTurn/openDraft/computeRevision/saveRevision all set ExecuteFailure releaseOnFailure() -> releaseDraftSection (flow.go:213-215,224,246,270,297), which records failed and republishes the token (flow.go:317-325)"},
+    "5": {"pass": true, "reason": "flow.go:275-278 ErrObsolete -> GoTo releaseDraftSection with Outcome withdrawn, skips save; release records withdrawn, publishes token and ends the branch. Different mechanism (extra Step instead of same Execute) with the same guarantees"},
+    "6": {"pass": true, "reason": "checkApproval goes straight to awaitTurn on approval (flow.go:186-187); every waiter uses ForOne on one shared token, no department chain"},
+    "7": {"pass": true, "reason": "compileReport WaitFor BranchDone.ForAllBranches(round) (flow.go:337), reads BranchResults and GracefulComplete(report); StartedAt set when token taken (flow.go:232), FinishedAt at save/release (flow.go:308,325)"},
+    "8": {"pass": true, "reason": "report is both the completion output and Attribute round-report (flow.go:346,352), read by Client GetAttributes in cmd/controller/main.go:112"},
+    "9": {"pass": true, "reason": "awaitTurn Execute only stamps StartedAt and moves to openDraft (flow.go:231-235); WaitFor makes no external call; token released only at section exits"},
+    "10": {"pass": true, "reason": "cmd/controller/main.go:92-95 client.StartFlow with RoundInput and Flow ID budget-round-<round> from the --round flag, plus RequestID"},
+    "11": {"pass": true, "reason": "main.go:105 client.WaitForFlow then main.go:112 GetAttributes ReadAttribute(RoundReport); no RPC calls"},
+    "12": {"pass": true, "reason": "WaitFor of awaitTurn and compileReport only return Channel/Join conditions (flow.go:227-229,336-338); branching depends on inputs and service results"},
+    "13": {"pass": true, "reason": "GetPersistenceSchema declares RoundStatus, RoundReport, BranchDone, DraftToken (flow.go:59-64); DraftToken carries only the string \"draft\""},
+    "14": {"pass": true, "reason": "no canceling siblings or stop path anywhere in budget/flow.go; every branch ends via EndBranch"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

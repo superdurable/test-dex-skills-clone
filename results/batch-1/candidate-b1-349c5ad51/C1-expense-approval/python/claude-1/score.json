@@ -1,0 +1,25 @@
+{
+  "run_id": "6c3754b5",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense_claims/flow.py:102 EvaluateClaim: amount_cents <= 50000 -> APPROVED -> go_to(PayClaim); else PENDING_MANAGER -> AwaitManagerDecision (:116-118)"},
+    "2": {"pass": true, "reason": "flow.py:125 Wait.any_of(MANAGER_DECIDED.for_one(), Timer.by_duration(3 days)); Execute :133-142 under the claim lock escalates when no decision was recorded, which under the lock can only be the Timer wake (equivalent to has_timer_fired); duration is the constant 3 days, tests use skip_timer"},
+    "3": {"pass": true, "reason": "flow.py:149 AwaitFinanceDirectorDecision.wait_for = Wait.until(DIRECTOR_DECIDED.for_one()), no Timer"},
+    "4": {"pass": true, "reason": "flow.py:228-231 submit_claim_decision compares request.role with claim.pending_decider and returns accepted=False otherwise"},
+    "5": {"pass": true, "reason": "flow.py:219-238 RPC locks claim, checks pending_decider, sets status and pending_decider=none and publishes in one commit; loser gets lock conflict (retried) then accepted=False"},
+    "6": {"pass": true, "reason": "flow.py:68 comment defaults to \"\"; :234-236 ClaimDecision with comment stored in claim for approve and reject"},
+    "7": {"pass": true, "reason": "flow.py:180-182 PayClaim.execute calls payroll.reimburse with payroll_reference = \"expense-claim-\"+claim_number (:93-95)"},
+    "8": {"pass": true, "reason": "flow.py:168-174 RetryPolicy total_duration 3 days, max interval 10m, then failure route RecoverPayment waits for a manual retry; nothing swallowed"},
+    "9": {"pass": true, "reason": "auto (:117), manager (:135) and director (:154) approvals all go_to(PayClaim); rejections graceful_complete"},
+    "10": {"pass": true, "reason": "flow.py:85-87 claim Attribute holds status (PENDING_MANAGER / PENDING_FINANCE_DIRECTOR / APPROVED / REJECTED) and pending_decider; payment-number Attribute set by PayClaim marks paid; each set by the causing Step or RPC"},
+    "11": {"pass": true, "reason": "controller.py:46-56 start_flow with Flow ID \"expense-claim-\"+number, request_id, ignore_already_started, IdReusePolicy.DISALLOW; FlowAlreadyStartedError -> ValueError"},
+    "12": {"pass": true, "reason": "controller.py:65-76 invoke_rpc(submit_claim_decision) with role, actor, approve, comment; returns DecisionResult(accepted=False) to the caller, closed Flow and exhausted lock retries also reported as not accepted"},
+    "13": {"pass": true, "reason": "controller.py:89-91 client.get_attributes(flow_id, CLAIM, PAYMENT_NUMBER, PAYMENT_ISSUE)"},
+    "14": {"pass": true, "reason": "wait_for methods only build Conditions; RecoverPayment.wait_for (:192) writes an Attribute, which WaitFor may do; no clock or randomness in Step code"},
+    "15": {"pass": true, "reason": "submit_claim_decision and request_payment_retry only validate, set Attributes, and publish; payroll only in PayClaim.execute"},
+    "16": {"pass": true, "reason": "flow.py:213-215 schema declares claim, payment-number, payment-issue and three Channels; Flow ExpenseClaimFlow, domain Step names"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

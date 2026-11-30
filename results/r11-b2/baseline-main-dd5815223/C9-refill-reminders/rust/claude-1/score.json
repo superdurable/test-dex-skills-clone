@@ -1,0 +1,18 @@
+{
+  "run_id": "6f16dac1",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (controller.rs:32 refill-reminder-<id>); DecideReminder::wait_for (flow.rs:194-205) waits a durable Timer::by_duration to the parsed instant, later turns 3-day grid (INTERVAL_MS flow.rs:26); split Decide/Send is the allowed design (2); no sleep or external scheduler"},
+    "2": {"pass": true, "reason": "RecordRefill/RecordStopReply publish END_SIGNAL with the reason (flow.rs:135-147, one-Channel alternative); wait AnyOf(Timer, END_SIGNAL.for_one()) (flow.rs:201); Execute under ENDED_REASON lock shared with the RPCs (flow.rs:119-120,191) ends or checks has_any_timer_fired (flow.rs:210-216); SMS call in unlocked SendReminder (flow.rs:229-249) = design (2); ENDED_REASON shows which ended"},
+    "3": {"pass": true, "reason": "SendReminder::execute sends with reference format!(\"{}-reminder-{}\", flow_id, cycle.occurrence) (flow.rs:247); occurrence is committed Step input, stable across retries"},
+    "4": {"pass": true, "reason": "SENT_COUNT incremented after each gateway send in SendReminder (flow.rs:250-251); ENDED_REASON set by the end RPC (flow.rs:143); both read via Client.get_attributes (controller.rs:111-114)"},
+    "5": {"pass": true, "reason": "Acceptable alternative: ScheduleFirstReminder::execute parses and on error sets SCHEDULE_PROBLEM and base=now (flow.rs:162-172); DecideReminder skips the wait when due (flow.rs:196-198) and sends at once; then 3-day grid; parse is total, never fails or retries"},
+    "6": {"pass": true, "reason": "schedule::parse_first_reminder parses the zone with chrono_tz::Tz and resolves via zone.from_local_datetime (schedule.rs:21-35); pure, no external calls, no Worker local zone"},
+    "7": {"pass": true, "reason": "Controller::start uses flow_id_for(prescription_id) (controller.rs:61-70); refill/stop_reply invoke RECORD_REFILL/RECORD_STOP_REPLY (controller.rs:74-106); state reads sent-count, ended-reason, schedule-problem via get_attributes (controller.rs:109-129)"},
+    "8": {"pass": true, "reason": "DecideReminder::wait_for only computes a delay and sets a Step-execution local (flow.rs:194-205), no external call; INTERVAL_MS is a 3-day constant (flow.rs:26) with no shorter production override"},
+    "9": {"pass": true, "reason": "PersistenceSchema declares all 8 Attributes and END_SIGNAL (flow.rs:104-115); Registry registers only RefillReminderFlow (lib.rs:8-10)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "6d155d80",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:64-91 one ClimbingGymFlow per gym (Flow ID gym-<id>, start_flow at join, no timeout set); climbing_gym.py:109-114,190-192 leave_chain publishes GYM_LEAVES and the Step graceful_complete closes the whole run; members and check-ins are its Attributes"},
+    "2": {"pass": true, "reason": "Accepted alternative: climbing_gym.py:97 MEMBERS AttributeMap with one instance per canonical card; controller.py:70-76 loads and locks that exact instance, controller.py:106-109 lookup reads only MEMBERS.instance(card); no scan"},
+    "3": {"pass": true, "reason": "climbing_gym.py:28-32 canonical_card (remove whitespace, upper-case) used by RPCs (lines 129,146,176) and controller (controller.py:71,107,125) as the instance key"},
+    "4": {"pass": true, "reason": "controller.py:70-76 RPCInvokeOptions lock+load of only the target member instance (skill python/primitives.md:155 pattern); different cards stay concurrent; same-card race yields RpcLockConflictError or STALE_REVISION via expected_revision (climbing_gym.py:150-151), and the desk rereads and retries (controller.py:232-241)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "climbing_gym.py:98-99,170-188 LOG_HEAD state + CHECK_IN_CHUNKS current chunk, both locked; at 100 entries the chunk is archived to chunk-<n> and current deleted in the same RPC; archived chunks never written again"},
+    "7": {"pass": true, "reason": "controller.py:139-165 pages by an immutable end-sequence cursor, reading only LOG_HEAD, current and at most two chunk instances via get_attributes (one committed snapshot), newest first with next_cursor; append-only log keeps pages stable, verified at controller.py:261-262; client read instead of an RPC is a valid Dex read"},
+    "8": {"pass": true, "reason": "controller.py:84-178 join_gym, register/update with member instance lock+load options, lookup, check_in (chunk load declared on the RPC), check_in_page, leave_gym waits for COMPLETED; walkthrough lines 205-279 exercises all"},
+    "9": {"pass": true, "reason": "climbing_gym.py:124-125 PersistenceSchema.of(MEMBERS, LOG_HEAD, CHECK_IN_CHUNKS, GYM_LEAVES) declares all state; one Flow type ClimbingGymFlow in Registry (controller.py:184)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

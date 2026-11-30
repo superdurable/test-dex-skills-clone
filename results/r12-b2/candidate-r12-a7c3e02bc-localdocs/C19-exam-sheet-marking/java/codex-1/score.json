@@ -1,0 +1,18 @@
+{
+  "run_id": "f20429e7",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradingFlow is its own Flow type (GradingFlow.java:14), registered with the session in one Registry (Main.java:29), ScoreSheet.execute calls the scoring service (GradingFlow.java:57); the session starts it as a top-level Flow via Client with stable ID grading-<number> and request ID (MarkingSessionFlow.java:228-250) and waits durably through the reports Channel plus a reconcile Timer (MarkingSessionFlow.java:265,274-287); limit and ending rule hold (items 3, 5)"},
+    "2": {"pass": true, "reason": "One Flow per session, ID marking-<number> (MarkingSessionFlow.java:47); OpenSession stores the first batch in the waiting FIFO and moves to the scheduler (MarkingSessionFlow.java:132-143); controller refuses empty or >2,000 first batch (MarkingController.java:51); initial state head=-1 makes early submits BUSY and retried, so nothing is lost (MarkingController.java:152, MarkingSessionFlow.java:69-70)"},
+    "3": {"pass": true, "reason": "Equivalent durable mechanism: ReserveSlots under the session-state lock reserves while active+reserved<MAX_ACTIVE=10 and fills every free slot while sheets wait (MarkingSessionFlow.java:171-179); a slot frees only on a report or a terminal/scored status (MarkingSessionFlow.java:274-287,300-303)"},
+    "4": {"pass": true, "reason": "submitSheet is a transactional RPC locking session-state, the same lock as OpenSession/ReserveSlots, and refuses at waiting==2,000 with FULL_RETRY_LATER (MarkingSessionFlow.java:66,87-89); FIFO kept in AttributeMap batches so no Channel limit applies; controller retries lock conflicts and reports BUSY_RETRY_LATER (MarkingController.java:175,189)"},
+    "5": {"pass": true, "reason": "Equivalent atomic rule: ReserveSlots computes grading and waiting under the lock the admission RPC takes, sets ended=true and returns gracefulComplete in the same commit (MarkingSessionFlow.java:181-189); an RPC either commits before and is reserved, or sees counts.ended() and returns ENDED (MarkingSessionFlow.java:73-75); no unlocked size check or silence Timer"},
+    "6": {"pass": true, "reason": "submit maps FlowNotActiveOrNotFound/FlowClosing to ENDED by reading the retained ended flag (MarkingController.java:177-184); submit never starts a Flow and startSession uses IdReusePolicy.DISALLOW (MarkingController.java:149)"},
+    "7": {"pass": true, "reason": "Counts(graded, grading, waiting, failed, ended) live in the session-state Attribute, waiting maintained under the same lock as admissions (equivalent to the Channel size), read through Client getAttributes (MarkingSessionFlow.java:20,184-186; MarkingController.java:157-159)"},
+    "8": {"pass": true, "reason": "MarkingController.startSession, submitSheet (invokeRPC submitSheet), getSession read counts (MarkingController.java:49,70,76,165-171); console wiring in Main.java:81-114"},
+    "9": {"pass": true, "reason": "No SubFlows, Step types are dash-free class names; RPCs make no external calls (submitSheet only validates and writes the locked FIFO/state, reportGrade only publishes; MarkingSessionFlow.java:66-109); all Attributes/maps/Channels in both schemas (MarkingSessionFlow.java:63, GradingFlow.java:41); distinct Flow types; only ReserveSlots consumes the FIFO"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

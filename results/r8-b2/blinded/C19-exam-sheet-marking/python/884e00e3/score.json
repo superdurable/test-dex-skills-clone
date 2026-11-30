@@ -1,0 +1,18 @@
+{
+  "run_id": "884e00e3",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "GradeSheetFlow (grade_sheet_flow.py:39) is its own Flow, ScoreSheet calls score_sheet in execute (:32), registered in the same Registry (app.py:31); StartGrading starts it as a top-level Flow with stable ID grading-<session>-<sheet> and request_id (marking_session_flow.py:125-132), AwaitGrading waits via retried long polls with heartbeat (:157-162) - the rubric's allowed top-level alternative; limit and ending rule hold"},
+    "2": {"pass": true, "reason": "Flow ID session-<n> (models.py:81, app.py:57); OpenSession goes to QueueBatch (publishes the batch) plus 10 HandleSheet (marking_session_flow.py:68-71), outstanding seeded with batch size at start (app.py:62); empty batch completes at once but submit_sheet refuses before OpenSession via opened gate under the same lock (:231), so no sheet is lost; >2000 refused before start (app.py:51)"},
+    "3": {"pass": true, "reason": "10 HandleSheet workers (marking_session_flow.py:70, MAX_CONCURRENT_GRADING=10 models.py:4), each takes one sheet with for_one (:95), runs StartGrading/AwaitGrading/FinishSheet and returns to HandleSheet (:204)"},
+    "4": {"pass": true, "reason": "submit_sheet locks COUNTS (marking_session_flow.py:226), refuses SEND_LATER when outstanding-grading >= 2000 (:233) else publishes and increments under the same lock, a hard bound equivalent to a locked size check; controller retries lock conflicts then reports SEND_LATER (app.py:71-78)"},
+    "5": {"pass": true, "reason": "HandleSheet +1 grading (marking_session_flow.py:102-104) and FinishSheet -1 (:194-200) under the COUNTS lock that submit_sheet also takes; FinishSheet ends with graceful_complete and closed=True in the same commit only when outstanding (accepted-not-finished, incremented by the RPC under the lock) is 0 (:196-203) - equivalent atomic guarantee to ForceCompleteIfChannelsEmpty; idle workers end via graceful_completion_requested + dead_end (:95-100)"},
+    "6": {"pass": true, "reason": "submit_sheet returns SESSION_ENDED when closed (marking_session_flow.py:229); controller maps FlowNotActiveOrNotFoundError/FlowClosingError to SESSION_ENDED (app.py:74-75); start uses IdReusePolicy.DISALLOW + ignore_already_started, never a new run (app.py:59-61)"},
+    "7": {"pass": true, "reason": "SessionCounts Attribute holds graded and grading (models.py:22-29); session_status reads it through Client get_attributes and derives waiting = outstanding - grading (app.py:83-88), readable after the end; counter instead of Channel-size RPC is an equivalent consistent read"},
+    "8": {"pass": true, "reason": "controller.py demo/repl: start_session with first batch (:22,:45), send_sheet via RPC (:25,:48), session_status counts (:26,:50)"},
+    "9": {"pass": true, "reason": "No SubFlow Steps; StartGrading has no '-'; submit_sheet only validates, publishes and bumps the locked counter (:227-239); COUNTS, WAITING_A, WAITING_B declared (:224), GRADE_SCORE declared (grade_sheet_flow.py:47); Flow types unique; only HandleSheet consumes the waiting Channels (:95)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-30T04:21:23Z",
+  "finished_at": "2026-11-30T04:24:51Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claims process is built and working. I ran it against a local Dex dev server and the provided payroll service.\n\n**What's in `/private/tmp/dexskills-claude.Fljg2n/run`**\n- **Language and SDK:** TypeScript on `@superdurable/dex` 1.45.17, pinned exactly in `package.json`. It runs with `npm start`.\n- **Process:** `src/flow.ts` holds `ExpenseClaimFlow`, one run per claim, with the claim number as the Flow ID.\n- **Controller:** `src/main.ts` is a small HTTP controller using only Node's built-in `http` module. The README lists the endpoints.\n- **Startup wiring:** `src/app.ts`, plus the data types in `src/claim.ts` and a `README.md`.\n\n**How it behaves**\n- **Auto-approval:** claims of 500 USD or less are approved at once and go straight to payment.\n- **Manager stage:** larger claims wait for the employee's manager for 3 days.\n- **Escalation:** after the deadline the claim moves to the finance director, who has no deadline. A manager decision after that point is refused.\n- **One decision counts:** decisions and the escalation take the same lock on the claim state, so only one wins. The other person gets `{accepted:false, reason}` with HTTP 409.\n- **Payment:** it uses the reference `expense-claim-<claimNumber>`, so repeated calls are one payment. A 503 or a timeout-after-paid is retried for up to 30 days with the same reference.\n- **Reading state:** `GET /claims/:n` returns the status, who has to decide, the decision with its source (auto, manager or finance director) and comment, and the payroll payment number once paid.\n\n**What I tested**\n- A small claim was auto-approved and paid.\n- A claim sat waiting for its manager, then was approved and paid.\n- Two simultaneous manager decisions: one accepted, one told \"claim already rejected\" or \"already approved\".\n- A claim escalated after a short deadline. The manager's late decision was refused, and the finance director's approval was paid.\n- A claim paid correctly after a payroll timeout-after-paid fault followed by two outages.\n\n**Assumptions to confirm**\n- Only the manager named on the claim can decide at the manager stage. Any `decidedBy` is accepted for the finance director.\n- A claim shows as `approved` until payroll succeeds, then becomes `paid`. If payment still fails after 30 days of retries, the Flow fails and the status stays `approved`. There is no separate \"payment failed\" state.\n- A reused claim number with different content gets a 409. Resubmitting the identical claim is treated as a retry and returns success.\n- There is no authentication. The controller trusts `role` and `decidedBy` as sent.\n- State can be read until Dex purges the run, 7 days after it closes by default.\n- I did not write FDG annotations, so Dex Web shows the Flow without grouped Steps or explanations.\n\nI started two processes and stopped both by PID: my own `dexcli dev` on ports 18801/18802, and the app on port 3111. I left the existing `dexcli dev` and the test services alone. I did not confirm the shutdown after sending the stop signals. I did not run `dexcli visualize`.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 77158,
+    "cache_read_input_tokens": 1786096,
+    "output_tokens": 18179,
+    "output_tokens_details": {
+      "thinking_tokens": 4540
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 77158,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1085,
+        "cache_read_input_tokens": 95591,
+        "cache_creation_input_tokens": 779,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 779
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6691316,
+  "num_turns": 26
+}

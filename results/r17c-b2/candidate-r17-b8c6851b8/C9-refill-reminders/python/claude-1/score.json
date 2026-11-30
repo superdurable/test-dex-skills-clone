@@ -1,0 +1,18 @@
+{
+  "run_id": "11bf14a9",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Decide.wait_for (flow.py:96-98) 用 first_due + 3d*n - datetime.now() 且下限 1 s，后续等待不是 3 天 Timer：录入的有效时间早于现在 10 天时，提醒 0-3 都只等 1 s，几秒内连发约 4 条，违背每 3 天一条；Worker 停机超过 3 天后同样连发。"},
+    "2": {"pass": false, "reason": "Flow 内是正确的锁设计 (2)（flow.py:101-111, 149-155：RPC 与 Decide 共享 STOP_REASON 锁，Decide 锁内无外部调用，发送在无锁的 SendReminder）；但被拒的 RPC 调用方必须恢复，controller._ending (controller.py:64-68) 只捕获 FlowNotActive/FlowClosing，RpcLockConflictError 既不重试也不被题意允许，被拒的续药或 STOP 会丢失。"},
+    "3": {"pass": true, "reason": "SendReminder.execute (flow.py:120) 的 reference 为 {flow_id}:reminder:{number}，重试间稳定；services-log 显示 timeout_after_apply 后的重发被网关判为 duplicate。"},
+    "4": {"pass": true, "reason": "SendReminder 每次发送后写 SENT_COUNT (flow.py:123)，结束原因写 STOP_REASON (flow.py:145)，controller 用 client.get_attributes 读取 (controller.py:49-56)。"},
+    "5": {"pass": true, "reason": "可接受的替代：Schedule.execute (flow.py:78-89) 解析失败时设 time-status=unreadable，due=flow_started_at，Decide 约 1 s 后发送首条，之后每 3 天；解析异常被捕获 (flow.py:62)，run 不失败也不卡住。"},
+    "6": {"pass": true, "reason": "parse_local_time (flow.py:52-63) 用输入中的 ZoneInfo(zone) 构造本地时间再转 UTC，确定性、无外部调用，pyproject.toml 声明 tzdata。"},
+    "7": {"pass": true, "reason": "controller.py:77-86 用 Flow ID rx-<prescription> 和 request ID 启动，调用 prescription_refilled 与 patient_replied_stop RPC，state() 通过 Client 读取 sent-count、stop-reason、time-status。"},
+    "8": {"pass": true, "reason": "Decide.wait_for (flow.py:95-99) 只读时钟并返回 AnyOf(Channel, Timer)，不调外部系统；INTERVAL = timedelta(days=3) 为常量 (flow.py:21)。"},
+    "9": {"pass": true, "reason": "PersistenceSchema.of (flow.py:137-139) 声明了全部 6 个 Attribute 和 STOP_SIGNAL；Registry 中只有一个 Flow 类型 PrescriptionReminderFlow (controller.py:30)。"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

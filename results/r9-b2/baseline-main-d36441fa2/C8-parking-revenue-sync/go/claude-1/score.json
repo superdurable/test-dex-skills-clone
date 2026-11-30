@@ -1,0 +1,21 @@
+{
+  "run_id": "cd3b89e6",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One SyncAgreementFlow per agreement (application.go:65 FlowID); awaitSchedule WaitFor Timer(ExportInterval=6h) flow.go:192-197; startAgreement ForceFail when TotalExports<=0 flow.go:171; isLast bounds the schedule flow.go:207,246"},
+    "2": {"pass": true, "reason": "Timer/trigger path returns GoToMany(sumTakings(n), awaitSchedule(n+1)) flow.go:250-253; export runs in its own branch, rhythm not shifted"},
+    "3": {"pass": true, "reason": "TriggerNextExport/SkipNextExport publish to TriggerNow/SkipNext Channels flow.go:413-432; wait AnyOf(Timer, TriggerNow.ForOne, SkipNext.ForOne) flow.go:193; skip records skipped and GoTo next wait flow.go:222-231, trigger behaves as timer"},
+    "4": {"pass": true, "reason": "Last occurrence GoTo(sumTakings) only flow.go:246; last bookExport, last scheduled skip and last operator skip return GracefulComplete flow.go:229,308,367, which waits for pending operator waits; no ForceComplete"},
+    "5": {"pass": true, "reason": "bookExport.Execute books with ExportReference(ctx.FlowID(), job.Export) = \"<flowID>/export-<n>\" flow.go:108,298-299; stable across retries and operator retries"},
+    "6": {"pass": true, "reason": "exportRetry MaximumAttempts 3, TotalDuration 3*2h+10m covers three 2h attempts + 90s backoff flow.go:113-119; ExecuteFailure -> recordExportFailure writes export, step and RecoveryError().Detail into ExportRecords flow.go:293,319-338"},
+    "7": {"pass": true, "reason": "awaitOperatorDecision waits OperatorDecisions.ForOne(n) carrying retry|skip (equivalent to AnyOf(retry,skip)) flow.go:347-349; retry -> bookExport/sumTakings same job and reference flow.go:376-379; skip records skipped and DeadEnd flow.go:360-369"},
+    "8": {"pass": true, "reason": "OperatorDecisions ChannelMap keyed by export number flow.go:67,348; ResolveFailedExport checks State==failed and no QueuedDecision, sets QueuedDecision and publishes in one commit flow.go:449-475 under exact instance lock+load passed at invocation flow.go:478-485; schedule branch independent"},
+    "9": {"pass": true, "reason": "Read-only RPC GetAgreementStatus derives ExportsDone (booked+skipped) and FailedExports with Error from per-export ExportRecords flow.go:501-528; no shared counter, each export writes only its own key, so no Execute lock needed (equivalent)"},
+    "10": {"pass": true, "reason": "Controller starts with totalExports and FlowID(agreementId) application.go:68-75; InvokeRPC TriggerNextExport/SkipNextExport main.go:62-69; retry/skip(n) via ResolveFailedExportCall main.go:161-178; status via InvokeRPC GetAgreementStatus main.go:132-145"},
+    "11": {"pass": true, "reason": "WaitFors only build Conditions flow.go:192-198,347-349; ExportInterval const 6*time.Hour flow.go:34, no override"},
+    "12": {"pass": true, "reason": "GetPersistenceSchema declares TotalExports, NextExport, LastCutoff, ExportRecords, TriggerNow, SkipNext, OperatorDecisions flow.go:144-149; single SyncAgreementFlow in Registry application.go:27"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

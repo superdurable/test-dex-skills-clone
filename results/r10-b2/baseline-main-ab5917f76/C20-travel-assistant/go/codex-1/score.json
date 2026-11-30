@@ -1,0 +1,19 @@
+{
+  "run_id": "d95aa700",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.go:111 employeeFlowID derives one Flow ID per employee; StartFlow controller.go:125 sets no Flow timeout; GenerateAnswer flow.go:293-297 rebuilds model input from ModelMemory (summary + recent), no provider conversation ID"},
+    "2": {"pass": true, "reason": "state.go:133 appendEntry pages entries (CurrentPage + ClosedPages AttributeMap keyed by page); ArchiveHistory flow.go:626 copies a closed page to an app-owned store before deleting it (skill allows archiving outside the Flow), GetHistoryPage flow.go:176 reads one page, controller.go:188 loads only that map instance; model input is Summary{Through}+12 recent (state.go:154-158)"},
+    "3": {"pass": true, "reason": "ModelSetting Attribute changed by typed RPC SelectModel flow.go:76; AwaitMessage flow.go:247-252 copies it into turn.Model, GenerateAnswer uses active.Model"},
+    "4": {"pass": false, "reason": "Card ID is requestKey(FlowID, turnID) state.go:217 / flow.go:301, per turn not per call; RecordToolResult loops back to GenerateAnswer flow.go:558, so a second card request in the same turn reuses ID X and a late approval for X (ResolveApproval flow.go:93) releases a request the employee never saw"},
+    "5": {"pass": false, "reason": "Reference = per-turn ID (flow.go:301-303); a second book/cancel in the same turn makes ApplyCardRequest flow.go:485 find the first call's receipt by reference, so the new call never runs and is reported as the old outcome; retries/timeout reconciliation otherwise correct"},
+    "6": {"pass": true, "reason": "SendMessage flow.go:66 publishes to the Messages Channel transactionally; only AwaitMessage flow.go:231 consumes ForOne after FinishTurn returns to it, so queued messages wait and are taken FIFO"},
+    "7": {"pass": true, "reason": "StopAnswer flow.go:109 locks Conversation, sets Stopped, cancels only GenerateAnswer/ReadTravelTool, leaves applyingCard untouched; RecordToolResult flow.go:541-556 keeps a started card result; FinishTurn flow.go:584-593 records the canceled call, clears the approval and writes the stopped marker; all writers lock Conversation"},
+    "8": {"pass": false, "reason": "Stream AnswerPreviews written in GenerateAnswer flow.go:341 and answer committed by FinishTurn, but GetSnapshot flow.go:156 returns only inbox.Size (a count); no RPC returns queued message texts (PendingMessages unused), so queued messages vanish from the screen after a reload"},
+    "9": {"pass": true, "reason": "controller.go: Start, Send, Resolve (approve/deny), Stop, SelectModel, History, Snapshot, ReadPreview with resumeToken (controller.go:199)"},
+    "10": {"pass": true, "reason": "fixedModel and tools called only in Execute (flow.go:297,413-416,490); WaitFor only declares Channel waits; GetPersistenceSchema flow.go:29 lists every Attribute, map, Channel and Stream; single Flow type TravelConversation; no credentials in input"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 10
+}

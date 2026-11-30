@@ -1,0 +1,19 @@
+{
+  "run_id": "102cc84f",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:85-88 room_id = room-<sha256(JSON [hotel_code, room_number])>, an unambiguous encoding, one long-lived HotelRoom Flow per room; changes go through RPC update_room (room_flow.py:227) writing Attributes; no direct table write"},
+    "2": {"pass": true, "reason": "room_flow.py:112-121 room Attributes use sync_to_attribute_store=True; controller.py:103 FlowConfig(attribute_store_names=[STORE_NAME]) in start options; attribute-store.yaml maps store rooms to public.room_states, schema.sql creates the table"},
+    "3": {"pass": true, "reason": "No Step or RPC reads SQL; controller._read_room (controller.py:127-145) reads Flow Attributes with get_attributes"},
+    "4": {"pass": true, "reason": "RequestRegistrationNumber (room_flow.py:141-144) calls the PMS in Execute with reference context.flow_id and takes no lock; SaveRegisteredRoom (room_flow.py:149-165) saves the record, number and revision=1 under the revision lock then goes to ProvisionKeyCards; controller.py:113-122 waits wait_for_step_completion(StepExecutionId(\"SaveRegisteredRoom\")) and returns the read record"},
+    "5": {"pass": true, "reason": "ProvisionKeyCards (room_flow.py:170-180) calls the fake in async Execute with reference flow_id, heartbeat_timeout and execute_method_timeout 6 min cover a several-minute silent call (thin margin), asyncio cancellation reaches the call; SaveKeyCardResult writes key_card_result and returns dead_end so the Flow stays open"},
+    "6": {"pass": true, "reason": "controller.py:99-110 stable Flow ID, request_id = sha256 of all registration fields, IdReusePolicy.DISALLOW, ignore_already_started=True; same details attach and wait, FlowAlreadyStartedError becomes RegistrationConflict; no outside dedup"},
+    "7": {"pass": true, "reason": "update_room declares @rpc(lock_attributes=(REVISION.lock(),)) (room_flow.py:227) plus an expected-revision check; controller.py:153-156 maps RpcLockConflictError and stale revision to EditConflict \"try again\""},
+    "8": {"pass": true, "reason": "revision is set/incremented under the revision lock by SaveRegisteredRoom, SaveKeyCardResult, RecordKeyCardFailure and update_room (room_flow.py:164,192,204,240); watch (controller.py:159-182) uses wait_for_attribute_match(REVISION, greater_than(last_seen)) then reads"},
+    "9": {"pass": true, "reason": "update_room (room_flow.py:228-241) only validates, writes Attributes and returns; no external call"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(*ROOM_ATTRIBUTES) (room_flow.py:225) declares all ten Attributes; one Flow type HotelRoom in Registry (controller.py:190)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

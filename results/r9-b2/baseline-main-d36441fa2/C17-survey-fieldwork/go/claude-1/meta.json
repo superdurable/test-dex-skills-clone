@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C17-survey-fieldwork/PROMPT.go.md",
+  "started_at": "2026-11-26T20:34:26Z",
+  "finished_at": "2026-11-26T20:41:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the study and fieldwork application in Go on the released Dex SDK (`sdk-go` v1.45.16). The study, fieldwork and direct-fieldwork scenarios I ran against a local `dexcli dev` stack behaved correctly. The 30-day timeout and the 15-minute reconcile Timer were not run.\n\n`dexcli visualize` reports `valid: true` for both Flow files. The fake panel service stands in for the real one, so no real service was called.\n\n**How it works**\n- **Fieldwork:** each fieldwork is its own tracked job, with its Flow ID derived from the fieldwork number. The fieldwork team can look it up, stop it and retry it by that number. Other teams can start it directly.\n- **30-day limit:** `StartFieldwork` sets the 30-day timeout, so a direct start gets it too. When it fires, the fieldwork records a failure, tells its study and is force-failed. That cancels the panel call, which is what stops respondent payments.\n- **Study start:** a study starts one fieldwork per panel, with numbers like `S1-FW001`. Resending the same start request is safe. The same study number with different details returns 409.\n- **Full study:** it closes when every panel's fieldwork has ended. The report lists each panel's response count or its failure.\n- **Quick study:** it closes once half the fieldworks (rounded up) have ended. It then stops every fieldwork still going. The report lists the ended panels and the stopped fieldwork numbers.\n- **Missed reports:** a fieldwork that ends without reporting, for example one stopped by the fieldwork team, is found by a reconcile check every 15 minutes. It counts as ended with a failure.\n- **Fake panel service:** a panel named `bad-*` fails, `slow-*` runs until stopped, and any other panel returns a fixed count.\n- **Controller:** an HTTP/JSON controller (routes listed in the header of `cmd/controller/main.go`):\n  - start a study\n  - read a study\n  - read its report\n  - start, look up, stop or retry a fieldwork\n\n**What I ran**\n- A full study ended with mixed results: two with response counts and one failure.\n- A quick study with two slow panels closed after half ended, and both slow fieldworks were stopped.\n- A direct fieldwork was started, stopped, and retried as a new run.\n- A resent study start was accepted, while a conflicting resend and an invalid study were rejected.\n- A fieldwork number already taken by another job was recorded as rejected.\n\n**My assumptions** (also in `README.md`)\n- **Rejected panels:** a panel whose fieldwork number is already taken by another job counts as failed in a full study, so the study can still close. A quick study lists it separately and does not count it as ended.\n- **Retry:** only direct fieldwork can be retried. A study's own fieldwork cannot, because the study accounts for the run it started.\n\nI stopped only the processes I started, the controller and my own `dexcli dev` (PID 63214). I removed its state directory, so the harness's processes were untouched.\n\nFiles are in `/private/tmp/dexskills-claude.dnhbDp/run`:\n- `README.md`\n- `studies/study.go`\n- `studies/fieldwork.go`\n- `studies/app.go`\n- `studies/types.go`\n- `studies/services.go`\n- `cmd/controller/main.go`",
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 120312,
+    "cache_read_input_tokens": 2955754,
+    "output_tokens": 46276,
+    "output_tokens_details": {
+      "thinking_tokens": 15535
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 120312,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1114,
+        "cache_read_input_tokens": 138325,
+        "cache_creation_input_tokens": 1199,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1199
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2397114,
+  "num_turns": 32
+}

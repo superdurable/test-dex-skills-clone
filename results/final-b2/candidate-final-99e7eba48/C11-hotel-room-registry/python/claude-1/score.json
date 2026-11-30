@@ -1,0 +1,19 @@
+{
+  "run_id": "900596cc",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room; room_flow_id validates hotel [A-Za-z0-9]+ (no '-') on every path before joining (service.py:53-84); changes go through the change_room RPC (flow.py:210-232)."},
+    "2": {"pass": true, "reason": "All room Attributes sync_to_attribute_store=True (flow.py:91-98); start selects store 'rooms' via FlowConfig(attribute_store_names) (service.py:136); attribute-store.yaml maps it to public.room_states."},
+    "3": {"pass": true, "reason": "get_room uses client.get_attributes on the Flow (service.py:165); nothing reads room_states."},
+    "4": {"pass": true, "reason": "Start Step RegisterRoom writes the record and revision=1 then go_to(ProvisionKeyCards) (flow.py:110-117); register_room waits wait_for_step_completion(StepExecutionId('RegisterRoom')) and returns the room (service.py:142-147)."},
+    "5": {"pass": true, "reason": "ProvisionKeyCards calls set_up_key_cards with context.flow_id in Execute, 15 min method and heartbeat timeouts, 3 attempts, failure route (flow.py:123-141); RecordKeyCards writes the result, then RoomInService keeps the room open (flow.py:150-176)."},
+    "6": {"pass": true, "reason": "Request ID = SHA-256 of all RoomDetails fields (service.py:87-89), ignore_already_started + DISALLOW (service.py:133-135); FlowAlreadyStartedError becomes RoomRegistrationConflict (service.py:140-141)."},
+    "7": {"pass": true, "reason": "change_room locks REVISION and checks expected_revision (flow.py:210-218); RpcLockConflictError gets bounded backoff then STALE_TRY_AGAIN 'room is busy, try again' (service.py:155-160)."},
+    "8": {"pass": true, "reason": "REVISION incremented under its lock in RegisterRoom, RecordKeyCards, RecordKeyCardFailure and change_room (flow.py:116,153,165,231); watch_room waits AttributeMatch.greater_than(shown) then reads (service.py:189-202)."},
+    "9": {"pass": true, "reason": "change_room only validates, writes Attributes and returns (flow.py:211-232)."},
+    "10": {"pass": true, "reason": "All seven Attributes and the decommission Channel are in get_persistence_schema (flow.py:195-205); RoomFlow, RegisterRoom, ProvisionKeyCards, RecordKeyCards, RoomInService are domain names."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

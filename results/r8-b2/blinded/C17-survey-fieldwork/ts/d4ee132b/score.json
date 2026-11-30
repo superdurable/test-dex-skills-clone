@@ -1,0 +1,18 @@
+{
+  "run_id": "d4ee132b",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "FieldworkFlow 是顶层 Flow，requestId=digest(完整 input)、ignoreAlreadyStarted、DISALLOW 都对，也用 Client 对账读取（study.ts:46）；但 Flow ID = fieldwork-${sha256(number)}-${attempt}（domain.ts:109-111），掺入 attempt 且不透明，并非只由 fieldwork 编号派生，retry 产生新 Flow ID（controller.ts:99-111），按编号查找要靠逐个 attempt 扫描（controller.ts:30-43）"},
+    "2": {"pass": true, "reason": "FieldworkFlow 与 StudyFlow 同在一个 Registry（controller.ts:22），LaunchFieldwork 传的 FieldworkInput 与 fieldworkCodec 一致，面板调用在 CheckPanel.execute（fieldwork.ts:46-53），完成时写 count 并 gracefulComplete，失败时 forceFail（fieldwork.ts:80-81）"},
+    "3": {"pass": true, "reason": "startFieldworkAttempt 每次启动都设 timeoutMs: fieldworkLimitMs(30 天) 和 FlowTimeoutPolicy.FAIL（fieldwork.ts:106-110），study 与 controller 都走这个函数；.local/timed-out.json 证明超时路径被记为 failed"},
+    "4": {"pass": true, "reason": "AwaitFieldwork 用 5s 对账 Timer 通过 describeFlow/getAttributes/waitForFlow 读子 Flow 终态（study.ts:46-56,107,117-128），cancelled/terminated/超时/失败都记为 failed 而非让 study 失败，ended.length === panels.length 才完成（study.ts:133-136）"},
+    "5": {"pass": true, "reason": "ended 按 panel 去重（study.ts:115-118），所有终态都经对账计入，quick 在 ended.length >= ceil(n/2) 时进入 StopOutstandingFieldwork（study.ts:137-139）；所有启动要么被接纳要么让 Step 失败，故 admitted = n"},
+    "6": {"pass": true, "reason": "StopOutstandingFieldwork 对未记录且仍在运行的 attempt-1 子 Flow 调 client.stopFlow(TERMINATE)，容忍 not-active/closing，再读确认，全部完成才写报告并完成（study.ts:159-184），stoppedFieldworkNumbers 记录被停编号；Client 经构造器注入的 GetClient getter 传入（study.ts:193，用于打破 Registry/Client 循环依赖）"},
+    "7": {"pass": true, "reason": "报告写入 studyReport Attribute（study.ts:58-69），controller.getStudy 用 client.getAttributes 读取（controller.ts:56-61）"},
+    "8": {"pass": true, "reason": "startStudy 用 studyFlowId(studyNumber)=study-<number> 启动（controller.ts:46-54，domain.ts:101），getStudy 读报告 Attribute（controller.ts:56-61）"},
+    "9": {"pass": true, "reason": "WaitFor 只返回 Timer/Channel 条件（fieldwork.ts:61-63，study.ts:106-108），无锁声明，因此 Client 调用不在 RPC 共享锁下；所有 Attribute 与 Channel panel-notices 都在 persistence schema（fieldwork.ts:101，study.ts:205）；Flow 类型 StudyFlow/FieldworkFlow 唯一"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

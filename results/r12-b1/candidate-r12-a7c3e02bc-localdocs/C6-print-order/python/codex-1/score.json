@@ -1,0 +1,20 @@
+{
+  "run_id": "00c434b8",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "print_order.py:106-119 DispatchPrintOrder returns go_to_many(*RENDERS.fork(...)) with one RenderPhoto branch per input photo, so each photo is its own Step with its own retry"},
+    "2": {"pass": true, "reason": "print_order.py:158-159 PackOrder.wait_for waits on RENDERS.for_all_branches(input), so all branches of this round must report"},
+    "3": {"pass": true, "reason": "print_order.py:161-173 PackOrder.execute builds PackingSummary(len(photos), photos) from branch_results, sets ORDER_STATE and calls graceful_complete(summary)"},
+    "4": {"pass": true, "reason": "print_order.py:141-143 and 150-152 each branch reports once via RENDERS.end_branch in the Execute that ends it (success or failure route); no shared read-modify-write"},
+    "5": {"pass": true, "reason": "print_order.py:128-139 render runs in RenderPhoto.execute with RetryPolicy(total_duration=1h), execute_method_timeout and heartbeat_timeout of 10 min, plus on_execute_failure_proceed_to(RecordRenderFailure)"},
+    "6": {"pass": true, "reason": "print_order.py:93,167,172 ORDER_STATE Attribute holds rendering/ready/failed and the packing summary; controller.py:44 seeds rendering at start; run output also carries the summary"},
+    "7": {"pass": true, "reason": "controller.py:38-45 client.start_flow(flow, flow_id_for(order.order_id), order, options) with the full photo list as input; flow_id_for derives the ID from order_id (controller.py:29-30)"},
+    "8": {"pass": true, "reason": "controller.py:48-50 status reads ORDER_STATE via client.get_attributes, which gives rendering/ready and the summary (Attribute read is an allowed alternative); no RPC"},
+    "9": {"pass": true, "reason": "print_order.py:80-84,112-114 each branch input is RenderJob(line_number, photo, round), only its own photo plus the Join round"},
+    "10": {"pass": true, "reason": "print_order.py:115 branches come from enumerate(input.photos); render_fixed (print_order.py:99-101) is deterministic; no clock or randomness used"},
+    "11": {"pass": true, "reason": "print_order.py:188-189 PersistenceSchema.of(ORDER_STATE, RENDERS) declares the Join; controller.py:73 Registry holds only PrintOrderFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

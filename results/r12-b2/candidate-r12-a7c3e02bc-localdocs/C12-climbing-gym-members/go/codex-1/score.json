@@ -1,0 +1,18 @@
+{
+  "run_id": "83b1b592",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID flowID(input.ID)=\"gym-\"+ID (model.go:129), started at join without a Flow timeout (controller.go:26); members and check-ins are its Attributes; closed as a unit via RequestDeparture RPC -> departure Channel -> CloseGym GracefulComplete (workflow.go:100-113, 259-270)."},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: members AttributeMap instance named by canonical card (workflow.go:20, 168/191); controller loads and locks that exact instance (selectMemberForWrite, controller.go:113-118), lookup reads only that instance (ReadAttributeMapInstance, controller.go:99); no scan."},
+    "3": {"pass": true, "reason": "Single canonicalCard (strip all whitespace + ToUpper, model.go:84-90) used by controller (controller.go:64,76,91,122) and by RPCs (workflow.go:163,187,217) as the instance key."},
+    "4": {"pass": true, "reason": "Register/Update lock only members[card] (controller.go:115); other members proceed; same-member conflict maps RPCLockConflictError to ErrBusy (controller.go:282-283) and ExpectedRevision check returns stale_member for retry (workflow.go:198-200), so no lost update."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2 has no partition count."},
+    "6": {"pass": true, "reason": "Sequential chunks: check_in_position state Attribute + 'tail' current chunk; on 100 entries the full chunk is written to immutable instance chunkKey(index) in the same RecordCheckIn call, which locks position (workflow.go:60-63, 243-255)."},
+    "7": {"pass": true, "reason": "GetCheckIns (controller.go:151-218) reads position+tail then only the 1-2 exact archived chunk instances, returns newest-first with NextCursor=low-1; cursor freezes high sequence and appended/archived entries never change, so replays are stable; uses client GetAttributes instead of a read RPC, a valid Dex read with the same guarantee."},
+    "8": {"pass": true, "reason": "Controller starts the Flow (controller.go:26), invokes RegisterMember/UpdateMember with lock+load options (72,87), GetMember instance read (97-100), RecordCheckIn with members.Load + RequestID (130-135), paged reads (151), CloseGym RPC + WaitForFlow (224-243); cmd/gymctl/main.go drives all."},
+    "9": {"pass": true, "reason": "All Attributes/AttributeMaps (gym, lifecycle, members, check_in_position, check_in_chunks) and the departure Channel are in GetPersistenceSchema (workflow.go:47-52); single GymFlow type in the Registry (application.go:26)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

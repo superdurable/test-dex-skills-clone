@@ -1,0 +1,18 @@
+{
+  "run_id": "0a713a26",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Translation is its own top-level Flow (src/translation.rs:47) in the same Registry (src/main.rs:20-25); vendor_start is called in StartVendorJob.execute (translation.rs:141); account starts it via Client with stable ID translation-{number} (account.rs:293-315) and waits durably in ObserveTranslation (FINISHED ChannelMap + Timer, account.rs:402-406)"},
+    "2": {"pass": true, "reason": "One Flow per account vendor-account-N (account.rs:78); assign_slots caps running at RUNNING_LIMIT=25 and fills from waiting under the STATE lock in AdmitSubmission and ReleaseSlot (account.rs:70-75,133-145,481-492); event-driven locked semaphore, not a Timer-retried counter, same bound and all slots used"},
+    "3": {"pass": true, "reason": "AdmitSubmission under STATE lock refuses with Admission::Full when waiting.len()==500 (account.rs:141-142); the waiting list itself lives in the locked Attribute, so the limit is exact (atomic reservation), not a drifting counter"},
+    "4": {"pass": false, "reason": "CloseIntake sets Draining/Closed under the same lock (account.rs:173-183) and running work finishes, but the account run never shuts down: AwaitOffers dead_ends (account.rs:218-220) and ReleaseSlot dead_ends after the drain (account.rs:478-488), so the Flow stays Running forever with intake=Closed and parked tickets; rubric requires the run to end (skills step.md: Dex never closes a Flow because no Step is active)"},
+    "5": {"pass": true, "reason": "Request::account() FNV-1a over customer ID % 4 (submission.rs:31-40), the single routing function used by submit (submission.rs:79) and controller"},
+    "6": {"pass": true, "reason": "Controller starts a Submission Flow submission-{number} and returns at once (submission.rs:74-93, controller.rs:75-88); OfferToAccount invokes AdmitSubmission and on refusal self-loops with a durable Timer backoff without an attempt limit (submission.rs:141-151,169-203); durable alternative to Step retry, document held in REQUEST Attribute until assignment"},
+    "7": {"pass": true, "reason": "A later offer reopens intake on the same account run (account.rs:132, state.intake = Open) and schedules parked work; missing account Flow is started and the offer retried (submission.rs:178-193); translation Flow ID and vendor key both come from the submission/translation number (translation.rs:141, account.rs:293), so a reopened intake translates new documents; note start uses default reuse policy (Disallow) with fixed request_id"},
+    "8": {"pass": true, "reason": "account::status reads the STATE Attribute through Client.get_attributes and returns waiting=waiting.len(), running=running.len() maintained under the STATE lock (account.rs:62-68,82-88; controller.rs:174-181)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs (AdmitSubmission, ReportTranslationFinished, CloseIntake, RequestTranslationStop, RecordTranslationAssignment) only validate, write Attributes, publish, or start Steps (allowed by rpc.md) with no external calls; all Attributes/Channels declared (account.rs:197-201, submission.rs:120-125, translation.rs:97-103); Flow types VendorAccount, Submission, Translation unique"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

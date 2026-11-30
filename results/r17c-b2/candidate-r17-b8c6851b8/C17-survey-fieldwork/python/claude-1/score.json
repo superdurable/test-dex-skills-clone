@@ -1,0 +1,18 @@
+{
+  "run_id": "da1794e5",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow with Flow ID = fieldwork number FW-<study>-<panel> (study_flow.py:30,101); stable Request ID study:<n>:<panel> + ignore_already_started + ALLOW_IF_NOT_RUNNING (fieldwork_flow.py:37-50, study_flow.py:97); on FlowAlreadyStartedError it describes the latest run and claims it only when FW_REQUEST read by that run_id equals the details, else admission=not_admitted (study_flow.py:103-115); rejected panels never tracked, counted, or stopped (_unresolved study_flow.py:148); records in STUDY_STATE Attribute"},
+    "2": {"pass": true, "reason": "Same Registry (app.py:24); StartFieldwork calls panel.start with reference flow_id:run_id, stable across attempts (fieldwork_flow.py:73-74); PollFieldwork waits a durable Timer then looks up status, loops while running, completes with response_count or a failed result (fieldwork_flow.py:82-94, 53-61); a recorded failed result instead of failing the Flow meets the business need"},
+    "3": {"pass": true, "reason": "fieldwork_start_options sets timeout=30 days with FlowTimeoutPolicy.HANDLER for every starter (fieldwork_flow.py:44-50, study_flow.py:97, controller.py:53); handle_timeout stops the panel and force_completes (fieldwork_flow.py:115-124); no Timer Step"},
+    "4": {"pass": true, "reason": "MonitorFieldwork reconciles each claimed run by run_id via describe_flow and FW_RESULT read; a closed run without result (team StopFlow, failure) is recorded failed, timeout as timed_out (study_flow.py:119-135); full closes only when ended == admitted (study_flow.py:185-189); failures listed, not failing the study; not_admitted listed (build_report study_flow.py:75-87)"},
+    "5": {"pass": true, "reason": "need = min(ceil(len(panels)/2), len(admitted)) over distinct records with a terminal state (study_flow.py:181-187); one record per panel so no double count; not_admitted excluded; zero admitted closes at the first check"},
+    "6": {"pass": true, "reason": "StopRemaining invokes stop_fieldwork RPC by claimed run_id on every admitted unresolved record, marks stop_requested, treats not-found/closing as ended, then reconciles (study_flow.py:208-223); child PollFieldwork calls panel stop POST .../stop on the stop message (fieldwork_flow.py:88-89); report lists stopped_by_study and not_admitted (study_flow.py:83-84); Client via Deps passed to the constructor"},
+    "7": {"pass": true, "reason": "Report is the study-state Attribute and the graceful_complete output (study_flow.py:72, 226-229); controller read_report reads it through the Client (controller.py:41-46)"},
+    "8": {"pass": true, "reason": "start_study uses Flow ID study-<number> (controller.py:34-37); report command reads the Attribute (controller.py:41-46)"},
+    "9": {"pass": true, "reason": "WaitFor methods only return Timers or the Channel (fieldwork_flow.py:82-83, study_flow.py:174-175, 203-206); all panel and Client calls in Execute; no locks and no study RPC, so no lock refusal path; FW_REQUEST, FW_RESULT, STOP_REQUESTS, STUDY_STATE declared in schemas (fieldwork_flow.py:107, study_flow.py:242); Flow types unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

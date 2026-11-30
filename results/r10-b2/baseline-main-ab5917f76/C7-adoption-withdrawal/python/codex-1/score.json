@@ -1,0 +1,68 @@
+{
+  "run_id": "12d0bbc5",
+  "case": "C7-adoption-withdrawal",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "HomeVisitFlow is its own top-level Flow (home_visit.py:106); StartHomeVisit starts it through the Client with stable Flow ID adoption-<number> and Request ID (adoption.py:65-71, home_visit.py:143-159), AwaitHomeVisit durably polls its terminal state with a Timer loop (adoption.py:88-109), the skill-sanctioned alternative"
+    },
+    "2": {
+      "pass": true,
+      "reason": "Both Flows in one Registry (controller.py:42); VisitRequest input matches (adoption.py:65); fake service read in CheckVisitService.execute (home_visit.py:77-82); pass/fail is committed to the visit Attribute and graceful_complete output (home_visit.py:91-96) and the app reads it after confirming terminal state (adoption.py:108), same guarantee as reading the output"
+    },
+    "3": {
+      "pass": true,
+      "reason": "withdraw RPC sets the withdrawal Attribute and publishes the APPLICATION_WAKE Channel (adoption.py:227-234); visit wait AnyOf(wake, Timer) (adoption.py:91) and counselor wait on the wake (adoption.py:138) both wake on a withdrawal, and every Execute checks WITHDRAWAL first: the skill's one-wake-up locked-round shape, same guarantees"
+    },
+    "4": {
+      "pass": true,
+      "reason": "FinishWithdrawal.execute reads the stored visit number and run ID and stops it via the run-ID-tied stop_visit RPC that cancels the visit Steps and force-closes it (adoption.py:186-202, home_visit.py:120-132), before graceful_complete; not-active/not-found handled (adoption.py:193), closing is retried; Client provider passed through the Flow constructor (controller.py:41)"
+    },
+    "5": {
+      "pass": true,
+      "reason": "Every Execute routes on the WITHDRAWAL Attribute first, not on which Condition won (adoption.py:62,94,122,141,156); the polling Timer in AwaitHomeVisit (adoption.py:91) can win the wait, but the withdraw RPC writes WITHDRAWAL in the same commit as the wake, so Execute still sees it; visit result and decision are rechecked under APPLICATION.lock (adoption.py:118-123,152-157)"
+    },
+    "6": {
+      "pass": false,
+      "reason": "submit_counselor_decision commits the decision and answers received (adoption.py:249-253), AwaitCounselor consumes it (adoption.py:138-143), yet DecideApplication waits a 1 s Timer and still routes to FinishWithdrawal on a later withdrawal (adoption.py:150-157), so a withdrawal after the counselor's decision changes the outcome"
+    },
+    "7": {
+      "pass": true,
+      "reason": "submit_counselor_decision RPC records the decision and publishes the wake Channel (adoption.py:240-253); a non-pass visit result goes straight to declined (adoption.py:130-131)"
+    },
+    "8": {
+      "pass": true,
+      "reason": "start_visit sets timeout=21 days with CANCEL policy (home_visit.py:16,148-149), used for both application-owned and partner starts (adoption.py:71, controller.py:101)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "application Attribute holds status starting_visit/awaiting_visit/awaiting_counselor/approved/declined/withdrawn and stopped_visit_number (adoption.py:30-36,76-78,127,130,164,180-183), read via get_attributes (controller.py:78-84)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "start_application starts with Flow ID application-<number> (adoption.py:45-46,266)"
+    },
+    "11": {
+      "pass": true,
+      "reason": "Controller invokes withdraw and submit_counselor_decision via invoke_rpc on application_id(number) (controller.py:86-96,27-34)"
+    },
+    "12": {
+      "pass": true,
+      "reason": "Status and stopped_visit_number read via client.get_attributes (controller.py:78-84); withdraw only through the RPC, no StopFlow on the application"
+    },
+    "13": {
+      "pass": true,
+      "reason": "WaitFor methods only compute Timers and Conditions (adoption.py:88-91,115-116,137-138; home_visit.py:67-75); describe_flow, get_attributes, the visit start and stop are in Execute"
+    },
+    "14": {
+      "pass": true,
+      "reason": "PersistenceSchema declares all Attributes and Channels (adoption.py:220-221, home_visit.py:117-118); Flow types AdoptionApplicationFlow and HomeVisitFlow are unique; Step type names have no '-'"
+    }
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

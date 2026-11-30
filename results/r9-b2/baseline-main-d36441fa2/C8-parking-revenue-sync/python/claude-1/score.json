@@ -1,0 +1,21 @@
+{
+  "run_id": "1f180c77",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSyncFlow per agreement; ScheduleExport.wait_for uses Timer.by_duration(INTERVAL=6h) (parking_sync/flow.py:101,15); StartAgreement validates total_exports>=1 (flow.py:274) and last=seq>=total bounds the schedule (flow.py:108)"},
+    "2": {"pass": true, "reason": "Timer/run-now path returns go_to_many(ScheduleExport(seq+1), BookExport(job)) in one decision (flow.py:126-129)"},
+    "3": {"pass": true, "reason": "export_now/skip_next_export RPCs publish 'now'/'skip' to Channel SCHEDULE_COMMANDS, waited in AnyOf(Timer 6h, SCHEDULE_COMMANDS.for_one()) (flow.py:101,235-248); one Channel with two values instead of two Channels has the same guarantees; skip counts the slot and starts the next wait (flow.py:109-115)"},
+    "4": {"pass": true, "reason": "Last slot starts no next wait: go_to_many(BookExport, FinishAgreement) where FinishAgreement returns graceful_complete (flow.py:123,212); skipped last slot returns graceful_complete (flow.py:114); no force_complete, so pending AwaitExportDecision keeps the run open"},
+    "5": {"pass": true, "reason": "BookExport.execute books with reference f\"{context.flow_id}:export:{input.seq}\" (flow.py:156-157), stable across retries and operator retries"},
+    "6": {"pass": true, "reason": "RetryPolicy maximum_attempts=3, total_duration=3*2h30m+30m=8h (flow.py:142-148); on_execute_failure_proceed_to(RecordExportFailure) records seq and context.recovery_error.detail in PROGRESS.failed (flow.py:149,180-186)"},
+    "7": {"pass": true, "reason": "AwaitExportDecision waits FAILURE_DECISIONS.for_one(seq) carrying Decision(action); retry -> go_to(BookExport, same input/seq), skip -> skipped+1, dead_end (flow.py:196-205); keyed ChannelMap with an action value is equivalent to AnyOf(retry, skip)"},
+    "8": {"pass": true, "reason": "ChannelMap keyed by str(seq) (flow.py:84,197); RPCs take seq and run under @rpc(lock_attributes=(PROGRESS.lock(),)), check seq is in progress.failed, remove it and publish in the same commit (flow.py:250-267); schedule branch independent"},
+    "9": {"pass": true, "reason": "PROGRESS Attribute holds booked/skipped (done property) and failed list with reasons (flow.py:55-66); every Step writing it takes execute_lock_attributes PROGRESS.lock() (flow.py:98,165,177,194); controller status reads it (controller.py:37-49)"},
+    "10": {"pass": true, "reason": "controller.py starts with AgreementInput(total) and flow ID parking-sync-<agreement> (controller.py:33-34,93); invoke_rpc for export_now, skip_next_export, retry_failed_export(seq), skip_failed_export(seq) (controller.py:101-106); client.get_attributes read (controller.py:38)"},
+    "11": {"pass": true, "reason": "wait_for methods only build Conditions, no external calls (flow.py:100-101,196-197); production INTERVAL = timedelta(hours=6) (flow.py:15)"},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(PROGRESS, SCHEDULE_COMMANDS, FAILURE_DECISIONS) (flow.py:231-232); Registry([ParkingSyncFlow]) single domain-named Flow (app.py:20)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

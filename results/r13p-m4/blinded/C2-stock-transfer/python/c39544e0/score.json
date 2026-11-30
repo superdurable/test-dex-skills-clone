@@ -1,0 +1,23 @@
+{
+  "run_id": "c39544e0",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfer_flow.py:132-136 CheckStock reads get_stock first and on too few units sets STATUS=refused and graceful_complete(REFUSED); no write or reversal runs"},
+    "2": {"pass": true, "reason": "transfer_flow.py:110,100,89,78 DispatchNote -> RemoveUnits -> ArrivalNote -> AddUnits, one warehouse effect per Step, each with its own StepOptions"},
+    "3": {"pass": true, "reason": "transfer_flow.py:26 STAGE_RETRY RetryPolicy(total_duration=3600s default, env override for tests only), maximum_attempts=0 means unlimited within total_duration; used by every stage via _opts"},
+    "4": {"pass": true, "reason": "transfer_flow.py:49-50 _opts(...).on_execute_failure_proceed_to(Rollback) on every stage Step (lines 80,91,102,112)"},
+    "5": {"pass": true, "reason": "transfer_flow.py:61-65 Rollback reads STAGE Attribute (committed by each Step's decision) and reverses the current and earlier stages newest first; reversing the never-applied current stage is a documented no-op"},
+    "6": {"pass": true, "reason": "transfer_flow.py:66-68 Rollback sets STATUS=failed and graceful_complete(FAILED); RollbackAbandoned (71-75) also sets failed and force_fail"},
+    "7": {"pass": true, "reason": "transfer_flow.py:27,57-58 Rollback.get_step_options uses REVERSAL_RETRY total_duration=1 day; SDK _worker_dispatcher.py:473-475 uses the target's get_step_options when no movement options are given"},
+    "8": {"pass": true, "reason": "transfer_flow.py:41-46 ref='<transfer_id>:<stage>' and rev_ref='<transfer_id>:reverse:<stage>', stable and distinct per operation; Flow ID == transfer ID with IdReusePolicy.DISALLOW (controller.py:46-49)"},
+    "9": {"pass": true, "reason": "transfer_flow.py:17,22 transfer-status Attribute; in_progress set at start (controller.py:47), completed (84), refused (129,134), failed (66,73) are distinct"},
+    "10": {"pass": true, "reason": "controller.py:44-49 client.start_flow(FLOW, transfer_id, Transfer, opts) with Flow ID = transfer ID; status reads the same ID"},
+    "11": {"pass": true, "reason": "controller.py:51-57 client.get_attributes(transfer_id, STATUS, STAGE, DETAIL)"},
+    "12": {"pass": true, "reason": "transfer_flow.py all warehouse calls are inside execute(); no WaitFor defined"},
+    "13": {"pass": true, "reason": "transfer_flow.py no clock or randomness in Step code; retry budget is RetryPolicy.total_duration plus failure route"},
+    "14": {"pass": true, "reason": "transfer_flow.py:155-156 PersistenceSchema.of(STATUS, STAGE, DETAIL) declares every Attribute used; one Flow StockTransferFlow in Registry (controller.py:21)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

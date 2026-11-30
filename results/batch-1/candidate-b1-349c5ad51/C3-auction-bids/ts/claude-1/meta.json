@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-24T19:29:06Z",
+  "finished_at": "2026-11-24T19:31:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built as one Dex Flow in TypeScript. It passed a smoke test against a local `dexcli dev` stack, and `dexcli visualize` reports no diagnostics.\n\nI pinned `typescript` to 5.x. With TypeScript 7 the analyzer fails with \"Cannot read properties of undefined (reading 'Latest')\". The SDK is `@superdurable/dex` 1.45.16.\n\n**How it works (`src/auction-lot-flow.ts`, `AuctionLotFlow`)**\n- **Bids:**\n  - `placeBid` refuses a missing bidder or an amount that isn't a positive number. The response says why.\n  - A valid bid is queued, and the Flow records bids in the order they were accepted. A queued bid is recorded even if the seller ends the auction right after.\n  - Concurrent bidders never conflict, because queuing a bid takes no lock.\n- **Ending:** `endAuction(note)` ends the lot, and bids accepted before it still count. The closing step records any last queued bids and only then closes.\n- **30 days unsold:** One waiting step races new bids, the seller's end and a 30-day timer. Each bid restarts the timer. When it fires, the lot closes as unsold. A bid that arrives at that moment is recorded and reopens the lot.\n- **Retention:** Bids are stored in 500-bid chunks, and the Flow keeps the newest 4 full chunks plus the current one. That is 2,000 to 2,499 recent bids. An append touches only the current chunk, so a lot with hundreds of thousands of bids stays cheap.\n- **State:** `lotStatus` is open or ended, and `lotClosure` records how it ended: by the seller with their note, or unsold.\n\n**Controller (`src/auction-controller.ts`, `AuctionController`)**\n- It starts the worker and client, with `openLot`, `placeBid`, `endAuction`, `getLotState` and `getBidsPage`.\n- `getBidsPage` returns 50 bids newest first, plus an `olderCursor` to page back. Reads go straight to stored state, so they work after the lot closes.\n- A bid or end request on a closed lot comes back as a refusal with a reason, not an error.\n- There are no external services in this design, so I added no fixed-result stubs.\n\n**Smoke test (`src/smoke.ts`, run with `node dist/smoke.js` against `dexcli dev`)**\n- Two invalid bids were refused with reasons.\n- 2,600 concurrent valid bids were all accepted and recorded.\n- Paging back through all 42 pages returned 2,100 distinct bids, so older ones were dropped as intended.\n- Ending the auction closed the lot as ended by the seller, with the note. A later bid or second end was refused.\n\n**Not tested**\n- The 30-day unsold path was not run, because the smoke test only ends the lot as the seller.\n- I did not write a separate test suite.\n\nI stopped the local `dexcli dev` stack afterwards."
+}

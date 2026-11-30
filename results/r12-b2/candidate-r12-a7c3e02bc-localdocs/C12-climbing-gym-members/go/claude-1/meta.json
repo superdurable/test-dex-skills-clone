@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C12-climbing-gym-members/PROMPT.go.md",
+  "started_at": "2026-11-27T21:12:47Z",
+  "finished_at": "2026-11-27T21:18:24Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The app is built and works end to end against a local `dexcli dev`. A scripted demo and an HTTP smoke test both passed. I did not write Go tests. The `dexcli visualize` check shows no errors, only `lock_requirement_not_declared` warnings. These come from the locks being passed per call rather than declared on the Attribute definitions. I stopped only the `dexcli dev` I started (PID 77754) and removed its state directory.\n\n**How it's built.** Go, Dex SDK v1.45.16. Each gym is one gym-level Flow that owns the rest, and closing it stops everything below it.\n- **Directory:** 8 shard Flows, with one record per member. Lookups read just that record. An update locks and loads only that member, so different members never block each other.\n- **Same member twice:** a conflict is retried up to 8 times, then the caller gets \"try again\".\n- **Card numbers:** whitespace is removed and letters upper-cased, so `\" abc-12345\"` and `\"ABC-12345\"` are the same member.\n- **Check-in log:** one Flow per month, with 100 entries per record. Each check-in carries an ID, so a retry is applied at most once.\n- **Paging:** 100 per page, newest first. The cursor names an exact position, so re-reading a page returns the same entries even while new check-ins arrive.\n- **Closing a gym:** all directory and log Flows are stopped with it. Reads and writes for that gym then fail with \"gym not found\".\n\nI split the data into shards and monthly Flows because one Flow holds at most 64 MiB, which 300,000 members plus millions of check-ins would exceed.\n\n**Controller.** `cmd/controller` starts the Worker and Client and serves a small JSON API for every action: open and close a gym, register, update and look up a member, check in, and list the log. `-demo` runs a scripted scenario instead. Commands and routes are in `README.md`.\n\n**Assumptions** (also in `README.md`):\n- No external services were needed, so none are stubbed.\n- A gym ID can't be reused after the gym leaves.\n- A check-in goes into the log month it arrives in.\n- A check-in doesn't have to match a registered member.\n- Tier is free text and the waiver date is `YYYY-MM-DD`.\n- The first page (no cursor) means \"newest at that moment\".\n\nFiles are in `/private/tmp/dexskills-claude.i397rY/run`:\n- `README.md`\n- `gym/gym_flow.go`\n- `gym/directory_flow.go`\n- `gym/log_flow.go`\n- `gym/service.go`\n- `cmd/controller/main.go`",
+  "usage": {
+    "input_tokens": 70,
+    "cache_creation_input_tokens": 114186,
+    "cache_read_input_tokens": 3412512,
+    "output_tokens": 44677,
+    "output_tokens_details": {
+      "thinking_tokens": 13299
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 114186,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 865,
+        "cache_read_input_tokens": 131919,
+        "cache_creation_input_tokens": 1479,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1479
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.2449052,
+  "num_turns": 37
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "ae28f231",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense.ts:18 Initialize: amountCents <= 50000 -> approved -> goTo(Reimburse); else awaitingManager -> AwaitManager (:22-23)"},
+    "2": {"pass": true, "reason": "src/expense.ts:31 Wait.anyOf(Timer.byDuration(3 days in ms), managerSignal.forOne()); Execute :36 hasTimerFired -> awaitingFinanceDirector -> AwaitDirector, state checked first under the lock"},
+    "3": {"pass": true, "reason": "src/expense.ts:47 AwaitDirector.waitFor = Wait.allOf(directorSignal.forOne()), no Timer"},
+    "4": {"pass": true, "reason": "src/expense.ts:82-83 decideClaim requires role to match status (awaitingManager / awaitingFinanceDirector) and the actor; else accepted=false"},
+    "5": {"pass": true, "reason": "src/expense.ts:84-90 decideClaim locks the claim Attribute (transactional), sets status to the decision and publishes in one commit; loser gets lock conflict (retried) then accepted=false"},
+    "6": {"pass": true, "reason": "src/expense.ts:4 comment?: string; :84 decision with comment stored in the claim Attribute, also for rejection"},
+    "7": {"pass": true, "reason": "src/expense.ts:63 Reimburse.execute calls payPayroll with reference `expense:${claimNumber}`; no UUID/clock/attempt"},
+    "8": {"pass": true, "reason": "src/expense.ts:61 executeRetry totalDurationMs 4h, then ExecuteFailure.proceedTo(RetryPayroll) which goes back to Reimburse (:72), so retries continue past the window; nothing swallowed"},
+    "9": {"pass": true, "reason": "auto (:20), manager (:34) and director (:50) approvals all goTo(Reimburse); rejections gracefulComplete"},
+    "10": {"pass": true, "reason": "src/expense.ts:5 claim Attribute holds status awaitingManager / awaitingFinanceDirector / approved / rejected / paid and paymentNumber, set by the causing Step or RPC"},
+    "11": {"pass": true, "reason": "src/controller.ts:15-22 startFlow with Flow ID expense-<sha256(claimNumber)>, requestId = hash of the claim, ignoreAlreadyStarted + IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "src/controller.ts:27 invokeRPC(flow.decideClaim) with actor, role, outcome, comment; returns {accepted:false, reason} to the caller; closed Flow reported as not accepted"},
+    "13": {"pass": true, "reason": "src/controller.ts:36 client.getAttributes(flowId, state)"},
+    "14": {"pass": true, "reason": "waitFor methods (:31, :47) only build Conditions; no clock or randomness in Step code"},
+    "15": {"pass": true, "reason": "decideClaim (:79-88) only validates, sets the claim Attribute and publishes; payroll only in Reimburse.execute"},
+    "16": {"pass": true, "reason": "src/expense.ts:78 schema declares claim and both Channels; Flow type ExpenseClaimFlow, Steps Initialize/AwaitManager/AwaitDirector/Reimburse/RetryPayroll"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

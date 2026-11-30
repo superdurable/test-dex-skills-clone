@@ -1,0 +1,18 @@
+{
+  "run_id": "7b9fe848",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Alternative design: FieldworkFlow is its own top-level Flow; study/study.go:205-221 startFieldwork.Execute starts one per panel via the Client with stable Flow ID FieldworkNumber and Request ID, and awaitFieldworkEnds (study.go:239-244) waits durably on the fieldwork-ended Channel fed by ReportFieldworkEnded (study.go:159-171, fieldwork/fieldwork.go:222-229); items 3-6 scored separately"},
+    "2": {"pass": true, "reason": "app/app.go:37 registers StudyFlow and FieldworkFlow in one Registry; start input fieldwork.Request (fieldwork.go:42-46) matches study.go:209-213; panel call in collectResponses.Execute (fieldwork.go:161); ends ForceComplete(outcome) (:175) or ForceFail (:197, :217)"},
+    "3": {"pass": true, "reason": "Different mechanism with the same guarantee: every fieldwork run starts enforceDeadline, a durable Timer(MaxDuration=30 days) branch that ForceFails the Flow (fieldwork.go:18, :115-118, :188-198), whoever started it; not parameterized or shortened"},
+    "4": {"pass": true, "reason": "study.go:239-289 consumes fieldwork ends into PanelResults until Needed()=all panels (:60-66), then closeStudy (:418-449) lists every panel; a failed fieldwork is reported as Outcome failed (fieldwork.go:209-217), not failing the study; a 31-day reconcile (:294-321) covers fieldwork stopped without reporting"},
+    "5": {"pass": true, "reason": "Quick quorum (len+1)/2 (study.go:60-66) counted from the durable Channel by a self-loop; fieldwork Flow IDs are stable Client starts, so the SubFlow re-creation failure mode does not apply; the reconcile Timer inside the loop restarts on every iteration and only fires after 31 quiet days, so counting is Channel-driven, not Timer polling"},
+    "6": {"pass": false, "reason": "Race loses a panel: a fieldwork that completes after awaitFieldworkEnds consumed the quorum batch makes stopOne (study.go:386-404) see Completed and return false, its fieldwork-ended message is never consumed, and closeStudy (:424-434) builds only from PanelResults, so that panel is in neither the ended list nor the stopped list"},
+    "7": {"pass": true, "reason": "study-report Attribute (study.go:98) set in closeStudy (:443) and also the completion output (:449); read via Client.GetAttributes in cmd/controller/main.go:76-78"},
+    "8": {"pass": true, "reason": "cmd/controller/main.go:57 starts StudyFlow with Flow ID = StudyNumber and a Request ID; ReadStudy (:71-86) reads status and report Attributes"},
+    "9": {"pass": true, "reason": "No SubFlows; WaitFor uses only Channel and Timer (study.go:239-244, fieldwork.go:188-190); every Attribute, AttributeMap and Channel is in the schemas (study.go:125-130, fieldwork.go:83-85); Step and state names are domain names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

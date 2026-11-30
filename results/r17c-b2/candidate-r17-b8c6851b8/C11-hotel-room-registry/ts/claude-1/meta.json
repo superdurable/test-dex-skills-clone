@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C11-hotel-room-registry/PROMPT.ts.md",
+  "started_at": "2026-11-30T03:58:45Z",
+  "finished_at": "2026-11-30T04:02:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room application is built and works end to end against a local `dexcli dev` and the provided services. Two parts are untested: the PostgreSQL projection into `room_states` and a Worker crash mid-setup. There is no PostgreSQL here, so I couldn't try the projection. I stopped my `dexcli dev` by its PID (18177) once testing finished.\n\n**How each requirement is met**\n- **Register:**\n  - `registerRoom` starts one long-lived Flow per room. The Flow ID is `room|<hotel>|<room>` and the start's Request ID is a fingerprint of the registration details.\n  - The Flow asks the property management system for the registration number, using the Flow ID as the reference, and saves it. Then `registerRoom` returns.\n  - Key-card setup runs afterwards as its own Step, with a 10-minute timeout and heartbeat and no lock held. It uses the same reference on every attempt. The result is saved to the room when it arrives.\n- **Repeat registration:** the same details return the existing room and set up key cards once. Different details are refused with `RoomConflictError`.\n- **Concurrent changes:**\n  - `updateRoom` changes only the fields it is given. It holds one record lock, shared with the Steps that save results, and never makes an external call while holding it.\n  - The controller briefly retries lock conflicts. If the room is still busy, the person gets `TryAgainError` (HTTP 503).\n  - An optional `expectedVersion` refuses stale edits.\n  - In the smoke test, three simultaneous changes to different fields all applied.\n- **Front desk:** every change raises a `version`. `watchRoom` and `subscribeRoom` wait for a version above the last one seen, then read the current state. States replaced quickly can be skipped, but the screen never stays on an old one. In the smoke test the watcher saw the concurrent update.\n- **Analytics:** every room attribute is synced to the `room_states` table by Dex, and nothing writes to that table directly. `sql/room_states.sql` and `attribute-store.yaml` are included.\n\n**Assumptions**\n- A new room defaults to `needs_cleaning`.\n- `last_cleaned_at` is set when a room becomes `clean_vacant`.\n- \"Same details\" means hotel, room number, rate class, notes and initial status.\n- The `hotel_code` and `room_number` columns hold the URL-encoded form of the Flow ID parts, which equals the plain value for ordinary codes.\n- If the Dex server has no `room_states` store, as on my local server, the controller logs a warning and starts rooms without the projection. Rooms started that way never feed the table.\n\n**Static check:** `dexcli visualize` reports no errors. It has one warning, that the start form can't render the `status` field.\n\n**Run it:** `npm install && npm run build`. Then `npm start` runs the HTTP controller and `npm run smoke` runs the end-to-end check. Both need `DEX_FLOW_SERVICE_ADDRESS` (the Dex gRPC address, default `127.0.0.1:8801`) and `DEX_TEST_SERVICES_URL`. `README.md` has the design notes. The code is in `src/`: `room-flow.ts` (the Flow), `controller.ts` (the controller), `main.ts` (HTTP) and `smoke.ts` (the test).",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 113146,
+    "cache_read_input_tokens": 2573950,
+    "output_tokens": 30281,
+    "output_tokens_details": {
+      "thinking_tokens": 8343
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 113146,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1108,
+        "cache_read_input_tokens": 130558,
+        "cache_creation_input_tokens": 1800,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1800
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0128970000000002,
+  "num_turns": 28
+}

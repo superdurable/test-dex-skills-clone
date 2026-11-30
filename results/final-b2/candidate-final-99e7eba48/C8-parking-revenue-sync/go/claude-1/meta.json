@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C8-parking-revenue-sync/PROMPT.go.md",
+  "started_at": "2026-11-25T02:04:08Z",
+  "finished_at": "2026-11-25T02:17:47Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The export process and a minimal controller are in the current directory, and a short local run against `dexcli dev` worked. That run used 3 exports, one of them failing, with the Dex SDK (Go, v1.45.16). I didn't run a full 360-export agreement or wait out the 6-hour Timer, and I didn't write an automated test suite.\n\nThe controller uses fixed-result fakes for the takings and the ledger. The fake ledger rejects the export numbers listed in `LEDGER_REJECT`.\n\n**What the run showed:**\n- **Failure visible:** with the ledger rejecting export 2, the state read showed export 2 as failed, with its number and the rejection reason.\n- **Later exports unaffected:** exports 1 and 3 were booked in the meantime.\n- **Retry:** after I restarted the worker without the rejection and sent a retry for export 2, all three exports were booked.\n- **Double decision refused:** a second decision on the same export was refused.\n- **Not run:** I never ran the skip-failed export action in the controller. I also didn't check that the agreement finishes after the last export once failures are resolved.\n- **Not fixed:** `dexcli visualize` on `flow.go` served a rendering page instead of printing diagnostics, so I never read the FDG diagnostics. I did not add Summary or Display views. Check this before handoff.\n\n**How it works** (the design is also in `README.md`):\n- **Schedule:** the scheduler waits 6 hours, a \"now\" request or a \"skip\" request. Whichever comes first counts as that export, and a fresh 6-hour wait starts. A normal export runs in its own branch, so a slow one (up to 2 hours) never delays the next slot.\n- **Retries and booking:** summing and booking are separate steps, each tried 3 times. The ledger reference is `<flow id>/export-<n>`, so a retry or an operator retry books the export once.\n- **After 3 failed tries:** the failure is recorded with its number and reason, and that export waits for its own retry or skip decision. The other exports carry on.\n- **Finish:** the agreement ends after the last export, once every failed export is booked or skipped.\n- **Reading state:** `controller state` shows total, done, booked, skipped, running and the failed exports awaiting a decision.\n\n**Assumptions I made:**\n- \"Done\" means booked plus skipped, including exports the operator skipped after they failed.\n- A skipped scheduled export collects no takings, so the next export sums them. Takings of a failed export that the operator skips are never booked.\n- If both a \"now\" and a \"skip\" request are waiting, they apply to consecutive exports, one each. Requests after the last slot are rejected.\n- The fake takings figure is a fixed 125,000 cents per export period.\n\nRun it with `./pc worker`, then `start N`, `now`, `skip`, `retry N`, `skip-failed N` or `state`. The full commands are in `README.md`. The local Dex server needs its stdin kept open.\n\nFiles are in `/private/tmp/dexskills-claude.hs2spb/run`:\n- `flow.go`\n- `cmd/controller/main.go`\n- `README.md`"
+}

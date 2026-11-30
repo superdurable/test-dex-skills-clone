@@ -1,0 +1,19 @@
+{
+  "run_id": "32e2b98d",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "emergency-dispatch/src/flow.rs:185-193 go_to_many three GeocodeWithProvider; winner returns go_to(SelectStations).cancel_sibling_step(self) (flow.rs:271-275); lookup loop checks context.is_cancelled and closes the billed request (flow.rs:226-228, 262-265)"},
+    "2": {"pass": true, "reason": "flow.rs:249-256 bounded retry (3 attempts, total_duration) + on_execute_failure_proceed_to(GiveUpProvider), which dead_ends unless all providers failed (flow.rs:304-321)"},
+    "3": {"pass": true, "reason": "flow.rs:341-350 SelectStations takes LOCATION lock and writes LOCATION + LOCATION_PROVIDER only if unset, so only the first winner records; equivalent guarantee to writing in the winning commit"},
+    "4": {"pass": false, "reason": "flow.rs:356-360 starts five RequestCrew + CollectAnswers via plain go_to_many and RequestCrew publishes to Channel CREW_ANSWERS (flow.rs:416) instead of forking a Join round and end_branch; skill core/channel.md:5 says to join parallel branches use a Join"},
+    "5": {"pass": true, "reason": "flow.rs:476 CREW_ANSWERS.for_n(2); flow.rs:480-493 reads exactly two offers, withdraws the others and moves to DispatchCrews with cancel_step(RequestCrew) in the same decision; RequestCrew checks is_cancelled and withdraws (flow.rs:406-409)"},
+    "6": {"pass": true, "reason": "no Step waits for further CREW_ANSWERS after CollectAnswers; late answers stay unconsumed (flow.rs:452-453)"},
+    "7": {"pass": true, "reason": "flow.rs:85-86, 539-543 dispatch in Execute with reference <flowId>-dispatch-<stationId>, stable across retries"},
+    "8": {"pass": true, "reason": "Attributes location, location-provider, dispatched-crews (flow.rs:32-40) read via client.get_attributes in controller.rs:67-92"},
+    "9": {"pass": true, "reason": "controller.rs:37-63 Flow ID incident-<number>, start with request_id; read_incident reads Attributes"},
+    "10": {"pass": true, "reason": "WaitFor only Channel condition; schema declares all Attributes and the Channel (flow.rs:151-161); provider/station Steps have 10-min method timeout, 60 s heartbeat with heartbeat loop (flow.rs:245-256, 382-392)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

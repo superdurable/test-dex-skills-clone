@@ -1,0 +1,25 @@
+{
+  "run_id": "3fc3e999",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:49-59 place_bid returns BidReply::Rejected for blank bidder or cents <= 0 before BIDS.publish"},
+    "2": {"pass": true, "reason": "src/flow.rs:79-82 RPCs registered without locks; place_bid only publishes to BIDS (60)"},
+    "3": {"pass": true, "reason": "flow.rs:106-133 AwaitAuction is the only BIDS consumer and only writer of META/CHUNKS; one bid per execution (for_one, acceptable), go_to(AwaitAuction)"},
+    "4": {"pass": true, "reason": "flow.rs:63-65 EndAuction publishes the note to CLOSE; FinishAuction (149-163) records Ending::Seller{note} in META and completes"},
+    "5": {"pass": true, "reason": "flow.rs:99-103 BIDS declared before CLOSE; FinishAuction:159-163 force_complete_if_channels_empty on BIDS with fallback AwaitAuction(Some(e)), which waits only bids and returns to FinishAuction (130-133)"},
+    "6": {"pass": true, "reason": "flow.rs:99-103 any_of(BIDS, CLOSE, Timer 30 days) re-registered each loop; has_any_timer_fired -> FinishAuction(InactiveUnsold) (107-108); hard-coded duration"},
+    "7": {"pass": true, "reason": "flow.rs:92-94 loads only 'current'; 50-bid chunks archived under zero-padded first sequence (120-127)"},
+    "8": {"pass": true, "reason": "flow.rs:124-126 deletes chunk start-2000 (40 chunks back) on each archive; oldest kept derived from META.count (main.rs:56), equivalent to a stored field under rule 2"},
+    "9": {"pass": true, "reason": "main.rs:48-91 Client get_attributes reads META then only the 1-2 chunks covering the page, newest first, 'before' cursor; an expired cursor or missing chunk returns a clear error"},
+    "10": {"pass": true, "reason": "main.rs:35-46 describe_flow status plus META.ending (Seller{note} / InactiveUnsold) when completed"},
+    "11": {"pass": true, "reason": "main.rs:13-23 start_flow with Flow ID = lot ID, request_id auction-start:<id>, Disallow, ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "main.rs:25-34 invoke_rpc PLACE_BID (prints Rejected reason) and END_AUCTION on the lot ID"},
+    "13": {"pass": true, "reason": "main.rs:36-37,49,72 status and pages via describe_flow and Client get_attributes"},
+    "14": {"pass": true, "reason": "At most 40 archived chunks + current; Meta is count plus ending"},
+    "15": {"pass": true, "reason": "flow.rs:95-105 WaitFor builds Conditions only; sequence from META.count (112-117)"},
+    "16": {"pass": true, "reason": "flow.rs:72-78 schema declares auction-meta, bid-chunks, bids, close"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "a1e317bb",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:155-161 GoToMany starts three Lookup instances (distinct Step types via get_step_type, an accepted alternative), each calling one provider in async Execute (flow.py:183-186); losers are canceled with_canceling_steps by the single consumer AwaitLocation (flow.py:223-224) in the decision right after the first Channel result: result-equivalent to sibling cancel, no Timer/flag; cancellable() (flow.py:129-144) cancels the httpx task, log shows aborted_by_client for beacon/compass on INC-1"},
+    "2": {"pass": true, "reason": "flow.py:172-178 Lookup has RetryPolicy(maximum_attempts=5, total_duration=30m) and on_execute_failure_proceed_to(LookupGaveUp), which publishes a failure and dead_end()s (flow.py:195-198); AwaitLocation keeps waiting (flow.py:213-218), so one failing provider does not fail the run"},
+    "3": {"pass": true, "reason": "flow.py:219-224 LOCATION (with provider field) is written once by AwaitLocation in the same commit as the cancel of the lookups; losers only publish to the Channel and write no Attribute: same guarantee as winner-writes"},
+    "4": {"pass": true, "reason": "Result-equivalent shape: FindStations (flow.py:242-247) starts five RequestCrew executions that each publish once to CREW_ANSWERS and dead_end (flow.py:272-274); CollectCrews consumes answers and, in the decision taking the second, cancels the remaining RequestCrew (flow.py:304-316)"},
+    "5": {"pass": true, "reason": "flow.py:304-316 on the second committed answer CollectCrews moves to DispatchCrew x2 with_canceling_steps(request_crew, crew_gave_up) in the same decision; station call is cancelable via cancellable() (flow.py:265-269), log shows 3 aborted_by_client rostering requests per incident"},
+    "6": {"pass": true, "reason": "No Step waits on CREW_ANSWERS after dispatch; FinishIncident waits only on DISPATCH_DONE (flow.py:346-347); no reset or remaining-results wait"},
+    "7": {"pass": true, "reason": "flow.py:331-336 dispatch in DispatchCrew Execute with reference f\"{incident_number}:{crew_id}\", crew_id carried in the persisted Step input so it is stable across retries; services-summary shows timeout_after_apply then duplicate, applied_more_than_once empty"},
+    "8": {"pass": true, "reason": "Attributes location (Location incl. provider, flow.py:122) and dispatched-crew-0/1 (flow.py:123), read with client.get_attributes in controller.py:64-72"},
+    "9": {"pass": true, "reason": "controller.py:53-56 start_flow with Flow ID = incident number (and request_id incident-<n>), controller.py:65 reads the Attributes"},
+    "10": {"pass": true, "reason": "WaitFor only waits on Channels (flow.py:209,292,347); all Attributes and Channels in PersistenceSchema.of (flow.py:380-381); one Flow type; Lookup heartbeat/method timeout 4m > 3m and RequestCrew 6m > 5m (flow.py:174-175,256-257) plus 1s heartbeats in cancellable(); station retry bounded (maximum_attempts=5); async httpx calls observe task cancellation"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

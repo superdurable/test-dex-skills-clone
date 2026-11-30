@@ -1,0 +1,25 @@
+{
+  "run_id": "0d6e0ad9",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction.py:101-104 place_bid 先校验 bidder 与 amount_cents，无效时直接返回 RPCResult 拒绝原因，之后才 publish"},
+    "2": {"pass": true, "reason": "auction.py:99-106 place_bid 为普通 @rpc，无 lock_attributes，只 COMMANDS.publish，不做读改写"},
+    "3": {"pass": true, "reason": "auction.py:46-76 AwaitAuction 是 COMMANDS 唯一消费者与 bid-chunks 唯一写者，按 Channel 顺序追加后 go_to(AwaitAuction)"},
+    "4": {"pass": true, "reason": "auction.py:108-110 end_auction publish close 命令（与 bids 同一 FIFO Channel，可达等待 Step）；auction.py:69-75 记录 closing_note 到 STATE，FinalizeAuction 以含 note 的输出结束"},
+    "5": {"pass": true, "reason": "单一 FIFO Channel 保证 close 之前接受的 bid 先被记录（auction.py:54-70 关闭后同批 bid 仍记录）；auction.py:86 FinalizeAuction 用 force_complete_if_channels_empty(COMMANDS) 回流排空"},
+    "6": {"pass": true, "reason": "auction.py:46 Wait.any_of(COMMANDS..., Timer.by_duration(30d))，每次回到 AwaitAuction 新建 Timer；auction.py:50-51 has_timer_fired 走 inactive 结束"},
+    "7": {"pass": false, "reason": "auction.py:43 execute_load_attribute_maps=(CHUNKS,) 每次执行加载整张 map（约 41 个 chunk），不满足“追加只加载并写当前 chunk”；SDK 有 execute_load_attribute_map_instances"},
+    "8": {"pass": true, "reason": "auction.py:66-68 count 超过 2000 后每满 50 删除最老整块；最老保留位置由 STATE.count 推导（count-2000），总量有界"},
+    "9": {"pass": false, "reason": "auction.py:112 get_bid_page 用 load_attribute_maps=(CHUNKS,) 每读一页加载整张 map，而非只读所需 chunk（可用 RPCInvokeOptions.load_attribute_map_instances）；过期游标 auction.py:117-118 报明确错误这点正确"},
+    "10": {"pass": true, "reason": "controller.py:35-45 用 describe_flow 运行状态加 STATE.close_kind 区分 open/卖家结束/无人出价；完成输出 auction.py:85 携带结束方式"},
+    "11": {"pass": true, "reason": "controller.py:19-22 start_flow 以 lot_id 作 Flow ID，ignore_already_started=True 且 IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "controller.py:24-30 bid/close 通过 client.invoke_rpc 调 place_bid/end_auction，bid 返回 RPC 的拒绝原因字符串"},
+    "13": {"pass": true, "reason": "controller.py:32-38 分页走只读 RPC get_bid_page，状态走 describe_flow 与 get_attributes，不用本地副本"},
+    "14": {"pass": true, "reason": "auction.py:66-68 保留窗口使 map 约 2000+50 条有界；AuctionState auction.py:25-28 只含计数与关闭信息"},
+    "15": {"pass": true, "reason": "auction.py:45-46 WaitFor 不调外部系统；序号来自 STATE.count（auction.py:52,63），不用时钟或随机"},
+    "16": {"pass": true, "reason": "auction.py:96-97 PersistenceSchema.of(STATE, CHUNKS, COMMANDS) 声明了用到的全部 Attribute、AttributeMap 与 Channel"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

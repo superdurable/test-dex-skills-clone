@@ -1,0 +1,18 @@
+{
+  "run_id": "d6610f72",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/reminder.ts:31 waitFor returns Timer.byDuration(max(0, dueMs - Date.now())) toward the instant parsed in controller.ts:9-10; execute (reminder.ts:38) goTo(SendReminder) with dueMs = now + THREE_DAYS; one Flow per fill ID, one send per Step execution, no sleep. Delay uses the Worker clock instead of ctx.firstAttemptAt, still a durable Timer reaching the parsed instant"},
+    "2": {"pass": true, "reason": "Alternative mechanism: one RPC endReminders (reminder.ts:57-66) locks state, persists endedBy 'refilled'|'stop', cancels SendReminder and moves to CompleteReminders; SendReminder execute declares the same lock (reminder.ts:30) and returns gracefulComplete when endedBy is set (reminder.ts:34), so no send after an accepted ending; this is the rubric's accepted 'persisted ending + shared lock' design plus RPC cancellation"},
+    "3": {"pass": true, "reason": "reminder.ts:35-36 SMS sent in execute with reference reminder:<fillId = Flow ID>:<sentCount+1>, sentCount read under the lock and only written after the send commits, so stable across retries"},
+    "4": {"pass": true, "reason": "reminder.ts:37 execute writes sentCount into Attribute reminder-state after each send; endedBy set by the RPC (reminder.ts:62); controller.ts:27 reads it with client.getAttributes"},
+    "5": {"pass": true, "reason": "Accepted alternative (validate before the wait): controller.ts:9-11 parses before start; unreadable gives dueMs = now and unreadableTime = true in the initial Attribute, so the first Timer is 0 delay, the next waits are 3 days (reminder.ts:38); nothing throws in the Flow, so no failure or endless retry"},
+    "6": {"pass": true, "reason": "reminder.ts:10-16 parseSelectedTime uses luxon DateTime.fromFormat with zone = the given IANA zone, round-trip check and getPossibleOffsets to reject skipped or ambiguous times; pure, no external call"},
+    "7": {"pass": true, "reason": "controller.ts:13 startFlow with Flow ID = fillId, requestId, ignoreAlreadyStarted, DISALLOW; controller.ts:15-18 refill/stop invoke endReminders RPC; controller.ts:27 reads sentCount, endedBy, unreadableTime via getAttributes"},
+    "8": {"pass": true, "reason": "reminder.ts:31 waitFor only builds a Timer, no external call; THREE_DAYS constant (reminder.ts:8) not shortened"},
+    "9": {"pass": true, "reason": "reminder.ts:56 persistence schema declares the only Attribute reminder-state; no Channels; names PrescriptionReminder, SendReminder, CompleteReminders, endReminders are domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

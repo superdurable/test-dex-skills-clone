@@ -1,0 +1,19 @@
+{
+  "run_id": "38fa2767",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "main.ts:38-46 Flow ID travel-<employee>, no Flow timeout, ignoreAlreadyStarted; flow.ts:131-133 CallModel rebuilds input from meta.summary + recent each call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.ts:19,45 one AttributeMap instance per message keyed by sequence, never deleted; main.ts:68-78 page reads only up to 200 known keys; flow.ts:355-383 Compact stores summary with summarizedThrough range; per-message keys instead of chunks give the same bounded reads"},
+    "3": {"pass": true, "reason": "flow.ts:21,429-433 model-choice Attribute set by typed setModel RPC; flow.ts:109-110 AwaitMessage copies it into turn.model, CallModel uses t.model"},
+    "4": {"pass": true, "reason": "flow.ts:156-170 call stored with stable callId and pendingApproval in turn Attribute before running; flow.ts:436-444 decideApproval (locked, transactional) accepts only the pending callId and approved===true; flow.ts:226 AwaitApproval checks decision.callId; read tools skip approval (flow.ts:173). Single Channel plus callId check gives the same per-call binding as a keyed ChannelMap"},
+    "5": {"pass": true, "reason": "flow.ts:244-269 ExecuteMutation own Step, reference `${flowId}:${callId}` stable across retries and unique across conversations; retries reuse it; MutationOutcomeUnknown (flow.ts:274-287) records outcome_unknown; services-log shows timeout_after_apply then duplicate with the same reference"},
+    "6": {"pass": true, "reason": "flow.ts:419-422 sendMessage publishes to inbox Channel (requestId dedupe in main.ts:122); flow.ts:101 AwaitMessage takes one at a time only after the turn ends; getQueuedMessages reads pending FIFO"},
+    "7": {"pass": true, "reason": "flow.ts:447-459 stopAnswer (turn lock, transactional) sets stopRequested, cancels only CallModel/AwaitApproval/RunReadTool and schedules Resolve; ExecuteMutation never canceled, CommitToolResult keeps mutation results then goes to Resolve (flow.ts:298-302); Resolve records cancelled_by_stop, clears pendingApproval, appends [Stopped] marker (flow.ts:311-329)"},
+    "8": {"pass": true, "reason": "flow.ts:24,133-135 answer deltas written to Dex Stream during the model call; CommitModelResult commits the assistant message (flow.ts:158-162); main.ts:49-65 snapshot returns recent, pending approval, queued messages"},
+    "9": {"pass": true, "reason": "main.ts:15-22,108-147 start, send, stop, approve/deny, switch model, state, history page, stream read with resume token"},
+    "10": {"pass": true, "reason": "model and tools called only in Execute (CallModel, RunReadTool, ExecuteMutation, Compact); WaitFor only waits on Channels; flow.ts:410-416 schema lists every Attribute, AttributeMap, Channel, Stream; one Flow type; no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

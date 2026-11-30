@@ -1,0 +1,19 @@
+{
+  "run_id": "78753b4e",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.ts:170 StartIncident goToMany 3x Geocode; Geocode passes context.cancellationSignal to services.geocode (flow.ts:196); the first result goes to AcceptLocation, which cancels Geocode Flow-wide with withCancelingSteps (flow.ts:234). This is one extra Step hop compared with the skill's winner-side sibling cancel, but the losers are still canceled and aborted, with no race (locationState lock), so it is accepted as an equivalent design"},
+    "2": {"pass": true, "reason": "flow.ts:188-190 executeRetry maximumAttempts 3 + ExecuteFailure.proceedTo(GeocodeFailed); GeocodeFailed deadEnds that branch (flow.ts:220) and closes only after all three fail"},
+    "3": {"pass": true, "reason": "flow.ts:232-234 AcceptLocation (under the location-state lock) writes the location (GeoLocation carries provider, services.ts:7) in the same commit as the cancel; a later answer is deadEnded"},
+    "4": {"pass": true, "reason": "flow.ts:255-261 crewQuorum.fork with 5 RequestCrew branches + AcceptCrews; the branch ends in RecordCrewAnswer with crewQuorum.endBranch(answer) carrying crewId and arrivalEstimateMinutes (flow.ts:307)"},
+    "5": {"pass": true, "reason": "flow.ts:357 Wait.until(crewQuorum.forBranches(round, 2)); flow.ts:360-380 branchResults + withCancelingSiblingSteps(..., RequestCrew) in the same decision that forks the dispatch; RequestCrew passes cancellationSignal (flow.ts:284)"},
+    "6": {"pass": true, "reason": "no forRemainingBranches and no reset on crewQuorum; a late answer is deadEnded in RecordCrewAnswer (flow.ts:305)"},
+    "7": {"pass": true, "reason": "flow.ts:399 DispatchCrew Execute calls dispatchCrew with dispatchReference(incidentNumber, crewId) = dispatch:<incident>:<crew> (flow.ts:96), stable across retries; one Step per crew"},
+    "8": {"pass": true, "reason": "Attributes location-state (location + provider), dispatched-crews (flow.ts:69,72); controller.ts:64-77 reads them with client.getAttributes"},
+    "9": {"pass": true, "reason": "controller.ts:27,59 startFlow with Flow ID incident-<incidentNumber> and input {incidentNumber,address}; getIncident reads Attributes via getAttributes (controller.ts:64)"},
+    "10": {"pass": true, "reason": "the only waitFor calls are Join waits (flow.ts:356,469); all 7 Attributes + 2 Joins are declared in getPersistenceSchema (flow.ts:148-155); domain type names; Geocode 5 min and RequestCrew 10 min execute timeouts (flow.ts:186,274)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

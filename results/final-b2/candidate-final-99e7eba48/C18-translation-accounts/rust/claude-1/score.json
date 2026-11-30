@@ -1,0 +1,18 @@
+{
+  "run_id": "6fb512e8",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/translation.rs:70 TranslationJobFlow (Flow ID translation-<number>) registered with AccountFlow in one Registry (registry.rs:9-13); vendor in TranslateDocument.execute (translation.rs:113-115); the account starts it through the Client with a stable Flow ID and Request ID (account.rs:267-279) and waits durably via the RecordTranslationFinished report Channel plus a reconcile Timer"},
+    "2": {"pass": true, "reason": "One AccountFlow per account (account-<n>); RunTranslations takes at most 25 - running documents from WaitingDocuments via range(1, free) (account.rs:203-211) and refills on every finished report; equivalent single-loop bound"},
+    "3": {"pass": false, "reason": "offer_document checks a separate counter intake.waiting (account.rs:102), incremented by the RPC and decremented by the RunTranslations Step (account.rs:230), instead of the WaitingDocuments Channel size; the rubric fail case 'a limit kept in an Attribute that the workers update'"},
+    "4": {"pass": true, "reason": "close_account_intake sets Closing under the INTAKE lock shared with offer_document, which then refuses (account.rs:97,113-118,152-153); RunTranslations under the same lock hands waiting documents back as new SubmissionFlows submission-<id>-after-<run> (account.rs:240,284-300); running jobs finish; the loop wakes on CloseRequests and ends with force_complete_if_channels_empty once drained (account.rs:248-258)"},
+    "5": {"pass": true, "reason": "account_for_customer: FNV-1a hash mod 4, one place (model.rs:23-30), used in AssignAccount (submission.rs:104)"},
+    "6": {"pass": true, "reason": "submit_document starts SubmissionFlow (Flow ID from the submission number) and returns at once (controller.rs:62-91); refusal goes to WaitToReoffer, a durable 30 s Timer, forever; RPC errors retry 5 times then route to WaitToReoffer (submission.rs:129-132,176-194); durable Timer loop gives the same guarantee as Step-retry backoff"},
+    "7": {"pass": true, "reason": "OfferDocument starts the account with AllowIfNotRunning and tolerates FlowAlreadyStarted, then offers; an account that ended in between is treated as a refusal and re-offered (submission.rs:140-182); the submission keeps the document until accepted; translation Flow IDs and the vendor ticket come from the document ID (model.rs:41, vendor.rs:14), so a new run never reuses an earlier child"},
+    "8": {"pass": true, "reason": "account_view reads INTAKE.waiting and RUNNING_TRANSLATIONS length through the Client (controller.rs:106-128), both changed under the INTAKE lock; the waiting counter issue is scored in item 3"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, write INTAKE and publish (account.rs:95-123); all Attributes and Channels declared (account.rs:141-148, submission.rs:89-91, translation.rs:79-81); domain type names"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

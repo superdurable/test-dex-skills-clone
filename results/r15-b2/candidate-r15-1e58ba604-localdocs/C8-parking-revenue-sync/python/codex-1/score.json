@@ -1,0 +1,21 @@
+{
+  "run_id": "2a8a8c44",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per agreement; WaitForExport.wait_for returns a durable Timer (parking_treasury.py:159-161); total_exports from StartAgreement, validated positive (controller.py:41-45, parking_treasury.py:146) and bounds the schedule via AgreementState.advance (parking_treasury.py:69-72)."},
+    "2": {"pass": true, "reason": "Anchored schedule: WaitForExport.execute returns go_to_many(WaitForExport(next deadline = previous deadline + 6h), ReadTakings(n)) in one decision (parking_treasury.py:169-172), so export time never shifts the rhythm."},
+    "3": {"pass": true, "reason": "Different mechanism, same guarantees: override_next_export (parking_treasury.py:291-317) under the STATE lock shared with WaitForExport.execute atomically counts the export, cancels WaitForExport, and starts a new 6h wait from now plus ReadTakings (run) or only counts it (skip); no ledger call in the RPC."},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (parking_treasury.py:167-168); FinishAgreement graceful_complete is reached only when booked+skipped == total (RecordBooking :260, override skip :312, resolve skip :342), so pending failures keep the Flow open; no ForceComplete."},
+    "5": {"pass": true, "reason": "BookExport.execute books with booking_reference(context.flow_id, input.number), a sha256 of Flow ID and export number (parking_treasury.py:99-101, 214-222); services-summary shows no key applied twice."},
+    "6": {"pass": true, "reason": "BookExport: maximum_attempts=3, total_duration=8h, execute_method_timeout and heartbeat_timeout 2h1m, on_execute_failure_proceed_to(RecordFailure) (parking_treasury.py:204-209); RecordFailure stores export number and recovery_error.detail (:235-246); async httpx under asyncio.timeout honors cancellation (:117-122)."},
+    "7": {"pass": true, "reason": "Different mechanism: RecordFailure dead-ends the branch, the Flow stays open, and resolve_failed_export retry restarts BookExport with the same Export (same amount and reference) or skip counts it skipped and ends it (parking_treasury.py:338-344); neither ends the agreement."},
+    "8": {"pass": true, "reason": "resolve_failed_export takes the export number (FailureDecision), checks failures[n] and deletes it in the same commit under the STATE lock (parking_treasury.py:319-335), so at most one decision per failure; the schedule branch is independent."},
+    "9": {"pass": true, "reason": "STATE Attribute holds booked/skipped (done) and failures with reasons (parking_treasury.py:56-67); every writer Step declares execute_lock_attributes=STATE_LOCKS (:143, :157, :233, :254) and both RPCs lock it."},
+    "10": {"pass": true, "reason": "controller.py:130-141 start_flow with Flow ID = agreement ID and the export count; :146-155 invoke_rpc for run-next, skip-next, retry-failed n, skip-failed n; :96-98 get_attributes reads STATE."},
+    "11": {"pass": true, "reason": "wait_for only builds a Timer, no external call (parking_treasury.py:159-161); INTERVAL = timedelta(hours=6) (:33)."},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(STATE) declares the only Attribute; no Channels used (parking_treasury.py:288-289); one Flow type in the Registry (controller.py:173)."}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

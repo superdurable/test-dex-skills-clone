@@ -1,0 +1,18 @@
+{
+  "run_id": "93b0d212",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "StartMigration goToMany(ReadPage, WritePage) and Channel pages exist (migration-flow.ts:42,68,91), but ReadPage.waitFor pauses reading with a 2s Timer once pagesRead - pagesWritten >= 100 (migration-flow.ts:59-60); with writes at 50ms-1s per record (25-500s per page) vs reads of 1s-1min per page, beyond ~50k records reading waits for writing, defeating 'reading must finish as early as possible'; capacity alternatives in the rubric (raise the limit or external page store) do not throttle the reader"},
+    "2": {"pass": true, "reason": "ReadPage fetches one page per Execute with cursor in ReadInput and goTo(ReadPage, next_cursor) (migration-flow.ts:66,75); executeMethodTimeoutMs and heartbeatTimeoutMs 10 min, executeRetry totalDurationMs 7 days (bounded) (:52-54); context.cancellationSignal passed to fetch (:66, main.ts:18)"},
+    "3": {"pass": true, "reason": "Single consumer WritePage uses pages.forOne() (migration-flow.ts:91); one message per page published in export order, records written sequentially in page order (:68,97-101)"},
+    "4": {"pass": true, "reason": "write_record is called in WritePage.execute with record_number (migration-flow.ts:98, main.ts:32-35); services-summary shows 1200 applied, no key applied more than once"},
+    "5": {"pass": true, "reason": "End marker is the last flag on the final page message on the same Channel (acceptable alternative: message with an end flag) (migration-flow.ts:67-68); writer gracefulComplete only on page.last after writing its records (:104-107); reader ends with deadEnd (:73)"},
+    "6": {"pass": true, "reason": "gracefulComplete({recordsRead, recordsWritten}) (migration-flow.ts:106-107)"},
+    "7": {"pass": true, "reason": "records-read set only by ReadPage (migration-flow.ts:69), records-written set only by WritePage (:102, per page); read via client.getAttributes during the run (main.ts:51)"},
+    "8": {"pass": true, "reason": "startFlow with flowId migration-<number> (main.ts:47,75); getAttributes reads both counts (main.ts:51); after describeFlow reports completed, reads output via waitForFlow().singleOutput(resultCodec) (main.ts:57-59)"},
+    "9": {"pass": true, "reason": "ReadPage.waitFor reads only Dex Attributes and a Timer, WritePage.waitFor only the Channel (migration-flow.ts:57-63,90-92); all 5 Attributes and the Channel declared in getPersistenceSchema (:126); single Flow type CatalogMigrationFlow in the Registry (main.ts:40)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

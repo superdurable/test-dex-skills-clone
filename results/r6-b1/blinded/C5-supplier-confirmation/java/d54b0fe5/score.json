@@ -1,0 +1,22 @@
+{
+  "run_id": "d54b0fe5",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:51-62 submitSupplierAnswer/cancelPurchaseOrder are transactional, lock 'resolution', record outcome+note and publish to 'resolved', no external call; RPC writing the locked Attribute is the skills 'Close a reply window with an Attribute lock' variant with the same durability/no-race guarantees, so accepted as an alternative"},
+    "2": {"pass": false, "reason": "PurchaseOrderFlow.java:89-95 Execute never calls hasTimerFired; it treats 'resolution == null' as the deadline, i.e. infers the winner from absent state, which the rubric lists as a fail and core/patterns.md:423 forbids ('never infers the winner from an empty result'); WaitFor :74 has no separate confirm/decline Conditions"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:41-49 resolveOnce writes only when unset under the lock and Execute :90-95 sets only if null; later RPCs get the standing outcome, no later Step consumes or changes it"},
+    "4": {"pass": false, "reason": "PurchaseOrderFlow.java:51-56,74 confirm and decline go through one lock and one 'resolved' Channel; whichever RPC takes the lock first wins (the loser gets RpcLockConflictException, retries, then sees the standing outcome), so a simultaneous decline can beat a confirmation; README states 'first committed decides'"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:122-125 HandOffToFulfilment.execute calls fulfilment.handOff(order.purchaseOrderId(), ...) only on the CONFIRMED branch (:96-97), stable reference, not in an RPC"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:125,139 gracefulComplete(PurchaseOrderResolution) on every branch, plus 'resolution' Attribute read via client.getAttributes in PurchaseOrderService.java:56-59"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:91-99 deadline sets CANCELLED and goes to ClosePurchaseOrder, which gracefulComplete(outcome) at :139, not a failure"},
+    "8": {"pass": true, "reason": "PurchaseOrderService.java:18-28 client.startFlow with flowId 'purchase-order-'+purchaseOrderId, requestId and ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "PurchaseOrderService.java:31-52 client.invokeRPC(stub::submitSupplierAnswer/cancelPurchaseOrder) on newRpcStub(flowId) with the note; FlowNotActiveOrNotFoundException/FlowClosingException caught and the standing outcome returned"},
+    "10": {"pass": true, "reason": "PurchaseOrderService.java:56-59 and Main.java:92-97 read the 'resolution' Attribute for status; the RPC receipt carries the recorded outcome only because the RPC itself records it under the lock"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:58-62 cancelPurchaseOrder records CANCELLED and publishes to 'resolved', whose Condition is in the same AnyOf as the Timer (:74), Execute routes to ClosePurchaseOrder; a cancel after a decision returns the standing outcome; no StopFlow; controller calls it at Main.java:70-72 (shared Channel accepted as alternative)"},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:73-75 WaitFor calls nothing external; Execute :88-100 decides from a durable Attribute read under its Execute lock, no clock or external call (deviates from the literal 'only HasTimerFired and Channel results', penalized under item 2)"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:36-38 PersistenceSchema.of(resolution, resolved) declares the Channel and Attribute; Flow/Step/RPC names are domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

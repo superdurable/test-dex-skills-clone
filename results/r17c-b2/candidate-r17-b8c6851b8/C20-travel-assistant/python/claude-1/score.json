@@ -1,0 +1,19 @@
+{
+  "run_id": "d287a0c4",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:22 flow_id travel-assistant-<employee>, start_flow with ignore_already_started and no timeout (controller.py:38); llm_messages (flow.py:96) rebuilds the input from META.summary + RECENT for every CallModel; no provider conversation ID."},
+    "2": {"pass": false, "reason": "Paging is right (HISTORY 50-message chunks + TAIL, controller.py:61 loads one chunk by key; summary over explicit range summarized_upto, flow.py:307), but append_messages clips every stored message to 1500 chars (flow.py:52,61) before writing TAIL/HISTORY, so long answers, user messages and tool results are permanently cut from the paged history."},
+    "3": {"pass": true, "reason": "MODEL Attribute set by typed RPC set_model (flow.py:345); AwaitMessage copies it into Turn.model at turn start (flow.py:136-138) and CallModel uses turn.model (flow.py:158)."},
+    "4": {"pass": true, "reason": "CommitModelResult commits the assistant tool_calls and a Pending with request_id in TURN before any run (flow.py:173-181); get_view returns it. Single APPROVALS Channel instead of a ChannelMap, but equivalent: decide_approval publishes only for the locked current request_id (flow.py:355) and AwaitApproval discards stale decisions (flow.py:216); read tools go straight to RunReadTool (flow.py:183)."},
+    "5": {"pass": true, "reason": "RunBooking is its own Step (flow.py:227); reference = request_id flow_id:t{turn}:r{round} committed in Pending, same on every retry and unique per employee; retries reuse it (log: 504 timeout_after_apply then duplicate with same reference); exhausted retries go to RecoverTool which records an unknown outcome (flow.py:246-248)."},
+    "6": {"pass": true, "reason": "send_message RPC only publishes to INBOX Channel (flow.py:341); AwaitMessage consumes INBOX.for_one() only when the turn is idle (flow.py:128), FIFO, one turn at a time."},
+    "7": {"pass": true, "reason": "stop RPC (flow.py:367) locks TURN, sets stop_requested, cancels only CallModel/RunReadTool/AwaitApproval and schedules ResolveStopped; RunBooking is not canceled, ResolveStopped dead-ends while inflight_call is set (flow.py:278) and CommitToolResult keeps the result then resolves (flow.py:262-266); resolve_stop records the unstarted call as not executed and clears pending; all writers share TURN.lock()."},
+    "8": {"pass": true, "reason": "CallModel writes each text delta to Stream LIVE while the model streams (flow.py:155-159), CommitModelResult commits the assistant message (flow.py:173); get_view returns pending approval and queued INBOX messages, history() the newest page (the 1500-char clip is counted under item 2)."},
+    "9": {"pass": true, "reason": "TravelController: start, send, approve/decline, stop, set_model, view, history(page), live(resume token via read_stream) (controller.py:36-83)."},
+    "10": {"pass": true, "reason": "Model and tools are called only in Execute (CallModel, Summarize, RunReadTool, RunBooking); WaitFor only waits on Channels; PersistenceSchema lists all 9 resources (flow.py:333); one Flow type in the Registry (app.py:12); no credentials in Flow input."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

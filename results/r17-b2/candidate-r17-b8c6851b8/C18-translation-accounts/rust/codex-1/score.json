@@ -1,0 +1,19 @@
+{
+  "run_id": "65641c3d",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type (src/translation.rs:31-140) registered with AccountFlow in one Registry (src/main.rs:123-130); the vendor call runs in TranslateDocument::execute (src/translation.rs:339-366). Started top-level by the controller with stable ID T-<uuid>; the account authorizes it via GrantLease and waits durably (Timer polling), not inside account Steps."},
+    "2": {"pass": true, "reason": "One AccountFlow per account ID (src/account.rs:172-181); Intake.running is a lease list under the INTAKE lock, reserve_waiting fills to RUNNING_LIMIT=25 in OfferDocument RPC and ReleaseLease (src/account.rs:60-72,89-95,257-271); vendor is only reached after GrantLease (src/translation.rs:61-79). Equivalent durable semaphore, all 25 slots used while documents wait."},
+    "3": {"pass": true, "reason": "Intake.offer refuses when waiting.len() >= WAITING_LIMIT=500 (src/account.rs:90-92); the waiting list itself lives in the INTAKE Attribute and every push/pop/remove happens under the INTAKE lock (RPC locks src/account.rs:166-168, ReleaseLease execute_lock :253-255), so the count cannot drift."},
+    "4": {"pass": false, "reason": "CloseIntake under the INTAKE lock stops reservations and refuses offers, running leases drain and queued tickets are kept (src/account.rs:81-84,138-150,260-262), but the account run never ends: Closed is only a mode in a never-ending Flow with StepList::empty() (src/account.rs:156-158), so 'then it shuts down' / 'the run ends' is not delivered."},
+    "5": {"pass": true, "reason": "account_for uses fixed FNV-1a over the customer ID modulo 4 with a fixed ACCOUNTS order, in one place (src/model.rs:4,9-15), called once at submit (src/main.rs:197)."},
+    "6": {"pass": true, "reason": "Submit starts one TranslationFlow per document and returns at once (src/main.rs:194-214); OfferDocument invokes OfferDocument RPC in Execute (src/translation.rs:194-239) and a refusal loops durably via RecordOffer -> OfferDocument with a 5s WaitFor Timer, without end (src/translation.rs:187-192,283-289); unknown results reuse the RPC request ID. Different mechanism than retry policy, same durability across restarts."},
+    "7": {"pass": true, "reason": "A document submitted after the close (submitted_at > close_requested_at) flips Closed -> Open in the same locked RPC and is queued/reserved atomically, so it is not lost (src/account.rs:83-95); vendor key is the per-document translation Flow ID (src/translation.rs:348), no SubFlow ID reuse. Logical reopen in the same run, accepted as an alternative mechanism."},
+    "8": {"pass": true, "reason": "read_account reads the INTAKE Attribute through the Client and reports waiting = waiting.len(), running = running.len(), both maintained under the INTAKE lock (src/main.rs:316-323, src/account.rs:51-58)."},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, write Attributes, and start/cancel Steps through RpcResult (sanctioned Dex pattern, no external calls) (src/account.rs:115-150, src/translation.rs:61-111); INTAKE, DOCUMENT, JOB_STATE are declared in persistence (src/account.rs:160-162, src/translation.rs:126-130); Flow types AccountFlow and TranslationFlow are unique."},
+    "10": {"pass": true, "reason": "TranslateDocument sets execute_method_timeout 6h+2m, heartbeat_timeout 90s with heartbeats every 15s while the same HTTP future runs, and a bounded retry (maximum_attempts 3, total_duration) (src/translation.rs:324-337,354-365); reqwest client timeout 6h+60s (src/main.rs:114-118)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

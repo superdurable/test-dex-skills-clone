@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-27T10:43:40Z",
+  "finished_at": "2026-11-27T10:46:47Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built in Python with Dex, and the four tests I wrote pass against my own `dexcli dev` server. I did not re-run them after a last small import clean-up in the controller, which now imports cleanly. `dexcli visualize` reports the Flow as valid with no errors. I stopped only the server I started (PID 46160). The test harness's processes are untouched.\n\n**What it does**\n- **Claims:** each claim is one Dex Flow (`ExpenseClaimFlow`) with the ID `expense-claim-<claim number>`.\n- **Auto-approval:** claims of 500 USD or less are approved automatically.\n- **Escalation:** larger claims wait for the manager. After 3 days they move to the finance director, who has no deadline.\n- **Single decision:** one decision RPC accepts decisions under a lock. The first one counts, and every other caller gets `DecisionReceipt(accepted=False, reason=...)`. A manager decision either lands before the escalation and counts, or is refused after it. After the move, only the finance director's decision is accepted. Each decision records its role (`manager`, `finance_director`, or `system` for auto-approval).\n- **Payment:** reimbursement goes through payroll with the stable reference `expense-claim-<claim number>`. The payment number and the `paid` status are saved in the same step. Payroll timeouts and outages are retried for 24 hours with backoff. If those retries run out, the claim waits 30 minutes and tries the same payment again, so it never gives up and never pays twice.\n- **Visible state:** `get_claim_status` returns the status (`pending_manager`, `pending_finance_director`, `approved`, `rejected`, or `paid`), who must decide now, who decided and their comment, and the payroll payment number.\n\n**Files**\n- **Controller:** `expense_claims/controller.py` has `submit_claim`, `manager_decide`, `finance_director_decide` and `get_claim_status`.\n- **Wiring:** `expense_claims/app.py` starts the Worker and Client.\n- **Payroll stub:** `expense_claims/services.py` holds the fixed-result payroll, which returns `PAYROLL-<reference>`.\n- **Process:** `expense_claims/flow.py` holds the Flow.\n- **Tests and notes:** `tests/test_claims.py` has the tests, and `README.md` has the design notes.\n\n**What the tests cover**\n- A small claim is auto-approved and paid once.\n- Re-submitting the same claim is harmless, and a different claim with the same number is refused.\n- Two simultaneous manager decisions give exactly one accepted result.\n- A decision from someone who isn't the claim's manager is refused.\n- Escalation after the manager's 3-day Timer, followed by a finance director rejection. I skipped the Timer rather than waiting 3 days.\n- A payroll that \"times out after paying\" twice still produces one payment with one payment number.\n\n**Assumptions**\n- Amounts are in US dollars with at most two decimals and are stored as cents.\n- The controller trusts its caller to pass the authenticated person's id and role. It only checks that a manager decision comes from the claim's own manager. It does not check who the finance director is, because no id was given.\n- A decision submitted before a claim is waiting for one, or after the claim is closed, is refused with a reason.\n- The payroll stand-in has no timeout of its own. A real payroll client should set one.\n\n**To run the tests:** start `dexcli dev` on a free port with its own state directory, then run `DEX_SERVER_ADDRESS=<host:port> uv run pytest tests`. `README.md` has the exact command.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 76906,
+    "cache_read_input_tokens": 1659010,
+    "output_tokens": 22489,
+    "output_tokens_details": {
+      "thinking_tokens": 6674
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 76906,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1210,
+        "cache_read_input_tokens": 94943,
+        "cache_creation_input_tokens": 1175,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1175
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.698515,
+  "num_turns": 29
+}

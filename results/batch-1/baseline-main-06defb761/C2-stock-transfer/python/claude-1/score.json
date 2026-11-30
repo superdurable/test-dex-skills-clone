@@ -1,0 +1,23 @@
+{
+  "run_id": "d4b4322a",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfers/flow.py:99-107 CheckSourceStock reads get_stock first; _refuse (110-113) sets TRANSFER_STATUS 'refused' and graceful_complete"},
+    "2": {"pass": true, "reason": "flow.py:118-176 WriteDispatchNote -> RemoveFromSource -> WriteArrivalNote -> AddToDestination, one warehouse call per Step"},
+    "3": {"pass": true, "reason": "flow.py:44,70-74 stage_retry_window=1 hour as RetryPolicy total_duration for every stage via _WarehouseStep.get_step_options"},
+    "4": {"pass": true, "reason": "flow.py:74 on_execute_failure_proceed_to(RollBackTransfer) for every stage"},
+    "5": {"pass": true, "reason": "flow.py:191-205 uses STAGES_DONE Attribute plus recovery_error.attempt_progress to include the uncertain stage, reverses newest first with the original reference (undo no-ops if never applied)"},
+    "6": {"pass": true, "reason": "flow.py:206-208 RollBackTransfer sets TRANSFER_STATUS 'failed' and graceful_complete(FAILED)"},
+    "7": {"pass": true, "reason": "flow.py:46,182-186 reversal_retry_window=timedelta(days=1) as RollBackTransfer total_duration"},
+    "8": {"pass": true, "reason": "flow.py:57-58 ref = <transfer_id>:<stage> and <transfer_id>:<stage>:reverse, stable and distinct per operation"},
+    "9": {"pass": true, "reason": "controller.py:45 initial 'in_progress'; flow.py:111 'refused', :175 'completed', :206/215/224 'failed'"},
+    "10": {"pass": true, "reason": "controller.py:35-52 start_flow(self._flow, flow_id(transfer_id), request, options) with flow_id 'transfer-<id>'; read uses the same flow_id"},
+    "11": {"pass": true, "reason": "controller.py:54-67 client.get_attributes(flow_id, TRANSFER_STATUS, TRANSFER_DETAIL, STAGES_DONE)"},
+    "12": {"pass": true, "reason": "flow.py warehouse calls only in async execute (101,122,137,153,168,203); no WaitFor"},
+    "13": {"pass": true, "reason": "flow.py no clock or randomness; attempt_progress is recorded Dex state"},
+    "14": {"pass": true, "reason": "flow.py:249-250 PersistenceSchema.of(TRANSFER_STATUS, TRANSFER_DETAIL, STAGES_DONE); WarehouseTransferFlow and Step names are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

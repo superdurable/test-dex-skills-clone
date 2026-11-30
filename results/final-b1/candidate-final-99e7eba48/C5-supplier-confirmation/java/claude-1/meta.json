@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C5-supplier-confirmation/PROMPT.java.md",
+  "started_at": "2026-11-25T02:57:27Z",
+  "finished_at": "2026-11-25T03:01:28Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase-order process is built in Java on Dex SDK 1.45.2. It compiled and passed a live run against a local `dexcli dev` server. I did not run the 48-hour timeout path, and there are no automated tests, only my manual `curl` run.\n\n**What I ran**\n- Confirm, decline and buyer cancel each produced the right outcome.\n- A late confirm or decline after a decision was refused and the outcome stayed the same.\n- A confirmed order was handed to the stubbed fulfilment service and kept its reference.\n- An unknown order number returned 404.\n- `dexcli visualize --schema-version 2.0` reports `valid: true` with no diagnostics.\n\n**How it works**\n- **Flow:** `PurchaseOrderFlow` is one Flow per order, with Flow ID `purchase-order-<poNumber>`. Its first step, `AwaitSupplierAnswer`, waits for a confirmation, a decline, a buyer cancel, or a 48-hour timer.\n- **Decision rule:** the first to arrive decides, and only that step writes the outcome, so later answers change nothing. A confirmation beats everything else that arrives at the same moment. Beyond what you specified, I made a decline beat a buyer cancel or timeout.\n- **Outcome:** `outcome` is `CONFIRMED`, `DECLINED` or `CANCELLED`, plus a note. Reading it works after the Flow has closed.\n- **Fulfilment:** a confirmed order goes to `HandOffToFulfilment`, which calls a stubbed function that returns a fixed reference (`FUL-0001`). It retries up to 5 times, using the Flow ID as the idempotency key.\n- **Controller:** `PurchaseOrderController` is a plain JDK HTTP server with no UI. Routes are `POST /purchase-orders`, `POST /purchase-orders/{po}/confirm`, `.../decline`, `.../cancel`, and `GET /purchase-orders/{po}`. `Main` starts it with the Worker, reading the `DEX_SERVER_ADDRESS` and `PORT` environment variables.\n\n**Assumptions**\n- **Late answers:** a late answer returns `accepted:false` with the final outcome and changes nothing.\n- **Order identity:** the order number is the identity, so starting the same number twice is a no-op.\n- **Cancelled by timeout:** it is cancelled with the note \"no answer within 48 hours\".\n- **Handoff failure:** if the handoff to fulfilment still fails after the retries, the order stays confirmed and the Flow is marked failed with `fulfilmentStatus` set to `HANDOFF_FAILED` for an operator to follow up.\n- **No authentication:** the controller does not check who is calling. Supplier and buyer permission checks belong there in a real deployment.\n\n**Dex Web actions:** I did not register the confirm, decline and cancel RPCs as Dex Web operator actions, because the Java directive profile wasn't available to check. The buyer cancel and supplier answers go through the controller.\n\n**Running it:** start `dexcli dev`, then run `com.acme.purchasing.Main`. The default server address is `127.0.0.1:8801`. My local test used other ports, since that one belongs to another session on this machine.\n\nEverything is in `/private/tmp/dexskills-claude.hmDzLl/run`. The Flow and its types are in `src/main/java/com/acme/purchasing/PurchaseOrderFlow.java`."
+}

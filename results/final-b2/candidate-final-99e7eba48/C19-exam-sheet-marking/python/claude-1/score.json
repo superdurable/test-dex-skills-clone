@@ -1,0 +1,18 @@
+{
+  "run_id": "4f57840c",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level SheetGradingFlow, Flow ID = grading_number, started in StartSheetGradings.execute with request_id/DISALLOW/ignore_already_started (session_flow.py:126-135); result received durably via report_sheet_graded RPC -> FINISHED_GRADINGS (session_flow.py:162-165, grading_flow.py:96-100); same Registry (app.py:32); ScoreSheet calls the scoring service (grading_flow.py:53)"},
+    "2": {"pass": false, "reason": "Controller start_session never checks the first batch against 2,000 before the start (controller.py:33-47); OpenMarkingSession silently truncates to room and keeps the overflow only in refused_at_start (session_flow.py:35-46), which no controller path reports, so those sheets are dropped without the station being told. Empty batch is fine (atomic ending path)"},
+    "3": {"pass": true, "reason": "Equivalent single dispatcher: DispatchSheets waits for_range(1, 10 - len(in_flight)) (session_flow.py:61-67) and in_flight never exceeds 10"},
+    "4": {"pass": true, "reason": "submit_sheet locks STATE and refuses at waiting >= 2000 (session_flow.py:153-160); OpenMarkingSession and DispatchSheets change waiting under the same lock, an equivalent bound; controller returns SESSION_FULL or SESSION_BUSY after lock conflicts (controller.py:52-62)"},
+    "5": {"pass": true, "reason": "Equivalent mechanism: DispatchSheets is the single writer of in_flight under the STATE lock; when idle returns force_complete_if_channels_empty(WAITING_SHEETS, FINISHED_GRADINGS) with fallback DispatchSheets (session_flow.py:96-104)"},
+    "6": {"pass": true, "reason": "FlowNotActiveOrNotFoundError/FlowClosingError -> SESSION_ENDED (controller.py:58-59); start uses DISALLOW + ignore_already_started, no new run (controller.py:40-44)"},
+    "7": {"pass": true, "reason": "STATE Attribute holds graded, in_flight and waiting (lock-maintained counter, equivalent to Channel size), read with client.get_attributes (controller.py:67-78)"},
+    "8": {"pass": true, "reason": "MarkingController.start_session / submit_sheet / submit_burst / get_session_counts (controller.py:33-78)"},
+    "9": {"pass": true, "reason": "No SubFlows; submit_sheet updates the admission counter under lock and publishes, report_sheet_graded only publishes; schema declares STATE and both Channels (session_flow.py:151); only DispatchSheets consumes WAITING_SHEETS"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

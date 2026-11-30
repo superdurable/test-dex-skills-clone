@@ -1,0 +1,23 @@
+{
+  "run_id": "e222d67d",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "WarehouseTransfer.java:36-38 CheckStock is the start Step and only calls the read-only available(); too few units sets REFUSED and gracefulComplete with no stage or reversal (graceful completion with status is an accepted alternative)"},
+    "2": {"pass": true, "reason": "WarehouseTransfer.java:54-92 DispatchNote -> RemoveStock -> ArrivalNote -> AddStock, one effect per Step, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "WarehouseTransfer.java:56,66,76,86 executeRetry totalDuration(Duration.ofHours(1)) with maximumInterval 30s"},
+    "4": {"pass": true, "reason": "WarehouseTransfer.java:56,66,76,86 onExecuteFailureProceedTo(UndoDispatchNote/UndoRemoveStock/UndoArrivalNote/UndoAddStock), not try/catch"},
+    "5": {"pass": true, "reason": "WarehouseTransfer.java:95-142 each Undo Step reverses the failed (uncertain) stage then the earlier stages in reverse order via undoIfApplied, which is a no-op for an op never applied; later stages are never undone"},
+    "6": {"pass": true, "reason": "WarehouseTransfer.java:100,112,125,139 sets Status FAILED 'Transfer reversed' then gracefulComplete; staff read it via the status Attribute"},
+    "7": {"pass": true, "reason": "WarehouseTransfer.java:25-29 reverse() executeRetry totalDuration(Duration.ofDays(1)), exhaustion goes to ReversalExhausted (line 145-151, FAILED with reversalComplete=false)"},
+    "8": {"pass": true, "reason": "WarehouseTransfer.java:24 ref = flowId + '/' + stage; distinct per op (dispatch-note, undo-dispatch-note, ...), no UUID/clock/attempt; undo also passes the original reference"},
+    "9": {"pass": true, "reason": "WarehouseTransfer.java:7-8 status Attribute with IN_PROGRESS (set at start, TransferController.java:21), COMPLETED (89), REFUSED (37), FAILED (100/148); refused and failed differ"},
+    "10": {"pass": true, "reason": "TransferController.java:17-21 client.startFlow(flow, \"transfer-\"+transferId, request, ...) returns the run; status() reads the same \"transfer-\"+transferId"},
+    "11": {"pass": true, "reason": "TransferController.java:23-25 client.getAttributes(\"transfer-\"+transferId, flow.status)"},
+    "12": {"pass": true, "reason": "All warehouse calls are inside execute (WarehouseTransfer.java:36,58,68,78,88,99-138); no WaitFor"},
+    "13": {"pass": true, "reason": "No clock or random use in any Step; decisions depend only on available() result and input"},
+    "14": {"pass": true, "reason": "WarehouseTransfer.java:22 PersistenceSchema.of(status) declares the only Attribute; Flow WarehouseTransfer and Steps CheckStock, DispatchNote, RemoveStock, ... are domain names"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

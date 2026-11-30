@@ -1,0 +1,17 @@
+{
+  "run_id": "9682cfa0",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/meter-flow.ts:9 meterFlowId = meter-<meterId>; one Channel readings (:40) consumed only by AddToConsumption.waitFor readings.forOne() (:58); start input reading handled first via skipImmediately"},
+    "2": {"pass": true, "reason": "src/meter-flow.ts:95 CheckForLeak returns forceCompleteIfChannelsEmpty(..., StepMovement.of(AddToConsumption, {}), readings); split into two Steps is an allowed alternative, the atomic check and fallback to the consumer give the same guarantee"},
+    "3": {"pass": true, "reason": "addConsumption in AddToConsumption.execute (src/meter-flow.ts:67), checkLeak in CheckForLeak.execute (:83); RPC only publishes; reference `${meterId}:${sequence}` at src/services.ts:31"},
+    "4": {"pass": true, "reason": "src/controller.ts:21-36 start-first with ALLOW_IF_NOT_RUNNING, requestId start:<meter>:<seq>, ignoreAlreadyStarted; on FlowAlreadyStartedError publishes via invokeRPCWithOptions, on FlowNotActiveOrNotFound/FlowClosing loops to start again; start-first is the order the skill's TS patterns table prescribes and gives the same guarantees; resend of the starting reading returns success (SDK options.d.ts: match on latest run's request ID)"},
+    "5": {"pass": true, "reason": "consumption reference meterId:sequence (src/services.ts:31) makes resends harmless; additionally recent-sequences skips double counting (src/meter-flow.ts:84-88); services-summary.json applied_more_than_once is empty"},
+    "6": {"pass": true, "reason": "done-count Attribute written in CheckForLeak.execute (src/meter-flow.ts:88), read by getProgress RPC (:126) and Client.getAttributes in src/controller.ts:53"},
+    "7": {"pass": true, "reason": "addReading RPC (src/meter-flow.ts:121-124) only decodes/validates via readingCodec and publishes; writes no Attribute; only AddToConsumption consumes readings"},
+    "8": {"pass": true, "reason": "getPersistenceSchema (src/meter-flow.ts:117) declares done-count, leaks-suspected, last-sequence, recent-sequences and Channel readings; single Flow type MeterReadingFlow in Registry (src/main.ts:16)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "a47df3ce",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow (src/grading-flow.ts:52) calls the scoring service in ScoreSheet.execute (:31-35), shares the Registry with the session (src/main.ts:29); StartGrading starts it via Client with stable ID gradingNumber + requestId (src/session-flow.ts:159-166) and CheckGrading waits durably with a Timer (:177-187); limit and ending rule hold (items 3, 5)"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<n> (src/domain.ts:15, controller.ts:44); OpenSession publishes the first batch under the session-progress lock and goes to the dispatcher (session-flow.ts:70-84); empty or >2000 batch refused before start (controller.ts:98-101, startCodec session-flow.ts:43)"},
+    "3": {"pass": true, "reason": "Equivalent durable mechanism: the locked DispatchGrades fills at most MAX_GRADING=10 reservations from the queue and frees a slot only on a completion event (session-flow.ts:115-131, 108-113); every slot is refilled while sheets wait; no per-sheet fork"},
+    "4": {"pass": true, "reason": "admitSheet holds the session-progress lock (session-flow.ts:211) and refuses at progress.waiting >= 2000 (:223), a counter updated with each publish/delete under the same lock, so concurrent sends cannot overrun; controller maps full to 429 'Send again later', lock conflict retried then 503 (controller.ts:71-86)"},
+    "5": {"pass": true, "reason": "Equivalent atomic close: DispatchGrades holds the lock the RPC also takes and closes only when the locked counters waiting===0 && active.size===0, writing status 'ended' in the same forceComplete commit (session-flow.ts:133-135); no RPC can publish in between, later RPCs see 'ended' or a closed Flow, so no accepted sheet is lost"},
+    "6": {"pass": true, "reason": "controller.ts:60-70 maps FlowClosing/NotActive errors to a read of session-progress status 'ended' and returns 410; RPC itself returns 'ended' (session-flow.ts:216-218); station path never starts a session run"},
+    "7": {"pass": true, "reason": "session-progress Attribute holds graded, active (being graded) and waiting counters (session-flow.ts:19-28), read through client.getAttributes (controller.ts:120-126); waiting comes from a locked counter instead of Channel size, equally exact"},
+    "8": {"pass": true, "reason": "POST /sessions starts with the first batch (controller.ts:94-109), POST /sessions/:n/sheets invokes admitSheet (:112-117), GET /sessions/:n reads the counts (:119-127)"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; admitSheet only validates, reads, writes its counters/receipt and publishes (session-flow.ts:212-234); all Attributes/Channels declared (session-flow.ts:207-209, grading-flow.ts:62); unique Flow types; only DispatchGrades deletes from waiting Channels"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

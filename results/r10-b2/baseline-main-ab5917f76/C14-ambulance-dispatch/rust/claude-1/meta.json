@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C14-ambulance-dispatch/PROMPT.rust.md",
+  "started_at": "2026-11-27T02:59:53Z",
+  "finished_at": "2026-11-27T03:04:49Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the dispatch process as a Rust crate on `dex-sdk` 1.45.8, and one incident ran end to end on a private local Dex server. The only thing I ran was a single incident (1001) plus a retried start. I wrote no cargo tests. I didn't test a station failing, all three providers failing, or a restart mid-run. `dexcli visualize` reports the flow graph as valid.\n\n**How an incident flows** (one flow per incident, with flow ID `incident-<number>`):\n1. **Locate:** the three geocoding lookups run in parallel and poll with heartbeats. The first location returned is used, and the other lookups are cancelled and close their open requests. A provider that fails three attempts is given up on. If all three are given up, the flow fails with status `location-failed`.\n2. **Ask stations:** the five nearest stations are each asked for a crew.\n3. **Dispatch:** the first two answers win. The other requests are cancelled, and every station that wasn't chosen is withdrawn, including ones that answered late. Answers that arrive after that are never read.\n4. **No double dispatch:** each dispatch uses the reference `<incident>-dispatch-<crew>` on every attempt, so a retry after a dispatch-service timeout is dropped by the service.\n5. **What dispatchers see:** a read-only view returns the status, the location used and the provider that found it, the failed providers, the crews dispatched, and the stations withdrawn. It still works after the flow closes.\n\n**The test run:**\n- **Providers:** `geo-alpha` won, so `location.provider` showed `geo-alpha`.\n- **Crews:** crews 1 and 2 were dispatched, and stations 3–5 were withdrawn.\n- **Retry:** the dispatch stub times out on the first call per reference, and the retry went through without a second dispatch.\n- **Controller:** it started the flow, a repeated start attached to the same run, and a start with a different address reported a conflict.\n\nI started one `dexcli dev` and one worker, and stopped only those two by PID. I removed the state and cache directories I created.\n\n**Assumptions** (also in the README):\n- **User action:** the only user action is reporting an incident, since dispatch is automatic. The controller (`controller start | view | wait`) covers that, plus reading state.\n- **Re-reporting:** reporting the same incident and address again attaches to the same run. A different address for a used incident number is reported as a conflict. A failed earlier run can be re-reported.\n- **Stations:** a station that fails three attempts is dropped. I set no overall deadline, because stations never decline. If fewer than two stations ever answer, the flow waits indefinitely.\n- **Dispatch not confirmed:** a crew whose dispatch isn't confirmed after 10 attempts is recorded as a problem and not retried further.\n- **Stubs:** the stubs are fixed-result functions in `src/external.rs`. `geo-beta` always fails, and the dispatch stub fails its first call per reference.\n\nThe flow is in `src/flow.rs` and the controller in `src/controller.rs`. `README.md` has the run steps.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 96596,
+    "cache_read_input_tokens": 2256379,
+    "output_tokens": 35491,
+    "output_tokens_details": {
+      "thinking_tokens": 13162
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 96596,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1030,
+        "cache_read_input_tokens": 114430,
+        "cache_creation_input_tokens": 1378,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1378
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9670399000000001,
+  "num_turns": 27
+}

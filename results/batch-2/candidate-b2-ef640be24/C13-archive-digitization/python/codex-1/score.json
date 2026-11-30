@@ -1,0 +1,19 @@
+{
+  "run_id": "2ae5fd22",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization.py:60-64 StartCollection returns one go_to_many to distinct Step types ReserveOcr and ReserveColor (plus JoinBranches); the two kinds advance independently"},
+    "2": {"pass": true, "reason": "digitization.py:69-102 Reserve -> Process -> Pause cycle per kind; one box per ProcessOcr/ProcessColor execution, box number advanced in the per-kind progress Attribute (equivalent to moving to itself with the next box)"},
+    "3": {"pass": true, "reason": "digitization.py:97-99,135-137 PauseOcr/PauseColor WaitFor any_of(stop Channel, Timer 1 minute); no sleep in Execute"},
+    "4": {"pass": true, "reason": "digitization.py:170-176 transactional stop_digitization RPC under the stop-requested lock sets the Attribute and publishes per-kind wake Channels; no cancellation"},
+    "5": {"pass": true, "reason": "digitization.py:41-47,73-77 ReserveOcr/ReserveColor share the stop-requested lock with the RPC and, if set, record stopped_early and dead_end; Process Steps are never canceled (stronger admission boundary)"},
+    "6": {"pass": true, "reason": "digitization.py:145-150 JoinBranches waits branches-finished Channel for_n(2), published by each branch on every end path, then graceful_complete"},
+    "7": {"pass": true, "reason": "digitization.py:46,50-55,86-88 in_flight box committed by Reserve, done committed by Process; operation ID f\"{flow_id}:ocr:{box}\" is identical on retry"},
+    "8": {"pass": true, "reason": "digitization.py:17-27 per-kind ocr-progress/color-progress Attributes (done, stopped_early) written only by that kind's Steps; controller.py:55-57 reads them"},
+    "9": {"pass": true, "reason": "controller.py:47-57 start(customer, collection, boxes), stop invokes the RPC, status reads both kinds' progress"},
+    "10": {"pass": true, "reason": "WaitFor only declares Timer/Channel; all Attributes and Channels in get_persistence_schema (digitization.py:167-168); domain names DigitizationFlow, ProcessOcr, ProcessColor"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

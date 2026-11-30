@@ -1,0 +1,19 @@
+{
+  "run_id": "09ee4b00",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room; Flow ID = 'room-' + SHA-256 of length-prefixed hotel and room (RoomController.java:25-26), unambiguous on every path; changes are the changeRoom RPC writing Attributes (RoomFlow.java:76-84)."},
+    "2": {"pass": true, "reason": "Room Attributes marked syncToAttributeStore (RoomFlow.java:19-26); register selects store 'rooms' via configOverride attributeStoreNames (RoomController.java:47, default on); attribute-store.yaml maps it to public.room_states."},
+    "3": {"pass": true, "reason": "Reads use the getRoom RPC and a Client Attribute read of registration (RoomController.java:51,56-58); nothing reads room_states."},
+    "4": {"pass": true, "reason": "Different mechanism, same guarantee: the record is committed as initial Attributes with the start (RoomController.java:41-48), so register returns the saved room right after startFlow (RoomController.java:49-54); key cards run in later Steps."},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls keyCardSetup(ctx.getFlowId()) in Execute with 10 min method and heartbeat timeouts and 3 attempts / 35 min (RoomFlow.java:48-57); RecordKeyCards writes key_card_result and deadEnds so the room stays open (RoomFlow.java:67-71)."},
+    "6": {"pass": true, "reason": "Request ID hashes every registration field (RoomController.java:37-38), ignoreAlreadyStarted + DISALLOW (RoomController.java:41-42); FlowAlreadyStartedException compares with the stored registration and refuses differences (RoomController.java:50-52)."},
+    "7": {"pass": true, "reason": "changeRoom declares @RPC(lockAttributes={\"state\"}) with an expectedRevision check (RoomFlow.java:76-79); RpcLockConflictException returns applied=false, which README documents as 'fetch and retry' (RoomController.java:66)."},
+    "8": {"pass": true, "reason": "revision written by save() in changeRoom and RecordKeyCards, both under the state lock (RoomFlow.java:37,65-70,82); waitForChange uses AttributeMatch.greaterThan then reads via RPC (RoomController.java:69-73)."},
+    "9": {"pass": true, "reason": "changeRoom and getRoom only read, write Attributes and return (RoomFlow.java:77-85)."},
+    "10": {"pass": true, "reason": "All ten Attributes are in getPersistenceSchema (RoomFlow.java:30-33); RoomFlow, SetUpKeyCards, RecordKeyCards are domain names."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

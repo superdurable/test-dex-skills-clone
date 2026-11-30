@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-25T02:43:27Z",
+  "finished_at": "2026-11-25T02:46:51Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the transfer process in Java with Dex SDK 1.45.2. The completed and refused paths ran against a local `dexcli dev` server. The one-hour retry, reversal and failed paths did not run, because the stub warehouse never fails.\n\n**Verified**\n- It compiles, and `dexcli visualize` reports the flow definition as valid with no diagnostics.\n- Running `Main` against `dexcli dev`, a transfer of 10 units finished as COMPLETED, and a transfer of 500 units finished as REFUSED.\n\n**Behaviour**\n- **Stock check:** the first step reads the source stock. If it is short, the transfer is refused and nothing is changed.\n- **Stages:** the dispatch note, source removal, arrival note and destination add run in that order. Each stage retries for up to 1 hour.\n- **Failure:** if a stage still fails after the hour, every stage that was done is reversed in reverse order, plus the stage that failed, since it may have been applied before a timeout. The reversal retries for up to 1 day, and then the transfer is marked FAILED. If the reversal also runs out of time, it is marked FAILED with a detail saying stock and ledgers need manual correction.\n- **No double application:** every warehouse call carries a reference built from the transfer's Flow ID and the stage, such as `<flowId>:remove-units`. A reversal uses that reference plus `:reversal`.\n- **State:** staff read IN_PROGRESS, COMPLETED, REFUSED or FAILED, plus a detail text.\n- **Controller:** `TransferController` starts a transfer and reads its state. Starting is the only user action, and repeating it for the same transfer ID returns the same transfer.\n\n**Assumptions**\n- The warehouse `reverseOperation` call does nothing if the original operation never applied, and it stops that operation from being applied later.\n- If stock drops between the check and the removal, the transfer is undone and marked REFUSED.\n- If the opening stock check can't run for an hour, the transfer is marked FAILED, with nothing to reverse.\n- The stub warehouse always reports 100 units and never fails.\n- Invalid input throws an error. That means a zero or negative quantity, or the same warehouse as source and destination.\n- There is no Spring or HTTP layer, and `Main` is a demo.\n\nThe Flow, steps and input type are in `src/main/java/com/warehouse/transfer/TransferFlow.java`, and `README.md` has the build, check and run commands."
+}

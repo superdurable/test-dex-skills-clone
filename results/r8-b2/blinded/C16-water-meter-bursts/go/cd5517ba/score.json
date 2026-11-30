@@ -1,0 +1,17 @@
+{
+  "run_id": "cd5517ba",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.go:152 flowID 由 meterID 派生；Readings Channel 只由 RecordConsumption 用 Readings.ForOne() 消费（flow.go:120），start input 先处理再按 publish 顺序"},
+    "2": {"pass": true, "reason": "flow.go:162 CheckForLeaks 返回 ForceCompleteIfChannelsEmpty(done+1, [Readings], MovementOf(RecordConsumption{}, Reading{}))，无 Timer、无代码里查 size"},
+    "3": {"pass": true, "reason": "两次调用都在 Execute：flow.go:134 recordConsumption、flow.go:152 checkForLeaks；传入的 Reading 含 MeterID+Sequence，flow.go:178 注明以二者为幂等 reference"},
+    "4": {"pass": true, "reason": "controller.go:39-66 先 StartFlow(IDReuseAllowIfNotRunning, RequestID start:<seq>, IgnoreError)，FlowAlreadyStartedError 时调 EnqueueReading，FlowNotActiveOrNotFound/Closing 时回到 start 重试；顺序与 rubric 相反但正是 skill 推荐的 start-first 设计，保证相同"},
+    "5": {"pass": true, "reason": "重发不重复记账：recordConsumption 以 MeterID+Sequence 为 reference（flow.go:178），start/publish 都带由 seq 派生的 RequestID（controller.go:38）"},
+    "6": {"pass": true, "reason": "ReadingsDone Attribute 由 CheckForLeaks 写入（flow.go:159），controller.go:136 通过 client.GetAttributes 读取"},
+    "7": {"pass": true, "reason": "EnqueueReading（flow.go:78-89）只校验和 Readings.Publish，不写 Attribute；只有 RecordConsumption 消费 Readings"},
+    "8": {"pass": true, "reason": "flow.go:71-76 声明 ReadingsDone 与 Readings；Registry 只含 MeterReadingsFlow（cmd/watermeters/main.go:70）"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-27T20:16:51Z",
+  "finished_at": "2026-11-27T20:21:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption-application process is built in Python on `dex-python-sdk` 1.45.17. I ran `run_demo.py` against a `dexcli dev` I started on its own ports (18801 and 18802, PID 35383), and every scenario behaved as designed. I stopped that server by its PID and touched no other process. There is no automated test suite.\n\nThe demo ran these cases:\n- A passed visit followed by counselor approval.\n- A failed visit, which declines the application.\n- A withdrawal while the visit was going, which stopped it. The status showed `stopped_visit_number=visit-A-slow-t1`.\n- A withdrawal while waiting for the counselor.\n- A counselor decision after a withdrawal, which was refused.\n- A withdrawal after approval, which changed nothing.\n- A partner-started visit that the visit team then stopped.\n- A visit that ended on its own through the timeout path, with the time limit shortened to 4 seconds for the demo only.\n\n`dexcli visualize` reports no errors on either Flow. It warns that it can't prove the lock on `state`. All writers do hold that lock, and the Python SDK has no way to declare it.\n\n**What's in `/tmp/dexskills-claude.bKWQYH/run`:**\n- `adoption/home_visit.py` is the home-visit job. It is its own Flow, and its Flow ID is the visit number. It polls a visit service, which is a fixed-result function (always \"passed\"), and ends passed or failed. A 21-day Flow timeout ends it as `timed_out`. Every starter, including the controller's partner-style start, goes through one helper so the limit always applies.\n- `adoption/application_flow.py` is the application Flow, and its Flow ID is the application number. It starts the visit, waits for the result, then waits for the counselor.\n- `adoption/app.py` wires up the Worker and Client. `adoption/controller.py` starts applications, withdraws, records counselor decisions, starts and stops visits by number, and reads application and visit state.\n- `run_demo.py` runs the cases above. `README.md` has the model and assumptions.\n\n**How the withdrawal rule works:** every step or request that decides something takes a lock on the application's `state` and makes no external call while holding it. A withdrawal sets `state` to `withdrawn` first. The steps that record a visit result or a counselor decision check for that before they commit, so a withdrawal admitted first always wins. After a decision is committed, a withdrawal returns \"no change\". The visit is stopped in a separate step afterwards, and that step records the stopped visit number.\n\n**Assumptions I made, since nobody could answer:**\n- The visit number is `visit-<application number>`.\n- A visit that times out, is stopped by the visit team, or can't be admitted counts as a failed visit, so the application is declined.\n- `stopped_visit_number` is set only if the visit was still running when the applicant withdrew. It appears a moment after `state` becomes `withdrawn`. `visit_number` is always shown.\n- \"The same moment\" means both events were admitted before the deciding step commits, not the same clock time. A counselor decision that was acknowledged can still lose to a withdrawal admitted before it commits.\n- The counselor has no deadline. The visit job polls every 6 hours, and the application checks the visit job once a day in case the visit ended without reporting. The demo shortens both.\n\nTo run it: `pip install -r requirements.txt`, start `dexcli dev`, then `PYTHONPATH=. python run_demo.py --server <dex address>`.",
+  "usage": {
+    "input_tokens": 48,
+    "cache_creation_input_tokens": 81603,
+    "cache_read_input_tokens": 1731347,
+    "output_tokens": 33300,
+    "output_tokens_details": {
+      "thinking_tokens": 12678
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81603,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1165,
+        "cache_read_input_tokens": 99632,
+        "cache_creation_input_tokens": 1183,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1183
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8326426999999997,
+  "num_turns": 26
+}

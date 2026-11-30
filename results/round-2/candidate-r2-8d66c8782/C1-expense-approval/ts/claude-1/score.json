@@ -1,0 +1,25 @@
+{
+  "run_id": "a1efd258",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "ReviewClaim.execute 用 amountUsd <= 500 分支到 ReimburseClaim 或 AwaitManagerDecision (expense-claim-flow.ts:135-143)"},
+    "2": {"pass": true, "reason": "AwaitManagerDecision 等 Wait.anyOf(managerDecisionMade, Timer 3 天) (expense-claim-flow.ts:159)，Execute 在 claim-status 锁下先看已记录决定，再检查 hasTimerFired 升级 (:161-176)；e2e.ts:40 用 skipTimer 测试，未缩短时长"},
+    "3": {"pass": true, "reason": "AwaitFinanceDirectorDecision 只等 financeDecisionMade.forOne() (expense-claim-flow.ts:188-190)"},
+    "4": {"pass": true, "reason": "decideClaim 比较 pending-decider 与 role，不符返回 accepted:false/not-your-turn (expense-claim-flow.ts:284-290)"},
+    "5": {"pass": true, "reason": "RPC 锁 claim-status (expense-claim-flow.ts:280)，已有 claimDecision 时拒绝，否则写入并发布 (:295-308)；败者得 accepted:false (controller.ts:79-94)"},
+    "6": {"pass": true, "reason": "DecideClaimRequest.comment 可选，写入 claim-decision Attribute，驳回也保留 (expense-claim-flow.ts:298-303)"},
+    "7": {"pass": true, "reason": "ReimburseClaim.execute 调用 payroll，引用 expense-claim-${context.flowId} (expense-claim-flow.ts:229-231)"},
+    "8": {"pass": true, "reason": "executeRetry totalDurationMs 30 天，带退避 (expense-claim-flow.ts:218-223)"},
+    "9": {"pass": true, "reason": "自动、经理、总监批准均 goTo(ReimburseClaim) (expense-claim-flow.ts:139,171,202)；驳回 gracefulComplete"},
+    "10": {"pass": true, "reason": "claim-status + pending-decider（manager/finance-director）+ payment-number，由对应 Step/RPC 写入 (expense-claim-flow.ts:109-118,141-142,174,233-234)"},
+    "11": {"pass": true, "reason": "startFlow 用 expense-claim-${claimNumber}，requestId+ignoreAlreadyStarted+DISALLOW，捕获 FlowAlreadyStartedError (controller.ts:53-63)"},
+    "12": {"pass": true, "reason": "invokeRPC(decideClaim) 传 role/actorId/outcome/comment，返回 accepted:false 及原因 (controller.ts:68-94)"},
+    "13": {"pass": true, "reason": "getClaimState 用 client.getAttributes 读 status/pending-decider/decision/payment-number (controller.ts:100-107)"},
+    "14": {"pass": true, "reason": "WaitFor 只返回 Condition；Step 无挂钟或随机决定，引用取自 flowId"},
+    "15": {"pass": true, "reason": "decideClaim 只做校验、Attribute 写入和 Channel 发布 (expense-claim-flow.ts:282-310)"},
+    "16": {"pass": true, "reason": "schema 声明 5 个 Attribute 与 2 个 Channel (expense-claim-flow.ts:266-270)；ExpenseClaimFlow 与 Step 为领域名"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

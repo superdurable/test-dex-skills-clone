@@ -1,0 +1,21 @@
+{
+  "run_id": "46121399",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ParkingSyncFlow per agreement (app.go:66 FlowID); scheduleExport.WaitFor uses dex.Timer(ExportInterval=6h) (flow.go:233-235); count comes in at start as State.Total (app.go:73), is checked >=1 at the start boundary (app.go:70), and bounds the schedule via n >= st.Total (flow.go:265); the check is in the controller, not the Flow"},
+    "2": {"pass": true, "reason": "scheduleExport.Execute returns GoToMany(runExport(n), scheduleExport(n+1)) in one decision (flow.go:268); export time cannot shift the next Timer"},
+    "3": {"pass": true, "reason": "RequestExportNow/RequestSkipNextExport publish to the OperatorCommand Channel (flow.go:134-163), which the wait AnyOf(Timer(6h), OperatorCommand.ForOne()) sees (flow.go:234); one Channel carrying the command value is equivalent to two Channels; skip goes to recordResolved(skipped) and the next wait, run-now goes to runExport (flow.go:243-268)"},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (flow.go:265-266); recordResolved counts booked+skipped and calls GracefulComplete only when Resolved >= Total (flow.go:374-384); a failed export is unresolved until booked or skipped, so the agreement stays open"},
+    "5": {"pass": true, "reason": "runExport.Execute books with reference \"<agreementId>/export-<n>\" (flow.go:304-305); agreement ID maps one-to-one to the Flow ID, so it stays stable across retries, operator retries, and restarts; no clock, random value, or attempt number"},
+    "6": {"pass": true, "reason": "runExport ExecuteRetry MaximumAttempts 3, TotalDuration 24h, ExecuteMethodTimeout 3h, HeartbeatTimeout 3h, ExecuteFailure -> recordFailedExport (flow.go:279-290); recordFailedExport stores {export, RecoveryError().Detail} in FailedExports (flow.go:318-327); dex ctx reaches the HTTP calls via req.WithContext (ledger_http.go:25)"},
+    "7": {"pass": true, "reason": "awaitOperatorDecision waits on FailureDecision.ForOne(n) carrying retry|skip (flow.go:336-338), equivalent to AnyOf(retry, skip); retry -> runExport same export (same reference), skip -> recordResolved(skipped) -> DeadEnd or GracefulComplete (flow.go:352-355)"},
+    "8": {"pass": true, "reason": "FailureDecision is a ChannelMap keyed by export number (flow.go:82, 337); DecideFailedExport takes the export number, runs under an exact AttributeMap instance lock and load passed at invocation (DecideOptions flow.go:194-200, app.go:112-115), checks that the entry exists and is undecided, sets Decided, and publishes in one transactional commit (flow.go:167-191); the schedule branch runs on its own"},
+    "9": {"pass": true, "reason": "Read-only RPC GetAgreement returns ExportsDone (State.Resolved) and FailedWaiting with reasons from the FailedExports AttributeMap (flow.go:203-217); every writer of State (scheduleExport, recordResolved, both RPCs) takes LockAttribute(State) (flow.go:120,125,230,366)"},
+    "10": {"pass": true, "reason": "Controller starts with totalExports and FlowID parking-sync-<id> (app.go:69-83); export-now, skip-next, retry(n), skip(n) go through Client.InvokeRPCWithOptions (app.go:87-115, cmd/controller/main.go:87-110); state read through the read-only RPC via Client.InvokeRPC (app.go:117-121)"},
+    "11": {"pass": true, "reason": "WaitFor methods only build Conditions (flow.go:233-235, 336-338); the production interval is the 6h constant ExportInterval (flow.go:17)"},
+    "12": {"pass": true, "reason": "GetPersistenceSchema declares State, FailedExports, OperatorCommand, FailureDecision (flow.go:108-113); the Registry holds one Flow type ParkingSyncFlow (app.go:30)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

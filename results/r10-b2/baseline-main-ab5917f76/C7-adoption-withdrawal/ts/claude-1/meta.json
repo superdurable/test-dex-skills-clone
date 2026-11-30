@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C7-adoption-withdrawal/PROMPT.ts.md",
+  "started_at": "2026-11-27T02:56:21Z",
+  "finished_at": "2026-11-27T02:59:50Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption-application process is built with Dex. It compiles, and I ran the main paths against a local `dexcli dev` server. Not run: the 21-day timeout, a passed visit followed by a decline, a failed visit, and simultaneous withdrawal races. Those paths are written but untested.\n\nI used the released `@superdurable/dex` 1.45.16 package in TypeScript. The code is in `src/`, and `docs/MODEL.md` is a short model of the Flows.\n\n## What runs\n\n- **Application:** `AdoptionApplicationFlow` has the application number as its ID. It starts the visit, waits for the result, then waits for the counselor. The status is one of awaiting-visit, awaiting-counselor, approved, declined or withdrawn.\n- **Home visit:** `HomeVisitFlow` is its own job, and its visit number is its ID (`visit-<application number>` for application visits). The visit team can look it up (`getVisit`) and stop it (`stopVisit`) by that number. Partner shelters start one directly with `startHomeVisit`. The visit asks the visit service for a result every 6 hours and reports back to its application, if it has one.\n- **Withdrawal:** `withdraw` and the counselor's `decide` share one lock on the status, so whichever commits first wins. A withdrawal after a decision returns \"no change\". If a withdrawal and a visit result are ready together, the withdrawal wins.\n- **Stopping a visit:** a withdrawal during a visit stops it by its visit number and tells the visit service to cancel. It records the stopped visit number only when a running visit was actually stopped.\n- **21-day limit:** every visit start sets a 21-day timeout. When it fires, the visit ends as `timed-out` and reports that. The application also checks the visit once a day in case a report is lost.\n- **Controller:** `src/controller.ts` has `submitApplication`, `decide`, `withdraw` and `getState`, plus the visit functions above.\n- **Fake services:** `src/services.ts` returns fixed results. The visit result is always \"pass\".\n\n## What I ran\n\n- **Demo:** `src/main.ts` approves one application and then tries a late withdrawal, which changed nothing. It withdraws a second application and then tries a decision, which was refused. It starts a standalone partner visit, which completed with a pass.\n- **Withdrawal during a running visit:** `src/scenario-withdraw-running-visit.ts` uses a visit that stays pending. The withdrawal closed the application as withdrawn, the visit ended cancelled, and the state showed `stoppedVisitNumber`.\n- **Checks:** `npm run check` compiles cleanly. `dexcli visualize` reports both Flows valid, with only a warning that the start-form input types live in `shared.ts`.\n- **Cleanup:** I started my own `dexcli dev` on ports 18801 and 18802 with its own state directory. I stopped it by its PID and touched no other process.\n\n## Assumptions\n\n- **Failed visit:** a failed or timed-out visit declines the application.\n- **Counselor decision:** a decision is accepted only after a passed visit.\n- **Ties:** \"same moment\" means commit order at the status lock, plus declaration-order priority when a visit result and a withdrawal are both ready.\n- **Retries:** a retried submission with the same application number and details attaches to the same run. The same number with different details returns \"conflict\".\n- **Partner visits:** they do not report to an application. Anyone starting a visit must go through `startHomeVisit`, or set the 21-day timeout themselves.\n- **Fixed result:** because the fake visit result is always \"pass\", the \"visit still running\" scenario replaces `getVisitResult` with a stub that returns \"pending\".\n- **TypeScript version:** `typescript` is pinned to version 5, because the Dex Flow analyzer does not work with TypeScript 7.\n\nTo run the demo, start `dexcli dev` and then run `DEX_FLOW_SERVICE_ADDRESS=<host:port> npm run demo`.",
+  "usage": {
+    "input_tokens": 52,
+    "cache_creation_input_tokens": 81312,
+    "cache_read_input_tokens": 1856607,
+    "output_tokens": 27190,
+    "output_tokens_details": {
+      "thinking_tokens": 9127
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81312,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1342,
+        "cache_read_input_tokens": 99764,
+        "cache_creation_input_tokens": 760,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 760
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7829126999999998,
+  "num_turns": 27
+}

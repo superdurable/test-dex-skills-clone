@@ -1,0 +1,18 @@
+{
+  "run_id": "17d7c3bf",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One ClimbingGym Flow per gym, ID climbing-gym-<gym_id> started by join (controller.py:94-105) with no Flow timeout; members and check-ins are its Attributes; leave_chain RPC (gym_process.py:252) makes RecordGymActivity force-complete the run as one unit (gym_process.py:168-172)."},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: MEMBERS instance named member_key(card) (gym_process.py:38,122); controller loads and locks that exact instance (controller.py:124-127) and lookup reads only MEMBERS.instance(key) via get_attributes (controller.py:135-138); no scan."},
+    "3": {"pass": true, "reason": "normalize_card (gym_process.py:31) strips all whitespace and upper-cases; member_key uses it in both controller (controller.py:120,136) and RPCs (gym_process.py:194,220)."},
+    "4": {"pass": true, "reason": "Writes lock only the target member instance (controller.py:126); RpcLockConflictError maps to RETRY (controller.py:130-131), plus expected_revision check returns RETRY (gym_process.py:224-225), so neither concurrent change is lost."},
+    "5": {"pass": true, "reason": "Not applicable: the solution uses the per-member instance alternative of item 2, no partition count."},
+    "6": {"pass": true, "reason": "Equivalent mechanism: record_check_in RPC publishes to LOG_COMMANDS (gym_process.py:243-249, request_id dedup controller.py:148); RecordGymActivity appends to the 'current' chunk, archives a full 100-entry chunk to immutable chunk_key(n) in the same Step commit, and keeps CHECK_IN_COUNT as state (gym_process.py:143-166)."},
+    "7": {"pass": true, "reason": "page_check_ins reads one committed snapshot of at most two archived chunks plus 'current' (controller.py:161-186), returns newest first with an older cursor anchored to absolute positions; repeated reads verified stable after rollover (controller.py:314-316)."},
+    "8": {"pass": true, "reason": "Controller joins, registers and updates with instance load+lock options, looks up and pages via exact-instance get_attributes, records check-ins, reads state, and leaves (controller.py:94-211)."},
+    "9": {"pass": true, "reason": "PersistenceSchema.of lists ENROLLMENT, MEMBERS, CHECK_INS, CHECK_IN_COUNT, LAST_CHECK_IN_AT, LEAVING, LOG_COMMANDS (gym_process.py:183-187); Registry holds the single ClimbingGym Flow (controller.py:217)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

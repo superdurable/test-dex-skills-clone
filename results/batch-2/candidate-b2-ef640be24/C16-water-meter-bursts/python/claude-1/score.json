@@ -1,0 +1,17 @@
+{
+  "run_id": "662a4477",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:40-41 flow_id_for = \"meter-\"+meter_id; READINGS consumed only by AwaitReading with READINGS.for_one() (flow.py:114)"},
+    "2": {"pass": true, "reason": "flow.py:103-107 ProcessReading returns force_complete_if_channels_empty(READINGS) with fallback AwaitReading, which consumes and goes back to ProcessReading; atomic check, accepted split"},
+    "3": {"pass": true, "reason": "flow.py:97-100 add_consumption(reference f\"{meter_id}:{sequence}\") then check_leak inside ProcessReading.execute; RPC only publishes"},
+    "4": {"pass": true, "reason": "controller.py:58-80 invoke_rpc first; FlowNotActiveOrNotFoundError -> start_flow(ALLOW_IF_NOT_RUNNING, request_id meter-seq, ignore_already_started); FlowAlreadyStartedError -> RPC again; FlowClosing -> backoff and retry"},
+    "5": {"pass": true, "reason": "consumption reference meter:sequence (flow.py:98) plus SEEN skip of handled sequences (flow.py:95); start resend deduplicated by request_id+ignore_already_started"},
+    "6": {"pass": true, "reason": "DONE Attribute set by ProcessReading (flow.py:101), read through Client invoke_rpc get_meter_progress (controller.py:85)"},
+    "7": {"pass": true, "reason": "submit_reading (flow.py:153-158) validates and publishes only; retry/skip RPCs only publish; AwaitReading is the only READINGS consumer"},
+    "8": {"pass": true, "reason": "flow.py:151 schema declares READINGS, RETRY, SKIP, DONE, SKIPPED, STATUS, SEEN; domain type names (MeterReadingsFlow, ProcessReading, AwaitReading, AwaitOperator)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 8
+}

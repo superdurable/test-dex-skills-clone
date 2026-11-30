@@ -1,0 +1,23 @@
+{
+  "run_id": "b2859723",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow (HomeVisitFlow.java:21); BookVisit starts it via Client with stable ID adoption-visit-<n> and Request ID (VisitJobs.java:33-88), AwaitVisit waits durably with a reconcile Timer reading the child's terminal state, the skill's top-level child-job recipe (acceptable alternative)"},
+    "2": {"pass": true, "reason": "Same Registry (Main.java:47); start input HomeVisitFlow.Visit matches BookVisit (AdoptionFlow.java:154); service.getResult in PollVisit.execute (HomeVisitFlow.java:86); pass/fail persisted in visit-state Attribute and read by VisitJobs.outcome via Client Attribute read (VisitJobs.java:102-121), equivalent durable result instead of Flow output"},
+    "3": {"pass": true, "reason": "withdraw RPC sets state and publishes to withdrawal Channel (AdoptionFlow.java:99-100); AwaitVisit waits anyOf(withdrawals, reconcile Timer) (line 199) and AwaitCounselor waits anyOf(withdrawals, decisions) (line 249)"},
+    "4": {"pass": true, "reason": "StopVisitForWithdrawal.execute stops the claimed visit run before gracefulComplete (AdoptionFlow.java:278-282) via the visit's stopVisit RPC that force-closes it (HomeVisitFlow.java:57-66,122-131); not-active/not-found/closing treated as ended (VisitJobs.java:128); Client via constructor-injected supplier (Main.java:44-50); cooperative stop with the same guarantee"},
+    "5": {"pass": true, "reason": "Withdrawal flag is written under the application-state lock and every arbitration Execute checks it first (AdoptionFlow.java:220,255); a Timer win in AwaitVisit still yields withdrawal (skill: close the window with an Attribute lock); withdrawal Channel declared before decision (line 249)"},
+    "6": {"pass": true, "reason": "Withdrawal ends with Status.WITHDRAWN and gracefulComplete (AdoptionFlow.java:137,256,281); after the decision AwaitCounselor sets APPROVED/DECLINED and completes, no later wait (lines 263-266); withdraw RPC returns ALREADY_FINAL after final status (line 95-96)"},
+    "7": {"pass": true, "reason": "decide RPC publishes to counselor-decision Channel (AdoptionFlow.java:118-119); FAILED outcome goes straight to DECLINED without counselor (lines 231-237)"},
+    "8": {"pass": true, "reason": "Every visit start (application, partner, retry) uses StartFlowOptions.timeout(Duration.ofDays(21)) with FAIL policy (VisitJobs.java:82-83)"},
+    "9": {"pass": true, "reason": "application-state Attribute holds status updated at every stage (STARTING_VISIT initial in start options ShelterController.java:36-42, AWAITING_VISIT, AWAITING_COUNSELOR, WITHDRAWING, WITHDRAWN, APPROVED, DECLINED) and stoppedVisitNumber (AdoptionFlow.java:39-41,280-281); read by Client getAttributes"},
+    "10": {"pass": true, "reason": "client.startFlow(adoptions, \"adoption-application-\"+number, ...) with Request ID (ShelterController.java:31-44)"},
+    "11": {"pass": true, "reason": "invokeRPC(stub::withdraw) and invokeRPC(stub::decide, decision) on the application Flow ID (ShelterController.java:51-70)"},
+    "12": {"pass": true, "reason": "application() reads state via client.getAttributes (ShelterController.java:46-49); withdrawal only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "WaitFor methods only build Timer/Channel conditions from Context times (AdoptionFlow.java:195-200,248-250; HomeVisitFlow.java:74-79); service call, Client reads, start, and stop are in Execute"},
+    "14": {"pass": true, "reason": "PersistenceSchema.of(state, withdrawals, decisions) and PersistenceSchema.of(state) (AdoptionFlow.java:84, HomeVisitFlow.java:49); AdoptionFlow and HomeVisitFlow unique; Step types are Java class names without '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

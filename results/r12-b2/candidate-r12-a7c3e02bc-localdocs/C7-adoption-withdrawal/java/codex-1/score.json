@@ -1,0 +1,23 @@
+{
+  "run_id": "da42718d",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisit 是独立 Flow 类型；AdoptionApplication.java:146-155 StartHomeVisit.execute 经 VisitJobs.startOwned 用稳定 ID visit-for-<number> 启动它，结果经 reportVisitOutcome RPC 发布到 decision-wakeup Channel 并有 MonitorHomeVisit 定时对账，属于可接受的替代设计"},
+    "2": {"pass": true, "reason": "ShelterController.java:160 同一 Registry 注册两种 Flow；输入都是 HomeVisit.Request；服务调用在 HomeVisit.java:123 CheckVisit.execute；pass/fail 结果经 HomeVisit.java:177 ReportVisit 回报给 application（替代设计下等价于读取输出）"},
+    "3": {"pass": true, "reason": "AdoptionApplication.java:68-77 withdraw RPC 在锁下写 candidates 并 publish wakeups（不只是写 Attribute），唤醒 DecideApplication；访视阶段与顾问阶段都由同一 Step 等这一 Channel（:220），撤回在两个阶段都会唤醒等待，机制不同但保证相同"},
+    "4": {"pass": true, "reason": "撤回胜出时 :230-233 转到 StopWithdrawnVisit，:263 在 Execute 中经 VisitJobs.stop 调用访视 Flow 的 stopVisit RPC（HomeVisit.java:67-77 记 STOPPED 并 ForceComplete 关闭），确认后才 ForceComplete；VisitJobs.java:79-91 把 not active/closing 当作已结束；Client 经构造函数注入的 VisitJobs provider 提供；用业务 stop RPC 代替 StopFlow，保证等价"},
+    "5": {"pass": true, "reason": "withdraw、submitCounselorDecision、reportVisitOutcome 与 RecordVisitOutcome/DecideApplication 的 Execute 共用 application-state 锁（:68,:79,:98,:126-128），同一轮已提交的候选中 :229 先检查撤回；决定不可覆盖（:89-91）；README 明确定义“同一决定提交前被持久接纳的事件视为同时”"},
+    "6": {"pass": true, "reason": "撤回以 Phase.WITHDRAWN ForceComplete 结束（:235, :267-268）；决定被消费后 :248-249 直接 forceComplete(APPROVED/DECLINED)，之后 withdraw 返回 CLOSED（:71-72），没有后续 Step 等撤回"},
+    "7": {"pass": true, "reason": ":79-96 submitCounselorDecision 在锁下记录决定并 publish wakeup；:245-246 失败访视直接 DECLINED，不等顾问"},
+    "8": {"pass": true, "reason": "VisitJobs.java:43 start() 设 .timeout(Duration.ofDays(21))，application 发起与 partner start-visit（ShelterController.java:97）共用，超时处理器 HomeVisit.java:81-88 记 TIMED_OUT"},
+    "9": {"pass": true, "reason": "application-state Attribute（:34）含 phase：HOME_VISIT(启动选项初值 ShelterController.java:43-44)、COUNSELOR_REVIEW、WITHDRAWING、APPROVED、DECLINED、WITHDRAWN，及 stoppedVisitNumber（:268），Client getAttributes 可读"},
+    "10": {"pass": true, "reason": "ShelterController.java:36-45 client.startFlow 用 Flow ID application-<applicationNumber>"},
+    "11": {"pass": true, "reason": "ShelterController.java:55-60 对同一 Flow ID invokeRPC(stub::withdraw) 与 invokeRPC(stub::submitCounselorDecision, decision)"},
+    "12": {"pass": true, "reason": "ShelterController.java:48-52 client.getAttributes 读 application-state（含 phase 与 stoppedVisitNumber）；撤回走 RPC，没有对 application 调 StopFlow"},
+    "13": {"pass": true, "reason": "所有 WaitFor 只返回 Timer/Channel 条件（AdoptionApplication.java:168-170,:216-221；HomeVisit.java:113-116）；visitService 调用在 CheckVisit.execute，停止访视在 StopWithdrawnVisit.execute，且持锁 Step 不做外部调用"},
+    "14": {"pass": true, "reason": "PersistenceSchema 声明全部 Attribute/Channel（AdoptionApplication.java:65 applicationState,candidates,wakeups；HomeVisit.java:55 visitState,rechecks）；Flow 类型 AdoptionApplication/HomeVisit 唯一；启动访视的 Step 类型 StartHomeVisit 不含 -"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

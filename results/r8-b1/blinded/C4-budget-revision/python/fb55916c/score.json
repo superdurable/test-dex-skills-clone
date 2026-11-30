@@ -1,0 +1,23 @@
+{
+  "run_id": "fb55916c",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "budget_round.py:177-180 StartBudgetRound go_to_many 为每个 adjustment 启动一个 CheckApproval 分支，并行检查"},
+    "2": {"pass": true, "reason": "替代机制：budget_round.py:214-324 只有一个消费者分支串行走 TakeApproval->OpenRevisionDraft->ComputeRevision->SaveRevision->TakeApproval，结构上互斥覆盖三阶段；无 Attribute 锁、无轮询标志、无多 token，保证等价"},
+    "3": {"pass": true, "reason": "budget_round.py:244/265/297 open、compute、save 是三个 Step，各自 RetryPolicy(maximum_attempts=2)；save 读取 Attribute 中已 checkpoint 的 revised_balance_cents (311-313)，重试不重算"},
+    "4": {"pass": true, "reason": "budget_round.py:251/274/304 三个区段 Step 都 on_execute_failure_proceed_to(RecordApplicationFailure)，后者记录 failed 并 go_to(TakeApproval) 释放消费者 (320-324)；TakeApproval 无外部调用"},
+    "5": {"pass": true, "reason": "budget_round.py:284-286 compute 返回 None 时同一 Execute 内 finish_application(withdrawn) 并返回 TakeApproval，跳过 SaveRevision；等价于记录并释放 token"},
+    "6": {"pass": true, "reason": "budget_round.py:219 TakeApproval 用 APPROVAL_RESULTS.for_one() 按检查完成顺序取结果，无部门间固定顺序"},
+    "7": {"pass": true, "reason": "替代 join：budget_round.py:217-229 outcomes 数等于 departments 数时 graceful_complete(report)；每个 adjustment 恰好一条 Approval（成功 200 或失败路由 208）对应一条 outcome；started_at 在进入区段时取 (238)，finished_at 离开时取 (155)"},
+    "8": {"pass": true, "reason": "budget_round.py:228-229 报告写入 ROUND_STATE Attribute 并作为 completion output；controller.py:82-104 通过 get_attributes 和 wait_for_flow 读取"},
+    "9": {"pass": true, "reason": "budget_round.py:215-239 TakeApproval 的 wait_for 只读 Attribute 并等待 Channel，Execute 只写状态并 go_to(OpenRevisionDraft)，无外部调用"},
+    "10": {"pass": true, "reason": "controller.py:58-79 start_flow(flow, flow_id, request) 以 budget-round-<round_id> 为每轮 Flow ID，带 DISALLOW 与 request_id"},
+    "11": {"pass": true, "reason": "controller.py:87-104 wait_for_flow 长轮询后 result.single_output(RoundState)；status 命令读 Attribute；无 RPC"},
+    "12": {"pass": true, "reason": "budget_round.py:215-219 唯一 WaitFor 只读 Dex Attribute，无外部调用；分支决策只依赖输入与服务结果"},
+    "13": {"pass": true, "reason": "budget_round.py:350 PersistenceSchema.of(ROUND_STATE, APPROVAL_RESULTS)；无 token Channel，APPROVAL_RESULTS 只承载审批结果"},
+    "14": {"pass": true, "reason": "budget_round.py 全文无 cancel/with_canceling_sibling_steps，区段 Step 不会被取消"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

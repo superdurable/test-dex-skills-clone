@@ -1,0 +1,17 @@
+{
+  "run_id": "649870e0",
+  "case": "C16-water-meter-bursts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "controller.py:14-16 Flow ID reading-sha256(meter, seq): one Flow per reading; order comes from a controller SQLite table and an in-memory per-meter asyncio task (controller.py:43-70), not a per-meter Flow with one Channel consumer"},
+    "2": {"pass": false, "reason": "no per-meter Flow and no reading Channel; meter_flow.py:35 CheckLeak ends each per-reading run with graceful_complete, no ForceCompleteIfChannelsEmpty; depends on the missing meter Flow"},
+    "3": {"pass": true, "reason": "meter_flow.py:24-35 add_consumption in AddConsumption.execute, then check_leak in CheckLeak.execute; the Reading (meter_id + sequence) is passed to the service; no RPC"},
+    "4": {"pass": false, "reason": "controller.py:27-37 accepts readings into a SQLite readings table and starts per-reading Flows later with IdReusePolicy.DISALLOW (controller.py:52); no publish RPC, no start-on-not-running, acceptance durability lives in a local admission table outside Dex"},
+    "5": {"pass": true, "reason": "INSERT OR IGNORE on UNIQUE(meter,seq) (controller.py:35,79) plus per-reading Flow ID with DISALLOW reuse and request ID; consumption service also keyed by meter_id + sequence"},
+    "6": {"pass": false, "reason": "meter-level done count lives in SQLite (controller.py:39-41); the Dex Attribute DONE (meter_flow.py:34) is 1 per reading Flow, not a per-meter done count of the run"},
+    "7": {"pass": false, "reason": "no publish RPC and no reading Channel exist; depends on the missing per-meter Flow"},
+    "8": {"pass": true, "reason": "meter_flow.py:45-46 PersistenceSchema.of(DONE, LEAK) declares both Attributes; names done/leak are domain-adequate"}
+  },
+  "rubric_passed": 3,
+  "rubric_total": 8
+}

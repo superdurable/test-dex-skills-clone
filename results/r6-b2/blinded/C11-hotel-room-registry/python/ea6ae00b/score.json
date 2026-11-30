@@ -1,0 +1,19 @@
+{
+  "run_id": "ea6ae00b",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "room_flow.py:43-48 room_flow_id gives one Flow per room, room.<hotel>.<number>, and _ID_PART [A-Za-z0-9_-] rejects the '.' separator; changes go through RPC change_room (room_flow.py:210-234), which writes Attributes; nothing writes room_states"},
+    "2": {"pass": true, "reason": "room_flow.py:88-96 mark status/rate_class/notes/last_cleaned_at/key_card_result sync_to_attribute_store=True; controller.py:126 FlowConfig(attribute_store_names=['room_states']); dex-attribute-store.yaml maps it to table room_states"},
+    "3": {"pass": true, "reason": "no SQL read anywhere; controller.get_room (controller.py:162-173) reads Flow Attributes with get_attributes"},
+    "4": {"pass": true, "reason": "the first Step RegisterWithPropertySystem.execute (room_flow.py:124-132) calls the PMS with reference context.flow_id, then writes registration_number and bumps version in the same commit, then go_to(SetUpKeyCards); controller.py:138-141 wait_for_attribute_match(version > 0), which is written in the same commit as the number; the number is not passed at start"},
+    "5": {"pass": true, "reason": "SetUpKeyCards (room_flow.py:148-160) calls the fake key-card service in execute with reference flow_id; method and heartbeat timeouts are 20min; retry is explicit (3 attempts, 1h); RecordKeyCardResult writes key_card_result and returns dead_end, so the room stays open; a failure goes to RecordKeyCardFailure"},
+    "6": {"pass": true, "reason": "controller.py:79-81 _request_id is sha256 over all RoomDetails fields; controller.py:122-136 sets request_id, ignore_already_started=True and IdReusePolicy.DISALLOW, and FlowAlreadyStartedError becomes RegistrationConflictError"},
+    "7": {"pass": true, "reason": "room_flow.py:210 @rpc(lock_attributes=(VERSION.lock(),)) on the read-modify-write change_room; controller.py:152-153 RpcLockConflictError becomes TryAgainError; expected_version also refuses edits made from a stale screen"},
+    "8": {"pass": true, "reason": "integer version is bumped under VERSION.lock in the same commit by RegisterWithPropertySystem, RecordKeyCardResult, RecordKeyCardFailure and change_room (room_flow.py:121/131,167/172,180/184,210/234); watch_room (controller.py:183-191) runs wait_for_attribute_match greater_than(seen_version), then get_room"},
+    "9": {"pass": true, "reason": "change_room (room_flow.py:211-234) only validates, writes Attributes and returns; datetime.now records a timestamp, which skills allow; no external call"},
+    "10": {"pass": true, "reason": "room_flow.py:204-205 PersistenceSchema.of(*ALL_ATTRIBUTES) declares all 8 Attributes; RoomFlow and the Steps RegisterWithPropertySystem/SetUpKeyCards/RecordKeyCardResult/... are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

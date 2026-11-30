@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C10-visa-filing/PROMPT.ts.md",
+  "started_at": "2026-11-30T03:53:39Z",
+  "finished_at": "2026-11-30T03:58:43Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the visa application process as a Dex Flow in TypeScript, with a small HTTP controller that starts it, triggers the traveler's slot choice and reads its state. I ran it against my own local `dexcli dev` and the provided test services. The submission-failed, refused, expired, and approved-then-slot-chosen paths all behaved as intended. I didn't exercise \"check overdue\", since it needs a 3-day wait, and I haven't checked that the Flow graph renders in Dex Web (`dexcli visualize`).\n\nI started two processes, a `dexcli dev` on ports 18801 and 18802 and the controller. I stopped both by PID and left everything else running.\n\n**What the Flow does**\n- **Submission:** it submits to the portal with a stable reference, so retries count as one submission. After 5 failed tries it records \"submission failed\" and notifies staff.\n- **Security check:** it polls the portal with backoff from 5 seconds up to 10 minutes. It records \"check overdue\" and notifies staff if the check isn't finished after 3 days, and records \"refused\" if the consulate refuses. When approved, it waits for the traveler's slot choice.\n- **14-day limit:** the Flow has a 14-day timeout. When it fires, the Flow withdraws the consulate case, notifies the traveler and closes as \"expired\". I tested this with a 20-second override.\n- **Live status:** the screen reads the current check status and phase from Flow attributes. A long-poll endpoint returns as soon as either changes, and a later visitor just reads the current state.\n\n**Controller endpoints**\n- `POST /applications` starts an application. Starting the same application number twice attaches to the same run.\n- `POST /applications/:n/pickup-slot` records the traveler's slot choice. It returns 409 if the application isn't awaiting a slot.\n- `GET /applications/:n` returns the current state.\n- `GET /applications/:n/changes` is the long-poll for updates.\n\n**Assumptions** (also in `README.md`)\n- The Flow ends normally after submission failure, check overdue, refusal, or a slot choice.\n- Overdue and refused applications are not withdrawn from the consulate.\n- Refusal sends no notification, since you didn't ask for one.\n- The 3-day check clock starts when the portal accepts the submission.\n- The notification service doesn't deduplicate, so a retry can occasionally send a message twice.\n- `VISA_FLOW_DEADLINE_MS` exists only to shorten the 14 days for testing. Leave it unset in production.\n\n**Running it:** `npm install && npm run build`, then run `npm start` with `DEX_FLOW_SERVICE_ADDRESS` (the Dex gRPC address), `DEX_TEST_SERVICES_URL`, and optionally `PORT`. The SDK and TypeScript are declared in `package.json`.\n\nThe code is in `src/` (`visa-application-flow.ts`, `controller.ts`, `services.ts`, `main.ts`).",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 81517,
+    "cache_read_input_tokens": 1883953,
+    "output_tokens": 18897,
+    "output_tokens_details": {
+      "thinking_tokens": 3540
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81517,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 992,
+        "cache_read_input_tokens": 100067,
+        "cache_creation_input_tokens": 662,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 662
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7035333,
+  "num_turns": 27
+}

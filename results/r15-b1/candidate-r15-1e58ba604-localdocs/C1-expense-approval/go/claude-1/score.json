@@ -1,0 +1,25 @@
+{
+  "run_id": "df6a1bbc",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "claims/flow.go:229 submitClaim.Execute uses AmountUSD <= 500 to GoTo payClaim, otherwise GoTo awaitManagerDecision (:246); > 500 escalates"},
+    "2": {"pass": true, "reason": "claims/flow.go:274 AnyOf(ManagerDecisions.ForOne(), Timer(ManagerDeadline())); default 72h (:46), env override for tests only; Execute checks HasTimerFired (:278) and goes to awaitDirectorDecision"},
+    "3": {"pass": true, "reason": "claims/flow.go:318 awaitDirectorDecision.WaitFor is Until(DirectorDecisions.ForOne()) with no Timer"},
+    "4": {"pass": true, "reason": "claims/flow.go:181-209 SubmitDecision compares d.Role with the locked decision-gate Attribute: manager refused after escalation (:197), director refused before (:184); caller gets Accepted=false with a reason"},
+    "5": {"pass": true, "reason": "claims/flow.go:148-150,189,205 RPC locks GateAttr, checks the awaiting gate and sets *-decided atomically before Publish; the second caller gets Accepted=false (controller 409, cmd/controller/main.go:156) or a lock conflict; acceptable-alternative shape"},
+    "6": {"pass": true, "reason": "claims/flow.go:61 Decision.Comment omitempty; recordDecision (:250-262) appends the decision with its comment to claim-view on the rejection path too"},
+    "7": {"pass": true, "reason": "claims/flow.go:358 payClaim.Execute calls payroll Pay with reference \"expense-claim-\"+ClaimNumber; no UUID, clock or attempt number; services-log shows C4 timeout_after_apply then duplicate with the same reference"},
+    "8": {"pass": true, "reason": "claims/flow.go:339-343 ExecuteRetry TotalDuration 24h, then ProceedToOnExecuteFailure(waitForPayroll) which waits a 15-minute Timer and returns to payClaim with the same Claim input (:381); never marks paid on error"},
+    "9": {"pass": true, "reason": "claims/flow.go:237,308,330 auto, manager and director approvals all GoTo payClaim; rejections GracefulComplete (:310,:332)"},
+    "10": {"pass": true, "reason": "claims/flow.go:70-78,24-28 claim-view Attribute holds status pending_manager/pending_finance_director/approved/rejected/paid, PendingRole/PendingDecider and PaymentNumber; set by submitClaim, the waiting Steps and payClaim (:366); read via GetClaim RPC"},
+    "11": {"pass": true, "reason": "cmd/controller/main.go:110-115 StartFlow with Flow ID = claim number, the claim input, RequestID submit-<claim>, AlreadyStarted options and IDReuseDisallow; FlowAlreadyStartedError mapped to 409"},
+    "12": {"pass": true, "reason": "cmd/controller/main.go:141 InvokeRPC(number, SubmitDecision, d) with role, actor, approve and comment; Accepted=false surfaced as 409 (:156), lock conflict retried then 503"},
+    "13": {"pass": true, "reason": "cmd/controller/main.go:171 InvokeRPC of read-only GetClaim (no locks, claims/flow.go:151,213) over claim-view on the same Flow ID; SDK v1.45.16 serves such queries from retained terminal runs"},
+    "14": {"pass": true, "reason": "claims/flow.go:273-275,317-319,377-379 WaitFor methods only build Conditions; no Step decision from wall clock or randomness; payment keyed by a stable reference"},
+    "15": {"pass": true, "reason": "claims/flow.go:159-211 SubmitDecision does validation, GateAttr.Set and Channel Publish only; GetClaim/GetDex* only read; no payroll call in any RPC"},
+    "16": {"pass": true, "reason": "claims/flow.go:139-143 PersistenceSchema declares claim-view, decision-gate, manager-decisions, director-decisions; one Flow ExpenseClaimFlow in the Registry (cmd/controller/main.go:46)"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

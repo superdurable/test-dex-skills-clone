@@ -1,0 +1,19 @@
+{
+  "run_id": "314defe8",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One RoomFlow per room, Flow ID room~{hotel}~{room} (hotel/room_flow.py:26); controller rejects '~' and '/' in both parts (hotel/controller.py:64-66), so IDs are unambiguous; changes go through change_room RPC writing Attributes (room_flow.py:178-195)."},
+    "2": {"pass": true, "reason": "status/rate_class/housekeeping_notes/last_cleaned/keycard_* use sync_to_attribute_store=True (room_flow.py:62-73); start passes config_override=FlowConfig(attribute_store_names=['rooms']) (room_flow.py:199, controller.py:75); attribute-store.yaml maps 'rooms' to public.room_states."},
+    "3": {"pass": true, "reason": "No code reads room_states; RPC and Steps read Attributes, and get_room uses client.get_attributes (controller.py:95-101)."},
+    "4": {"pass": false, "reason": "SaveRoomRecord calls services.request_registration_number in Execute while holding execute_lock_attributes=(VERSION.lock(),) (room_flow.py:93,99), the same lock change_room RPC takes (room_flow.py:178); the rubric fails a property call under a lock an update RPC also takes. The version>0 wait (controller.py:78-80) would otherwise pass."},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls set_up_key_cards(flow_id reference) in Execute with 15-min method and heartbeat timeouts (room_flow.py:113-121); RecordKeyCardResult writes keycard_status/detail; KeepRoomOpen waits on RETIRE so the Flow stays open (room_flow.py:154-159)."},
+    "6": {"pass": true, "reason": "request_id = sha256 of all RoomDetails fields, ignore_already_started=True, IdReusePolicy.DISALLOW; FlowAlreadyStartedError becomes RegistrationRefused (controller.py:70-77); no outside lookup."},
+    "7": {"pass": true, "reason": "change_room declares lock_attributes=(VERSION.lock(),) plus an expected_version check (room_flow.py:178-184); controller retries RpcLockConflictError briefly then returns applied=False 'try again' (controller.py:86-92); the retry is safe because the expected_version check refuses a stale edit."},
+    "8": {"pass": true, "reason": "Integer VERSION bumped under the VERSION lock in SaveRoomRecord, RecordKeyCardResult, RecordKeyCardFailure, and change_room (room_flow.py:105,134,148,195); watch_room waits AttributeMatch.greater_than(seen_version) then reads (controller.py:108-114)."},
+    "9": {"pass": true, "reason": "change_room only validates, sets Attributes, and returns (room_flow.py:179-195); no external call in the RPC."},
+    "10": {"pass": true, "reason": "PersistenceSchema.of(*ROOM_ATTRIBUTES, RETIRE) declares every Attribute and the Channel (room_flow.py:175-176); single Flow type RoomFlow in Registry (controller.py:45)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

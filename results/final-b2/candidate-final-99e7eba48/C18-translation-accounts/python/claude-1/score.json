@@ -1,0 +1,18 @@
+{
+  "run_id": "b1c6e307",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "translation_job.py:222 TranslationJobFlow (Flow ID = translation number) is its own Flow type, registered with VendorAccountFlow in one Registry (app.py:61); vendor called in TranslateDocument.execute (translation_job.py:163). Different mechanism (the job asks the account for a permit instead of being started by it) gives the same identity and durability guarantees"},
+    "2": {"pass": true, "reason": "One VendorAccountFlow per account (vendor-account-N, models.py:32); running slots are an exact list under the LEDGER lock, filled by offer_document (vendor_account.py:234) and PromoteWaitingDocuments up to max_running 25 (vendor_account.py:123); a job translates only after a START notice (translation_job.py:134); slots are refilled on every finish; equivalent durable bound"},
+    "3": {"pass": true, "reason": "offer_document under LEDGER lock returns FULL when len(ledger.waiting) >= 500 (vendor_account.py:246); the waiting list is the queue itself (one Attribute under one lock), not a counter mirroring a Channel, so it cannot drift"},
+    "4": {"pass": true, "reason": "close_account_intake sets closing under the same LEDGER lock as offer_document, which then refuses CLOSING (vendor_account.py:227,263); PromoteWaitingDocuments starts nothing when closing and hands every waiting job back with a RETURN notice (vendor_account.py:116-120); running jobs finish and the Flow completes once running is empty (vendor_account.py:132); returned jobs re-offer by durable Timer"},
+    "5": {"pass": true, "reason": "account_id_for_customer: SHA-256 of customer ID mod 4, one place (models.py:25-32), called from OfferDocumentToAccount (translation_job.py:82)"},
+    "6": {"pass": true, "reason": "submit_document starts TranslationJobFlow with Flow ID = submission number and returns at once (controller.py:50-62); refusal goes to WaitBeforeNextOffer, a durable 5-minute Timer, forever (translation_job.py:114,119-124); transient errors retry up to 10 years (translation_job.py:74); durable Timer loop instead of Step-retry backoff gives the same guarantee"},
+    "7": {"pass": true, "reason": "OfferDocumentToAccount starts the account with ALLOW_IF_NOT_RUNNING, catches already-started, then offers; a closed-in-between account loops back to start (translation_job.py:91-108); the document stays owned by the job until accepted; translations are top-level Flows keyed by the submission number, vendor key = context.flow_id (translation_job.py:163-165), so no SubFlow reuse across runs"},
+    "8": {"pass": true, "reason": "get_account_load reads the LEDGER Attribute through the Client: waiting = len(ledger.waiting), running = len(ledger.running), both changed under the LEDGER lock (controller.py:103-115)"},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, write LEDGER and publish (vendor_account.py:223-269, translation_job.py:251-255); all Attributes and Channels declared (vendor_account.py:221, translation_job.py:249); domain type names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

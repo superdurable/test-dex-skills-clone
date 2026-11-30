@@ -1,0 +1,23 @@
+{
+  "run_id": "bdeb6d1a",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/transfer-flow.ts:55-63 CheckStock reads get_stock before any write; units < quantity sets status refused and gracefulComplete, no stage or reversal runs (acceptable alternative)"},
+    "2": {"pass": true, "reason": "src/transfer-flow.ts:81-158 WriteDispatchNote -> RemoveSourceStock -> WriteArrivalNote -> AddDestinationStock, one effect per Step via goTo, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "src/transfer-flow.ts:20 stage retry totalDurationMs HOUR_MS, applied to every stage Step through WarehouseMutation.options() (line 71)"},
+    "4": {"pass": true, "reason": "src/transfer-flow.ts:89,109,129,149 every stage Step sets executeFailure ExecuteFailure.proceedTo(BeginReversal), which goes to ReverseTransfer"},
+    "5": {"pass": true, "reason": "src/transfer-flow.ts:213-229 ReverseTransfer reverses the failed (uncertain) stage and all earlier stages in reverse order, using the original references; reversing a never-applied stage changes nothing per the service; failedStage recorded in transfer-state by BeginReversal (line 185)"},
+    "6": {"pass": true, "reason": "src/transfer-flow.ts:232-233 sets status failed with reversal completed and returns forceFail; RecordUnconfirmedReversal (245-246) also ends failed"},
+    "7": {"pass": true, "reason": "src/transfer-flow.ts:21,202 reversal executeRetry totalDurationMs 24 * HOUR_MS"},
+    "8": {"pass": true, "reason": "src/transfer-flow.ts:26-28 reference = transferId + context.runId + stage, stable across attempts and restarts and distinct per operation; undo reference = original + ':reverse' (src/warehouse.ts:52); no UUID, clock, or attempt number"},
+    "9": {"pass": true, "reason": "src/transfer.ts:16-21 transfer-state Attribute with status in_progress/completed/refused/failed, set by CheckStock, each stage, ReverseTransfer, and the record Steps; refused and failed are distinct"},
+    "10": {"pass": true, "reason": "src/controller.ts:46-56 client.startFlow(flow, 'warehouse-transfer-<transferId>', transfer, ...) with initial attribute; GET reads the same flowId (line 62)"},
+    "11": {"pass": true, "reason": "src/controller.ts:62 client.getAttributes(flowId, transferState)"},
+    "12": {"pass": true, "reason": "src/transfer-flow.ts:56,75,222 all warehouse calls are in execute; the only waitFor (207-210) is a fixed Timer with no external call"},
+    "13": {"pass": true, "reason": "No clock or random in Step decisions; AbortSignal.timeout in src/warehouse.ts:62 only bounds one HTTP request; Timer at transfer-flow.ts:209 is a fixed 10s duration"},
+    "14": {"pass": true, "reason": "src/transfer-flow.ts:280-282 declares transferState in getPersistenceSchema; Registry holds one Flow type WarehouseTransferFlow (src/application.ts:19)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

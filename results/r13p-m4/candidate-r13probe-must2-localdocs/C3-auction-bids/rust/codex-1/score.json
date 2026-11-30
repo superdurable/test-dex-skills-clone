@@ -1,0 +1,25 @@
+{
+  "run_id": "ed921785",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/auction.rs:128-135 place_bid calls validated_bidder (bidder empty / amount_cents <= 0) and returns BidSubmission::Rejected with the reason before COMMANDS.publish"},
+    "2": {"pass": true, "reason": "src/auction.rs:117,136-151 PlaceBid declares no lock and only reads BID_RECEIPTS/BID_COUNT, then publishes to COMMANDS; no write to the bid history"},
+    "3": {"pass": true, "reason": "src/auction.rs:235-263 AcceptAuctionCommands is the only consumer of COMMANDS (range 1..50) and the only writer of BID_BLOCKS via BidWriter, appends in Channel order and go_to itself; unconsumed bids stay queued"},
+    "4": {"pass": true, "reason": "src/auction.rs:154-162 CloseAuction publishes the CloseRequest to COMMANDS; src/auction.rs:249-254 the Step ends the run with Ending::SellerClosed{note}"},
+    "5": {"pass": false, "reason": "single FIFO Channel orders earlier bids before the close, but src/auction.rs:249-254 ends with plain force_complete, not force_complete_if_channels_empty: bids consumed after the Close in the same batch and bids still queued (RPC already answered Queued) are dropped; no drain on end"},
+    "6": {"pass": false, "reason": "src/auction.rs:236-238 a clock comparison (submitted_at >= deadline) decides the unsold end, and src/auction.rs:207-214,247 the Timer duration comes from a stored deadline moved by the RPC clock (SystemTime::now at :143), both explicit fail conditions"},
+    "7": {"pass": true, "reason": "src/auction.rs:19,169-171,267-275 bids live in 50-bid chunks of AttributeMap bid-blocks; Execute loads only the current slot and its successor and writes only those"},
+    "8": {"pass": true, "reason": "src/auction.rs:15,169-171,318-320 a 40-slot ring of 50-bid chunks overwrites the oldest chunk, bounding the total at 2,000; bid-count derives the oldest kept sequence (controller.rs:220); equivalent to deleting old chunks"},
+    "9": {"pass": true, "reason": "src/controller.rs:190-233 page reads bid-count plus at most two chunk instances via Client get_attributes, returns 50 newest first with next_before token; dropped sequences filtered to an empty page by first_retained"},
+    "10": {"pass": true, "reason": "src/controller.rs:67-81 status uses describe_flow for open/ended and the completion output Ending (SellerClosed with note or InactivityUnsold)"},
+    "11": {"pass": true, "reason": "src/controller.rs:55-65 start_flow_with_options with Flow ID auction-{lot} (controller.rs:244) and ignore_already_started(true)"},
+    "12": {"pass": true, "reason": "src/controller.rs:83-128,160-188 invoke_rpc_with_options for PlaceBid and CloseAuction on flow_id(lot); BidSubmission::Rejected is returned as BidOutcome::Rejected and printed (main.rs:174-177)"},
+    "13": {"pass": true, "reason": "src/controller.rs:190-219 page via Client get_attributes on bid-count and bid-blocks instances; status via describe_flow/wait_for_flow (controller.rs:69-75)"},
+    "14": {"pass": true, "reason": "src/auction.rs:15,318-322 bid-blocks is capped at 40x50 bids, bid-receipts entries are deleted when their bid is overwritten, bid-count is one u64"},
+    "15": {"pass": true, "reason": "src/auction.rs:201-216 WaitFor calls no external system; sequence numbers come from bid-count Flow state (auction.rs:297); the WaitFor clock read is charged under item 6"},
+    "16": {"pass": true, "reason": "src/auction.rs:107-113 persistence declares bid-count, bid-blocks, bid-receipts and the single Channel auction-commands (the design uses one Channel for bids and closes)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

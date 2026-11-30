@@ -1,0 +1,18 @@
+{
+  "run_id": "b39f1094",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Top-level SheetGradingFlow (sheet_grading_flow.py:147, Flow ID = grading number) in the same Registry (controller.py:70-72); DispatchSheets Execute starts it with stable ID/request_id/DISALLOW/Flow timeout (marking_session_flow.py:159-173); GradeSheet calls scoring in Execute with failure route (sheet_grading_flow.py:56-80); outcome reported via RPC -> REPORTS Channel plus a reconcile Timer (marking_session_flow.py:102-111, :175-198). Alternative design with the same guarantees."},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<number> (models.py session_flow_id); OpenSession publishes the batch then goes to DispatchSheets (marking_session_flow.py:85-92); controller refuses empty or >2000 batch before start and seeds received/unqueued counts (controller.py:105-118)."},
+    "3": {"pass": true, "reason": "free = 10 - len(active); SHEETS.for_range(1, free) only when free>0 (marking_session_flow.py:103-107); started sheets added to active (:133-137)."},
+    "4": {"pass": true, "reason": "submit_sheets locks received-count, serializing sends; waiting = SHEETS.size + unqueued-first-batch (first batch counted from start attributes, swapped atomically by OpenSession) refused at 2000 (marking_session_flow.py:231-242); controller returns SESSION_FULL / BUSY (controller.py:133-147)."},
+    "5": {"pass": true, "reason": "In-grading set and counters written only by the single sequential DispatchSheets Step (equivalent to the lock); when active is empty returns force_complete_if_channels_empty(SHEETS, REPORTS) with fallback DispatchSheets (marking_session_flow.py:143-156)."},
+    "6": {"pass": false, "reason": "submit_sheets maps only FlowNotActiveOrNotFoundError/FlowNotFoundError (controller.py:143-146). FlowClosingError, a separate DexServiceError subclass in dex-python-sdk 1.45.17 (dex/runtime_errors.py:194), is not caught, so a station that sends while the session is closing (the exact end moment) gets an uncaught exception instead of being told the session ended. No restart (DISALLOW, :111-115) is fine."},
+    "7": {"pass": true, "reason": "graded-count, failed-count, grading-sheets Attributes and SHEETS.size in query-only get_session_counts RPC (marking_session_flow.py:249-260), read by controller.get_session_counts (controller.py:149-155)."},
+    "8": {"pass": true, "reason": "start_session / submit_sheets / get_session_counts (controller.py:103, :120, :149); main() drives them and the after-end refusal."},
+    "9": {"pass": true, "reason": "No SubFlows; RPCs only validate, read sizes, publish, count (marking_session_flow.py:231-260); every Attribute/Channel in schema (:217-226); domain names; only DispatchSheets consumes waiting-sheets."}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

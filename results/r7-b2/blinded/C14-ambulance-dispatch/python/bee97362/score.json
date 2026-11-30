@@ -1,0 +1,19 @@
+{
+  "run_id": "bee97362",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:48-51 go_to_many starts three FindLocation (Alpha/Bravo/Charlie); flow.py:64 winner returns go_to(RequestStations).with_canceling_sibling_steps(FindLocation, AllGeocodersFailed); async execute is canceled by its asyncio task (SDK equivalent of the signal, context.py is_cancellation_requested doc), services.py:32-35 geocode awaits and aborts on cancel"},
+    "2": {"pass": true, "reason": "flow.py:58-59 RetryPolicy(maximum_attempts=3, total_duration=13m).on_execute_failure_proceed_to(GeocoderFailed); flow.py:68-71 GeocoderFailed publishes to FAILURES and dead_end(), so only that branch ends"},
+    "3": {"pass": true, "reason": "flow.py:62-64 only the winning FindLocation.execute sets LOCATION (Location carries provider, services.py:9) in the same decision that cancels siblings; GeocoderFailed writes no location"},
+    "4": {"pass": true, "reason": "flow.py:89-91 REPLIES.fork with one RequestCrew per station from nearest(location) (services.py:30 returns 5) plus ChooseCrews; flow.py:101 RequestCrew returns REPLIES.end_branch(round, crew) with crew and eta_minutes"},
+    "5": {"pass": true, "reason": "flow.py:107 Wait.until(REPLIES.for_branches(input, 2)); flow.py:109-115 reads branch_results (consumed results in commit order) and go_to(DispatchCrew).with_canceling_sibling_steps(RequestCrew); RequestCrew async handler cancel aborts request_crew (services.py:37-40)"},
+    "6": {"pass": true, "reason": "No for_remaining_branches anywhere in flow.py; the round is never reset, later station answers are not awaited"},
+    "7": {"pass": true, "reason": "flow.py:123-127 dispatch in async execute with reference sha256(incident.number + station), stable across retries; one DispatchCrew per crew (index 0 then 1), DISPATCHED appended only after confirmed call"},
+    "8": {"pass": true, "reason": "flow.py:35-37 LOCATION (with provider field) and DISPATCHED (plus SELECTED, STATUS) Attributes; controller.py:46 client.get_attributes reads them"},
+    "9": {"pass": true, "reason": "controller.py:37-41 Flow ID 'incident-'+sha256(number), request_id hashes number+address with IdReusePolicy.DISALLOW and ignore_already_started (one Flow per incident, same as reference); controller.py:46-54 reads Attributes"},
+    "10": {"pass": true, "reason": "WaitFors only wait on FAILURES.for_n(3) (flow.py:77) and the Join (flow.py:107), no external calls; flow.py:148 schema declares all 5 Attributes, Channel and Join; domain names; provider/station calls have asyncio.wait_for 210s plus 4-minute execute_method_timeout (flow.py:58,61,97,100)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C1-expense-approval/PROMPT.unspecified.md",
+  "started_at": "2026-11-27T04:20:22Z",
+  "finished_at": "2026-11-27T04:24:40Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built on Dex (TypeScript, `@superdurable/dex` 1.45.16). All 7 integration tests pass against a real local Dex Server, and the demo ran end to end.\n\n**Files** (all in the current directory)\n- `src/expense-claim-flow.ts` is the process. There is one Flow per claim, with Flow ID `expense-claim-<claimNumber>`.\n- `src/controller.ts` is the minimal controller. `submitClaim`, `decide` and `getClaim` cover the user actions. `retryReimbursement` and `expireManagerDeadline` are operator and test actions.\n- `src/services.ts` holds the payroll stand-in, which returns a fixed result.\n- `src/application.ts` wires the Worker and Client.\n- `src/main.ts` is a demo. `test/integ.test.ts` holds the tests.\n- `README.md` has the model, run commands and assumptions.\n\n**How each requirement is met**\n- **Auto-approval:** claims of 500 USD or less are approved by \"system\" and go straight to payment. Larger claims wait for the employee's manager.\n- **Escalation:** the manager's decision races a durable 3-day timer. When the timer wins, the claim moves to the finance director, who has no deadline. A manager decision after that is refused.\n- **One decision counts:** all decisions go through one RPC that shares a lock with the deadline step. The first decision commits and closes the window. Anyone else gets `accepted:false` with a reason (`ALREADY_DECIDED`, `ESCALATED_TO_FINANCE_DIRECTOR`, `NOT_YOUR_TURN`, `NOT_AUTHORIZED`). A decision is never accepted and then ignored.\n- **Decision role:** each decision records whether it came from the manager, the finance director or the system, plus the actor and comment.\n- **Paid exactly once:** every payroll attempt uses the same reference, `reimbursement-<flowId>`. A test where payroll times out after paying shows one payment. Payroll outages are retried with capped backoff for 3 days. If that is exhausted, the claim stays approved with a payment note until an operator calls `retryReimbursement`.\n- **Visibility:** `getClaim` returns the status (`PENDING_MANAGER_DECISION`, `PENDING_FINANCE_DIRECTOR_DECISION`, `APPROVED`, `REJECTED` or `PAID`), who must decide, the decision, and the payment number once paid. It also works after the claim has closed.\n\nThe FDG analyzer (`dexcli visualize`) reports the Flow as valid with no diagnostics.\n\n**Assumptions**\n- Amounts are USD with at most two decimals, stored as cents. Exactly 500.00 counts as auto-approved.\n- There is one finance director identity, `FINANCE_DIRECTOR_ID` (default `finance-director`).\n- The controller trusts the `actor` it is given; authentication belongs to the caller. The Flow checks that the actor is the claim's manager (or the finance director) and not the employee.\n- A claim number can be submitted once. Repeating the identical request is safe, and a different claim with the same number returns `duplicate_claim_number`.\n- The 3-day deadline is tested by skipping the timer, not by shortening it.\n\nTypeScript is pinned to 5.9.3. The FDG analyzer fails on TypeScript 7.\n\nFor testing I started one `dexcli dev` on ports 18801/18802 with its own state directory under `.local`, and stopped it by its PID (306). I did not touch any other processes.",
+  "usage": {
+    "input_tokens": 68,
+    "cache_creation_input_tokens": 101127,
+    "cache_read_input_tokens": 2837212,
+    "output_tokens": 31941,
+    "output_tokens_details": {
+      "thinking_tokens": 8410
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 101127,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1203,
+        "cache_read_input_tokens": 119988,
+        "cache_creation_input_tokens": 351,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 351
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0077752000000002,
+  "num_turns": 36
+}

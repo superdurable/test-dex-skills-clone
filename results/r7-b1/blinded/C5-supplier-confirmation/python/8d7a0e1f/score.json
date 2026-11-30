@@ -1,0 +1,22 @@
+{
+  "run_id": "8d7a0e1f",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "purchase_order.py:120-130 confirm_order/decline_order take a note and publish Response to RESPONSES via admit() (99-104); no external call; the WINDOW_CLOSED write is the skill's reply-window lock, and AwaitResponse decides only from Channel/Timer, never by reading it"},
+    "2": {"pass": true, "reason": "purchase_order.py:42 one waiting Step with Wait.any_of(RESPONSES.for_one(), Timer 48h); execute 49-65 checks consumed results then has_timer_fired() (equivalent: a Timer win consumes nothing), raises if neither, routes to FulfilOrder/CloseOrder confirmed/declined/cancelled; no polling. Timer duration computed from flow_started_at+48h-now (41) is a schedule computation, not a clock comparison"},
+    "3": {"pass": true, "reason": "purchase_order.py:50,100-102 WINDOW_CLOSED under lock closes the window on the first admitted action and in Execute; later RPCs return \"closed\"; no later Step consumes RESPONSES except TakeAdmittedResponse (70-80), the skill's size-check path for an answer committed before the locked close"},
+    "4": {"pass": false, "reason": "purchase_order.py:26,99-104 one RESPONSES Channel and the first admitted RPC closes the window, so a decline that commits first wins; Execute takes responses[0] (53) without preferring confirmation; README 'Race limitations' admits confirmation cannot be guaranteed to win"},
+    "5": {"pass": true, "reason": "purchase_order.py:85-88 FulfilOrder.execute calls hand_to_fulfilment(input, context.flow_id), reached only when outcome == \"confirmed\" (56-57, 78-79); not in an RPC"},
+    "6": {"pass": true, "reason": "purchase_order.py:88,96 graceful_complete(\"confirmed\"/OUTCOME) plus OUTCOME Attribute set in branches (54,62,76), read by Client get_attributes in controller.py:27"},
+    "7": {"pass": true, "reason": "purchase_order.py:59-64 Timer branch sets OUTCOME \"cancelled\" and CloseOrder returns graceful_complete(\"cancelled\") (96), not a failure"},
+    "8": {"pass": true, "reason": "controller.py:42 client.start_flow(self.flow, order_id, order, options) with Flow ID = purchase order number"},
+    "9": {"pass": true, "reason": "controller.py:49-60 client.invoke_rpc(confirm_order/decline_order, order_id, note, request_id); FlowNotActiveOrNotFoundError/FlowClosingError reported as {result: closed, state}, lock conflicts retried with bounded backoff"},
+    "10": {"pass": true, "reason": "controller.py:26-29 read() returns OUTCOME Attribute via get_attributes (readable after close per SDK client.get_attributes docs); RPC result \"accepted\" is only admission, the outcome comes from read"},
+    "11": {"pass": true, "reason": "purchase_order.py:128-130 cancel_order publishes Response(\"cancelled\") to the same RESPONSES Channel Condition in the same AnyOf as answers and Timer (42), Execute routes to CloseOrder cancelled (54,58); after decision returns \"closed\"; controller.py:49,53 invokes it via invoke_rpc. Shared Channel instead of a fourth Condition gives the same wake-up and durability guarantees"},
+    "12": {"pass": true, "reason": "purchase_order.py:40-42 wait_for only builds the AnyOf (reads local clock for duration, no external system); execute decides from RESPONSES.results, has_timer_fired and RESPONSES.size (49-65), as the skill's reply-window pattern prescribes"},
+    "13": {"pass": true, "reason": "purchase_order.py:117-118 PersistenceSchema.of(WINDOW_CLOSED, OUTCOME, NOTE, SERVICE_RESULT, RESPONSES) declares the only Channel; types Order, Response, PurchaseOrder, AwaitResponse, FulfilOrder are domain names"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

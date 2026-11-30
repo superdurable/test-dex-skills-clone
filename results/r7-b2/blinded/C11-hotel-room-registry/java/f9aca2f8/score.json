@@ -1,0 +1,19 @@
+{
+  "run_id": "f9aca2f8",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One long-lived RoomFlow per room, ID room-<hotel>-<room> (RoomFlow.java:56); registerRoom validates hotel code [A-Za-z0-9_] without '-' (RoomController.java:30,52), so the first '-' splits unambiguously; changes are the changeRoom RPC writing Attributes (RoomFlow.java:206). Note: changeRoom/getRoom/watchRoom do not re-validate, but an unregistrable hotel code cannot alias a second real room"},
+    "2": {"pass": true, "reason": "All room Attributes use syncToAttributeStore (RoomFlow.java:30-40); startFlow sets configOverride attributeStoreNames(room_states) (RoomController.java:66); attribute-store.yaml maps store room_states to public.room_states with row key template; no SQL writes in code"},
+    "3": {"pass": true, "reason": "No Step or RPC reads SQL; getRoom reads Flow Attributes via client.getAttributes (RoomController.java:126)"},
+    "4": {"pass": true, "reason": "RegisterRoom.execute calls pms.registrationNumber(context.getFlowId()) and sets record + registration_number + revision=1 in one commit, then goTo SetUpKeyCards (RoomFlow.java:88-97); controller waits waitForAttributeMatch(revision > 0), written in the same commit as the number (RoomController.java:74), then reads the record"},
+    "5": {"pass": true, "reason": "SetUpKeyCards calls keyCards in Execute with reference flowId+\"-key-cards\", methodTimeout 20m, heartbeatTimeout 21m, explicit retry maxAttempts 3 (RoomFlow.java:140-157); RecordKeyCardResult writes key_card_result under revision lock and deadEnd keeps the Flow open (RoomFlow.java:170-177)"},
+    "6": {"pass": true, "reason": "Request ID = SHA-256 of canonical complete details with ignoreAlreadyStarted(true) (RoomController.java:63-64,162); FlowAlreadyStartedException mapped to REFUSED_DIFFERENT_DETAILS (RoomController.java:68); ALLOW_IF_PREVIOUS_FAILED only reopens after an abnormal close, which here only happens when registration failed before any record existed (RoomFlow.java:110,125)"},
+    "7": {"pass": true, "reason": "changeRoom declares @RPC(lockAttributes = {\"revision\"}) (RoomFlow.java:206) plus an expectedRevision check; controller maps RpcLockConflictException to BUSY_TRY_AGAIN (RoomController.java:95)"},
+    "8": {"pass": true, "reason": "revision set to 1 by RegisterRoom, incremented by changeRoom and both key-card result Steps under the revision lock (RoomFlow.java:73-77,177,197,244); watchRoom uses waitForAttributeMatch(revision > lastSeen) then getRoom (RoomController.java:154-159)"},
+    "9": {"pass": true, "reason": "changeRoom only validates, sets Attributes, and returns (RoomFlow.java:207-246); Instant.now() is not an external call"},
+    "10": {"pass": true, "reason": "PersistenceSchema.of lists all seven Attributes (RoomFlow.java:68-69); Flow and Step names RoomFlow, RegisterRoom, SetUpKeyCards, RecordKeyCardResult, RecordKeyCardFailure, RegistrationFailed are domain names"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

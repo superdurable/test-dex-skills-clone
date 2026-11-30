@@ -1,0 +1,23 @@
+{
+  "run_id": "1ccc62bc",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:82-94 StartRound uses OUTCOMES.fork_with_round_key + go_to_many, one CheckApproval branch per adjustment (Join fork is goToMany)"},
+    "2": {"pass": true, "reason": "flow.py:31,80 single SHEET_TOKEN Channel published once in StartRound; AcquireTurn.wait_for (flow.py:185) SHEET_TOKEN.for_one(); token returned only at section exits (SaveSheet:260, Withdraw/Fail* steps); no Attribute lock"},
+    "3": {"pass": true, "reason": "flow.py:205-265 OpenDraft, ComputeRevision, SaveSheet are separate Steps, each _options() with RetryPolicy(maximum_attempts=2) (flow.py:48-52); a save retry does not recompute"},
+    "4": {"pass": true, "reason": "AcquireTurn->FailAcquire (flow.py:182), OpenDraft->FailOpenDraft (210), ComputeRevision->FailCompute (230), SaveSheet->FailSave (254); each release Step records FAILED and publishes the token"},
+    "5": {"pass": true, "reason": "flow.py:236-237 obsolete routes to WithdrawAdjustment (270-282), which records WITHDRAWN, publishes the token and end_branch, skipping SaveSheet; separate exit Step instead of same Execute, same guarantee (discard errors swallowed so it cannot exhaust in practice)"},
+    "6": {"pass": true, "reason": "flow.py:151-152 CheckApproval goes straight to AcquireTurn on pass; branches compete for the token with no department chain"},
+    "7": {"pass": true, "reason": "flow.py:99-109 AwaitAllOutcomes waits OUTCOMES.for_all_branches and graceful_complete(report) with every branch result; started_at set at section entry (AcquireTurn.execute flow.py:188), finished_at at each exit (_outcome flow.py:65)"},
+    "8": {"pass": true, "reason": "flow.py:108-109 report is both the completion output and the round-report Attribute; controller.py:56,79 reads both via Client"},
+    "9": {"pass": true, "reason": "flow.py:184-188 AcquireTurn WaitFor only SHEET_TOKEN.for_one(), Execute only go_to(OpenDraft); token released only at exit Steps"},
+    "10": {"pass": true, "reason": "controller.py:42-49 client.start_flow(flow, round_id, RoundRequest(round_id, adjustments)) with Flow ID = round ID (e.g. 2026-Q4), IdReusePolicy.DISALLOW"},
+    "11": {"pass": true, "reason": "controller.py:72-79 wait_for_flow then result.single_output(RoundReport); get_state also reads the REPORT Attribute (controller.py:56)"},
+    "12": {"pass": true, "reason": "Only WaitFors are SHEET_TOKEN.for_one() (flow.py:185) and OUTCOMES.for_all_branches (101), no external calls; branches decided by approval/compute results and input only"},
+    "13": {"pass": true, "reason": "flow.py:375 PersistenceSchema.of(SHEET_TOKEN, REPORT, OUTCOMES); token Channel carries only the constant string 'sheet' (flow.py:35)"},
+    "14": {"pass": true, "reason": "No canceling decision anywhere in budget_round/ (grep 'cancel' empty); branches end via end_branch only"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

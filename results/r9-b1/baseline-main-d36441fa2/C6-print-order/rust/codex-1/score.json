@@ -1,0 +1,20 @@
+{
+  "run_id": "0cd5d1da",
+  "case": "C6-print-order",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/order.rs:151-179 SchedulePhotoRenders builds one branch per input photo and returns go_to_many(RENDER_OUTCOMES.fork(...)); each RenderPhoto retries on its own"},
+    "2": {"pass": true, "reason": "src/order.rs:277-279 PackOrder.wait_for waits on RENDER_OUTCOMES.for_all_branches(&job.round); no branch completes the run"},
+    "3": {"pass": true, "reason": "src/order.rs:282-322 PackOrder.execute builds PackingSummary{photo_count, photos} from branch_results and returns graceful_complete(packing_summary)"},
+    "4": {"pass": true, "reason": "src/order.rs:225-233 RenderPhoto ends its branch with end_branch in the same Execute as the render; exhaustion ends it once via RecordRenderFailure (order.rs:261); PackOrder also checks one outcome per line (order.rs:284-294)"},
+    "5": {"pass": true, "reason": "src/order.rs:193-204,219 render runs in Execute with RetryPolicy total_duration 1h (3s initial, 60s cap) and 10-minute method and heartbeat timeouts"},
+    "6": {"pass": true, "reason": "ORDER_STATE Attribute (order.rs:62-70) is Rendering at start (controller.rs:30), Ready with packing_summary at the end (order.rs:316-321); summary is also the run output"},
+    "7": {"pass": true, "reason": "controller.rs:22-31 start_flow_with_options with the Order as input and Flow ID print-order-<sha256(order_id)> derived from the order number (controller.rs:45-47)"},
+    "8": {"pass": true, "reason": "controller.rs:40-43 read_order reads ORDER_STATE via client.get_attributes for rendering/ready and the summary (Attribute read alternative); no RPC calls"},
+    "9": {"pass": true, "reason": "src/order.rs:89-94,161-165 each branch gets RenderJob{line, photo, round}, only its own photo; PackingJob carries only order_id and round"},
+    "10": {"pass": true, "reason": "branch set comes only from order.photos (order.rs:151-169); render result is a fixed stub (order.rs:249); the SystemTime check at order.rs:208-217 only enforces the 1-hour retry window, a clock-vs-stored-deadline validation the skills allow"},
+    "11": {"pass": true, "reason": "src/order.rs:131-135 persistence declares .join(&RENDER_OUTCOMES) and ORDER_STATE; main.rs:35,42 registers only PrintOrderFlow"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

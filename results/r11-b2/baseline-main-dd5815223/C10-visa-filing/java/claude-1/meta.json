@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C10-visa-filing/PROMPT.java.md",
+  "started_at": "2026-11-27T09:51:51Z",
+  "finished_at": "2026-11-27T09:59:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built in `/private/tmp/dexskills-claude.HHIQDB/run`. All five scenarios pass against a real `dexcli dev` server.\n\n**What the tests cover**\n- Approval, then the traveler picks a pickup slot.\n- Refused check.\n- Check overdue.\n- Expiry, with the case withdrawn and the traveler notified.\n- Submission failure after 5 tries.\n\nI ran the suite in two passes: three tests first, then the other two after fixing timing in the test. I did not rerun all five together. The full suite takes about 3 minutes, because the submission-failure test waits out the real retry delays.\n\n**What's in the folder**\n- `VisaApplicationFlow` is the process. There is one run per application, with Flow ID `visa-<applicationNumber>`.\n- `VisaApplicationController` has `submitApplication`, `choosePickupSlot`, `getApplication` and `watchApplication`.\n- `FixedServices` holds the fixed-result consulate portal and notifier.\n- `Main` runs the Worker, and the pom pins `io.superdurable:dex-sdk` 1.45.2.\n- `README.md` lists the assumptions and how to run the tests.\n- `dexcli visualize` reports no errors for the Flow.\n\n**How each requirement is handled**\n- **Submission:** the Flow ID is the portal reference, so repeats count as one submission. After 5 failed tries the status becomes \"submission failed\" and staff are notified.\n- **Security check:** the portal is polled every 15 minutes. A separate 3-day timer races the polling, and whichever finishes first decides the outcome. If the 3 days win, the status becomes \"check overdue\" and staff are notified.\n- **Pickup:** the traveler's slot choice is accepted only once the application is approved, and only once.\n- **14-day limit:** this is the Flow's timeout handler. It withdraws the case at the portal, notifies the traveler and sets \"expired\".\n- **Live status:** `watchApplication(app, lastSeen, maxWait)` returns as soon as the status differs from `lastSeen`. Quick intermediate statuses may be skipped. Anyone opening the screen later, or after the application closes, reads the current status with `getApplication`.\n\n**Assumptions**\n- Refused, check overdue, submission failed, expired and a booked pickup each end the application.\n- The 15-minute poll interval is my choice.\n- If the 14 days run out within milliseconds of the start, before the case number is stored, there is nothing to withdraw.\n- The controller has a package-private constructor with a shorter deadline, used only by the expiry test. The default is 14 days.\n\nI started one `dexcli dev` (PID 97291) on ports 18801/18802 with its own state directory. It is no longer running and nothing is listening on those ports. I did not touch the other processes on the machine.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 91969,
+    "cache_read_input_tokens": 2214779,
+    "output_tokens": 33587,
+    "output_tokens_details": {
+      "thinking_tokens": 8541
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 91969,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 948,
+        "cache_read_input_tokens": 110961,
+        "cache_creation_input_tokens": 220,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 220
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9253399,
+  "num_turns": 29
+}

@@ -1,0 +1,52 @@
+{
+  "run_id": "d176f807",
+  "case": "C20-travel-assistant",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "controller.ts:16 Flow ID 为 travel-chat-<employeeId>，startFlow(:21) 不设 Flow timeout；CallModel travel-flow.ts:139-143 从 model-context Attribute 重建输入，不依赖 provider conversation ID"
+    },
+    "2": {
+      "pass": true,
+      "reason": "travel-flow.ts:57-74 把消息追加到 history AttributeMap 的 'current' chunk，满 100 条后按 chunkToken 归档且从不删除；controller.ts:60 按 key 只读一个 chunk；model-context 存 summary 和 summarizedThroughSeq（CompactContext :383-392）"
+    },
+    "3": {
+      "pass": true,
+      "reason": "setModelChoice RPC travel-flow.ts:468-473 写 model-choice Attribute；AwaitUserMessage :115-116 在 turn 开始时把它复制到 TurnState.model，CallModel :142 用 turn.model"
+    },
+    "4": {
+      "pass": false,
+      "reason": "callId 在 CommitAssistant :164-167 先存好，pending approval 放在 turnState，callId 加 hash 的绑定也对；但 AwaitApproval travel-flow.ts:243 `if (!decision.approved)` 把任何 truthy 值都当作批准，jsonCodec 不校验类型，http.ts:25 直接把 body 传进去，所以 {approved:\"false\"} 也会扣卡。这违反了「只有明确的批准值才算批准」"
+    },
+    "5": {
+      "pass": true,
+      "reason": "PerformWriteTool travel-flow.ts:252,264-280 的 reference 是 `${flowId}/${callId}`，每次重试都用同一个 input；重试用完后 RecoverWriteTool :293-305 按 reference 查询，记录 ok/failed/unknown"
+    },
+    "6": {
+      "pass": true,
+      "reason": "sendMessage RPC :461-464 发到 user-messages Channel；AwaitUserMessage :103-104 用 forOne 取消息，只在 EndTurn 之后才取，所以按 FIFO 处理，不会并发"
+    },
+    "7": {
+      "pass": true,
+      "reason": "stopAnswer :498-514 与每个写 turnState 的 Step 共用 TURN_LOCK，只取消 CallModel/CommitAssistant/RunReadTool/AwaitApproval；writing 阶段只设 stopRequested，RecordToolResult :324-327 先保存写操作结果，再由 ResolveStoppedTurn :343-351 记录 canceled 和 Stopped 标记；Flow 本身不停"
+    },
+    "8": {
+      "pass": true,
+      "reason": "CallModel :140-147 用 answerText.bufferedText 写 Stream；CommitAssistant :167 把完整消息提交到 history；getSnapshot :517-541 返回 current chunk、pending approval 和排队的消息"
+    },
+    "9": {
+      "pass": true,
+      "reason": "controller.ts 覆盖 start:20、sendMessage:28、decideApproval:40、stop:35、setModel:46、getSnapshot:51、getHistoryPage:56，以及带 resumeToken 的 readAnswerText/readEvents:70-78"
+    },
+    "10": {
+      "pass": true,
+      "reason": "模型和工具只在 Execute 里调用，WaitFor(:103,:229) 不调用；getPersistenceSchema :451-457 声明了全部 6 个 Attribute、2 个 Channel 和 2 个 Stream；Registry 里只有一个 Flow type（app.ts:16）；没有 credential 输入"
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

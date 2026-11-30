@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C19-exam-sheet-marking/PROMPT.java.md",
+  "started_at": "2026-11-26T20:41:07Z",
+  "finished_at": "2026-11-26T20:55:43Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The marking-session process, a scoring job per sheet, and a minimal HTTP controller are built and compile. I tested the main behaviours below on my own `dexcli dev` stack. Real scoring and worker-crash recovery are untested.\n\nI used the Dex Java SDK 1.45.2 and Maven. The code is in `src/main/java/exam/marking/` and the README has the run commands. I stopped the `dexcli dev` stack and the controller I started, by their saved PIDs. Your own `dexcli dev` and the other processes were left alone.\n\n**How it works**\n- **Session:** each session is one long-lived process, `marking-session-<n>`, with ten grading slots. That is how the 10-at-a-time license limit is enforced.\n- **Grading job:** each sheet is its own job, numbered `grading-<session>-<sheetId>`. The job calls the scoring service and stores its status and score. Markers look it up and regrade it by that number.\n- **Waiting limit:** a sheet sent while 2,000 are waiting is told to send again in 30 seconds. The waiting list is kept in an AttributeMap, because a Dex Channel holds at most 1,000 pending messages.\n- **Ending a session:** the check for \"nothing waiting and nothing being graded\", the session end, and sheet admission all run under one lock. A sheet is either counted before the session ends and graded, or refused afterwards.\n- **Counts:** marking leads read graded, being graded, and waiting for a session, and they still work after it ends.\n- **Stub:** the scoring service is a stub that returns a fixed score. `SCORING_DELAY_MS` makes it slow for local testing.\n\n**Controller (HTTP/JSON, started with `MarkingApp`)**\n\n| Action | Call |\n| --- | --- |\n| Start a session | `POST /sessions/{n}` with 1 to 2,000 sheets |\n| Station sends a sheet | `POST /sessions/{n}/sheets` |\n| Session counts | `GET /sessions/{n}` |\n| Look up a sheet | `GET /gradings/{gradingNumber}` |\n| Regrade | `POST /gradings/{gradingNumber}/regrade` |\n\nSending a sheet answers 202 for accepted or duplicate, 429 with `Retry-After` for full or busy, and 410 once the session has ended.\n\n**What I tested**\n- At most 10 sheets graded at once, with 25 sheets in the first batch.\n- The 2,000 limit, where the sheet after the 2,000th got 429.\n- A repeated send of the same sheet, answered as a duplicate.\n- 30 stations sending at once, all accepted.\n- The session ending by itself with every sheet graded, then a later sheet refused with 410.\n- Regrading a finished sheet, and a 404 for an unknown session.\n\n`dexcli visualize` marks both process definitions valid. The only warnings are `start_input_unresolved`, because the input types are in `Models.java` rather than the Flow files.\n\n**Assumptions I made**\n- Sheet IDs are unique within a session, and a repeated send of one is ignored. Session numbers use letters, digits, `_` and `.`.\n- The first batch must be 1 to 2,000 distinct sheets, and a session number is never reopened after it ends.\n- A sheet whose scoring fails after 3 attempts counts as \"failed\", not graded, and the session can still end. A marker can regrade it.\n- A regrade is refused while the job is still running. If a regrade replaces a run before the session has read it, that sheet counts as graded.\n- The limit of 10 applies per session. Regrades started by markers are outside it.\n\n**Known limits**\n- Each send of a sheet loads the whole waiting list, up to 2,000 small records. That is fine for this version but not tuned for heavy load.\n- With a very large burst, a station can get a 429 busy answer and should send again.\n- Real scoring, scoring runs of up to an hour, and recovery after a worker crash were not tested.",
+  "usage": {
+    "input_tokens": 80,
+    "cache_creation_input_tokens": 132345,
+    "cache_read_input_tokens": 4130084,
+    "output_tokens": 53595,
+    "output_tokens_details": {
+      "thinking_tokens": 20215
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 132345,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1324,
+        "cache_read_input_tokens": 149730,
+        "cache_creation_input_tokens": 1827,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1827
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.4784983999999999,
+  "num_turns": 41
+}

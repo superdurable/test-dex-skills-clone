@@ -1,0 +1,18 @@
+{
+  "run_id": "5910f09b",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per fill (controller.rs:47); ScheduleFirstReminder stores the parsed UTC instant (flow.rs:131-144), SendReminder WaitFor returns a durable Timer::by_duration to it (flow.rs:174-186), later due = sent_at + INTERVAL 3 days (flow.rs:218), Execute sends once and go_to(self) (flow.rs:221); no sleep or external scheduler. Delay uses Worker Utc::now instead of Dex time, which the rubric does not forbid."},
+    "2": {"pass": true, "reason": "RecordRefill/RecordStop RPCs set END_REASON and publish ENDED with the reason (flow.rs:75-82, 100-104; one Channel with payload is an accepted alternative); wait is AnyOf(ENDED.for_one, Timer) (flow.rs:183-186); Execute checks END_REASON first, which the RPC writes atomically with the publish, so no-reason implies the Timer path (flow.rs:190-195); RPC lock END_REASON is not held by any Step, so the SMS call is not under it (design 1)."},
+    "3": {"pass": true, "reason": "SMS call in Execute with reference refill:<sha256(flow_id)>:<reminders_sent+1> (flow.rs:197-201, 215); number advances only after a confirmed send; retry via RecoverReminder reuses it; services-summary shows no key applied twice and one reference per key."},
+    "4": {"pass": true, "reason": "SCHEDULE.reminders_sent written by SendReminder after each send (flow.rs:216-220), END_REASON Attribute written by the RPCs; both read with client.get_attributes (controller.rs:95)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder Execute parses; unreadable -> first_time_unreadable=true and due = flow_started_at (flow.rs:131-141), so WaitFor skips immediately and sends now (flow.rs:175-177), then 3-day cycle; parse failure never fails the run."},
+    "6": {"pass": true, "reason": "parse_first_reminder parses the IANA zone with chrono-tz and converts via zone.from_local_datetime(...).single() to UTC (flow.rs:107-119); deterministic, no external call; test covers DST gaps/overlaps (flow.rs:250-261)."},
+    "7": {"pass": true, "reason": "controller::start uses fill_id as Flow ID with request ID, ignore_already_started, Disallow (controller.rs:36-53); end invokes RECORD_REFILL / RECORD_STOP (controller.rs:55-83); status reads sent count, end reason, unreadable flag (controller.rs:94-121)."},
+    "8": {"pass": true, "reason": "WaitFor only reads Attributes and builds Conditions (flow.rs:168-187), no SMS or other external call; INTERVAL = TimeDelta::days(3) constant (flow.rs:14), nothing shortens it."},
+    "9": {"pass": true, "reason": "PersistenceSchema declares SCHEDULE, END_REASON, ENDED (flow.rs:93-98); Registry registers only RefillReminderFlow (main.rs:81-82, 117)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

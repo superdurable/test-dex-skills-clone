@@ -1,0 +1,18 @@
+{
+  "run_id": "5c060d69",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "SheetGradingFlow is its own Flow type in the same Registry (DexRuntime.java:40), ScoreSheet calls ScoringService in Execute (SheetGradingFlow.java:67); session starts it via Client with stable Flow ID = grading number and requestId (MarkingSessionFlow.java:215-220) and waits durably on a per-sheet ChannelMap report plus reconcile Timer (MarkingSessionFlow.java:238-265): the allowed top-level-Flow design"},
+    "2": {"pass": true, "reason": "Flow ID marking-session-<no> (MarkingSessionFlow.java:51); OpenSession queues the first batch and goToMany 10 TakeSheet (MarkingSessionFlow.java:135-151); controller refuses an empty batch and trims to 2,000 before start, returning the overflow to resend (MarkingController.java:26-33)"},
+    "3": {"pass": true, "reason": "fixed pool of 10 worker branches TakeSheet->StartGrading->AwaitGrading->FinishSheet->TakeSheet (MarkingSessionFlow.java:147-151, 304), each holds one grading; all wait on any wake lane so all 10 slots are used while sheets wait (MarkingSessionFlow.java:165)"},
+    "4": {"pass": true, "reason": "submitSheets @RPC(lockAttributes=session) checks waiting against 2,000 and queues only what fits, under the same session lock OpenSession/TakeSheet/FinishSheet take (MarkingSessionFlow.java:81-102); 4 wake lanes keep each Channel at 500; controller retries lock conflicts then reports TRY_LATER/FULL (MarkingController.java:59-74)"},
+    "5": {"pass": true, "reason": "grading counter +1 in TakeSheet and -1 in FinishSheet, both under the session lock (MarkingSessionFlow.java:171,185,292,297); equivalent end mechanism: FinishSheet sets ENDED and forceCompletes in one locked commit when waiting==0 && grading==0 (MarkingSessionFlow.java:299-301), and the admitting RPC holds the same lock, so a sheet admitted first keeps waiting>0 and a later one sees ENDED or a closed Flow; no Channel-size check race"},
+    "6": {"pass": true, "reason": "controller maps FlowClosing/FlowNotActiveOrNotFound/FlowNotFound to SESSION_ENDED after describeFlow (MarkingController.java:64-71), RPC also refuses on status ENDED (MarkingSessionFlow.java:88-90); start uses IdReusePolicy.DISALLOW, never restarts (MarkingController.java:42)"},
+    "7": {"pass": true, "reason": "graded, grading, and waiting counters live in the locked session Attribute, kept consistent with the queue in every writer, read via Client getAttributes also after the end (MarkingController.java:78-86); waiting from a locked counter instead of Channel size is an equivalent, consistent read"},
+    "8": {"pass": true, "reason": "startSession (startFlow + waitForStepCompletion), submitSheets (invokeRPC), getSessionCounts (getAttributes) in MarkingController.java:25-86, driven by Main.java"},
+    "9": {"pass": true, "reason": "Step types are class names without '-'; all Attributes/Maps declared (MarkingSessionFlow.java:75, SheetGradingFlow.java:38); two distinct Flow types; only TakeSheet consumes wake; submitSheets only validates, writes the queue entries and counter under lock (as the reference RPC writes its counter) and publishes; sheetGradingFinished only publishes"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

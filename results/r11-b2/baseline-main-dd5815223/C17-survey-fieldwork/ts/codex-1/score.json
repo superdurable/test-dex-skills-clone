@@ -1,0 +1,18 @@
+{
+  "run_id": "2c86b143",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow, Flow ID = fieldwork number (domain.ts:33, fieldwork-flow.ts:170-181); StartPanelFieldwork.execute starts via Client with requestKey(study runId, number, input) + ignoreAlreadyStarted (study-flow.ts:75-78); on FlowAlreadyStartedError claims only if persisted fieldworkAdmission.requestId matches, else records {rejected:true} as its own state (study-flow.ts:83-91); results durable via transactional recordFieldworkEnd Channel RPC plus reconcile read (study-flow.ts:287-290, 133-145); retry path uses ALLOW_IF_PREVIOUS_FAILED, which rejects an active run (fieldwork-flow.ts:180)"},
+    "2": {"pass": true, "reason": "FieldworkFlow in the same Registry (main.ts:14); input FieldworkInput matches study-flow.ts:72-74; panel call in CheckPanel.execute (fieldwork-flow.ts:60); completes with gracefulComplete(outcome) or forceFail (fieldwork-flow.ts:109-110)"},
+    "3": {"pass": true, "reason": "every start sets timeoutMs = 30 days with FlowTimeoutPolicy.FAIL (fieldwork-flow.ts:176-177, domain.ts:4); no Timer Step"},
+    "4": {"pass": true, "reason": "AssessStudy publishes only when no claimed job lacks a settled outcome (study-flow.ts:162-174); failed/timed-out/stopped runs are recorded as ended via report or the 60s reconcile that reads describeFlow + the run's retained snapshot (fieldwork-flow.ts:203-220); failed fieldwork listed as failed (study-flow.ts:239-242)"},
+    "5": {"pass": true, "reason": "quick closes when settled >= ceil(n/2) or all admitted ended, i.e. min(ceil(n/2), admitted) (study-flow.ts:165-175); every terminal state counts via report or reconcile; outcomes keyed by fieldwork number so counted once (study-flow.ts:125-131); rejected admissions excluded"},
+    "6": {"pass": true, "reason": "after quorum forks StopPanelFieldwork for every claimed job without a result (study-flow.ts:166-172), which calls the run-checked stopFieldwork RPC ending the run through its own Steps (fieldwork-flow.ts:154-167, 222-236); CollectStops waits for all stops before PublishStudyReport, which lists stoppedFieldworkNumbers (study-flow.ts:199-209, 235-237); Client via constructor provider"},
+    "7": {"pass": true, "reason": "report written to studyReport Attribute (study-flow.ts:244), read via client.getAttributes (controller.ts:89-93)"},
+    "8": {"pass": true, "reason": "POST /studies starts StudyFlow with Flow ID study-<studyNumber> and a request-bound Request ID (controller.ts:74-82); GET /studies/{n}/report reads the Attribute (controller.ts:86-99)"},
+    "9": {"pass": true, "reason": "no WaitFor calls external systems; study Flow declares no locks and its RPC takes none; child RPC lock fieldworkOutcome is held only by RecordPanelResult, which makes no external call (fieldwork-flow.ts:73-81); all Attributes/Channels/Joins declared (study-flow.ts:280-285, fieldwork-flow.ts:141-143); Flow types unique"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

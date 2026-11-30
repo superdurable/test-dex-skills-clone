@@ -1,0 +1,18 @@
+{
+  "run_id": "945b1d1f",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "BeginMigration goToMany starts reader and writer (src/migration.ts:109), but the Channel message carries only a page reference whose records live in a Worker-local SQLite spool (src/runtime.ts:20 .local/pages.sqlite, README 'All Workers ... on the local host use the same spool path'); rubric says a Worker-local store scores as a fail here, and a writer on another Worker forceFails at src/migration.ts:204-206"},
+    "2": {"pass": true, "reason": "FetchExportPage fetches one page per Execute and goTo itself with the next cursor in input (src/migration.ts:137,156); heartbeatTimeoutMs and executeMethodTimeoutMs 75_000 > 1 min (src/migration.ts:127-128); passes context.cancellationSignal to fetchPage"},
+    "3": {"pass": true, "reason": "Single writer chain AwaitExportPage waits pagesReady.forOne for the expected pageNumber (src/migration.ts:170,175) and WriteCatalogBatch writes records sequentially in page order (src/migration.ts:210-219); reader publishes pages in export order"},
+    "4": {"pass": true, "reason": "writeRecord(branchId, record.recordNumber, ...) runs in WriteCatalogBatch.execute (src/migration.ts:214), one record per call, record number as reference"},
+    "5": {"pass": true, "reason": "Last page message carries last=true on the same channel sequence (src/migration.ts:150, acceptable end-flag form); writer goes to FinishMigration only after writing the last page (src/migration.ts:223) and gracefulComplete there (src/migration.ts:247); reader branch ends with deadEnd (src/migration.ts:154)"},
+    "6": {"pass": true, "reason": "gracefulComplete({ recordsRead, recordsWritten }) (src/migration.ts:247); controller wait returns singleOutput(migrationReportCodec) (src/controller.ts:73)"},
+    "7": {"pass": true, "reason": "recordsRead set only in FetchExportPage (src/migration.ts:149), recordsWritten set only in WriteCatalogBatch (src/migration.ts:220); controller.progress reads them via client.getAttributes (src/controller.ts:49-51)"},
+    "8": {"pass": true, "reason": "flowId 'catalog-migration-<migrationNumber>' (src/controller.ts:25) used by startFlow (src/controller.ts:35), progress reads both counts (src/controller.ts:49), wait uses waitForFlow + singleOutput (src/controller.ts:67-73)"},
+    "9": {"pass": true, "reason": "Only WaitFor is AwaitExportPage waiting on a Channel (src/migration.ts:169-171); attributes and pagesReady channel declared in getPersistenceSchema (src/migration.ts:273); one Flow type CatalogMigration in the Registry (src/runtime.ts:31)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

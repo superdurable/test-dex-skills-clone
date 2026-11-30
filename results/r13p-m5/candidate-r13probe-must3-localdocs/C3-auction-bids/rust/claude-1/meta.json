@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must3-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-28T22:34:17Z",
+  "finished_at": "2026-11-28T22:41:04Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The Rust auction is built in `/private/tmp/dexskills-claude.yy2jQD/run` and works against a real Dex server. All three real-server tests pass, and so does the demo run (`cargo run`). `dexcli visualize` reports the Flow source as valid. The tests only run against a live server and are marked ignored.\n\nI started one `dexcli dev` (PID 6696, ports 18801/18802, its own state directory) and stopped it by that PID. I didn't touch any other process.\n\n- **How it works:**\n  - One Flow runs per lot. The Flow ID is the lot ID.\n  - The bid and end RPCs only append to one queue, with no locking, so simultaneous bids don't block each other.\n  - A single Step reads that queue in order, so bids are recorded in the order they were accepted.\n- **Invalid bids:** the controller refuses a missing bidder or a non-positive amount straight away with the reason. The Flow checks again.\n- **Ending:** the seller's end request goes through the same queue, so every bid accepted before it counts.\n- **Unsold:** each loop starts a fresh 30-day timer, so every bid restarts it. If the timer wins, the lot ends as unsold. A test skips the timer to cover this.\n- **Retention:** bids are stored in chunks of 50, and the newest 2,000 to 2,049 are kept. A test sent 2,230 concurrent bids and paged back through the kept bids without gaps.\n- **Reading:** `lot_status` returns open, ended (with the closing note) or unsold, plus the total bid count. `list_bids` returns 50 bids per page, newest first, using a `before_seq` cursor that stays valid while new bids arrive.\n- **Code:** `src/flow.rs` is the process, `src/controller.rs` is the controller, and `src/runtime.rs` and `src/main.rs` are the startup and demo driver. `README.md` has the run commands.\n\nAssumptions I made:\n- Amounts are `f64` US dollars. Storing integer cents would be safer for money.\n- An ended lot stays an open Flow rather than closing. Dex purges closed runs after 7 days by default, which would erase how the lot ended.\n- A bid that is accepted at the same moment the lot ends is still recorded, because it was already acknowledged.\n- Dex caps the intake queue at 1,000 pending events. In a huge burst the controller waits and retries for up to 60 seconds, using one request ID per bid so it is recorded only once. A bid placed from outside the controller would not get that retry.\n- If the timer fires just as bids arrive, those bids are processed first, and the lot is only marked unsold when the queue is empty.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 106747,
+    "cache_read_input_tokens": 2011759,
+    "output_tokens": 29419,
+    "output_tokens_details": {
+      "thinking_tokens": 11621
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 106747,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 885,
+        "cache_read_input_tokens": 125784,
+        "cache_creation_input_tokens": 1129,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1129
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9224458999999998,
+  "num_turns": 23
+}

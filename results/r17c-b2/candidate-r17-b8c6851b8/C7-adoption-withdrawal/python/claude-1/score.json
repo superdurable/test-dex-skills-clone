@@ -1,0 +1,23 @@
+{
+  "run_id": "9684f8eb",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (home_visit.py:70); StartVisit starts it via Client start_flow with stable Flow ID HV-<app> and request_id (application.py:93, home_visit.py:107) and waits durably by Timer + describe_flow/get_attributes of the recorded run (application.py:114,144-152): the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (app.py:42); start input VisitRequest matches; BookVisit books in Execute with reference flow_id:run_id stable across retries (home_visit.py:45-47); AwaitVisit loops a durable Timer then one status lookup until pass/fail (home_visit.py:57-67); result stored in VISIT_RESULT and read by CheckVisit (application.py:151)"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes WAKE under STATUS lock (application.py:219-228); visit wait AnyOf(WAKE, Timer) and counselor wait WAKE (application.py:114,116); a shared wake Channel plus an outcome recorded under the lock routes Execute by STATUS, the 5(a) variant, so nothing is lost and the waiting Step wakes"},
+    "4": {"pass": true, "reason": "CleanupWithdrawal Execute stop_flow(visit number, run_id) treating FlowNotActiveOrNotFoundError/FlowClosingError as stopped, then cancel_visit unconditionally, before graceful_complete (application.py:175-186); Client via constructor with a holder filled right after build (app.py:33-48), as in the reference"},
+    "5": {"pass": true, "reason": "Definition (a) variant: withdraw, decide (application.py:208-229) and ApplyVisit (application.py:156-162) all transition STATUS under one STATUS lock, check the open state, and never overwrite a recorded outcome; README Assumptions states commit-order priority"},
+    "6": {"pass": true, "reason": "Withdrawal ends with STATUS withdrawn and graceful_complete(WITHDRAWN) (application.py:186); withdraw after approved/declined is refused (application.py:222-223) and the decided run completes at once (application.py:123-124)"},
+    "7": {"pass": true, "reason": "decide RPC records approved/declined and publishes WAKE under the lock (application.py:209-217); a failed visit sets DECLINED in ApplyVisit and completes without a counselor wait (application.py:162,117,124)"},
+    "8": {"pass": true, "reason": "start_home_visit sets StartFlowOptions timeout=21 days with HANDLER policy for both application and direct starts (home_visit.py:17,97-107; controller.py:126); handle_timeout also cancels at the service (home_visit.py:81-87)"},
+    "9": {"pass": true, "reason": "STATUS set home_visit at start (controller.py:69), awaiting_decision/declined (application.py:162), approved/declined (214), withdrawn (226); STOPPED_VISIT holds the visit Flow ID (application.py:225); read via get_attributes (controller.py:99-102)"},
+    "10": {"pass": true, "reason": "controller.start_application calls client.start_flow with Flow ID = application_number (controller.py:61-73)"},
+    "11": {"pass": true, "reason": "controller invoke_rpc on application_flow.decide and application_flow.withdraw with the application number (controller.py:79,91,95)"},
+    "12": {"pass": true, "reason": "get_state reads STATUS and STOPPED_VISIT through client.get_attributes (controller.py:98-110); withdraw goes through the RPC, no stop_flow on the application"},
+    "13": {"pass": true, "reason": "WaitFor methods only read Attributes and return Timer/Channel waits (application.py:111-117, home_visit.py:54-57); booking, cancel, start_flow and stop_flow are all in Execute or handle_timeout"},
+    "14": {"pass": true, "reason": "All Attributes and the WAKE Channel declared (application.py:203-206, home_visit.py:79); Flow types AdoptionApplicationFlow and HomeVisitFlow unique; no Step type contains '-'"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

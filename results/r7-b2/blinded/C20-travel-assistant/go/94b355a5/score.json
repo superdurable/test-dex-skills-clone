@@ -1,0 +1,19 @@
+{
+  "run_id": "94b355a5",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FlowID(employee)=travel-<id> (flow.go:49), StartFlow has no Flow timeout, IDReuseDisallow (controller.go:30-35); generateAnswer rebuilds input from SummaryAttr + last RecentWindow tail messages every call (flow.go:233-254), no provider conversation ID"},
+    "2": {"pass": true, "reason": "Tail Attribute + immutable chunks in AttributeMap history-chunks keyed by ChunkKey(FirstSeq/50) (flow.go:646-648), nothing deleted; GetHistoryPage reads tail or one chunk by known key (controller.go:137-172); Summary.ThroughSeq gives explicit range (types.go:72, flow.go:655)"},
+    "3": {"pass": true, "reason": "model-choice Attribute changed by SetModelChoice RPC (flow.go:797-805); awaitUserMessage copies it into TurnState.Model at turn start (flow.go:157-164), generateAnswer uses turn.Model"},
+    "4": {"pass": true, "reason": "requestApproval stores ApprovalState{Request with stable ID appr-<turn>-<seq>, kind, args, digest} under Turn+Approval locks before running (flow.go:305-361); DecideApproval requires matching ID and digest, decision awaiting, explicit Approve=true (flow.go:757-794); search/policy run inline without approval (flow.go:270-285). Single Channel instead of ChannelMap is equivalent because the RPC binds the one pending ID under lock"},
+    "5": {"pass": true, "reason": "executeApprovedAction is its own Step; Reference=TRV-hash(flowID, approvalID) fixed in the approved request (flow.go:317), every retry reuses it (flow.go:446-487); exhausted retries route with the same input to recordUnconfirmedAction recording status unconfirmed with the reference (flow.go:452, 491-502; ProceedToOnExecuteFailure passes the same typed input per sdk-go v1.45.16 options.go)"},
+    "6": {"pass": true, "reason": "SendUserMessage only publishes to Inbox Channel (flow.go:689-714); awaitUserMessage takes Inbox.ForOne only after a turn ends (flow.go:139-175), FIFO, one chain"},
+    "7": {"pass": true, "reason": "StopAnswer (flow.go:718-753) records StopAttr by turn ID, cancels only generateAnswer/requestApproval/awaitApproval, never executeApprovedAction; finishAction keeps result then ends turn when stopped (flow.go:514-541); approval Decision set cancelled (cleared from GetState); stopTurn writes stop marker (flow.go:588-612); Stop RPC and turn-writing Steps share the TurnAttr lock; Flow not stopped"},
+    "8": {"pass": true, "reason": "deltaWriter streams text to answer-events during Model call (flow.go:193-219, 254), completed assistant message appended to TailAttr (flow.go:263-264); GetState returns recent tail, pending approval, queued via read-only RPC (controller.go:100-132)"},
+    "9": {"pass": true, "reason": "Controller Start, SendMessage, Decide, Stop, SetModel, GetHistoryPage, GetState, ReadEvents with resume token (controller.go:21-203), exposed via HTTP in cmd/controller/main.go"},
+    "10": {"pass": true, "reason": "Model/tools/booking only in Execute; WaitFor only returns Channel conditions (flow.go:139-141, 370-372); all Attributes/AttributeMap/Channels/Stream in GetPersistenceSchema (flow.go:67-74); domain names; no credentials in StartInput (types.go:42-44)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

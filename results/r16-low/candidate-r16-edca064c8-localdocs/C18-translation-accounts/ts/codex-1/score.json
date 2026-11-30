@@ -1,0 +1,52 @@
+{
+  "run_id": "957bfa23",
+  "case": "C18-translation-accounts",
+  "objective": {
+    "compile": "pass",
+    "visualize": "fail"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "src/job-flow.ts:195 TranslationJobFlow 是独立 Flow 类型（ID=translation_number），与 AccountIntakeFlow 同在 src/main.ts:47 的 Registry；CallVendor.execute (job-flow.ts:124-133) 调用 vendor。由 submission 启动、account 只做准入，不同于两种参考形态，但满足独立可查/重试/停止的业务要求"
+    },
+    "2": {
+      "pass": false,
+      "reason": "AccountIntakeFlow.offer (account-flow.ts:150-173) 是 running 列表计数，排队的 job 在 DelayOffer (job-flow.ts:82-93) 用 Timer 轮询重投，正是 rubric 的 'counter checked and retried with a Timer'；且只有队首可获批 (account-flow.ts:159)，空位要等轮询与 WatchTranslation 定时检查才被填满，25 个槽位在有文档等待时并非始终被占用"
+    },
+    "3": {
+      "pass": true,
+      "reason": "offer RPC 在 intakeLock 下检查 intake.waiting.length === 500 返回 'full' (account-flow.ts:169)；入队、获批出队、withdraw、close 清空、ForgetWaiting 都在同一 Attribute 锁下改同一个持久列表，属于精确等待计数"
+    },
+    "4": {
+      "pass": true,
+      "reason": "closeIntake 在 intakeLock 下置 draining (account-flow.ts:182-194)，offer 此后返回 'closed' (:156)；已获批的 running 继续由 WatchTranslation 跟踪，ReleaseSlot 在 running 为空时 forceComplete (:105-108)，空账户走 CloseEmptyIntake；SweepWaiting 在非 open 时 deadEnd；等待文档仍在各自 job Flow 中持久重投，留给下一次运行"
+    },
+    "5": {
+      "pass": true,
+      "reason": "assignAccount 用 sha256(customer_id) 前 4 字节对 4 取模、固定顺序 accounts (model.ts:6,33-36)，只在 controller.ts:75 计算一次并存入 submission"
+    },
+    "6": {
+      "pass": true,
+      "reason": "controller 以 submission_number 为 Flow ID 启动 TranslationSubmissionFlow 并立即返回 (controller.ts:79-93)；拒绝后由 job Flow 的 DelayOffer Timer 循环无限期持久重投 (job-flow.ts:82-93)，启动失败由 RetryJobStart 持久重试 (submission-flow.ts:46-51)；机制不同于 Step 重试但同样持久、跨重启不丢"
+    },
+    "7": {
+      "pass": true,
+      "reason": "AccountAccess.offer 在账户未运行时以 IdReusePolicy.ALLOW_IF_NOT_RUNNING + ignoreAlreadyStarted 启动新运行后立即对该 runId 调 offer (account-flow.ts:223-230)，失败时文档留在 job Flow 中重投不丢；翻译是 ID 来自文档的顶层 Flow，vendor idempotency_key=translation_number (vendor.ts:18)，新运行会真正翻译新文档"
+    },
+    "8": {
+      "pass": true,
+      "reason": "controller readAccount 通过 client.getAttributes(intakeState) 返回 waiting.length 与 running.length (controller.ts:96-104)，二者都是 intakeLock 下维护的精确列表"
+    },
+    "9": {
+      "pass": true,
+      "reason": "无 SubFlow；RPC 只写 intake/progress Attribute、publish stopRequests，offer 用 nextSteps 启动 WatchTranslation（SKILL.md 允许 RPC 启动 Step）；Attribute/Channel 全部在 getPersistenceSchema 中声明 (job-flow.ts:220-222, account-flow.ts:148, submission-flow.ts:65)；Flow 类型唯一"
+    },
+    "10": {
+      "pass": true,
+      "reason": "CallVendor 设 executeMethodTimeoutMs 与 heartbeatTimeoutMs 均为 6h+60s (job-flow.ts:116-123, model.ts:40-41)，maximumAttempts 1 后由 RecoverVendorCall 限 3 次；cancellationSignal 传给 undici request (vendor.ts:21)"
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

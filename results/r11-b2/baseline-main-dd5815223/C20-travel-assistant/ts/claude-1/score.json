@@ -1,0 +1,19 @@
+{
+  "run_id": "08431d28",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.ts:26 flowIdFor = travel-<employeeId>; startFlow (controller.ts:39-44) sets no Flow timeout; CallModel (travel-conversation-flow.ts:119-121) rebuilds input from meta.summary + context-window Attribute on every call, no provider conversation ID"},
+    "2": {"pass": true, "reason": "AttributeMap history, 50 per chunk, current + archived pageKey(n), never deleted (flow.ts:46-59, model.ts:4); readHistory loads meta + one historyMap.instance(key) (controller.ts:90); summary covers explicit range coversBefore (flow.ts:363, model.ts:42); CompactHistory shrinks only the window (flow.ts:346-366)"},
+    "3": {"pass": true, "reason": "setModel RPC writes model-choice Attribute (flow.ts:445-449); AwaitUserMessage copies it into turn.model at turn start (flow.ts:89-93); CallModel uses turn.model (flow.ts:120)"},
+    "4": {"pass": false, "reason": "Call record, pending-approval Attribute and approvalId+fingerprint binding are correct (flow.ts:147-150,182-190,435-441), but approval is a truthy check (flow.ts:232 `reply.approve ?`) and the HTTP controller coerces with `!!body.approve` (main.ts:33), so a JSON \"approve\":\"false\" or any non-empty string approves a card charge; the rubric requires that only an explicit approve value approves"},
+    "5": {"pass": true, "reason": "ExecuteWriteTool is its own Step (flow.ts:244-273) with reference `${flowId}:${approvalId}` (flow.ts:262), same on every retry and unique across conversations; retries reuse it; after retries RecordToolFailure records outcome unknown with the reference (flow.ts:284-285)"},
+    "6": {"pass": true, "reason": "sendMessage RPC only publishes to Channel inbox (flow.ts:410-415); AwaitUserMessage takes inbox.forOne() one at a time after the turn loop returns (flow.ts:83-96), FIFO; messageId dedup via requestId and recent-message-ids"},
+    "7": {"pass": true, "reason": "stopAnswer is transactional under turnLock (flow.ts:418-432,457); cancels only CallModel/RunReadTool/AwaitApproval and schedules CloseInterruptedTurn, which records unrun calls as canceled, clears pending approval, marks stopped (flow.ts:320-341); phase writing cancels nothing, ExecuteWriteTool finishes and RecordToolResult keeps the result then closes the turn (flow.ts:307-311); Flow is never stopped"},
+    "8": {"pass": true, "reason": "CallModel writes deltas to Stream answer-text via bufferedText (flow.ts:116,127) and CommitModelOutput commits the full assistant message (flow.ts:147-150); reload uses getState (turn, pending approval, queued via getQueuedMessages RPC) plus readHistory newest page (controller.ts:80-118)"},
+    "9": {"pass": true, "reason": "TravelController: startConversation, sendMessage, respondToApproval, stop, setModel, readHistory, getState, readAnswerText(resumeToken) (controller.ts:37-129); HTTP routes in main.ts:30-38"},
+    "10": {"pass": true, "reason": "Model, summarizer and tools are called only in execute of CallModel/RunReadTool/ExecuteWriteTool/CompactHistory; waitFor returns only Wait.until(Channel.forOne()) (flow.ts:83,222); schema lists every Attribute, the AttributeMap, both Channels and both Streams (flow.ts:401-407); one Flow type in the Registry (app.ts:17); no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "185ba320",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "migration_flow.py:88-91 BeginMigration go_to_many(ReadPages, WritePages); reader publishes to PAGES Channel (:103), writer waits PAGES.for_one() (:120)"},
+    "2": {"pass": true, "reason": "migration_flow.py:100-113 one fetch_export_page per Execute, go_to(ReadPages) with page_token in ReadCursor input; :68-72 heartbeat_timeout 3 min > 1 min, execute_method_timeout 5 min bounds the attempt (sync call, no client timeout: noted)"},
+    "3": {"pass": true, "reason": "migration_flow.py:118-140 WritePages is the only consumer, PAGES.for_one(); one message per page published in export order (:103), records written in index order (:131-133) with heartbeat resume"},
+    "4": {"pass": true, "reason": "migration_flow.py:132 write_catalog_record(..., page.records[i]) in Execute; services.py:34-36 reference is record.number, idempotent by record number"},
+    "5": {"pass": true, "reason": "migration_flow.py:105,108-109 last page published with is_last=True and reader dead_end; writer graceful_complete only after writing that page (:136-139); end-flag-on-message alternative on the same FIFO Channel"},
+    "6": {"pass": true, "reason": "migration_flow.py:139 graceful_complete(MigrationReport(migration_number, read, written)) carries both counts"},
+    "7": {"pass": true, "reason": "migration_flow.py:107 records-read set only by reader, :135 records-written set only by writer (BeginMigration only zeroes them); readable via @rpc get_progress :177-181 through Client.invoke_rpc"},
+    "8": {"pass": true, "reason": "controller.py:18-19 Flow ID catalog-migration-<number>; :42-47 invoke_rpc(get_progress) reads both counts; :49-51,75-79 wait_for_flow and single_output(MigrationReport)"},
+    "9": {"pass": true, "reason": "only WaitFor is PAGES.for_one() (:120), no external call; schema :175 declares STATUS, RECORDS_READ, RECORDS_WRITTEN, PAGES; app.py:9-10 one MigrationFlow in Registry"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

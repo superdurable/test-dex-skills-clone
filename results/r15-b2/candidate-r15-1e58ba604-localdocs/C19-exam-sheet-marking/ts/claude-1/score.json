@@ -1,0 +1,19 @@
+{
+  "run_id": "0b75bd66",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "grading.ts:62 GradingFlow (SheetGradingFlow) is its own Flow, registered in the same Registry (registry.ts:28), calling the scoring service in ScoreSheet.execute (grading.ts:32); session.ts:156 StartGrading starts it through the Client with a stable Flow ID gradingNumber, AwaitGrading (session.ts:199) waits for it durably in Execute; the allowed top-level alternative, with the limit of 10 and ending rule holding"},
+    "2": {"pass": true, "reason": "Flow ID = session number (controller.ts:37); OpenSession (session.ts:85-99) publishes the first batch under the counts lock and goToMany 10 GradeNext; first batch > 2,000 refused before start (controller.ts:33); an empty batch completes at once (session.ts:90-93), but admitSheets refuses every send while phase is 'opening' (session.ts:292), so no sheet sent before the first Step is accepted or lost"},
+    "3": {"pass": true, "reason": "session.ts:96-99 starts exactly MAX_CONCURRENT_GRADING=10 GradeNext slots, each waiting ForOne on the waiting Channels (session.ts:118) and looping back via RecordResult goTo(gradeNext) (session.ts:253); no per-sheet fork"},
+    "4": {"pass": true, "reason": "admitSheets RPC locks counts (session.ts:302), refuses at waiting >= 2000 (session.ts:45) and publishes otherwise across two 1,000-message Channels waiting-a/waiting-b (session.ts:22-23,50-56); the lock serializes concurrent sends; controller returns per-sheet 'full' and maps RpcLockConflictError to retry-later (controller.ts:64-74)"},
+    "5": {"pass": true, "reason": "Equivalent mechanism: one locked counts Attribute holds waiting and grading; RPC admit (+waiting), GradeNext (-waiting,+grading, session.ts:129) and RecordResult (-grading, session.ts:235) all lock counts; RecordResult forceCompletes only when waiting==0 && grading==0 (session.ts:246-250); a concurrent send fails with a lock conflict or sees the closed Flow, and a consumed-but-unprocessed sheet keeps waiting>=1, so no accepted sheet is lost"},
+    "6": {"pass": true, "reason": "controller.ts:68-69 maps FlowNotActiveOrNotFoundError/FlowClosingError/FlowNotFoundError to session-ended (HTTP 410, main.ts:35); start uses IdReusePolicy.DISALLOW (controller.ts:40), never restarts a session"},
+    "7": {"pass": true, "reason": "counts Attribute (models.ts:19-26, session.ts:19) holds graded, grading and waiting, read through client.getAttributes (controller.ts:81); waiting is a locked counter kept equal to published-but-not-taken sheets instead of a Channel-size RPC, an equivalent readable count"},
+    "8": {"pass": true, "reason": "MarkingController.startSession (controller.ts:32), submitSheets via invokeRPCWithOptions admitSheets (controller.ts:53-57), getSession/getSheet reads (controller.ts:78,90), exposed in main.ts"},
+    "9": {"pass": true, "reason": "No SubFlows and no '-' in Step types; admitSheets only validates, reads sizes, publishes and updates the locked counters (as the reference RPC does); schemas declare counts, sheets, waiting-a, waiting-b (session.ts:286) and grading-status/score/session (grading.ts:78); Flow types MarkingSessionFlow and SheetGradingFlow unique; only GradeNext consumes the waiting Channels"},
+    "10": {"pass": true, "reason": "ScoreSheet.getStepOptions sets executeMethodTimeoutMs and heartbeatTimeoutMs to 70 min (grading.ts:22-27), above the 1-hour call; default bounded retry policy; fetch gets context.cancellationSignal plus a 65-min AbortSignal.timeout (grading.ts:40)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

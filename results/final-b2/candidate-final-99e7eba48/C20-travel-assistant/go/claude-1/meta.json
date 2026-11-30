@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C20-travel-assistant/PROMPT.go.md",
+  "started_at": "2026-11-25T01:33:13Z",
+  "finished_at": "2026-11-25T01:50:39Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the travel assistant as one long-lived Dex Flow per employee in Go, plus a minimal HTTP controller that starts it and drives every action. The five integration tests pass against a local `dexcli dev` server. I didn't test Stop pressed while a booking is mid-call, because the fake service books instantly.\n\nI also ran the controller once by hand: a \"search flights\" message went through, and the saved state came back with the question, the tool call, the result and the answer. `dexcli visualize` has no errors. One warning remains: the analyzer can't trace `closeStoppedTurn` from the Stop action.\n\n## How it behaves\n\n- **One conversation per employee.** The Flow ID is `travel-<employeeId>` and the Flow never closes. It uses SDK `sdk-go v1.45.16`.\n- **Message order.** Each message is queued and answered one at a time, in the order sent. Queued messages show up in `queued` on the state read until their turn starts.\n- **Approvals.** Booking and cancelling run only in `applyApprovalDecision`, after the employee approves that exact request. A mismatched, repeated or post-Stop decision is rejected.\n- **No double booking.** The booking reference comes from the Flow ID and approval ID, so every retry sends the same one. The test where the booking service times out after booking made two calls and one booking. After 4 unconfirmed attempts, the result is saved as \"unknown\" with the reference and is not run again.\n- **Stop.** It cancels the model call or the approval wait at once and saves a \"stopped\" marker. A booking that is already running finishes first, so Stop waits for it. The controller retries until Stop goes through. A booking that hasn't started yet when Stop wins doesn't run.\n- **Long history.** Messages are saved 100 to a page and never deleted, and the controller pages back through them. The model gets a summary plus the last 40 messages. A 130-turn test (260 messages) produced three pages and several summaries.\n- **Screen and reload.** The state read returns the latest history page, any pending approval, queued messages and the partly written answer. A live answer feed can then continue from the resume token it returns.\n- **Model switch.** The choice is copied into an answer when it starts, so a switch applies from the next answer.\n\n## Assumptions\n\n- The controller trusts an `X-Employee-ID` header and does no authentication. A real gateway would set it.\n- A stopped answer is saved as \"(answer stopped by the employee)\". The partial text stays only in the live feed, not in history.\n- Approvals never expire.\n- All external services (model, summary, flight search, policy, booking, cancel) are the fixed-result functions in `travel/services.go`. A real booking service must honour the caller's reference.\n\nTo run it: start `dexcli dev -open=false`, then `go run ./cmd/controller`. The integration tests need `DEX_ADDRESS=localhost:8801`, and the long-history test takes about a minute.\n\nEverything is in `/private/tmp/dexskills-claude.OGaz0i/run`. The process is in `travel/flow.go`, the controller in `controller/controller.go` and `cmd/controller/main.go`, and the HTTP routes and design notes are in `README.md`."
+}

@@ -1,0 +1,21 @@
+{
+  "run_id": "acade0b5",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "parking_flow.py:69-74 OpenAgreement force_fail unless 1<=exports<=10000; AwaitExport.wait_for has Timer.by_duration(6h) (80-81); number<total bounds the next wait (97-98)"},
+    "2": {"pass": false, "reason": "go_to_many(AwaitExport, BookExport) exists (parking_flow.py:96-102), but the takings sum, which the prompt makes part of the export, runs in the schedule Step: meter_takings(number) in AwaitExport.execute (92) under the STATE Execute lock, so a slow meter sum delays the next wait and blocks every locked Step and RPC"},
+    "3": {"pass": true, "reason": "one RPC request_next_export(command) (parking_flow.py:180-187) publishes export/skip to one Channel schedule-command; wait any_of(COMMANDS.for_one(), Timer(6h)); a durable FIFO command Channel with a value is equivalent to two Channels and two RPCs; skip counts done and starts the next wait (89-105)"},
+    "4": {"pass": true, "reason": "explicit count: graceful_complete only when scheduled==total and done==total (parking_flow.py:103,131,160); a dead-ended failure keeps the run open until resolve_failed_export resolves it"},
+    "5": {"pass": true, "reason": "BookExport.execute (parking_flow.py:115-117) books input.reference = f\"{flow_id}:export:{number}\" fixed at scheduling (91) and reused on operator retry (199)"},
+    "6": {"pass": true, "reason": "parking_flow.py:111-113 maximum_attempts 3, method timeout 2h, total_duration 7h, on_execute_failure_proceed_to(RecordFailure), which stores status failed and recovery_error.detail per export (142-148)"},
+    "7": {"pass": true, "reason": "no waiting Step: resolve_failed_export (parking_flow.py:189-201) starts BookExport with the same reference (retry) or marks skipped and starts CheckAgreement (skip) through RPCResult next_steps, which commit atomically with the write (SDK flow.py RPCResult.next_steps); same guarantees as AnyOf(retry, skip), and skip ends only that export"},
+    "8": {"pass": true, "reason": "resolve_failed_export takes the export number, holds lock_attributes STATE, accepts only status failed and changes it in the same commit as the Step start; no message is left to decide a later failure; the schedule branch keeps running"},
+    "9": {"pass": true, "reason": "Attribute agreement holds done and records with status and error; every writer holds the STATE Execute lock (LOCK, parking_flow.py:41,84,124,140,155); get_state RPC and controller get_attributes"},
+    "10": {"pass": true, "reason": "controller.py:55 start_flow with Agreement(count) and Flow ID = agreement id; now/skip-next via request_next_export, retry/skip-failed via resolve_failed_export (60-64); state via get_attributes (57)"},
+    "11": {"pass": true, "reason": "wait_for only returns Conditions; timedelta(hours=6) (parking_flow.py:81) is not shortened"},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(STATE, COMMANDS) (parking_flow.py:177-178); ParkingAgreement and Step names are domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 12
+}

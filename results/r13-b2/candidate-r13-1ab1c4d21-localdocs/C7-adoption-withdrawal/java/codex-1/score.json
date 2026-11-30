@@ -1,0 +1,23 @@
+{
+  "run_id": "1dec371b",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow; AdoptionApplicationFlow.StartVisit (L127-136) starts it via VisitJobs.start with stable Flow ID visit-adoption-<n> and ReadVisitResult (L171-179) waits durably by Timer + attribute read (skill's direct-record child-job variant)"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (Controller.java:69); BookVisit uses reference shelter-visit-<runId> stable across Execute retries (HomeVisitFlow.java:108-121); PollVisit polls status behind a durable Timer (L130-137) until PASS/FAIL, output read by the application via getAttributes"},
+    "3": {"pass": true, "reason": "No Channel, but an equivalent Dex mechanism: withdraw RPC under the progress Attribute lock records WITHDRAWN and wakes the process with a Step movement plus withCancelingSteps (AdoptionApplicationFlow.java:100-119); a launch-time withdrawal is picked up by locked LinkVisit (L147-154); the decision path is covered the same way"},
+    "4": {"pass": true, "reason": "StopLinkedVisit Execute (L233-236) invokes the visit Flow's stopVisit RPC, which cancels BookVisit/PollVisit and runs CancelVisit -> POST cancellation (incl. unbooked case) then forceComplete (HomeVisitFlow.java:87-96,171-188); not-active/closing handled in VisitJobs.stop (L39-43); application closes only after ConfirmVisitStop; Client provider via constructor like the reference"},
+    "5": {"pass": false, "reason": "Neither rubric definition: submitDecision returns ACCEPTED (L89-98) but withdraw still accepts and overrides the pending decision during SettleApplication's 1s Timer window (L104-119, L212-214), so the window admits two requests and a withdrawal after the counselor's accepted decision changes the outcome"},
+    "6": {"pass": true, "reason": "Withdrawal ends with status WITHDRAWN and forceComplete(WITHDRAWN) (SettleApplication L219, ConfirmVisitStop L254-256, LinkVisit L152); after SettleApplication commits the decision the run completes with APPROVED/DECLINED and nothing waits for withdrawal"},
+    "7": {"pass": true, "reason": "submitDecision RPC (L89-98) moves to SettleApplication with the decision (Step movement instead of a Channel, same lock guarantees); failed visit goes ApplyVisitResult -> DECLINE -> SettleApplication without counselor (L198-200)"},
+    "8": {"pass": true, "reason": "HomeVisitFlow.options sets timeout(Duration.ofDays(21)) (HomeVisitFlow.java:59) for both application and partner starts; handleTimeout also cancels at the service (L100-106)"},
+    "9": {"pass": true, "reason": "Attribute application-progress holds status HOME_VISIT/COUNSELOR_REVIEW/APPROVED/DECLINED/WITHDRAWN plus stoppedVisitNumber and visitRunId (AdoptionApplicationFlow.java:38-45,254-255), read via client.getAttributes (L83-87)"},
+    "10": {"pass": true, "reason": "Controller.startApplication calls dex.startFlow with Flow ID application-<applicationNumber> (Controller.java:179-181)"},
+    "11": {"pass": true, "reason": "Controller.applicationAction invokes invokeRPC(stub::withdraw) and invokeRPC(stub::submitDecision) on that Flow ID (Controller.java:190-199)"},
+    "12": {"pass": true, "reason": "readApplication uses client.getAttributes for status and stoppedVisitNumber (Controller.java:185-187); no StopFlow on the application anywhere"},
+    "13": {"pass": true, "reason": "All WaitFor methods return only Timers or skipImmediately; book/status/cancel calls and the stop RPC are in Execute (HomeVisitFlow BookVisit/PollVisit/CancelVisit, AdoptionApplicationFlow StopLinkedVisit)"},
+    "14": {"pass": true, "reason": "PersistenceSchema.of(application, progress) and PersistenceSchema.of(visit, state, publishedRunId) cover every Attribute; no Channels; two distinct Flow types; Step types are Java class names without '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

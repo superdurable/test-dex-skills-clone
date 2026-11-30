@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-heading-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-28T19:28:00Z",
+  "finished_at": "2026-11-28T19:31:02Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the visa application process in Python on Dex SDK 1.45.17 and tested it against the provided services on a Dex server I started myself. The happy path, \"submission failed\", a refused check and \"expired\" all behave as specified. The \"check overdue\" path was not run.\n\nFor the expired test I used a 2-second Flow timeout, not 14 days. Test runs finish in seconds, so the real 3-day and 14-day durations were never exercised.\n\n**How it works**\n- **Identity:** one `VisaApplicationFlow` per application, with the application number as the Flow ID.\n- **Submission:** it submits with a fixed reference, `visa-submission-<application number>`, so repeats count as one submission. It makes at most 5 attempts. After that the application is recorded as \"submission failed\" and staff are notified.\n- **Security check:** it polls the portal, starting at 5 seconds and doubling up to 30 minutes between lookups. The 3-day limit is the sum of those waits. On timeout it records \"check overdue\" and notifies staff. A refused check is recorded as refused and the application closes.\n- **Pickup:** after approval, `choose_pickup_slot` accepts one slot, only once the check is approved. The application completes once a slot is chosen.\n- **Expiry:** the 14-day Flow timeout cancels whatever is still running and withdraws the consulate case. It then notifies the traveler and closes the application as \"expired\".\n- **Status screen:** the controller's `get_state` returns the current state, including for finished applications. `watch_state` waits for a change and returns the new state without a reload. Statuses that pass quickly may be skipped.\n- **Controller:** `start_application` starts the process and `choose_pickup_slot` is the user action. `get_state` and `watch_state` read state, and `wait_finished` waits for the end.\n\n**Assumptions**\n- \"5 tries\" means 5 attempts in total.\n- A refused or overdue check ends the application.\n- Notifications carry no dedupe key, so a retry could send one twice.\n- If the 14-day expiry fires while a submission is still in flight, the application re-sends the same reference to learn the case number, then withdraws that case.\n\nI stopped my dev server by its PID and left the harness's processes alone. To run it, start `dexcli dev` on free ports, then run `.venv/bin/python run_demo.py` with `DEX_SERVER_ADDRESS` set. `test_paths.py` runs the failure paths. The README has the details.\n\nFiles are in /private/tmp/dexskills-claude.TAXfq8/run:\n- visa/flow.py\n- visa/portal.py\n- visa/app.py\n- visa/controller.py\n- run_demo.py\n- test_paths.py\n- README.md",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 67748,
+    "cache_read_input_tokens": 855641,
+    "output_tokens": 16148,
+    "output_tokens_details": {
+      "thinking_tokens": 4427
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 67748,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 897,
+        "cache_read_input_tokens": 86265,
+        "cache_creation_input_tokens": 695,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 695
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5180920999999999,
+  "num_turns": 16
+}

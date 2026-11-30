@@ -1,0 +1,18 @@
+{
+  "run_id": "0ce8ff05",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym: main.go:34-50 Flow ID gym-<gym>, StartFlow on open with request ID and no Flow timeout; CloseGym (gym.go:147-161) marks closing and queues a close marker, recordCheckins ends the run with GracefulComplete after earlier check-ins (gym.go:236-260)."},
+    "2": {"pass": true, "reason": "cardKey (gym.go:66-74) picks FNV-1a 32 % 4096 instance p%04d holding Bucket map canonical card -> Member (gym.go:30-32); controller computes the same partition and loads only it (main.go:52-66); SaveMember/GetMember read only that instance (gym.go:80,114)."},
+    "3": {"pass": true, "reason": "cardKey (gym.go:66-74, TrimSpace + ToUpper) is used by the controller (main.go:52,60) and the RPCs (gym.go:76,110) before hashing and as the dictionary key."},
+    "4": {"pass": true, "reason": "SaveMember is invoked with LockAttributeMap(members, part) + load of the same instance only (main.go:57); a lock conflict is returned to the caller as an error (main.go:153-156), and ExpectedVersion (gym.go:91-94) rejects a stale write, so no change is lost."},
+    "5": {"pass": true, "reason": "gym.go:14-15 const partitions = 4096 with comment 'Partition count and hash are persistent schema'."},
+    "6": {"pass": true, "reason": "CheckIn RPC queues to arrivals (gym.go:124-146); recordCheckins appends to chunks[current], archives a full chunk under the zero-padded first sequence in the same Execute and advances log_state.Next (gym.go:223-262); check-ins after a close request are rejected under the closing lock (gym.go:125-131), so no accepted check-in is lost."},
+    "7": {"pass": true, "reason": "GetPage(upper) (gym.go:169-211) uses a fixed sequence watermark from GetHead, reads at most two archived chunks plus current, returns newest first and the next older token; controller loads only those instances (main.go:71-94); fixed immutable ranges make pages stable."},
+    "8": {"pass": true, "reason": "main.go:35-99 controller actions open, save (register/update), get, checkin, page, close; save/get/page pass partition or chunk load options."},
+    "9": {"pass": true, "reason": "GetPersistenceSchema (gym.go:63-65) declares members, log_state, checkin_chunks, closing and the checkins Channel; domain names."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

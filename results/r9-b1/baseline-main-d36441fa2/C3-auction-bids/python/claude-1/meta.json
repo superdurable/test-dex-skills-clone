@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-26T22:34:22Z",
+  "finished_at": "2026-11-26T22:42:27Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built, and `demo.py` ran every user action against a local Dex server and gave the expected results. `dexcli visualize` also reports the Flow as valid, with warnings only.\n\nI used Python and `dex-python-sdk` 1.45.17. No external services are involved, so there was nothing to stub.\n\n## How it works\n- **One Flow per lot:** the Flow ID is `auction-lot-<lot_id>`, and the code is in `auction/lot_flow.py`.\n- **Bidding:** `place_bid` refuses an invalid bid straight away and tells the bidder why. A valid bid goes onto a queue, so the order bids are accepted in is the order they are recorded in. The bid call takes no locks, so concurrent bids don't block each other.\n- **Seller ends the auction:** `end_auction` takes a closing note. The Flow records every bid already queued before it closes, so accepted bids still count.\n- **30-day expiry:** every wait for a bid starts a fresh 30-day timer, so each new bid restarts it. If it runs out, the lot ends as unsold.\n- **History:** bids are stored in chunks of 50, which is one page. Chunks older than the newest 2,000 bids are deleted.\n- **Reading:** `get_bids_page` returns bids newest first, 50 per page. `get_lot` shows whether the lot is open or ended, how it ended and the closing note.\n\n## What the demo run showed\n- Five invalid bids were refused with reasons.\n- 2,300 bids sent at once gave 0 refusals.\n- Page 0 of the bid history held bids 2299 down to 2250, and page 39 was the last page with older bids dropped.\n- A seller close recorded the closing note, and a bid after it was refused.\n- Both unsold cases (one lot with a bid, one without) ended as unsold.\n\n## Assumptions\n- **Amounts:** whole cents only, so `1.005` is refused. Bidder names are limited to 200 characters. The closing note is optional.\n- **Bids near an end:** a bid is counted if its call succeeded before the Flow closed. A bid that was already queued when the seller asked to end is counted. A bid sent after that request is refused.\n- **Unsold after earlier bids:** 30 quiet days ends the lot as unsold even if it had earlier bids, as the request says. No winner is worked out.\n- **Server queue limit:** a full queue (1,000 waiting messages) makes the server refuse the call. The controller retries with the same request ID for up to 60 seconds. This is what keeps valid bids from being refused under heavy load. It was found when 2,300 simultaneous bids first produced refusals.\n- **Ended lots:** reads of an ended lot depend on the server still keeping the closed run.\n- **Not stored:** bid timestamps.\n- **`dexcli visualize` warnings:** one notes that `close-requested` has no declared lock. I left that alone because it is only ever written as `true`. The other two are about the bid-chunk map and the old lot-listing attribute. I removed the listing attribute, and the chunk-map warning is only the analyzer not seeing the access.\n\n## Running it\nThe README has the setup commands, and `demo.py` runs every action. `expire_now` skips the 30-day timer for testing. The `dexcli dev` I started (PID 49140, ports 18801 and 18802) is stopped. I touched no other processes.",
+  "usage": {
+    "input_tokens": 68,
+    "cache_creation_input_tokens": 92363,
+    "cache_read_input_tokens": 2840406,
+    "output_tokens": 33794,
+    "output_tokens_details": {
+      "thinking_tokens": 14780
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 92363,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1124,
+        "cache_read_input_tokens": 110206,
+        "cache_creation_input_tokens": 1369,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1369
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9915686000000001,
+  "num_turns": 34
+}

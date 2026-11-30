@@ -1,0 +1,25 @@
+{
+  "run_id": "0f51e104",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "自动批准规则在 controller.ts:11 用 InitialAttribute 预置 status；StartClaim (claim.ts:17) 只按预置 status 路由，金额判断不归 Flow 所有，换个启动方即崩溃 (claimState.get(ctx)!)"},
+    "2": {"pass": false, "reason": "EscalateClaim (claim.ts:24) 只等 Timer，没有 AnyOf/hasTimerFired；决策 RPC 用 cancelingSteps 取消它 (claim.ts:71)，且 RPC 自己按 Date.now() 升级 (claim.ts:65)，截止依赖 Worker 时钟而非仅靠持久 Timer"},
+    "3": {"pass": true, "reason": "AwaitDirector (claim.ts:35) 只等一个从不发布的 keepOpen Channel，无 Timer；总监决策经 RPC 推进，无截止时间"},
+    "4": {"pass": true, "reason": "decideClaim (claim.ts:68-69) 按 status 比较 role 与 actor，不符返回 accepted:false，调用方可见"},
+    "5": {"pass": true, "reason": "RPC 锁 claimState (claim.ts:74)，检查 awaiting 状态并写入决定状态；后者遇锁冲突重试后得到 accepted:false 或 FlowClosing 后读状态返回 accepted:false (controller.ts:21-25)"},
+    "6": {"pass": true, "reason": "Decision.comment 可选 (claim.ts:4)，claimState.decision 保存整个 decision，含驳回 (claim.ts:70)"},
+    "7": {"pass": true, "reason": "PayClaim.execute 调用 payroll，引用 expense:${claimNumber} (claim.ts:45)，跨重试稳定"},
+    "8": {"pass": true, "reason": "executeRetry totalDurationMs 24h，耗尽后 ExecuteFailure.proceedTo(RetryPayment) 回到 PayClaim (claim.ts:43,55)"},
+    "9": {"pass": true, "reason": "自动批准经 StartClaim goTo(PayClaim) (claim.ts:17)，人工批准经 RPC nextSteps PayClaim (claim.ts:71)；驳回不进入"},
+    "10": {"pass": false, "reason": "claim-state 有各状态值和 paymentNumber，但初始 approved/awaiting_manager 由 controller 写入 (controller.ts:11)，awaiting_finance_director 也可能由 RPC 按时钟写入 (claim.ts:65-66)，并非由引起变化的 Step 设置"},
+    "11": {"pass": true, "reason": "startFlow 用 claimNumber 哈希得到 Flow ID，requestId+ignoreAlreadyStarted+DISALLOW，捕获 FlowAlreadyStartedError (controller.ts:10-13)"},
+    "12": {"pass": true, "reason": "invokeRPCWithOptions(decideClaim) 传 role/actor/comment，返回 accepted:false 给调用方 (controller.ts:19-25)"},
+    "13": {"pass": true, "reason": "getClaim 用 client.getAttributes(claimState) (controller.ts:33)"},
+    "14": {"pass": false, "reason": "WaitFor 用 Date.now() 计算 Timer 时长 (claim.ts:24)，RPC 按 Date.now() 做升级决定 (claim.ts:65)，违反不从挂钟取决定的规则"},
+    "15": {"pass": true, "reason": "decideClaim 只做校验、Attribute 写入和 RPCResult 步骤移动，无 payroll 调用 (claim.ts:63-72)"},
+    "16": {"pass": true, "reason": "schema 声明 claimState 与 keepOpen (claim.ts:62)；Flow 类型 ExpenseClaim，Step 名为领域名"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 16
+}

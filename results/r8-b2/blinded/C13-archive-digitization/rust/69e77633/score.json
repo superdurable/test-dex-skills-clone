@@ -1,0 +1,20 @@
+{
+  "run_id": "69e77633",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:148-151 StartDigitization returns go_to_many(OcrGate, ColorGate), each with its own LaneProgress; progress Attributes per kind (54-58), refs go to separate per-kind services"},
+    "2": {"pass": true, "reason": "src/flow.rs:215-224/286-295 one box per OcrBox/ColorBox Execute, then go_to the lane's Gate with next_box+1; no loop over boxes"},
+    "3": {"pass": true, "reason": "src/flow.rs:184-191/255-262 Gate WaitFor uses durable Timer::by_duration(PAUSE_BETWEEN_BOXES=60s) before each box after the first; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/flow.rs:107-121 StopDigitization RPC sets the stop-reason Attribute durably and publishes per-lane wake-up Channels; no StopFlow or Step cancel"},
+    "5": {"pass": true, "reason": "src/flow.rs:194-200/265-271 Gate Execute, under stop-reason lock shared with the RPC (107,167-169), checks the stop before the next box, sets <lane>-state=stopped and graceful_complete; running box never canceled (stronger admission boundary)"},
+    "6": {"pass": true, "reason": "src/flow.rs:197,222,238,268,293,309 every lane end uses graceful_complete, so the run ends only after both lanes end; no force_complete"},
+    "7": {"pass": true, "reason": "src/flow.rs:48-50,218-224 box index advances via Step input committed with OCR_DONE; ref collection/box-N (Flow ID is digitization-<collection>, flow.rs:317) sent to a per-kind service, equivalent to FlowID+kind+box"},
+    "8": {"pass": true, "reason": "src/flow.rs:55-58 ocr-boxes-done/ocr-state and color-boxes-done/color-state written only by their own lane's Steps; read via get_attributes in controller.rs:78-97 (stopped_early = state stopped)"},
+    "9": {"pass": true, "reason": "src/bin/controller.rs:40-55 start with collection and box_count, 56-76 invoke StopDigitization RPC, 77-98 read both lanes' progress"},
+    "10": {"pass": true, "reason": "src/flow.rs:184-192/255-263 WaitFor only Timer/Channel; all Attributes and Channels declared in persistence() 91-101; single DigitizationFlow in Registry 313-315"},
+    "11": {"pass": false, "reason": "src/flow.rs:155-165 heartbeat/method timeout 30 min and bounded retry are fine, but services.rs:15-22 blocking, non-cancellable Rust service calls take no client timeout (the client they stand for has none)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

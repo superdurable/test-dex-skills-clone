@@ -1,0 +1,23 @@
+{
+  "run_id": "6ea95304",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow (home_visit_flow.py:118), started by RequestHomeVisit.execute via start_home_visit with stable Flow ID HV-<app#> and stable request_id (application_flow.py:175, home_visit_flow.py:155); result returns durably via record_visit_result RPC -> VISIT_RESULT Channel (application_flow.py:361) - the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Registry([application_flow, visit_flow]) (wiring.py:119); HomeVisitRequest input matches what RequestHomeVisit builds (application_flow.py:176); fake service called in CheckVisitResult.execute (home_visit_flow.py:96); graceful_complete(result) output plus Channel report read by AwaitVisitResult"},
+    "3": {"pass": true, "reason": "withdraw_application publishes WITHDRAWAL (application_flow.py:342); AwaitVisitResult waits any_of(WITHDRAWAL, VISIT_RESULT, Timer) (:205); AwaitCounselorDecision waits any_of(WITHDRAWAL, DECISION) (:257)"},
+    "4": {"pass": true, "reason": "Withdrawal path -> StopVisit.execute reads VISIT_NUMBER and calls client.stop_flow TERMINATE (application_flow.py:280-283, wiring.py:54) before FinalizeWithdrawal closes; FlowNotActiveOrNotFoundError/FlowClosingError treated as already ended (wiring.py:59); gateway injected via Flow constructor with holder filled right after Client is built (wiring.py:114,126)"},
+    "5": {"pass": true, "reason": "WITHDRAWAL declared first in both waits and every Execute checks the WITHDRAWAL_REQUESTED flag first (application_flow.py:212,242,263), so withdrawal wins every tie, including vs the reconcile Timer that canonical order picks first"},
+    "6": {"pass": false, "reason": "withdraw_application only rejects when STATUS is final (application_flow.py:337), not after DECISION_REQUESTED; AwaitCounselorDecision.execute checks the flag first (:263), so a withdrawal committed after the decision RPC returned 'received' or after the wait consumed the decision still ends the run withdrawn - violates 'a withdrawal after the counselor's decision changes nothing'"},
+    "7": {"pass": true, "reason": "decide_application publishes DECISION (application_flow.py:357); failed/timed-out visit goes straight to graceful_complete(DECLINED) in DecideAfterVisit (:248-250) without waiting for the counselor"},
+    "8": {"pass": true, "reason": "start_home_visit sets StartFlowOptions(timeout=21 days, HANDLER) for both the application and partner starts (home_visit_flow.py:160, controller.py:85); handle_timeout cancels the poll Step and completes as timed_out (home_visit_flow.py:132-141)"},
+    "9": {"pass": true, "reason": "STATUS set submitted/awaiting_home_visit/awaiting_counselor_decision/approved/declined/withdrawn (application_flow.py:150,161,246,248,266,297); STOPPED_VISIT holds the stopped visit number (:295); read by controller via get_attributes (controller.py:77)"},
+    "10": {"pass": true, "reason": "client.start_flow(application_flow, number, ...) with Flow ID = application number and stable request_id (controller.py:52-57)"},
+    "11": {"pass": true, "reason": "invoke_rpc(withdraw_application, number, ...) and invoke_rpc(decide_application, number, ...) (controller.py:62,69)"},
+    "12": {"pass": true, "reason": "get_attributes reads status and stopped_visit_number (controller.py:37-46,77); withdrawal goes through the RPC, the controller never stops the application Flow"},
+    "13": {"pass": true, "reason": "wait_for methods only build Conditions (application_flow.py:204,256; home_visit_flow.py:90); service call in CheckVisitResult.execute (:96) and stop_flow in StopVisit.execute (application_flow.py:283), outside the STATUS lock"},
+    "14": {"pass": true, "reason": "All 9 Attributes and 3 Channels in AdoptionApplicationFlow schema (application_flow.py:329-333); VISIT_STATE, VISIT_REQUEST in HomeVisitFlow (home_visit_flow.py:130); unique domain Flow types; no SubFlow Step"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C3-auction-bids/PROMPT.ts.md",
+  "started_at": "2026-11-28T08:49:16Z",
+  "finished_at": "2026-11-28T08:55:11Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction is built and runs against a local Dex server. I ran a test with 237 concurrent bids, a seller end, and a bid after the end. I also ran a second test with 2,500 bids to check the 2,000-bid cap. All of it passed. I did not get `dexcli visualize` to finish: it hung for over two minutes, so I stopped it and the Flow graph has not been checked.\n\n**What is in `/private/tmp/dexskills-claude.stkfN4/run/app`**\n- `src/auction-flow.ts` is `AuctionFlow`, one Flow per lot, with the lot ID as the Flow ID.\n- `src/controller.ts` is the controller, which starts the process and handles every user action. Its methods are `openLot`, `placeBid`, `endAuction`, `getStatus` and `getBids(lotId, cursor?)`.\n- `src/demo.ts` is the test run. Start it with `DEX_FLOW_SERVICE_ADDRESS=127.0.0.1:8801 npx tsx src/demo.ts`.\n- `README.md` has the design notes and assumptions.\n\n**How it behaves**\n- **Placing a bid:** it checks the bid and puts it in a queue without taking any lock. Concurrent bidders never block each other.\n- **Invalid bids:** a bid with no bidder or a non-positive amount comes back as `accepted: false` with a reason.\n- **Recording:** one step takes bids off the queue in order and numbers them 1, 2, 3 with no gaps. Bids are stored in chunks of 50. Chunks beyond the newest 40 are deleted, so at least 2,000 bids are kept.\n- **Reading:** `getBids` returns newest first, 50 per page. It returns a cursor for the next older page, and no cursor once the next page would be dropped. Reads go straight to Dex's stored state, so they take no locks and need no Worker. The lot's status shows open or ended and how it ended: by the seller with their note, or unsold.\n- **Ending the lot:** the seller's end request and the 30-day timer both set the status, and any bids still queued are recorded before the Flow closes. A bid racing the end is either recorded or refused with \"the auction has ended\". It is never accepted and lost. In the demo, a bid after the end was refused.\n- **30-day timer:** each recorded bid restarts the timer.\n\n**Assumptions**\n- **Unsold after quiet:** 30 quiet days ends the lot as `unsold` even if it had bids earlier.\n- **Amount:** it is any positive number of US dollars. It is not rounded to cents.\n- **Busy bursts:** if more than 1,000 bids are waiting to be recorded, Dex rejects new ones. The controller retries them with backoff and gives up after about 60 attempts, so a sustained burst past that limit could refuse a valid bid.\n- **Ended lots:** an ended lot's Flow closes, and Dex keeps closed Flows for 7 days by default. After that its status and bids can no longer be read. I found no per-Flow way to change that.\n\nI stopped the dev server I started (PID 29011). The `dexcli dev` that was already running was left alone.",
+  "usage": {
+    "input_tokens": 62,
+    "cache_creation_input_tokens": 89953,
+    "cache_read_input_tokens": 2618330,
+    "output_tokens": 21721,
+    "output_tokens_details": {
+      "thinking_tokens": 7042
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 89953,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1051,
+        "cache_read_input_tokens": 109043,
+        "cache_creation_input_tokens": 122,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 122
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8389790000000001,
+  "num_turns": 32
+}

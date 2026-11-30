@@ -1,0 +1,20 @@
+{
+  "run_id": "42d4af75",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:76-90 SubmitApplication Execute calls portal.submit with reference \"visa-\"+applicationNumber (= Flow ID), maximumAttempts(5), onExecuteFailureProceedTo(RecordSubmissionFailed); :105-110 notifies staff via provided notifications service and records `submission failed`; repeat only resends a notice (service has no key, same as python reference); services-log shows 5 refusals then notify_staff F1"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurity.waitFor :125-136 only builds a Timer, Execute :149-168 makes one portal.checkStatus lookup, not-ready is a normal goTo(CheckSecurity); bounded by 30s executeMethodTimeout plus PortalClient.java:33 10s client timeout; lookup failures route via RetryCheckSecurity back to polling, so retries never end the check"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup fits the 30s Execute timeout; change detected against the committed `security-check-status` Attribute (:151-155)"},
+    "4": {"pass": false, "reason": "the 3-day bound is a deadline computed from the Worker clock in SubmitApplication (Instant.now() at :91) and carried in CheckInput, checked only after a successful lookup (:164); rubric fails a Worker-clock deadline in the input, and with a failing portal the RetryCheckSecurity loop never reaches `check overdue`"},
+    "5": {"pass": true, "reason": ":160-162 refused sets status `refused` and returns forceComplete(REFUSED), no retry"},
+    "6": {"pass": true, "reason": "every observed change committed to `security-check-status` (:88 received, :153 each change) and written to Stream; VisaController.updates :81-92 uses readStream with resume token; state() :64-78 reads current Attributes for a fresh screen"},
+    "7": {"pass": true, "reason": "RPC choosePickupSlot :232-246 publishes to `pickup-slot-choices` Channel; AwaitPickupSlot :214-225 waits forOne and gracefulComplete"},
+    "8": {"pass": true, "reason": "VisaController.start :47-56 timeout 14 days + FlowTimeoutPolicy.HANDLER; handleTimeout :252-257 goes to ExpireApplication with withCancelingSteps (supported: handler decision may transition to a Step); ExpireApplication :268-278 withdraws only when case-number set (withdraw by case number is idempotent), notifies traveler, records `expired`"},
+    "9": {"pass": true, "reason": "VisaController: flowId \"visa-\"+number :41-43 and 14-day timeout :48; invokeRPC choosePickupSlot :59-62; getAttributes status :72-77; readStream with resume token :83-84"},
+    "10": {"pass": true, "reason": "no WaitFor calls an external system (CheckSecurity.waitFor only Timer, AwaitPickupSlot.waitFor only Channel); the only lock is the RPC's `pickup-slot`, no Execute lock across a status call"},
+    "11": {"pass": true, "reason": "getPersistenceSchema :59-62 declares all 6 Attributes, the Channel and the Stream; one Flow type VisaApplicationFlow in the Registry"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,22 @@
+{
+  "run_id": "ee826fa3",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:63-91 confirm/decline/cancel RPCs only read the outcome Attribute and publish the note to their Channel; no external call"},
+    "2": {"pass": false, "reason": "PurchaseOrderFlow.java:126-144 AwaitSupplierAnswer.execute never calls context.hasTimerFired(); with no Channel arrival it falls through to CANCELLED with CANCEL_NO_ANSWER, i.e. treats 'no Channel result' as expiry"},
+    "3": {"pass": false, "reason": "PurchaseOrderFlow.java:148-158 arrivals() adds channel.pendingMessages() (loaded via addExecuteLoadChannel at :110-112), so a confirmation published after a decline, buyer cancel, or the Timer already won but before Execute runs overrides that winner; later arrivals can change the outcome"},
+    "4": {"pass": true, "reason": "PurchaseOrderFlow.java:118-121 confirmations.forOne() is declared before declines.forOne() in Wait.anyOf, and Execute checks confirmations first (:129)"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:183-188 HandOffToFulfilment.execute calls fulfilment.handOff with stable key flowId + \"-fulfilment\"; only reached from the confirmed branch (:133)"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:131/137/142 outcome Attribute set to CONFIRMED/DECLINED/CANCELLED, plus gracefulComplete output; controller reads it with client.getAttributes (PurchaseOrderController.java:117)"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:142-144 the deadline path ends with gracefulComplete(CANCELLED), not a failure"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:39-41,81-86 startFlow with Flow ID \"purchase-order-\" + poNumber and requestId = flowId"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:96-107 invokeRPC via newRpcStub for confirm/decline/cancel with the note; FlowNotActiveOrNotFoundException/FlowClosingException caught and the final outcome reported"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:116-127 read() reads the outcome Attribute with client.getAttributes; RPC success is reported only as accepted"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:83-91,121 cancelPurchaseOrder publishes to buyerCancellations, whose forOne() is a member of the same anyOf; Execute ends CANCELLED (:141-144); RPC refuses once outcome is set; controller calls it at PurchaseOrderController.java:100"},
+    "12": {"pass": true, "reason": "PurchaseOrderFlow.java:117-123 waitFor only builds Conditions; Execute decides only from loaded Channel data (results and pending snapshot), no external system"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:56-59 PersistenceSchema.of declares supplier-confirmations, supplier-declines, buyer-cancellations and all Attributes; domain names"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 13
+}

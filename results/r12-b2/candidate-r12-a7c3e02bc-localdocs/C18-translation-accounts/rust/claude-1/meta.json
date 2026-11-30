@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r12/skills/candidate-r12-a7c3e02bc-localdocs",
+  "prompt_file": "/tmp/tds-r12/cases/C18-translation-accounts/PROMPT.rust.md",
+  "started_at": "2026-11-27T19:04:21Z",
+  "finished_at": "2026-11-27T19:23:51Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The translation job, the account Flow, the submission Flow and a command-line controller are built and run against a local `dexcli dev`. It uses `dex-sdk` 1.45.8 from crates.io. Everything is in `/private/tmp/dexskills-claude.72AqHk/run/translation/`, and `README.md` has the design and run commands.\n\nI ran everything by hand against that local server; there are no automated tests. The `dexcli visualize` check shows no errors on the three Flow sources.\n\n**How it works**\n- **Account (`AccountFlow`, id `vendor-account-0` to `-3`)**\n  - One long-running Flow per vendor account.\n  - The waiting list holds at most 500; when it is full, the account refuses new documents.\n  - 25 worker slots each take one document, start its translation job and wait for it, so at most 25 run at once.\n- **Customer routing:** the customer id is hashed with FNV-1a (a hash that stays the same across runs) and taken mod 4, so a customer's documents always go to the same account.\n- **Submission (`SubmissionFlow`, id = submission number):**\n  - The customer gets the submission number at once.\n  - The Flow keeps offering the document to its account, with retries and backoff for up to 10 years, so a refusal or a restart never loses it.\n  - The account sees each offer only once, even if the offer is retried.\n- **Translation job (`TranslationFlow`, id = translation number):**\n  - The vendor call is a fixed-result function in `src/vendor.rs`.\n  - It polls the vendor every 5 seconds and stores the result.\n  - It runs for up to 24 hours.\n  - Operators look it up, retry it and stop it by this number.\n- **Close:** no new translation starts, running ones finish, and waiting documents are handed back as new submissions. The account then shuts down, and a document sent afterwards opens it again.\n- **Counts:** `stats` shows waiting and translating per account. A shut-down account shows zeros and `open: false`.\n\n**What I saw in the local run**\n- Account 0 held at most 25 translating and at most 500 waiting, with the extra submissions retrying.\n- I closed account 0 with 460 waiting. Translating dropped to 0, the waiting documents were handed back, and the account shut down.\n- The handed-back documents then opened account 0 again.\n- On account 1, a close with 3 running translations let them finish. The account shut down, and a later document reopened it.\n\n**Controller commands:** `serve`, `submit`, `submission`, `translation`, `stop`, `retry`, `close` and `stats`. The `Controller` in `src/controller.rs` offers the same actions to embed in a service.\n\n**Assumptions**\n- **Reopening by returned documents:** documents handed back by a closing account are offered to the same account again. That offer opens it again, so a close empties the account but doesn't keep it shut for long.\n- **Stop by number:** a document still on the waiting list has no translation job yet, so stopping it by number only works once its job has started.\n- **Retry:** an operator retry only applies to a failed or stopped job. It goes back through the account's waiting list under the same translation number, so the limits still apply.\n- **Fixed vendor results:** a document id containing `slow` takes 3 poll rounds, `vendor-fail` fails at the vendor, and `vendor-reject` is refused at submit.\n\n**Processes:** I started only my own `dexcli dev` on ports 28811 and 28812 and one worker, and stopped both by PID. The first `dexcli dev` attempt on port 18801 failed because the port was already in use, so I used 28811. I did not touch the harness processes.",
+  "usage": {
+    "input_tokens": 98,
+    "cache_creation_input_tokens": 141709,
+    "cache_read_input_tokens": 5866650,
+    "output_tokens": 53437,
+    "output_tokens_details": {
+      "thinking_tokens": 19147
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 141709,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1205,
+        "cache_read_input_tokens": 161395,
+        "cache_creation_input_tokens": 472,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 472
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.6880669999999995,
+  "num_turns": 49
+}

@@ -1,0 +1,78 @@
+{
+  "run_id": "868f53c2",
+  "case": "C3-auction-bids",
+  "objective": {
+    "compile": "pass",
+    "visualize": "fail"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:65、150 在写入前校验 bidder 和 amountUsd，对空白身份、非有限数及非正金额返回具体错误。"
+    },
+    "2": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:148 用共享锁串行受理出价，src/controller.ts:118 遇到锁队列满或等待超时的 RpcLockConflictError 时，沿用同一 requestId 退避重试。"
+    },
+    "3": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:148、160 在同一持锁 RPC 中分配下一个序号、写入对应槽位并更新计数，成功回执对应一次按受理顺序提交的记录。"
+    },
+    "4": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:186、199 将卖家备注写入 ending 并发布 auctionEnded，等待中的 WatchAuction 在 src/auction-flow.ts:113 用该结局完成 Flow。"
+    },
+    "5": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:98、148、174 让超时结束、出价和卖家结束共用 auctionState 锁，先受理的出价已经入账，先提交的结束状态会阻止后续受理。"
+    },
+    "6": {
+      "pass": true,
+      "reason": "src/controller.ts:28 在启动时写入初始期限，src/auction-flow.ts:143、168 设置并随出价延长 30 天期限，WatchAuction 在第 108、114 行用持久 Timer 唤醒并在锁内复查，旧 Timer 无法提前结束竞拍。"
+    },
+    "7": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:58、164 以单笔出价为分区，每次追加只覆盖一个 AttributeMap 实例并更新定长摘要，写入量不随历史增长。"
+    },
+    "8": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:8、61 将序号映射到 2,000 个循环槽位，第 2,001 笔覆盖第 1 笔，等效实现固定保留窗口。"
+    },
+    "9": {
+      "pass": true,
+      "reason": "src/controller.ts:73、80、90、98 按独占序号游标倒序读取至多 50 个目标槽位，校验槽内序号并返回下一页游标，已全部淘汰的页返回空结果。"
+    },
+    "10": {
+      "pass": true,
+      "reason": "src/controller.ts:59 从持久状态返回 open 或 ended，src/auction-flow.ts:84、186 区分无人继续出价而流拍与卖家结束，并保留卖家备注。"
+    },
+    "11": {
+      "pass": false,
+      "reason": "src/controller.ts:26 默认每次生成新的 requestId；同一 auctionId 再次启动时，ignoreAlreadyStarted 仅对相同 requestId 生效，因此虽不会重复开拍，仍会向调用者抛出未处理的 FlowAlreadyStartedError。",
+      "cause": "agent-slip",
+      "defect": "other"
+    },
+    "12": {
+      "pass": true,
+      "reason": "src/controller.ts:36、48、118 对同一 auctionId 调用出价和结束 RPC，非法出价的原因由控制器返回，并在 src/main.ts:68 输出给调用者。"
+    },
+    "13": {
+      "pass": true,
+      "reason": "src/controller.ts:59、80、103 通过 Client.getAttributes 读取状态和页面所需的 AttributeMap 实例，关闭后也沿用该读取路径。"
+    },
+    "14": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:40、61、199 只保留固定数量的出价槽位、计数、截止时间、最高出价和一次结局，Flow 状态不会随累计出价数无限增长。"
+    },
+    "15": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:101 的 waitFor 只读取状态并构造 Channel 和 Timer 条件，第 160 行的出价序号来自持久化 bidCount，时钟只参与时间计算。"
+    },
+    "16": {
+      "pass": true,
+      "reason": "src/auction-flow.ts:57 定义的 auctionState、bidSlots 和 auctionEnded 均已在 src/auction-flow.ts:135 的 getPersistenceSchema 中声明。"
+    }
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

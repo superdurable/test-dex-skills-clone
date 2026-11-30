@@ -1,0 +1,20 @@
+{
+  "run_id": "11c8b8ea",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization.py:88-92 StartDigitization returns go_to_many(AdmitOCR, AdmitColorCorrection, FinishDigitization); OCR and color lanes are separate Step types with separate progress Attributes (OCR_PROGRESS/COLOR_PROGRESS) and separate services"},
+    "2": {"pass": true, "reason": "digitization.py:113,133 one box per RecognizeBox execution, cycling AdmitOCR -> RecognizeBox(done+1) -> AdmitOCR (same for color at :154,:174); an equivalent per-box loop through an admission Step, no in-Execute loop"},
+    "3": {"pass": true, "reason": "digitization.py:104,145 durable Timer.by_duration(COOLDOWN=1 min) in the admission Step's WaitFor after box 1; no sleep in Execute"},
+    "4": {"pass": true, "reason": "digitization.py:212-221 RPC request_stop sets STOP_REQUESTED durably under its lock and publishes STOP_OCR/STOP_COLOR to wake cooldowns; no StopFlow or Step cancel"},
+    "5": {"pass": true, "reason": "digitization.py:108-111,149-152 admission Execute checks STOP_REQUESTED before starting the next box, sets phase 'stopped' and dead_end; it shares the STOP_REQUESTED lock with the RPC (:60,:212), the stronger boundary; running box Steps are never canceled"},
+    "6": {"pass": true, "reason": "digitization.py:179-185 FinishDigitization waits LANE_FINISHED.for_n(2), published by each lane on stop or last box (:110,:130,:151,:171), then graceful_complete; no ForceComplete"},
+    "7": {"pass": true, "reason": "digitization.py:113,127-133 box number comes from committed OCR_PROGRESS and Step input; each kind's own service gets (collection_id, box); Flow ID is a 1:1 hash of collection_id with IdReusePolicy.DISALLOW (controller.py:44-60), so a rerun repeats the same reference; fakes return fixed results"},
+    "8": {"pass": true, "reason": "digitization.py:43-51 per-kind LaneProgress(boxes_done, phase) Attributes written only by that lane's Steps; controller.py:86-102 reads them via get_attributes and derives stopped_early from phase=='stopped'"},
+    "9": {"pass": true, "reason": "controller.py:53-65 start_flow with Collection(collection_id, box_count); :67-84 invoke_rpc(request_stop); :86-102 get_attributes reads both lanes' progress"},
+    "10": {"pass": true, "reason": "digitization.py:101-104,142-145,180-181 WaitFor reads only Attributes and returns Conditions; :206-210 schema declares all 5 Attributes and 3 Channels; single Flow type Digitization in Registry (controller.py:124)"},
+    "11": {"pass": true, "reason": "digitization.py:64-68 BOX_OPTIONS heartbeat_timeout=21 min and execute_method_timeout=22 min (both >20 min); default retry policy; async service call observes cancellation"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

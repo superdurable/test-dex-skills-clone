@@ -1,0 +1,18 @@
+{
+  "run_id": "ab73bc36",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": false, "reason": "Top-level FieldworkFlow, Flow ID = fieldwork number, started in startStudyFieldwork.Execute with stable Request ID (study.go:218, app.go:73-110) and identity check on FlowAlreadyStartedError; but a rejected admission (FieldworkConflictError) is recorded as State=failed (study.go:222-223), which the rubric explicitly forbids (must be its own state, never ended or failed)"},
+    "2": {"pass": true, "reason": "Same Registry (app.go:34); startPanelFieldwork uses reference FlowID/RunID stable across retries (fieldwork.go:162); awaitFieldworkEnd loops on a durable Timer + status lookup until ended and completes with count or a recorded failed state (fieldwork.go:190-207); failure is a GracefulComplete with status failed, which meets the business result"},
+    "3": {"pass": true, "reason": "Each start sets Timeout=30 days with TimeoutHandler (app.go:78-82); HandleTimeout stops the panel and ForceCompletes (fieldwork.go:93-106)"},
+    "4": {"pass": true, "reason": "Full study closes only when every record is non-running (study.go:309-311); reconcile poll reads each child's run status and state through the Client (app.go:114-144, applyView study.go:318-329), so failed, timed-out, team-stopped or terminated runs are recorded as ended and reported, not failing the study"},
+    "5": {"pass": false, "reason": "Quorum is endedCount >= ceil(n/2) over all records (study.go:249-257, 305-307); the conflict the solution itself detected (FieldworkConflictError, study.go:222) is stored as failed and counted toward the quorum, so it is not min(ceil(n/2), admitted) of admitted fieldwork"},
+    "6": {"pass": true, "reason": "stopRemainingFieldwork stops every still-running record via the child's StopFieldwork RPC, which calls the panel stop (study.go:340-377, app.go:148-170, fieldwork.go:75-90), records StopOrdered and fieldwork numbers (study.go:360, 406-407), closes only after all stops; rejected records are not running so never stopped; Client via constructor provider"},
+    "7": {"pass": true, "reason": "Report is the GracefulComplete output and ReportAttr, read by ReadStudy via GetAttributes (study.go:415-421, app.go:210-234)"},
+    "8": {"pass": true, "reason": "Controller POST /studies starts with Flow ID study-<number> (app.go:176-197, main.go:68-89) and GET /studies/{number}/report reads the report Attribute (main.go:105-119)"},
+    "9": {"pass": true, "reason": "WaitFor methods only wait on Timer/Channel (fieldwork.go:190-192, study.go:268-270); no locks declared anywhere; all Attributes and the Channel are in persistence schemas (fieldwork.go:61-66, study.go:137-141); FieldworkFlow and StudyFlow are unique"}
+  },
+  "rubric_passed": 7,
+  "rubric_total": 9
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "516bb708",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "refill/flow.py:107 首次延迟由 parse 结果减 context.flow_started_at 得出，AwaitReminder.wait_for:118 用 Timer.by_duration；SendReminder:151 之后回到 AwaitReminder 用 3 天 Timer；无 sleep 或外部调度"},
+    "2": {"pass": true, "reason": "flow.py:236-242 record_refill/record_stop_reply 两个 RPC 写 STATUS/END_REASON 并 publish 到 REFILL_SIGNAL/STOP_SIGNAL；wait_for:115 为 AnyOf(两个 Channel, Timer)；execute:122-127 先查 ENDED 再显式 has_timer_fired；SendReminder 与 RPC 共用 STATUS.lock 并在发送前复查"},
+    "3": {"pass": true, "reason": "flow.py:146 reference = f\"{context.flow_id}-reminder-{input.sequence}\"，sequence 来自 Step 输入，重试稳定；发送在 Execute 中"},
+    "4": {"pass": true, "reason": "flow.py:150 SendReminder 每次发送后写 reminders-sent；END_REASON 由 RPC 写；app.py:59 get_attributes 读取二者"},
+    "5": {"pass": true, "reason": "flow.py:99-102 PlanFirstReminder 的 Execute 解析失败即置 first-reminder-time-unreadable=True、delay=0，随后照常 3 天循环；parse 捕获所有异常，不失败不卡住（rubric 接受的 Execute 前置校验方案）"},
+    "6": {"pass": true, "reason": "flow.py:80-85 用 ZoneInfo(parts[2]) 计算绝对时刻，不依赖 Worker 本地时区，无外部调用"},
+    "7": {"pass": true, "reason": "app.py:31 Flow ID prescription-reminder-<id>，start_flow 带稳定 request_id；52-56 调用两个 RPC；58-71 get_attributes 读计数、结束原因与 unreadable 标志"},
+    "8": {"pass": true, "reason": "AwaitReminder.wait_for 只构造条件；flow.py:15 REMINDER_INTERVAL=3 天常量；tests_e2e.py:24 用 skip_timer 跳过而非缩短"},
+    "9": {"pass": true, "reason": "flow.py:200-204 PersistenceSchema 声明全部 9 个 Attribute 与 2 个 Channel；类型名 PrescriptionReminderFlow、PlanFirstReminder 等为领域名"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

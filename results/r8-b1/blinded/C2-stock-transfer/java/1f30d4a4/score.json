@@ -1,0 +1,23 @@
+{
+  "run_id": "1f30d4a4",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CheckStock is the start Step (WarehouseTransfer.java:73,96-102); too few units sets REFUSED and gracefulComplete before any write, no stage or reversal runs"},
+    "2": {"pass": true, "reason": "WriteDispatch -> RemoveSource -> WriteArrival -> AddDestination, one effect per Step via goTo (WarehouseTransfer.java:111-183)"},
+    "3": {"pass": true, "reason": "each stage uses retryOptions(FORWARD_BUDGET) with RetryPolicy.totalDuration(1h) (WarehouseTransfer.java:21,239-248)"},
+    "4": {"pass": true, "reason": "every stage Step has onExecuteFailureProceedTo(BeginReversal.class) (WarehouseTransfer.java:117,136,155,174), which goes to ReverseChanges"},
+    "5": {"pass": true, "reason": "reverseThrough walks from the failed stage down to WRITE_DISPATCH in reverse order (WarehouseTransfer.java:263-282); Warehouse.reverse contract is a no-op for an unapplied original (Warehouse.java:12-17), the reference's call-every-undo design"},
+    "6": {"pass": true, "reason": "ReverseChanges sets Status.FAILED and returns forceFail (WarehouseTransfer.java:215-217)"},
+    "7": {"pass": true, "reason": "ReverseChanges uses retryOptions(REVERSAL_BUDGET) = totalDuration(1 day) (WarehouseTransfer.java:22,208)"},
+    "8": {"pass": true, "reason": "reference = flowId + \"/\" + operation (WarehouseTransfer.java:297-299); undo uses original + \"/undo\" (line 271); stable and distinct per operation"},
+    "9": {"pass": true, "reason": "transferState Attribute with Status {IN_PROGRESS, COMPLETED, REFUSED, FAILED} set by the Steps (WarehouseTransfer.java:46,55,100,180,215,234); refused and failed are distinct"},
+    "10": {"pass": true, "reason": "client.startFlow(flow, flowId(transferId), request, ...) with flowId derived from transferId (TransferController.java:26,40-46); read uses the same flowId"},
+    "11": {"pass": true, "reason": "client.getAttributes(flowId(transferId), flow.state) (TransferController.java:36)"},
+    "12": {"pass": true, "reason": "all warehouse calls are inside execute (WarehouseTransfer.java:97,260,271); no WaitFor"},
+    "13": {"pass": true, "reason": "no randomness; requireTime (WarehouseTransfer.java:250-256) compares Instant.now with getFirstAttemptAt+budget only to fail a late attempt, a stored-deadline check the skill allows, and routing still comes from retry exhaustion"},
+    "14": {"pass": true, "reason": "PersistenceSchema.of(state) declares the only Attribute (WarehouseTransfer.java:80); Registry holds one Flow WarehouseTransfer (TransferApplication.java:33)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

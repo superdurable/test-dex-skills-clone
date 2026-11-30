@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C10-visa-filing/PROMPT.python.md",
+  "started_at": "2026-11-26T21:43:05Z",
+  "finished_at": "2026-11-26T21:46:13Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The visa application process is built as one Dex Flow in Python, and all five scenarios in `verify.py` pass against my own local `dexcli dev`: happy path, refused, submission failed, check overdue and expired. `dexcli visualize` reports the Flow valid with no errors.\n\n**What it does**\n- **Submit:** The Flow ID is `visa-<application number>`. The portal reference is the application number, so retries count as one submission. After 5 failed tries it records \"submission failed\" and notifies staff. The check confirmed the portal was called exactly 5 times.\n- **Security check:** It looks the status up once, then every 30 minutes, and writes each change to a `check-status` Attribute. A separate 3-day timer runs alongside. The two share a lock, so only one of them closes the check:\n  - **Approved:** the process moves on to pickup slot selection.\n  - **Refused:** it closes as \"refused\".\n  - **Overdue:** it closes as \"check overdue\" and notifies staff.\n- **Pickup slot:** The traveler picks a slot through the `choose_pickup_slot` action. Only the first pick after approval is accepted.\n- **14-day limit:** This is the Flow timeout. Its handler withdraws the consulate case if one exists, records \"expired\" and notifies the traveler. If the handler keeps failing, a recovery Step records \"expired\" and alerts staff.\n- **Live status:** The controller's `get_state` returns the current status, and it still works after the Flow has closed. `watch_check_status(application_number, last_seen)` waits until the check status differs from `last_seen`, then returns it. A screen reads the current state, then loops on the watch. The happy-path check saw `received`, `in review`, `approved` in order.\n\n**How I verified it**\n- I skipped the poll and 3-day timers through the Client instead of waiting.\n- For expiry I ran the same handler with an 8-second timeout, not 14 days.\n- The expiry check withdrew the case and notified the traveler.\n\n**Assumptions**\n- The poll interval is 30 minutes.\n- Every submit error counts as one of the 5 tries.\n- Refused, overdue, submission failed and expired all close the Flow with an outcome that carries the status. They do not mark the Flow as failed.\n- Overdue does not withdraw the case, since you didn't ask for that. Expiry does.\n- If expiry hits while a submit attempt is still running and no case number is recorded yet, there is nothing to withdraw.\n- Notifications can repeat after a retry, so each one carries a stable key.\n- The fake services always return fixed results (for example, the status lookup always returns \"approved\"). `verify.py` swaps in other results to exercise the other paths.\n\n**Processes**\n- The only process I started was my own `dexcli dev` (PID 1991, ports 47811/47812). I stopped it by PID and left the other `dexcli dev` processes alone.\n- I created a `.venv` in the working directory for the SDK (dex-python-sdk 1.45.17). `.dev/` holds that server's state and logs.\n\nEverything is in `/private/tmp/dexskills-claude.T6Lcs3/run`; start with `README.md`, then `visa_flow.py`, `controller.py` and `verify.py`.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 67512,
+    "cache_read_input_tokens": 1035819,
+    "output_tokens": 21226,
+    "output_tokens_details": {
+      "thinking_tokens": 7057
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 67512,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1073,
+        "cache_read_input_tokens": 85409,
+        "cache_creation_input_tokens": 1315,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1315
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5859618999999999,
+  "num_turns": 19
+}

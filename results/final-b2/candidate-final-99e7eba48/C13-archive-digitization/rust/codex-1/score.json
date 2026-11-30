@@ -1,0 +1,19 @@
+{
+  "run_id": "64826424",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:80-83 OpenCollection returns go_to_many([AdmitOcr, AdmitColor]) with its own Collection input each; box number lives in per-kind Attributes; neither lane waits for the other"},
+    "2": {"pass": true, "reason": "src/flow.rs:112-124 RecognizeBox handles one box per Execute, then PauseOcr -> AdmitOcr -> RecognizeBox; equivalent durable per-box loop"},
+    "3": {"pass": true, "reason": "src/flow.rs:133-137 PauseOcr.wait_for Wait::any_of([OCR_STOP.for_one(), Timer::by_duration(60 s)]); same 192-196; no sleep"},
+    "4": {"pass": true, "reason": "src/flow.rs:58-69 StopDigitization RPC with STOP.lock() sets the stop-requested Attribute and publishes wake-up Channels; no StopFlow or cancel"},
+    "5": {"pass": true, "reason": "src/flow.rs:92-103 AdmitOcr under execute_lock(STOP.lock()) checks STOP before admitting the next box, records stopped_early and graceful_complete; stronger admission boundary; running box never canceled"},
+    "6": {"pass": true, "reason": "src/flow.rs:101,158 each lane ends with graceful_complete, which waits for the other lane; no ForceComplete"},
+    "7": {"pass": true, "reason": "src/flow.rs:119-120 done count committed in ocr-progress with each box; service key format!(\"{}:ocr:{}\", flow_id, n) (117) and :color: (176)"},
+    "8": {"pass": true, "reason": "src/flow.rs:21-23 ocr-progress / color-progress (done, stopped_early, finished), each written only by its own lane after OpenCollection's init; main.rs:94-95 reads them via get_attributes"},
+    "9": {"pass": true, "reason": "src/main.rs:61-102 start FLOW_ID REQUEST_ID CUSTOMER BOXES, stop invokes StopDigitization, state reads both kinds' progress Attributes"},
+    "10": {"pass": true, "reason": "WaitFor only Channel/Timer (133-137,192-196); STOP/OCR/COLOR and both Channels in persistence (49-56); names DigitizationFlow, RecognizeBox, CorrectBox"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

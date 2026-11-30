@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C13-archive-digitization/PROMPT.rust.md",
+  "started_at": "2026-11-27T10:24:49Z",
+  "finished_at": "2026-11-27T10:30:48Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The digitization process is built in Rust on Dex SDK 1.45.8. I ran it against my own local `dexcli dev` and it behaved as specified. The graph check (`dexcli visualize`) reports it valid.\n\n**What it does**\n- **Flow:** one Flow per collection, `digitization-<collection>`. It starts an OCR lane and a color-correction lane in parallel, and each lane goes through the boxes in order.\n- **Restarts:** a lane commits its box counter and the next box index together. After a restart a finished box is never processed again. Service calls carry a per-box idempotency key.\n- **Pause:** the 1-minute pause is a durable timer before each box except the first.\n- **Stop:** an archivist's stop is honored before a lane starts its next box. A box already in progress finishes, and a lane waiting in its pause ends at once.\n- **Failure:** a box that keeps failing (3 attempts) ends only that lane, as `failed`. The other lane continues.\n- **End:** the digitization ends when both lanes have ended.\n- **State:** each lane has `boxes_done`, a `status` (`running`, `completed`, `stopped` or `failed`) and `stopped_early`. These are read straight from the server, so they work after the Flow closes.\n\n**Controller:** `cargo run -- <command>`, with the server address in `DEX_SERVER_ADDRESS`. The commands are `worker`, `start <collection> <customer> <boxes>`, `stop <collection>` and `status <collection>`. `status` prints JSON.\n\n**Tests, with the 1-minute pause kept at its real length**\n- A 3-box run finished with 3 of 3 boxes done in both lanes.\n- A 5-box run stopped during a pause ended with 1 box done and both lanes `stopped`.\n- A repeated `start` with the same arguments attached to the same run.\n- Restarting the worker mid-run did not repeat a box; that run still finished at 3 of 3.\n- Only the stub services were exercised; I did not test a failing box, so the `failed` lane path is untested.\n\n**Assumptions**\n- The pause applies per lane within one digitization. Other collections of the same customer are not throttled together.\n- `stopped_early` is true when a lane ended by stop or by failure. The `status` field tells them apart.\n- Starting an existing collection with different details is rejected as already started.\n- The 5–20 minute box time is covered by a 30-minute call timeout and heartbeat. The stub services return instantly.\n- With 2,000 boxes, each lane makes about 2,000 sequential steps in one Flow. I did not test that size.\n\n**Processes:** port 18801 was already in use by another process, so I connected a worker to it by mistake. That worker never started a Flow, and I stopped it by PID. I then used ports 28801 and 28802 with my own state directory. Afterwards I stopped only my own worker and `dexcli dev` by PID. Nothing is left listening on 28801.\n\nFiles are in `/private/tmp/dexskills-claude.uDMCWo/run`:\n- `src/flow.rs`\n- `src/services.rs`\n- `src/main.rs`\n- `docs/MODEL.md`\n- `README.md`",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 81386,
+    "cache_read_input_tokens": 1822807,
+    "output_tokens": 20298,
+    "output_tokens_details": {
+      "thinking_tokens": 6022
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81386,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1062,
+        "cache_read_input_tokens": 99513,
+        "cache_creation_input_tokens": 1085,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1085
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7109047,
+  "num_turns": 25
+}

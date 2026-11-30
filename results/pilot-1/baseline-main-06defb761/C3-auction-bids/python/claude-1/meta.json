@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-24T07:38:40Z",
+  "finished_at": "2026-11-24T07:44:25Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the auction lot as one Dex Flow per lot (`AuctionLotFlow`) in Python. I ran it against a local `dexcli dev` server with `dex-python-sdk` 1.45.17, and the bid, close and unsold paths all behaved as specified. The 30-day limit was only exercised with a 5-second stand-in, and I didn't write automated tests.\n\nWhat the runs showed:\n- **Invalid bids:** a missing bidder, a zero or negative amount, and a non-number were each refused at once with a reason.\n- **Concurrent bids:** 3,000 simultaneous bids were all accepted.\n- **Ending:** a seller close with a note ended the lot, and `get_lot` then showed it ended with how it ended. A bid after the end was refused.\n- **Paging and retention:** the 3,000 bids came back newest first in pages of 50, and only the newest 2,000 were kept (40 pages, oldest kept bid #1000).\n- **Unsold:** with the limit shortened to 5 seconds, a lot with no bids ended as unsold.\n\nHow it works:\n- **Bids:** `place_bid` checks the bid and queues it durably without taking any lock, so simultaneous bidders never block each other.\n- **Recording:** one step records the queued bids in the order they were accepted, in 50-bid chunks, and deletes chunks older than the newest 2,000.\n- **30-day restart:** that step loops back to itself after each batch of bids, which starts a fresh 30-day timer, so every new bid restarts it.\n- **Ending:** whether the seller closes or the lot goes quiet, any queued bids are recorded before the lot ends, so bids accepted before the end still count.\n- **After the end:** a bid arriving after the lot ended is refused with \"the auction has ended\".\n\nChoices to check:\n- **Amount format:** amounts are text such as `\"125.50\"`, and any positive amount is accepted, including more than two decimal places.\n- **Closing note:** `end_auction` also refuses a blank closing note.\n- **Unsold wording:** a lot with earlier bids that then goes 30 days quiet also ends as \"unsold\".\n- **Retained bids:** up to 49 more than 2,000 bids may be kept between chunk cleanups. Paging shows only the newest 2,000.\n- **External services:** the brief mentioned external services, but nothing here needed one, so there are no stubs.\n\nFiles are in the current directory:\n- `auction/flow.py`\n- `auction/app.py`\n- `controller.py`\n- `requirements.txt`\n- `README.md`\n\nTo run it, start `dexcli dev`, then run `controller.py <server-address>`. Add `--unsold-demo` to watch a lot end unsold after 5 seconds."
+}

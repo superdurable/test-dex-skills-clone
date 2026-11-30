@@ -1,0 +1,23 @@
+{
+  "run_id": "e4a4e959",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "CheckStock is the start Step (transfer_flow.py:224-243, 264); too few units sets REFUSED and graceful_complete('refused') before any write, no stage or undo runs"},
+    "2": {"pass": true, "reason": "Four separate Steps chained WriteDispatchNote->RemoveUnits->WriteArrivalNote->AddUnits (transfer_flow.py:207-219,191-202,174-186,158-169), each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "_options(FORWARD_BUDGET) gives RetryPolicy(total_duration=1h, max interval 1min) to every stage (transfer_flow.py:23,60-70,251-255)"},
+    "4": {"pass": true, "reason": "Each stage get_step_options uses on_execute_failure_proceed_to(Undo*) (transfer_flow.py:164,180,197,213); no inline try/catch"},
+    "5": {"pass": true, "reason": "Undo chain UndoAddUnits->UndoArrivalNote->UndoRemoveUnits->UndoDispatchNote entered at the failed stage, reverse order (transfer_flow.py:141-153 etc.); undo of an unapplied op is a no-op per warehouse_api.py:5, same design as the reference"},
+    "6": {"pass": true, "reason": "MarkFailed sets status FAILED and force_fail (transfer_flow.py:75-78); undo exhaustion also ends FAILED via MarkReversalIncomplete (83-87)"},
+    "7": {"pass": true, "reason": "Every undo Step uses _options(REVERSE_BUDGET) with total_duration=1 day (transfer_flow.py:24,256-259); split per-undo reversal is an accepted alternative"},
+    "8": {"pass": true, "reason": "_ref returns f'{flow_id}/{stage}' (transfer_flow.py:55-57); undos use '<ref>/reverse' (102,119,135,152): stable across retries and Workers, distinct per operation, no UUID/clock/attempt"},
+    "9": {"pass": true, "reason": "transfer-state Attribute holds in_progress/completed/refused/failed set by the Steps (transfer_flow.py:26,48,51-52); refused (CheckStock) and failed (MarkFailed) are distinct values"},
+    "10": {"pass": true, "reason": "request_transfer calls client.start_flow(self.flow, f'transfer-{transfer_id}', request, options) (controller.py:52-58); reads target the same derived Flow ID (controller.py:63)"},
+    "11": {"pass": true, "reason": "get_transfer uses client.get_attributes(f'transfer-{transfer_id}', TRANSFER_STATE) with FlowNotFoundError handling (controller.py:61-67)"},
+    "12": {"pass": true, "reason": "All warehouse calls are inside Step.execute methods; no wait_for is defined anywhere in transfer_flow.py"},
+    "13": {"pass": true, "reason": "Step decisions depend only on input and get_stock result (transfer_flow.py:234-243); no time/random use in Step code"},
+    "14": {"pass": true, "reason": "TRANSFER_STATE declared in PersistenceSchema.of(TRANSFER_STATE) (transfer_flow.py:270-271); Registry holds only StockTransferFlow (controller.py:32)"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

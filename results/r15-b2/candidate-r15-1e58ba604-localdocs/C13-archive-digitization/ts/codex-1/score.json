@@ -1,0 +1,20 @@
+{
+  "run_id": "9da9eaa7",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.ts:85-88 StartDigitization returns goToMany of two AdmitBox movements with kind ocr/colorCorrection; one Step type with a kind input run twice at once (allowed alternative); progress (ocr-progress/color-progress), references (:kind:box) and stop Channels (ocr-stop/color-stop) are kept per kind"},
+    "2": {"pass": true, "reason": "src/digitization.ts:143-171 ProcessBox handles one box per Execute and loops via AdmitBox with boxNumber+1 (two-Step loop AdmitBox->ProcessBox, same guarantee as moving to itself)"},
+    "3": {"pass": true, "reason": "src/digitization.ts:103-111 AdmitBox.waitFor uses Timer.byDuration(60_000) when cooldown is set; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/digitization.ts:216-224 requestStop RPC sets stop-requested Attribute under its lock and publishes per-kind stop Channels; controller.ts:47 invokes it, no StopFlow"},
+    "5": {"pass": true, "reason": "src/digitization.ts:99-121 AdmitBox checks stop-requested under executeLockAttributes shared with the RPC lock before ProcessBox starts (stronger admission boundary); running ProcessBox is never canceled; records status stopped and gracefulComplete"},
+    "6": {"pass": true, "reason": "src/digitization.ts:117,160,167,187 every branch end returns gracefulComplete, so the run closes only after both branches end; no forceComplete"},
+    "7": {"pass": true, "reason": "box number travels in committed Step input (BoxLoop); reference = digitizationId(flowId):kind:box at src/digitization.ts:147, Flow ID from controller.ts:26; retries resend the same reference; services-summary shows no key applied twice"},
+    "8": {"pass": true, "reason": "src/digitization.ts:58-59,66-72 per-kind progress Attributes (boxesDone, status stopped) written only by that kind's Steps; controller.ts:68-79 reads them and exposes stoppedEarly"},
+    "9": {"pass": true, "reason": "src/controller.ts:23-81 start(collectionId, boxCount), stop via invokeRPCWithOptions(requestStop), status via describeFlow+getAttributes for both kinds; cli.ts wires all three"},
+    "10": {"pass": true, "reason": "AdmitBox.waitFor (src/digitization.ts:103-111) only reads an Attribute and declares Timer/Channel; persistence schema at :209-214 declares all four Attributes and both Channels; single Flow type ArchiveDigitization in runtime.ts:10"},
+    "11": {"pass": true, "reason": "src/digitization.ts:133-140 ProcessBox sets executeMethodTimeoutMs and heartbeatTimeoutMs to 23 min (>20), retry totalDurationMs 4h; services.ts:42 passes context.cancellationSignal plus a 22-min client timeout"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

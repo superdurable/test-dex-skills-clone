@@ -1,0 +1,18 @@
+{
+  "run_id": "72b69589",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<gymId>, started by joinGym with no Flow timeout (controller.ts:107-113); closed as one unit by closeGym RPC + forceCompleteIfChannelsEmpty (gym-flow.ts:136-138,213-217); members and check-ins are Flow state written via RPCs/Step."},
+    "2": {"pass": true, "reason": "Equivalent per-member alternative: members AttributeMap keyed by canonical card (gym-flow.ts:55,168); controller loads/locks members.load/lock(cardNumber) by exact name (controller.ts:133-134,143,157-158); RPC reads only that instance, no scan."},
+    "3": {"pass": true, "reason": "canonicalCard strips all whitespace and uppercases (gym-flow.ts:62-68); used by controller (controller.ts:120,141,151,166) and RPCs (gym-flow.ts:164,173,178,189) as the map key."},
+    "4": {"pass": true, "reason": "registerMember/updateMember lock only members.lock(cardNumber) (controller.ts:134,158); update applies a patch under the lock (gym-flow.ts:179-183); RpcLockConflictError mapped to status retry (controller.ts:71-78)."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2, no partition count."},
+    "6": {"pass": true, "reason": "Check-ins publish to a durable Channel (gym-flow.ts:189); RecordCheckIns appends to checkInChunks keyed by floor((seq-1)/100) with state Attribute check-in-count, loading only the current chunk; full chunks are never rewritten (gym-flow.ts:70-72,99-139). Same atomic commit in the Step instead of the RPC is an equivalent design."},
+    "7": {"pass": true, "reason": "getCheckInPage reads newest first from a pinned sequence cursor (gym-flow.ts:193-211), loading at most two chunk instances (controller.ts:185-188); entries at a sequence never change, so a reused cursor returns the same page; nextCursor = through-100 (controller.ts:192)."},
+    "8": {"pass": true, "reason": "Controller starts the Flow, invokes register/update/lookup with member instance load (and lock) options, checkIn (publish only, Step loads the chunk), page with chunk load options, and leaveGym close (controller.ts:107-212)."},
+    "9": {"pass": true, "reason": "Persistence schema declares members, checkInChunks, checkInCount, lastCheckInTime, closing and the logCommands Channel (gym-flow.ts:155-160); one domain Flow type GymFlow in the Registry (controller.ts:82)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

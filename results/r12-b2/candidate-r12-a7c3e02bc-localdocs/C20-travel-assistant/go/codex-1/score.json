@@ -1,0 +1,19 @@
+{
+  "run_id": "64c8755a",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID travel-<digest(employee)> (travel/types.go:143), StartFlow has no Flow timeout (travel/controller.go:114-118); GenerateAnswer rebuilds input from the contextLog Attribute each call (travel/conversation_flow.go:236-241), no provider conversation ID"},
+    "2": {"pass": true, "reason": "Different mechanism, same guarantees: full 32-message pages are archived into immutable TranscriptPageFlow runs that stay open after DeadEnd so closed-run retention never purges them (travel/history_flow.go:37-67), the tail is trimmed only after the archive start succeeds (travel/conversation_flow.go:532-546); History loads the tail plus at most one page by known Flow ID (travel/controller.go:173-211); model sees contextSummary{Through} plus 12 recent messages (travel/conversation_flow.go:551-577, travel/types.go:123-136)"},
+    "3": {"pass": true, "reason": "selectedModel Attribute set by the typed SelectModel RPC (travel/conversation_flow.go:75-80); AwaitMessage copies it into Turn.Model at turn start (travel/conversation_flow.go:191-196) and GenerateAnswer uses turn.Model (line 241)"},
+    "4": {"pass": true, "reason": "CommitModelOutput stores the call with stable ID TR-digest(FlowID:turn:tool:arg) in the transcript and in conversation.Active.Call with Phase Awaiting before anything runs (travel/conversation_flow.go:276-288); DecideApproval (locked RPC instead of a keyed Channel, same guarantee) requires the matching call ID and only Approve=true approves (lines 82-105, 439); search/policy go straight to ReadTravelTool (line 293)"},
+    "5": {"pass": true, "reason": "RunCardOperation is its own Step whose retries reuse the reference call.ID (FlowID-scoped digest) at the provider (travel/conversation_flow.go:456-471, travel/demo.go:137-143); exhausted retries go to ReconcileCardOperation, which looks up the reference and records an unconfirmed outcome instead of rebooking (travel/conversation_flow.go:480-489)"},
+    "6": {"pass": true, "reason": "SendMessage only publishes to the employeeMessages Channel (travel/conversation_flow.go:68-73); AwaitMessage takes ForOne only after the previous turn finished via AdvanceConversation (lines 175-177, 363-372), so FIFO and no concurrent turn"},
+    "7": {"pass": true, "reason": "StopTurn (locked on conversation) cancels only GenerateAnswer and ReadTravelTool and schedules FinishStoppedTurn; when Phase is Paying it only marks StoppingPayment so the card Step finishes and RecordToolResult keeps its result and stops the turn (travel/conversation_flow.go:108-130, 499-514); FinishStoppedTurn records the unstarted call as canceled and clears Active (pending approval) (lines 326-345); every turn writer holds the same lock (lines 162-167)"},
+    "8": {"pass": false, "reason": "Stream and commit are correct (answerStream.Write in GenerateAnswer, travel/conversation_flow.go:241-246; finishTurn commits, line 347-355), but the reload snapshot GetStatus returns only the queued count Queued: inbox.Size(ctx) (travel/conversation_flow.go:146), not the queued messages, so a reload cannot show messages the employee already sent"},
+    "9": {"pass": true, "reason": "Controller Start/Send/Decide/Stop/SelectModel/History/Status/ReadDelta(resume) (travel/controller.go:101-222) wired to CLI commands in cmd/travel/main.go:84-113"},
+    "10": {"pass": true, "reason": "Model and tools are called only in Execute; the only WaitFor returns inbox.ForOne (travel/conversation_flow.go:175-177); all Attributes, the Channel and the Stream are in the schemas (travel/conversation_flow.go:29-35, travel/history_flow.go:33-35); Flow types ConversationFlow and TranscriptPageFlow are unique (travel/controller.go:45); no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "2fbd5cfa",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One Flow per prescription (main.rs:20 rx-<id>); AwaitReminderTime.wait_for builds Timer::by_duration(due - now) to the parsed instant (flow.rs:162-170), later dues are due+3d (flow.rs:251-257); send is one SendReminder execution that loops back to AwaitReminderTime; no sleep or scheduler. Split wait/send Steps keep the same guarantees. Delay uses the Worker clock, not first_attempt_at."},
+    "2": {"pass": true, "reason": "Single EndReminders RPC with validated reason (flow.rs:69-82) sets ended-by and publishes END_SIGNAL under ENDED_BY lock; every wait is AnyOf(Timer, END_SIGNAL.for_one()) (flow.rs:167); Execute (lock shared with RPC, flow.rs:159) checks ended-by first and sends only when the due passed or a Timer fired (flow.rs:174-182); SMS call in SendReminder holds no lock (design 1). One RPC+one Channel with a reason payload is an equivalent design."},
+    "3": {"pass": true, "reason": "SMS POST in SendReminder.execute with reference flow_id:run_id:reminder-<seq> (flow.rs:227), stable across retries; services log shows the timeout_after_apply retry was dropped as duplicate with the same reference."},
+    "4": {"pass": true, "reason": "SENT_COUNT written after each successful send (flow.rs:249-250); ENDED_BY holds refilled/stop; both read through Client get_attributes in status (main.rs:110-121)."},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder.execute parses; on error sets time-status=unreadable plus note and due=first_attempt_at (flow.rs:127-137), so the WaitFor skips at once (flow.rs:164-166) and sends; later reminders follow +3d; no failure or unbounded retry."},
+    "6": {"pass": true, "reason": "parse_first_reminder parses the zone from the text with chrono-tz and from_local_datetime (schedule.rs:21-37); no Worker local zone and no external call; deterministic."},
+    "7": {"pass": true, "reason": "Controller starts with Flow ID rx-<id>, request ID and ignore_already_started (main.rs:141-156), invokes refill and stop through EndReminders RPC (main.rs:77-105,158-159), and reads sent count, ended_by, unreadable flag via get_attributes (main.rs:107-128)."},
+    "8": {"pass": true, "reason": "WaitFor only computes a Timer from the local clock and calls no external system (flow.rs:162-171); REMINDER_INTERVAL_SECS = 3*24*3600 constant with no override (schedule.rs:6)."},
+    "9": {"pass": true, "reason": "All eight Attributes and END_SIGNAL Channel declared in persistence() (flow.rs:95-106); only ReminderFlow registered in each Registry (main.rs:40,54-55)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

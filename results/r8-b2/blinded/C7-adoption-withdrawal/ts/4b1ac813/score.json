@@ -1,0 +1,23 @@
+{
+  "run_id": "4b1ac813",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type started via Client with stable ID adoption-<n> in StartHomeVisit.execute (adoption-application-flow.ts:56, home-visit-flow.ts:111); result wakes the app durably via reportVisitResult RPC -> visitReports Channel (main.ts:16, adoption-application-flow.ts:283): accepted alternative"},
+    "2": {"pass": true, "reason": "Same Registry (main.ts:28); start input HomeVisit matches (adoption-application-flow.ts:56-62); service call in CheckVisitService.execute (home-visit-flow.ts:56); pass/fail stored in homeVisitResult Attribute and read by the app (adoption-application-flow.ts:125), equivalent to reading the Flow output under the Client-start alternative"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes withdrawals Channel (adoption-application-flow.ts:257); AwaitHomeVisit waits anyOf(withdrawals, visitReports, Timer) (:75); AwaitCounselorDecision waits anyOf(withdrawals, counselorDecisions) (:141)"},
+    "4": {"pass": true, "reason": "StopApplicationVisit.execute stops stored visitNumber with client.stopFlow before gracefulComplete (adoption-application-flow.ts:186,202); NotFound/NotActive/Closing handled via describeFlow and retry (:207-215); Client provider passed via constructor (:228, main.ts:27)"},
+    "5": {"pass": true, "reason": "withdrawals declared first in every Channel wait (:75,:141); withdraw RPC sets status=withdrawing atomically with publish (:256-257) and every Execute checks it first, so a Timer selected first still yields to the withdrawal (:80,:145)"},
+    "6": {"pass": false, "reason": "After the decision is consumed, ResolveCounselorDecision still waits anyOf(withdrawals, 1s Timer) and turns withdrawing into withdrawn (adoption-application-flow.ts:162,167); withdraw RPC still accepts while status is awaiting_counselor after decide (:252-257), so a withdrawal after the counselor decided overrides the decision"},
+    "7": {"pass": true, "reason": "decide RPC publishes counselorDecisions (adoption-application-flow.ts:275); failed visit goes straight to declined + gracefulComplete in ResolveHomeVisit (:130-131)"},
+    "8": {"pass": true, "reason": "startHomeVisit sets timeoutMs 21 days with FlowTimeoutPolicy.FAIL (home-visit-flow.ts:16,114-115), used for both the application start and the partner start (controller.ts:120)"},
+    "9": {"pass": true, "reason": "applicationState Attribute holds status (awaiting_home_visit initial, awaiting_counselor, approved, declined, withdrawn) and stoppedVisitNumber (adoption-application-flow.ts:20-28,127,130,171,187-191,295); read via client.getAttributes (controller.ts:82)"},
+    "10": {"pass": true, "reason": "client.startFlow with applicationId(number) = application-<number> (adoption-application-flow.ts:294, domain.ts:13, controller.ts:111)"},
+    "11": {"pass": true, "reason": "client.invokeRPC(applications.withdraw, ...) and client.invokeRPC(applications.decide, ...) on applicationId(number) (controller.ts:137,152)"},
+    "12": {"pass": true, "reason": "client.getAttributes(applicationId(number), applicationState) returns status and stoppedVisitNumber (controller.ts:82); withdraw goes through the RPC, no stopFlow on the application"},
+    "13": {"pass": true, "reason": "waitFor methods only build Conditions and read local Attributes (adoption-application-flow.ts:74,113,140,161; home-visit-flow.ts:45); visit service call and stopFlow are in execute (home-visit-flow.ts:56, adoption-application-flow.ts:202)"},
+    "14": {"pass": true, "reason": "All Attributes and Channels declared in both schemas (adoption-application-flow.ts:242-246, home-visit-flow.ts:95-96); Flow types AdoptionApplicationFlow and HomeVisitFlow unique; no SubFlow Step and no '-' in Step types"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

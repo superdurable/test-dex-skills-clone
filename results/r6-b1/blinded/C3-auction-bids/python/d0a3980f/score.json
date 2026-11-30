@@ -1,0 +1,25 @@
+{
+  "run_id": "d0a3980f",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/lot_flow.py:240-242 place_bid calls validate_bid (bidder, positive Decimal) and returns BidReceipt(False, reason) before BIDS.publish"},
+    "2": {"pass": true, "reason": "auction/lot_flow.py:238-246 place_bid is @rpc with no lock_attributes, only reads CLOSING and publishes to BIDS; no history write"},
+    "3": {"pass": true, "reason": "auction/lot_flow.py:162-203 CollectBids is the only BIDS consumer and CHUNKS writer, appends BIDS.results in order with seq from state, go_to(CollectBids); at_least(1) leaves later bids queued"},
+    "4": {"pass": true, "reason": "auction/lot_flow.py:248-254 end_auction sets CLOSING and publishes to CLOSE; ResolveEnded (147-157) completes with LotResult(HOW_SELLER, note, ...)"},
+    "5": {"pass": true, "reason": "auction/lot_flow.py:169-171 BIDS declared before CLOSE in any_of; ResolveEnded:153 force_complete_if_channels_empty(..., CollectBids 'seller', BIDS) drains then returns to ResolveEnded"},
+    "6": {"pass": true, "reason": "auction/lot_flow.py:169-173 any_of(BIDS, CLOSE, Timer.by_duration(30 days)); each go_to(CollectBids) registers a new Timer; has_timer_fired -> ResolveUnsold (209-210)"},
+    "7": {"pass": false, "reason": "auction/lot_flow.py:175-176 StepOptions(execute_load_attribute_maps=(CHUNKS,)) loads the whole map on every append (and 196 enumerates all keys); skill requires loading only the current chunk via execute_load_attribute_map_instances"},
+    "8": {"pass": true, "reason": "auction/lot_flow.py:195-199 deletes whole chunks below max(0, seq-2000)//250 and stores oldest_retained_seq in LotState"},
+    "9": {"pass": true, "reason": "auction/app.py:219-239 get_bids reads STATE then only the needed CHUNKS.instance keys via client.get_attributes, newest first, 50 per page, next_before_seq cursor; cursor below oldest_retained_seq gives empty page (228-229)"},
+    "10": {"pass": true, "reason": "auction/app.py:205-217 get_status uses describe_flow status + CLOSING to report open/ended and ended_by_seller/unsold; LotResult completion output carries how (lot_flow.py:96-99)"},
+    "11": {"pass": true, "reason": "auction/app.py:106-118 start_flow with Flow ID = lot_id, request_id, ignore_already_started=True, IdReusePolicy.DISALLOW"},
+    "12": {"pass": true, "reason": "auction/app.py:120-148 invoke_rpc(LOT.place_bid / LOT.end_auction, lot_id, ...) and returns BidReceipt with the refusal reason to the caller"},
+    "13": {"pass": true, "reason": "auction/app.py:205-239 status and page reads use client.get_attributes and client.describe_flow, no local copy"},
+    "14": {"pass": true, "reason": "auction/lot_flow.py:39-40,195-199 retention keeps 2000-2249 bids in 250-bid chunks; LotState is three ints"},
+    "15": {"pass": true, "reason": "auction/lot_flow.py:165-173 wait_for only builds Conditions; seq comes from LotState.next_seq (184), clock used only for recorded_at in execute"},
+    "16": {"pass": true, "reason": "auction/lot_flow.py:236 PersistenceSchema.of(BIDS, CLOSE, CLOSING, STATE, TITLE, RECORDED, CHUNKS) declares every Channel, Attribute, and the AttributeMap"}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 16
+}

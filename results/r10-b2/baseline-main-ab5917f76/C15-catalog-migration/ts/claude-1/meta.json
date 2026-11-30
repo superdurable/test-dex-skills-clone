@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C15-catalog-migration/PROMPT.ts.md",
+  "started_at": "2026-11-27T03:09:01Z",
+  "finished_at": "2026-11-27T03:11:19Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration Flow, a controller and a demo runner are built under `/private/tmp/dexskills-claude.t0Mvne/run`.\n\nI ran a 2,300-record migration against my own `dexcli dev` (Dex SDK 1.45.16, using the fake old and new catalogs). It finished with 2,300 read and 2,300 written, and the new catalog received the records in export order with no gaps. While it ran, reading was already at 1,500 when 1,500 had been written, so reading and writing overlapped. `dexcli visualize` reports no diagnostics.\n\nI did not test failure paths, a restart in the middle of a run, or a full 2-million-record run. The migration's failure route (marks it failed and fails the Flow) is untested.\n\n**How it works**\n- **One Flow per migration:** its ID is `migration-<number>`, so a repeated start attaches to the same run.\n- **Reading:** a Step fetches one 500-record page, queues it for the writer, and moves straight on to the next page. Reading never waits for writing.\n- **Writing:** a second Step takes queued pages one at a time and writes each record with its record number as the reference. A retry resumes inside the page, and any repeated write is ignored by the new catalog anyway.\n- **Finishing:** after the last page, the writer checks that the written count equals the read count. It then completes the Flow with a report of records read and records written. If the counts differ, the Flow fails instead.\n- **Controller:** `startMigration`, `getProgress` (status plus read and written counts) and `waitForReport`, all in `src/controller.ts`.\n\n**Assumptions**\n- The record number is the record's 1-based position in the export, continuous across pages.\n- The read and written counts update once per page of 500, not per record, so librarians see them move in steps of 500.\n- Unwritten pages wait in a Dex Channel. If reading runs far ahead of writing, that backlog grows.\n- Each read or write Step retries for up to 24 hours. After that the migration is marked failed. It never skips a record.\n- I pinned TypeScript to version 5, because the Flow analyzer crashes on TypeScript 7.\n\nTo run the demo, start `dexcli dev` and run `npx tsx src/main.ts <server-address> [records]` with the address it prints. `README.md` has the file layout.\n\nThe only process I started was my own `dexcli dev` on port 48123, PID 70599. I stopped it by that PID and touched nothing else.",
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 57210,
+    "cache_read_input_tokens": 1313917,
+    "output_tokens": 14687,
+    "output_tokens_details": {
+      "thinking_tokens": 3415
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 57210,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 806,
+        "cache_read_input_tokens": 75745,
+        "cache_creation_input_tokens": 677,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 677
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5071937000000001,
+  "num_turns": 24
+}

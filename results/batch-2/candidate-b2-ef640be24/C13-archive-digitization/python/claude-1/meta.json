@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C13-archive-digitization/PROMPT.python.md",
+  "started_at": "2026-11-24T22:12:19Z",
+  "finished_at": "2026-11-24T22:20:26Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the digitization as one Dex Flow per collection, with a small controller on top. The five integration tests pass against a local Dex server. The demo run also worked, and `dexcli visualize` reports no diagnostics.\n\n**How it works**\n- **Flow ID:** The Flow ID is `digitization-<collection_id>`, and a collection that has already been digitized can't be started again.\n- **Parallel tracks:** The OCR and color-correction tracks start together and never wait on each other. A final step waits for both to finish or stop, then closes the Flow.\n- **Boxes:** Each track does one box per step and records the new `boxes_done` count in the same commit as moving on. After a server restart, a track resumes at the first box that wasn't recorded as done. A box that was cut off mid-processing is the only one that can run again, and its service call carries a per-box key so a real service could dedupe it.\n- **Pause:** A durable 1-minute timer sits between two boxes of the same kind. There is no pause after the last box, so the Flow ends as soon as the last box is processed.\n- **Stop:** `stop_digitization` can stop both kinds or just one. A box already in progress finishes, and no further box starts. A stop during the pause cuts the pause short.\n- **Failures:** If a service keeps failing after 3 attempts, that track is marked `FAILED` and the Flow still ends.\n- **Status:** `get_status` returns, for each kind, `boxes_done`, the total box count, the state (`RUNNING`, `COMPLETED`, `STOPPED` or `FAILED`) and `stopped_early`.\n\n**What the tests cover**\n- Both kinds process every box exactly once and the Flow completes.\n- A stop issued while a box is in flight finishes that box and starts no other.\n- One kind can stop while the other carries on.\n- Replacing the whole application mid-run reprocesses no finished box.\n- A collection with 0 boxes completes, and a size over 2,000 fails the Flow.\n\nThe tests skip the 1-minute pause through the Dex client rather than shortening it. The OCR and color services are fixed-result functions in `archive/services.py`.\n\nThe code is in `archive/flow.py`, `archive/controller.py`, `archive/app.py` and `main.py`, with the tests in `tests/`. `README.md` has the commands to run it.\n\nI stopped the local `dexcli dev` server I started."
+}

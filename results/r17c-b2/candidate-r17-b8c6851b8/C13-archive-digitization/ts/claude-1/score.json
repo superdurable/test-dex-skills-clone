@@ -1,0 +1,20 @@
+{
+  "run_id": "071cb0cf",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.ts:117-120 StartDigitization returns goToMany with two distinct Step types ProcessOcrBox and ProcessColorCorrectionBox, each with its own BoxWork input; per-kind Attributes and references keep the kinds apart (flow.ts:62-73,155)"},
+    "2": {"pass": true, "reason": "src/flow.ts:153-162 ProcessBox.execute makes one service call per execution and returns goTo(self, box+1); no loop over boxes"},
+    "3": {"pass": true, "reason": "src/flow.ts:143-146 waitFor returns Wait.until(Timer.byDuration(60_000)) before every box except box 1; no sleep in Execute"},
+    "4": {"pass": true, "reason": "src/flow.ts:233-239 RPC stopDigitization sets the durable per-kind <kind>-stop-requested Attributes; no StopFlow or Step cancellation (controller main.ts:86 invokes it)"},
+    "5": {"pass": true, "reason": "src/flow.ts:150-152 Execute checks the stop Attribute before the service call and routes to FinishKind with outcome stopped (ends the branch); the running Execute is never canceled; waitFor:144 also skips the pause when stopped"},
+    "6": {"pass": true, "reason": "src/flow.ts:89-101,173 FinishKind/FailKind lock both <kind>-state Attributes; the first finisher returns deadEnd, the second sees the other kind ended and returns gracefulComplete; a correct join with the same guarantee"},
+    "7": {"pass": true, "reason": "src/flow.ts:155,158,162 box number advances in committed Step input, done count committed with the box, reference `${flowId}:${kind}:${box}` sent to the provided service (services.ts:22-26); log shows one reference per box"},
+    "8": {"pass": true, "reason": "src/flow.ts:64-65,158,92 per-kind <kind>-boxes-done and <kind>-state (stopped = stopped early) written only by that kind's Steps; read with client.getAttributes in main.ts:30-42"},
+    "9": {"pass": true, "reason": "src/main.ts:63-79 startFlow with collectionId and boxCount; main.ts:81-94 invokeRPC(stopDigitization); main.ts:96-99 reads both kinds' done count and stopped state"},
+    "10": {"pass": true, "reason": "src/flow.ts:143-146 waitFor only reads an Attribute and returns a Timer; flow.ts:226-230 declares all 10 Attributes; main.ts:15 Registry holds one DigitizationFlow"},
+    "11": {"pass": true, "reason": "src/flow.ts:135-141 box Steps set executeMethodTimeoutMs and heartbeatTimeoutMs to 2h (>20 min), bounded retry totalDurationMs 7 days, failure route to FailKind that ends the branch (no re-entry); cancellationSignal passed to http.request (flow.ts:156, services.ts:30)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

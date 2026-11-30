@@ -1,0 +1,19 @@
+{
+  "run_id": "b02e3ffe",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow (flows.py:107) is its own Flow in the same Registry (app.py:49); vendor POST in Translate.execute (flows.py:55-96); account starts it top-level with stable ID TR-<submission> (StartJob flows.py:266) and waits durably via Timer polling (WatchJob flows.py:281-295)"},
+    "2": {"pass": true, "reason": "One Flow per account (config.account_flow_id); OpenIntake go_to_many 25 HandleRequest workers (flows.py:195-197), each takes REQUESTS.for_one, StartJob->WatchJob->ReleaseSlot->HandleRequest (flows.py:229,272,307): fixed pool, all 25 used while documents wait"},
+    "3": {"pass": true, "reason": "admit_document under STATE lock refuses 'full' at waiting>=500 else publishes and +1 (flows.py:329-338); every consume -1 in locked HandleRequest.execute (flows.py:213-228): exact counter under one lock; unlocked first write in OpenIntake (flows.py:193) is an opening race, note only"},
+    "4": {"pass": true, "reason": "close_account_intake under STATE lock sets closed and publishes CLOSE_INTAKE (flows.py:340-347); admit refuses 'closed'; locked HandleRequest routes taken docs to ReturnDocument when closed; running jobs finish via WatchJob/ReleaseSlot; idle workers end on graceful_completion_requested -> dead_end (flows.py:217-222); waiting docs handed back as new SubmissionFlow run (flows.py:243-249)"},
+    "5": {"pass": true, "reason": "config.account_for_customer: sha256(customer_id) % 4 over fixed account_names(), used once in OfferDocument (config.py:34-37, flows.py:136)"},
+    "6": {"pass": true, "reason": "controller.submit_document starts SubmissionFlow with ID = submission number and returns at once (controller.py:50-57); refusal/busy re-enters OfferDocument via go_to + durable Timer (flows.py:127-160): durable unbounded retry, equivalent to Step retry backoff"},
+    "7": {"pass": true, "reason": "Not-running account opened with ALLOW_IF_NOT_RUNNING (flows.py:162-171), already-started tolerated and the doc re-offered next round, so the document stays held durably by the submission (different but equivalent to start-input publish); translation Flow IDs and vendor key from the submission number (flows.py:85, config.py:44)"},
+    "8": {"pass": true, "reason": "AccountState.waiting (exact counter) and running (+1 in locked HandleRequest, -1 in locked ReleaseSlot, flows.py:228,306) read through client.get_attributes in controller.account_status (controller.py:86-98)"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types have no '-'; RPCs only read, write STATE and publish (flows.py:329-347); all Attributes/Channels in schemas (flows.py:116,326); Flow types unique (app.py:49)"},
+    "10": {"pass": true, "reason": "Translate sets execute_method_timeout=7h, bounded execute_retry total_duration=3 days, background heartbeat every 15s while the async httpx call runs, and cancels the call on cancellation/timeout (flows.py:48-70)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "5addfd37",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own top-level Flow (Flow ID = visit number); StartHomeVisit.execute starts it via Client with stable Flow ID and requestId (AdoptionApplicationFlow.java:156-177) and AwaitVisit waits durably on the visit-reports Channel fed by visitFinished RPC plus a reconcile Timer (:187-231): acceptable alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (Main.java:58); VisitRequest matches the start; BookVisit books with reference flowId:runId stable across retries (HomeVisitFlow.java:86-87); PollVisit polls status with durable Timer backoff until pass/fail (:99-115); output gracefulComplete(outcome) read by application via visitFinished/waitForFlow"},
+    "3": {"pass": true, "reason": "withdraw RPC publishes to withdrawals Channel (AdoptionApplicationFlow.java:144); AwaitVisit waits anyOf(withdrawals, visitReports, timer) (:188-191); AwaitDecision waits anyOf(withdrawals, decisions) (:271)"},
+    "4": {"pass": true, "reason": "WithdrawApplication.execute stops the visit via its stopVisit RPC (cancels booking, cancels BookVisit/PollVisit, ends the job; HomeVisitFlow.java:66-74), treats not-active/closing/not-found as stopped, then always calls visits.cancel (AdoptionApplicationFlow.java:300-310) before gracefulComplete; RPC stop is an equivalent stop with the same guarantee; Client injected via constructor holder like the reference Supplier"},
+    "5": {"pass": true, "reason": "Definition (b): withdrawals Channel declared first and checked first in AwaitVisit/AwaitDecision (:188-197, :271-283); against the reconcile Timer, RecordVisitOutcome under closure-lock checks WITHDRAWN set atomically by the withdraw RPC (:246-249, :142-144)"},
+    "6": {"pass": false, "reason": "withdraw RPC is admitted while status is AWAITING_DECISION even after decide accepted and recorded pendingDecision (AdoptionApplicationFlow.java:133-145), and AwaitDecision.execute checks WITHDRAWN before the consumed decision (:281), so a withdrawal after an accepted counselor decision still ends the run withdrawn (README.md design notes say so)"},
+    "7": {"pass": true, "reason": "decide RPC publishes to decisions Channel (AdoptionApplicationFlow.java:125-126); a failed visit goes straight to DECLINED gracefulComplete in RecordVisitOutcome (:258-260)"},
+    "8": {"pass": true, "reason": "HomeVisitFlow.start sets timeout(limit) with HANDLER policy (HomeVisitFlow.java:55-56), limit defaults to 21 days (VISIT_LIMIT :24, Main.java:51); both the application start and the direct partner start (Main.java:215) use it; handleTimeout cancels the booking (:161-169)"},
+    "9": {"pass": true, "reason": "application-status Attribute: HOME_VISIT_PENDING initial (:92), AWAITING_COUNSELOR_DECISION (:255), APPROVED/DECLINED (:258, :288), WITHDRAWN (:142); stopped-visit-number Attribute (:43, :140); read via client.getAttributes (Main.java:151)"},
+    "10": {"pass": true, "reason": "Main.startApplication calls client.startFlow with Flow ID application-<n> (Main.java:144-145, AdoptionApplicationFlow.flowId :30)"},
+    "11": {"pass": true, "reason": "Main.decide and Main.withdraw use client.invokeRPC(stub::decide / stub::withdraw) on application-<n> (Main.java:172, :194)"},
+    "12": {"pass": true, "reason": "Main.applicationState reads status and stoppedVisitNumber via client.getAttributes (Main.java:151-163); withdrawal only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "WaitFor methods return only Conditions/Timers (AdoptionApplicationFlow.java:187-191, :270-271; HomeVisitFlow.java:99-101); book, status, cancel and stop calls are in Execute (HomeVisitFlow.java:84-133, AdoptionApplicationFlow.java:299-310)"},
+    "14": {"pass": true, "reason": "All Attributes and Channels in PersistenceSchema.of (AdoptionApplicationFlow.java:83-85, HomeVisitFlow.java:46); Flow types AdoptionApplicationFlow and HomeVisitFlow unique; Step class names have no '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

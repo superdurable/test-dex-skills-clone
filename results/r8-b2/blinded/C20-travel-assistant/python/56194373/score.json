@@ -1,0 +1,19 @@
+{
+  "run_id": "56194373",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:36 Flow ID travel-<employee>, StartFlowOptions without timeout (controller.py:58); CallModel rebuilds input from SUMMARY + _model_window (flow.py:167, flow.py:97), no provider conversation ID"},
+    "2": {"pass": true, "reason": "chunked AttributeMap MESSAGES with current/prev/a<idx> archives never deleted (flow.py:43, flow.py:72-94); Meta.summarized_below records the summarized range (models.py:46); history_page loads META then one chunk by key (controller.py:82-94); model gets summary + prev + current"},
+    "3": {"pass": true, "reason": "set_model RPC writes SETTINGS (flow.py:363-368); AwaitUserMessage copies it into Turn.model at turn start (flow.py:144-146); CallModel uses turn.model (flow.py:167)"},
+    "4": {"pass": true, "reason": "CommitModelOutput stores call_id/tool/args in history and Turn.calls as awaiting_approval before running (flow.py:196-204); decide_approval checks pending call_id and request digest under TURN lock (flow.py:370-380); AwaitApproval discards mismatched call_id (flow.py:238); strict bool codec; read tools skip approval (flow.py:205-209). Single Channel plus call_id check and digest is an equivalent binding to a keyed ChannelMap"},
+    "5": {"pass": true, "reason": "RunWriteTool is its own SYNC Step, reference f\"{context.flow_id}:{input.call_id}\" identical on every retry and unique across Flows (flow.py:252-265); exhaustion goes to WriteToolFailed recording failed (NOT_STARTED) or unknown, never re-running (flow.py:270-279)"},
+    "6": {"pass": true, "reason": "send_message only publishes to INBOX Channel (flow.py:356-361); AwaitUserMessage consumes INBOX.for_one() only at the input wait, one per turn, FIFO (flow.py:134-147)"},
+    "7": {"pass": true, "reason": "stop_answer is a transactional RPC under TURN lock, cancels only CallModel/RunReadTool/AwaitApproval and schedules ResolveTurn (flow.py:382-396); during executing_write it only sets stop_requested and RecordToolResult keeps the write result then routes to ResolveTurn (flow.py:292-301); ResolveTurn writes canceled results for open calls, clears the pending approval, ends the turn (flow.py:308-324); every loop Step checks _is_current; Flow is never stopped"},
+    "8": {"pass": true, "reason": "CallModel writes AnswerEvent deltas to Stream ANSWER (flow.py:169-175) and CommitModelOutput commits the assistant message (flow.py:193,197); get_snapshot returns turn, pending approval, queued messages (flow.py:398-407); recent history from the current chunk Attribute read (controller.py:82-94)"},
+    "9": {"pass": true, "reason": "TravelController: start (controller.py:56), send (65), stop (68), set_model (71), decide approve/decline (74), state snapshot (79), history_page (82), watch reading the Stream with resume_token (96-106)"},
+    "10": {"pass": true, "reason": "run_model/tools/summarize only in Execute; WaitFor returns Wait.until only (flow.py:135,227); PersistenceSchema lists all 9 declarations (flow.py:350-353); one Flow type in Registry (app.py:23); no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

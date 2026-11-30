@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-26T22:54:00Z",
+  "finished_at": "2026-11-26T22:56:03Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The print order process is built in Rust on `dex-sdk` 1.45.8. A 200-photo order ran to `ready` against a local `dexcli dev` I started. Its packing summary had 200 photos and 200 distinct results, one per photo.\n\nThe run also covered a photo that fails its first render attempt. It retried on its own and the order still finished. Submitting the same order twice attached to the same run. `dexcli visualize` reports the flow valid with no errors.\n\nHow it works:\n- **Rendering:** Each photo renders in its own step, all at the same time, so an order takes about as long as its slowest photo.\n- **Retries:** A failing photo retries only itself, for up to an hour. Other photos are not re-rendered or held up.\n- **Ready:** The order is ready only when every photo has reported. It then stores the packing summary (photo count plus each photo's result) and finishes with it as the flow output.\n- **Staff view:** `status` shows `rendering`, `ready` or `failed`, plus the packing summary once ready.\n\nThe controller is a single binary with four commands: `worker`, `submit <order.json>`, `status <order_id>` and `wait <order_id> [secs]`. It reads the server address from `DEX_ADDRESS`, default `127.0.0.1:8801`. The README has the order JSON format and run steps.\n\nThe render service is a fixed-result function. I added one test hook: photo IDs starting with `flaky-` fail on their first attempt so retries can be exercised.\n\nAssumptions I made, since nobody could answer:\n- **Photo that never renders:** If a photo's render retries run out after the hour, the other photos still finish. The order then ends `failed`, with no packing summary and never `ready`.\n- **Invalid orders:** Orders with fewer than 1 or more than 200 photos are refused.\n- **Resubmits:** A retried submit with identical content attaches to the same order. A different order under the same ID is rejected.\n\nI did not test the one-hour retry window or the render timeouts with real durations. The sizes of 10 minutes per render attempt and 5 minutes between retries are my guesses.\n\nI stopped only the two processes I started, the `dexcli dev` (PID 66590) and the worker. I did not touch the harness's `dexcli dev` instances. The code is in `src/flow.rs`, `src/render_service.rs` and `src/main.rs`.",
+  "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 65421,
+    "cache_read_input_tokens": 767433,
+    "output_tokens": 11421,
+    "output_tokens_details": {
+      "thinking_tokens": 2125
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 65421,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 780,
+        "cache_read_input_tokens": 83750,
+        "cache_creation_input_tokens": 883,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 883
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4526932999999999,
+  "num_turns": 14
+}

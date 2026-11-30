@@ -1,0 +1,25 @@
+{
+  "run_id": "f6c6dc40",
+  "case": "C3-auction-bids",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "auction/lot_auction_flow.py:169-172 place_bid calls validate_bid (blank bidder, non-finite or <=0 amount) and returns BidReceipt(False, reason) before NEW_BIDS.publish"},
+    "2": {"pass": true, "reason": "auction/lot_auction_flow.py:168-176 @rpc has no lock_attributes and no history read-modify-write; it only reads STATUS/END_NOTES.size and publishes to NEW_BIDS"},
+    "3": {"pass": true, "reason": "auction/lot_auction_flow.py:94,108,114,117 CollectBids is the only consumer of NEW_BIDS (for_range at_least=1) and only writer of BID_CHUNKS, appends in Channel order with seq from BID_COUNT, then go_to(CollectBids); bids arriving during Execute stay queued"},
+    "4": {"pass": true, "reason": "auction/lot_auction_flow.py:178-182 end_auction publishes the note to END_NOTES; lines 122-126 record CLOSING_NOTE/OUTCOME/STATUS and graceful_complete(AuctionResult)"},
+    "5": {"pass": false, "reason": "auction/lot_auction_flow.py:93-94 END_NOTES.for_one() is declared before NEW_BIDS; lines 109-112 drain only the pending_messages snapshot and line 126 uses graceful_complete, not force_complete_if_channels_empty, so a bid place_bid accepts during the ending Execute (END_NOTES already consumed, STATUS not yet ended) is lost when the Flow completes"},
+    "6": {"pass": true, "reason": "auction/lot_auction_flow.py:92-96 any_of(END_NOTES, NEW_BIDS, Timer.by_duration(30 days)); go_to(CollectBids) at line 117 registers a fresh Timer each loop; context.has_timer_fired() at lines 107,119 leads to OUTCOME_UNSOLD"},
+    "7": {"pass": false, "reason": "Chunks of 50 in AttributeMap BID_CHUNKS (lot_auction_flow.py:67,136,146), but StepOptions(execute_load_attribute_maps=(BID_CHUNKS,)) at line 100 loads the whole map (up to 41 chunks, ~2,050 bids) on every execution, and line 140 calls get_all_instance_keys; the append does not load only the current chunk"},
+    "8": {"pass": true, "reason": "auction/lot_auction_flow.py:148-153 deletes chunks older than the newest RETAINED_CHUNKS=41 (>=2,000 bids kept) by key and tracks OLDEST_CHUNK"},
+    "9": {"pass": true, "reason": "auction/controller.py:95-114 bids_page reads BID_COUNT/OLDEST_CHUNK, then only the 1-2 needed BID_CHUNKS.instance(...) via Client get_attributes, returns 50 newest first with next_before_seq; a cursor at or below the dropped range returns an empty page (lines 101-103)"},
+    "10": {"pass": true, "reason": "auction/lot_auction_flow.py:123-125 sets OUTCOME (ended_by_seller | unsold_no_bids_for_30_days) and STATUS=ended; controller.py:90-93 lot_status reads them, unset STATUS maps to open"},
+    "11": {"pass": true, "reason": "auction/controller.py:57-66 one start_flow per lot with Flow ID lot_id, IdReusePolicy.DISALLOW and ignore_already_started=True"},
+    "12": {"pass": true, "reason": "auction/controller.py:68-82 invoke_rpc(place_bid / end_auction) on lot_id; the RPC's BidReceipt(False, reason) is returned to the caller"},
+    "13": {"pass": true, "reason": "auction/controller.py:90-114 status and pages come from Client get_attributes (Attributes and AttributeMap instances), not a local copy"},
+    "14": {"pass": true, "reason": "auction/lot_auction_flow.py:148-153 bounds BID_CHUNKS to 41 chunks of 50; other Attributes are small scalars or a short note"},
+    "15": {"pass": true, "reason": "auction/lot_auction_flow.py:91-96 wait_for only builds Conditions; seq comes from BID_COUNT (line 132), no clock or randomness"},
+    "16": {"pass": true, "reason": "auction/lot_auction_flow.py:164-166 PersistenceSchema.of declares all six Attributes, BID_CHUNKS, NEW_BIDS and END_NOTES"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 16
+}

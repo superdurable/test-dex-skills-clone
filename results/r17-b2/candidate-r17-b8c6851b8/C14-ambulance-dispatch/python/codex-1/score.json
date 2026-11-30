@@ -1,0 +1,19 @@
+{
+  "run_id": "c8e59e9d",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow.py:117-120 go_to_many starts three LocateAddress executions (one provider each, async httpx call in Execute); SelectLocation (flow.py:158-169) waits LOCATED.for_one and cancels LocateAddress siblings via with_canceling_sibling_steps; a Channel-fed selector Step is an equivalent first-win design; services-log shows the losing lookups aborted_by_client"},
+    "2": {"pass": true, "reason": "flow.py:130 LocateAddress has maximum_attempts=3 and on_execute_failure_proceed_to(RecordLookupExhausted), which publishes and dead_ends (flow.py:149-152); SelectLocation still accepts the other providers' locations (flow.py:159)"},
+    "3": {"pass": true, "reason": "flow.py:167-169 only SelectLocation writes LOCATION (with the provider field) from the first consumed Channel value, in the same decision that cancels LocateAddress; losers write no Attribute"},
+    "4": {"pass": true, "reason": "flow.py:194-197 forks five RequestCrew branches (one per directory station) plus SelectCrews; each RequestCrew publishes one CrewOffer to the shared OFFERED Channel only on a successful commit (flow.py:233), so a station cannot be counted twice"},
+    "5": {"pass": true, "reason": "flow.py:249 SelectCrews waits OFFERED.for_n(2); Execute (flow.py:252-263) dispatches the two offers and cancels the RequestCrew siblings in the same go_to_many decision; async cancellation closes the httpx call (Connection: close, controller.py:86), log shows remaining crew requests aborted_by_client"},
+    "6": {"pass": true, "reason": "No Step waits on OFFERED again and nothing resets the round; FinishDispatch waits only DISPATCH_FINISHED (flow.py:313-314), so late offers are ignored"},
+    "7": {"pass": true, "reason": "flow.py:280-292 DispatchCrew calls /dispatch/crews in Execute with dispatch_reference(incident_number, crew_id) (flow.py:93-95), stable across the 8 bounded retries; log shows timeout_after_apply then duplicate, no business key applied twice"},
+    "8": {"pass": true, "reason": "LOCATION Attribute holds coordinates and provider (flow.py:38-42,77), DISPATCHED AttributeMap holds each dispatched crew receipt (flow.py:79,297); controller.py:57-76 reads them via get_attributes"},
+    "9": {"pass": true, "reason": "controller.py:41-54 starts with a Flow ID derived from the incident number (address passed as input and request_id digest), DISALLOW reuse; read_incident (controller.py:57-76) reads describe_flow and the Attributes"},
+    "10": {"pass": true, "reason": "WaitFors (flow.py:158,248,313) only use Channel conditions; all Attributes, the AttributeMap and Channels are in the schema (flow.py:355-359); one Flow type; LocateAddress method/heartbeat timeout 195s > 3 min call, RequestCrew 315s > 5 min call, both bounded retries (flow.py:98-109,130,216); async httpx calls observe cancellation"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b1-349c5ad51",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C4-budget-revision/PROMPT.go.md",
+  "started_at": "2026-11-24T19:31:59Z",
+  "finished_at": "2026-11-24T19:35:42Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the revision round as one Dex Flow in Go. I ran it against a local `dexcli dev` server: the integration tests pass and the controller ran end to end. The Flow analyzer (`dexcli visualize`) reports valid with no diagnostics.\n\n**How it works** (`budget/flow.go`):\n- **Round:** one Flow per round, with one parallel branch per department. The number of departments is read from the start input. An empty round finishes straight away.\n- **Checks:** the approval checks run at the same time. Each has a 12-hour limit and sends heartbeats while it waits. An adjustment is applied as soon as its own check passes.\n- **One draft at a time:** a single token (a Channel message) guards the section from opening a draft to saving it.\n  - Only the Step that takes the token waits for it, and that Step does no work itself.\n  - Every way out of the section publishes the outcome and returns the token in the same commit: saved, withdrawn, and failed (open, compute or save).\n  - A failed or withdrawn adjustment therefore never holds up the others.\n- **Retries:** open, compute and save are separate Steps with 2 attempts each. A failed save retries only the save, never the compute.\n- **Obsolete:** \"obsolete\" during compute goes straight to withdrawn, with nothing saved and no retry.\n- **Report:** the last Step waits for every department's outcome. It writes a readable report to the `round-report` attribute (shown in Dex Web) and returns the same data as structured output. Each line has the outcome, a reason, and the start and finish times.\n- **Test flags:** each adjustment can carry `failOpenDraft`, `obsolete` and `failSave`. The fake spreadsheet service reads them. It also records how many drafts were ever open at once.\n\n**What I ran:**\n- **Integration tests:** `DEX_ADDRESS=<server> go test ./budget` passes. One round has 3 saved, 1 withdrawn and 2 failed adjustments, with at most 1 draft open at once. A second test covers an empty round.\n- **Controller:** `go run ./cmd/controller -server <dexcli dev address> [-round ID] [-adjustments file.json]` starts a round, reads its state and prints the report. Without `-adjustments` it runs a demo set.\n\n**Choices I made:**\n- **Failed checks:** a check that is not approved, or that fails twice, is recorded as failed. The report gives the reason and shows \"never started\" for the apply times, because the adjustment was never applied.\n- **Report times:** they are the server's attempt start times, not a clock read in the Flow. The start time is when the adjustment takes the token. The finish time is when its closing Step first started, so it can be a little early if that Step retried.\n- **User actions:** starting the round is the only user action, so the Flow has no RPCs to trigger. The round ID is the identity. Starting the same round twice does not create a second run.\n\nI stopped the local `dexcli dev` server when I finished. Everything is under `/private/tmp/dexskills-claude.xwE32g/run`: the code is in `budget/` and `cmd/controller/`, the analyzer output is in `fdg/`, and `README.md` has the commands."
+}

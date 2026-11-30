@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C7-adoption-withdrawal/PROMPT.python.md",
+  "started_at": "2026-11-29T01:07:44Z",
+  "finished_at": "2026-11-29T01:24:51Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The adoption application process is built with Dex in Python, along with the home-visit job and a minimal controller. My end-to-end run (`tests/e2e.py`) passed against my own `dexcli dev` and the provided visit service. I haven't tested the 21-day timeout, so that part is unverified.\n\n**What the run covered**\n- A passed visit, then the counselor approves.\n- A failed visit, forced with the `visit_fails` fault, declines the application.\n- A withdrawal while the visit is going closes the application as withdrawn and cancels the visit at the service. The visit number is recorded as stopped.\n- A withdrawal while the counselor decision is pending closes it as withdrawn. A decision afterwards changes nothing.\n- The counselor declines after a passed visit.\n- A partner-started visit stopped by its visit number, then booked again as a new run.\n- `dexcli visualize` reports both flows as valid.\n\n**How it works**\n- **`AdoptionApplicationFlow`** has the application number as its ID. It starts the home visit, polls it with a durable timer, waits for the counselor, and exposes `decide_application` and `withdraw_application`. Withdrawal and decision share a lock on the status, so the withdrawal wins if it commits first. The controller retries on lock conflicts.\n- **`HomeVisitFlow`** is its own top-level job, with the visit number as its ID. The application uses `HV-<application number>`. It books with a reference that is stable across retries and new for each run, then polls. A `cancel_visit` call stops it and cancels the booking at the visit service. After 21 days it cancels the booking and ends as `timed_out`.\n- **`controller.py`** has `start`, `withdraw`, `approve`, `decline` and `state`, plus `start-visit`, `visit` and `stop-visit` for the visit jobs. `worker_main.py` runs the worker.\n- **State** shows the status (`visit_pending`, `awaiting_decision`, `approved`, `declined`, `withdrawn`), the visit number, and `stopped_visit_number`. It also shows the visit status and result and any decision reason.\n\n**Assumptions**\n- A visit that ends cancelled, timed out, or errored declines the application. Only a pass goes to the counselor.\n- `stopped_visit_number` is filled only if the visit was still going when the applicant withdrew. A withdrawal after a pass leaves it empty.\n- A raw StopFlow on a visit job does not cancel at the visit service. Use the `cancel_visit` RPC or `stop-visit` instead.\n- The counselor decision has no deadline, and the application itself has no timeout.\n\nSetup and run commands are in `README.md`. I stopped only my own `dexcli dev` (PID 18849) and left the harness processes alone.",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 108996,
+    "cache_read_input_tokens": 2456918,
+    "output_tokens": 36283,
+    "output_tokens_details": {
+      "thinking_tokens": 15725
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 108996,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 921,
+        "cache_read_input_tokens": 126761,
+        "cache_creation_input_tokens": 1447,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1447
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.0446137999999998,
+  "num_turns": 28
+}

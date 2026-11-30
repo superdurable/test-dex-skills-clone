@@ -1,0 +1,18 @@
+{
+  "run_id": "80713cc9",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<gymId> (model.ts:61), started on join with no Flow timeout (controller.ts:58); leaveChain RPC publishes close, IngestCheckIns drains then forceCompleteIfChannelsEmpty closes the whole run (gym-flow.ts:85-88,158); members and check-ins are only written through RPCs of that Flow."},
+    "2": {"pass": true, "reason": "Accepted alternative: one AttributeMap instance per canonical card (gym-flow.ts:15); controller locks+loads only members[card] (controller.ts:101) and looks up via Client read of members.instance(card) (controller.ts:88); RPCs read only that instance (gym-flow.ts:117,138), no scan."},
+    "3": {"pass": true, "reason": "Single normalizeCard (strip whitespace, upper case, model.ts:49) used by controller before choosing the instance (controller.ts:86,99) and by the RPCs as the key (gym-flow.ts:112,129)."},
+    "4": {"pass": true, "reason": "register/update lock only members.lock(card) (controller.ts:101); different members never contend; same-member conflict raises RpcLockConflictError, retried with bounded backoff then reported as try-again (controller.ts:102-116); updates are idempotent field sets."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2, no partition count."},
+    "6": {"pass": true, "reason": "Sequential chunks: logHead Attribute holds nextSeq + mutable current chunk, full 100-entry chunk archived to immutable checkin-chunks/<zero-padded index> in the same Step commit (gym-flow.ts:17-19,79-84); appends go RPC -> Channel -> single writer Step, the concurrency route the chunked pattern recommends."},
+    "7": {"pass": true, "reason": "getCheckInPage reads logHead plus one chunk instance per page by Client exact-instance read (equivalent to a read RPC), newest first, token chunk.lastSeq names an older archived (immutable) chunk so repeated reads match; newest page is live (controller.ts:135-156)."},
+    "8": {"pass": true, "reason": "Controller starts the gym Flow (controller.ts:58), invokes register/update with lock+load options (controller.ts:74-101), checkIn RPC (controller.ts:123), lookup and paging via exact-instance Client reads (controller.ts:88,150), and closeGym via leaveChain (controller.ts:68)."},
+    "9": {"pass": true, "reason": "Persistence schema lists logHead, gymInfo, members, archivedChunks and both Channels (gym-flow.ts:103-107); Registry holds one GymFlow (controller.ts:32)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

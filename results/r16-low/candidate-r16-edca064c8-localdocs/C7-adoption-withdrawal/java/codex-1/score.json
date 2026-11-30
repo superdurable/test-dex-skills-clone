@@ -1,0 +1,68 @@
+{
+  "run_id": "71978710",
+  "case": "C7-adoption-withdrawal",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "HomeVisitFlow is its own Flow type; AdoptionFlow.StartVisit (AdoptionFlow.java:122) starts it through the Client with stable Flow ID visit-adoption-<n> and request ID, then ObserveVisit (AdoptionFlow.java:152-166) waits durably (Timer + withdrawal Channel) and reads its Dex status; partner start in ShelterController.java:82. Accepted Client-start alternative."
+    },
+    "2": {
+      "pass": true,
+      "reason": "Registered in the same Registry (Main.java:30); start input Visit matches; BookVisit books with reference context.getRunId() stable across Execute retries (HomeVisitFlow.java:125); PollVisit loops with a durable Timer in WaitFor and status lookup until pass/fail (HomeVisitFlow.java:137-148,162-163); application reads the visit-state outcome (AdoptionFlow.java:293-302)."
+    },
+    "3": {
+      "pass": true,
+      "reason": "withdraw RPC sets WITHDRAWING under lock and publishes to Channel application-updates (AdoptionFlow.java:82-91); ObserveVisit waits AnyOf(updates, visit poll Timer) and AwaitCounselor waits updates, which also carries the decision (AdoptionFlow.java:154,202); one shared Channel routed by the locked status wakes both waits, same guarantee."
+    },
+    "4": {
+      "pass": true,
+      "reason": "StopVisit Execute stops the visit run through its stopVisit RPC (AdoptionFlow.java:244-251, not-active/closing tolerated), which moves the visit Flow to CancelVisit that calls POST .../cancellation whenever the booking was started (HomeVisitFlow.java:197-208); ConfirmWithdrawal waits until the visit run closes before closing (AdoptionFlow.java:266-281); Client supplied by constructor through a local holder (Main.java:27-29,47). RPC-driven stop with confirmed cancel is equivalent to StopFlow + cancel."
+    },
+    "5": {
+      "pass": true,
+      "reason": "Definition (c): README declares a durable decision window (README 'A short durable decision window...' / 'The decision window is at least one second'); visit result waits in ReviewVisit and counselor proposal in FinalizeDecision behind Timer DECISION_WINDOW, then Execute under the application-state lock checks WITHDRAWING first (AdoptionFlow.java:176-190,219-231); submitDecision only records a proposal and the controller returns 202 pending (ShelterController.java:117-123)."
+    },
+    "6": {
+      "pass": true,
+      "reason": "Withdrawal ends with ForceComplete of a WITHDRAWN state (AdoptionFlow.java:278-280); FinalizeDecision commits APPROVED/DECLINED and completes at once under the lock, and a later withdraw returns the terminal status unchanged (AdoptionFlow.java:85-86,228-231); no grace Timer after."
+    },
+    "7": {
+      "pass": true,
+      "reason": "submitDecision RPC publishes to the Channel (AdoptionFlow.java:93-101); a non-pass visit goes from ReviewVisit straight to DECLINED without counselor wait, after the business window (AdoptionFlow.java:183-189)."
+    },
+    "8": {
+      "pass": true,
+      "reason": "HomeVisitFlow.start sets timeout(21 days) with HANDLER policy for both application and partner starts (HomeVisitFlow.java:9,45-48); handleTimeout routes to CancelVisit, which cancels at the service and force-completes (HomeVisitFlow.java:82-89,190-211)."
+    },
+    "9": {
+      "pass": true,
+      "reason": "Attribute application-state holds status HOME_VISIT (initial start Attribute), COUNSELOR_REVIEW, WITHDRAWING, WITHDRAWN, APPROVED, DECLINED and stoppedVisitNumber set when withdrawal cancelled the visit (AdoptionFlow.java:23,26-27,66-67,184,230,278); read through getAttributes (ShelterController.java:176)."
+    },
+    "10": {
+      "pass": true,
+      "reason": "AdoptionFlow.start calls client.startFlow with Flow ID application-<applicationNumber> (AdoptionFlow.java:62-68), used by POST /applications (ShelterController.java:73)."
+    },
+    "11": {
+      "pass": true,
+      "reason": "Controller calls dex.invokeRPC(stub::withdraw) and dex.invokeRPC(stub::submitDecision, ...) on newRpcStub(AdoptionFlow.class, application-<n>) (ShelterController.java:99-117)."
+    },
+    "12": {
+      "pass": true,
+      "reason": "GET reads application-state (status, stoppedVisitNumber) and visit-run-id via dex.getAttributes (ShelterController.java:175-179); withdrawal only through the withdraw RPC, no StopFlow on the application."
+    },
+    "13": {
+      "pass": true,
+      "reason": "All WaitFor methods only return Timers/Channels or read Attributes (AdoptionFlow.java:152-154,176-177,198-202,219-220,262-263; HomeVisitFlow.java:137-138); booking, status lookups, cancel, startFlow, describeFlow and the stop RPC are all in Execute."
+    },
+    "14": {
+      "pass": true,
+      "reason": "Schemas declare every Attribute and Channel (AdoptionFlow.java:72-73: application-state, visit-run-id, counselor-proposal, application-updates; HomeVisitFlow.java:56-57); Flow types AdoptionFlow and HomeVisitFlow are unique in one Registry; Step types are Java class names without '-'."
+    }
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C15-catalog-migration/PROMPT.java.md",
+  "started_at": "2026-11-28T07:11:54Z",
+  "finished_at": "2026-11-28T07:16:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The migration is built in Java with the Dex SDK 1.45.2. In an end-to-end run against the provided services, 1,200 records were read and 1,200 written, and the migration finished as COMPLETED.\n\nI ran that test on my own `dexcli dev` and app instance. I stopped only those two processes by PID. I didn't run `dexcli visualize`, and there are no automated tests.\n\n**How it works**\n- Each migration is one Dex Flow, `CatalogMigrationFlow`, with Flow ID `migration-<number>`.\n- **Reading:** a reader chain fetches export pages one after another. It never waits for writing, so reading finishes as early as it can. Each page goes onto a durable queue, and the read count is committed in the same step.\n- **Writing:** a writer chain takes pages from that queue in order and writes records one at a time, in exactly the export order. Each write is keyed by `record_number`, so a repeated write is safe.\n- **Progress:** the written count is committed every 50 records.\n- **Finish:** the migration completes only after the last page is fully written and read equals written. It then reports both counts.\n\n**Controller (`Main.java`)**\n- **Start:** `POST /migrations {\"migrationNumber\",\"branchId\"}` starts a migration. Starting the same number twice returns the same run.\n- **Progress:** `GET /migrations/<number>` returns status, `recordsRead`, `recordsWritten` and `finished`.\n- **Config:** it reads `DEX_SERVER_ADDRESS`, `DEX_TEST_SERVICES_URL` and `PORT`.\n- **Run:** build with `mvn package`, then `java -jar target/catalog-migration-1.0.0.jar`. `README.md` has the details.\n\n**Assumptions**\n- To keep the Flow's stored state bounded for 2 million records, the reader pauses while more than 100,000 records are read but not yet written (about 200 pages). It resumes as the writer catches up.\n- Each Step retries failures for up to 6 hours. After that the Flow fails.\n- You listed no user actions beyond starting a migration and watching progress, so there is no cancel action.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 79405,
+    "cache_read_input_tokens": 1060070,
+    "output_tokens": 16207,
+    "output_tokens_details": {
+      "thinking_tokens": 4381
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79405,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 711,
+        "cache_read_input_tokens": 98025,
+        "cache_creation_input_tokens": 592,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 592
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5857610000000001,
+  "num_turns": 17
+}

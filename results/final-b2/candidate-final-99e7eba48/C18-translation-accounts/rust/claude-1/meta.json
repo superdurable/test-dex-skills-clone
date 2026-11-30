@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-final-99e7eba48",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C18-translation-accounts/PROMPT.rust.md",
+  "started_at": "2026-11-25T01:11:20Z",
+  "finished_at": "2026-11-25T01:27:06Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the translation service in Rust on the released `dex-sdk` 1.45.8 crate. It is in `/private/tmp/dexskills-claude.SyGXYL/run`. I ran it against a local `dexcli dev` server (0.1.37). The checks passed, except that the first test run failed when my dev server died.\n\n## What I checked\n- **Limits test:** one account ran 25 translations and held 500 waiting. The 5 documents beyond that were refused and kept being offered again. Closing the intake then handed the waiting documents back and left the 25 running ones to finish.\n- **Smoke test:** a document translated, and a vendor-rejected one recorded \"Failed\". Closing an account shut it down. A later submission opened it again.\n- **Not tested:** restarting the Worker or server in the middle of a run. Durability here rests on Dex, not on a test of mine.\n- **Graph analyzer:** `dexcli visualize` reports all three Flows as valid. The only warnings are that the start form can't be built for the `Document` type, so the Dex Web start form won't work for those two Flows.\n- **Dex Web:** Rust has no Summary/Display views or Actions in the analyzer, so none are defined.\n\n## How it works\n- **Three Flows:**\n  - `SubmissionFlow` (`submission-<n>`) is the durable promise that a document is never lost.\n  - `AccountFlow` (`account-0..3`) owns one vendor account.\n  - `TranslationJobFlow` (`translation-<n>`) is the simple translation job. It calls a stub vendor and reports back to its account.\n- **Routing:** the customer's number is a stable FNV-1a hash of the customer id, modulo 4. `SubmissionFlow` computes the account, so every document of one customer goes to the same one.\n- **Submitting:** `submit_document` starts only a `SubmissionFlow` and returns the number at once.\n  - The submission starts the account if it isn't running and offers the document with an RPC.\n  - If the account refuses, it waits a durable 30 seconds and offers again, so a restart loses nothing.\n- **Account limits:** admission is under one lock. The account refuses when closed or when 500 are already waiting. It never starts more translations than it has free slots (25 minus running).\n- **Slot release:** a finished job reports to its account. A check every 5 minutes also frees slots of jobs that closed without reporting, for example ones an operator stopped.\n- **Closing intake:** nothing new starts and running jobs finish. Waiting documents are handed back to new submissions, and then the account ends. A document sent afterwards starts it again.\n- **Operator view:** the `accounts` command shows waiting and running counts for each account, and whether it is open, closing or closed.\n\n## Running it\nStart `dexcli dev`, then run `cargo run -- serve` for the Worker. These commands trigger the user actions and read state:\n- `submit <customer> [src] [tgt] [content-ref]`\n- `close <0-3>`\n- `accounts`\n- `submission <n>`\n- `translation <n>`\n- `stop <translation number>`\n\nRun `cargo test --test account_limits` against a running, ideally fresh, Dex server. It submits 530 documents and takes about three minutes. `README.md` has the details.\n\nThe vendor stub returns fixed results by content reference. A reference starting with `pending:` never finishes, one starting with `reject:` fails, and anything else finishes at once.\n\n## Assumptions\n- The submission number is also the translation number (`translation-<n>`).\n- An offer that reaches an account while it is closing is refused and retried after 30 seconds. That means waiting documents wait out the shutdown and then reopen the account. Operators who want them held longer can change `REOFFER_DELAY`.\n- A document that is still waiting has no translation number yet. Operators can look up, retry or stop a translation only once it runs.\n- A translation times out after 24 hours and frees its slot. The 5-minute check and the 5-second vendor poll are also my choices.\n- If a duplicate offer of an already-finished document arrives, it starts again and the slot is freed at the next check.\n- There is no HTTP layer or authentication. The controller is a command-line client.\n\nI stopped the dev server I started. Other `dexcli dev` processes on the machine belong to other sessions, and I left them alone."
+}

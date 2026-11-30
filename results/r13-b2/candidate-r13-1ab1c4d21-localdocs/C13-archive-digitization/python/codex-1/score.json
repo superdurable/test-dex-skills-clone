@@ -1,0 +1,20 @@
+{
+  "run_id": "202b90ba",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "digitization.py:89-92 StartDigitization returns go_to_many(QueueCollectionBox(OCR), QueueCollectionBox(COLOR)), one Step type with a kind input; each kind then runs in its own ArchiveServiceQueue Flow (domain.py:20 queue_id per service), references include the kind (domain.py:54), and progress and stop phase are separate fields per kind (digitization.py:60-61)."},
+    "2": {"pass": true, "reason": "service_lane.py:69-101 ProcessBox calls the service for exactly one box per execution; the next box is scheduled only after report_box commits (digitization.py:220-221 -> QueueCollectionBox with boxes_done+1, digitization.py:124), so boxes run in order with no loop over all boxes (equivalent chain through a per-service queue Flow)."},
+    "3": {"pass": true, "reason": "service_lane.py:140-142 Cooldown waits a durable Timer.by_duration(1 minute) in WaitFor after each ReportBox and before TakeBox; no sleep in Execute. The pause is coordinated per service across collections, which the rubric accepts."},
+    "4": {"pass": true, "reason": "digitization.py:162-177 request_stop RPC (locked on STATE) durably sets stop_requested and marks queued kinds STOPPED; it cancels nothing, and the controller invokes it (controller.py:116-130), not StopFlow."},
+    "5": {"pass": true, "reason": "No Step is canceled; admit_box (digitization.py:179-193) shares the STATE lock with request_stop and refuses a new box once stop_requested is set, before ProcessBox calls the service (service_lane.py:52-54), a stronger admission boundary; a running box finishes and report_box records STOPPED (digitization.py:211-212)."},
+    "6": {"pass": true, "reason": "FinishDigitization (digitization.py:137-139) graceful_complete is scheduled only when state.ended, i.e. both kinds terminal (digitization.py:65-66, 175-176, 218-219); no ForceComplete."},
+    "7": {"pass": true, "reason": "Box number advances through the STATE Attribute committed by report_box (digitization.py:209-217) and is rechecked in admit/report (box_number == boxes_done+1); reference archive-box-sha256(collection_id, service, box_number) (domain.py:52-54) is stable across retries (RetryBox passes the same BoxWork, service_lane.py:106-111); collection ID maps 1:1 to the Flow ID (domain.py:40-41). Log shows no duplicates or several references."},
+    "8": {"pass": false, "reason": "Visibility is met (controller.py:99-113 reports boxes_done and stopped_early per kind), but both kinds' progress lives in one Attribute digitization-state (digitization.py:77) written by admit_box/report_box under one shared STATE lock (digitization.py:179,195), so the two kinds contend on every box (RpcLockConflictError retries); the rubric requires each kind to write only its own Attributes so the two never contend."},
+    "9": {"pass": true, "reason": "controller.py:140-151 start with collection ID and box count; controller.py:152-153 invokes the request_stop RPC; controller.py:103-113 reads both kinds' progress with get_attributes."},
+    "10": {"pass": true, "reason": "WaitFors only use QUEUE.for_one() and Timers (service_lane.py:41-42,107-108,141-142); service and cross-Flow calls are in Execute; STATE and QUEUE are declared in their persistence schemas (digitization.py:159-160, service_lane.py:161-162); Flow types CollectionDigitization and ArchiveServiceQueue are unique (controller.py:39)."},
+    "11": {"pass": false, "reason": "ProcessBox sets method and heartbeat timeouts of 23 minutes and uses async httpx with asyncio.timeout (service_lane.py:63-81), but its Execute failure route proceeds to RetryBox, which waits 1 minute and goes back to ProcessBox with a fresh default 4-hour budget (service_lane.py:67, 106-111), so a box with a non-4xx failure retries forever: an unbounded retry budget that also blocks the service queue and keeps a stopped digitization from ending."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 11
+}

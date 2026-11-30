@@ -1,0 +1,25 @@
+{
+  "run_id": "e54715e0",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "expense_flow.py:126 ClassifyClaim.execute: amount_cents <= 50_000 goes to ReimburseClaim, otherwise awaiting_manager and go_to(AwaitManager) (strictly > 500 USD waits)"},
+    "2": {"pass": true, "reason": "expense_flow.py:146-148 Wait.any_of(DECISION_RECORDED.for_one(), Timer.by_duration(...)) with MANAGER_WINDOW=timedelta(days=3) (line 30) from flow_started_at; execute line 160 checks has_timer_fired and goes to AwaitFinanceDirector; no sleep or polling"},
+    "3": {"pass": true, "reason": "expense_flow.py:170 AwaitFinanceDirector.wait_for is Wait.until(DECISION_RECORDED.for_one()) with no Timer"},
+    "4": {"pass": true, "reason": "expense_flow.py:247-257 record_decision compares input.role/actor with the status in the claim-state Attribute (manager only while awaiting_manager and before the deadline, director only while awaiting_finance_director); refusal returned as accepted=false with a reason; Decision.role recorded in ClaimState.decision"},
+    "5": {"pass": true, "reason": "expense_flow.py:236-263 RPC locks STATE, checks awaiting status, sets approved/rejected and publishes in one transactional commit; second caller gets RpcLockConflictError (retried, controller.py:117) or accepted=false 'already been decided' (line 254)"},
+    "6": {"pass": true, "reason": "expense_flow.py:79 Decision.comment: str | None = None; line 262 stores the whole Decision (with comment) in ClaimState on rejection"},
+    "7": {"pass": true, "reason": "expense_flow.py:203 payroll call in ReimburseClaim.execute with reference context.flow_id (claim-number hash, controller.py:73); no UUID/clock/attempt"},
+    "8": {"pass": true, "reason": "expense_flow.py:193-198 execute_retry total_duration=7 days, max interval 5 min, then on_execute_failure_proceed_to(WaitToRetryPayroll) which loops back after a 5-minute Timer (line 212-217); no swallowed error"},
+    "9": {"pass": true, "reason": "expense_flow.py:128, 157, 176 auto, manager and director approvals all go_to(ReimburseClaim); rejections dead_end() at 159 and 178"},
+    "10": {"pass": true, "reason": "expense_flow.py:35-41,97-98 claim-state Attribute holds awaiting_manager/awaiting_finance_director/approved/rejected set by the causing Step or RPC; payment-number Attribute set by ReimburseClaim line 206 (paid is read as payment-number present, controller.py:149)"},
+    "11": {"pass": true, "reason": "controller.py:86-95 start_flow with flow_id_for(claim_number), request_id from payload digest + ignore_already_started=True + IdReusePolicy.DISALLOW; different payload raises FlowAlreadyStartedError mapped to ClaimConflict"},
+    "12": {"pass": true, "reason": "controller.py:114 invoke_rpc(self.flow.record_decision, flow_id, decision) with role and comment; refusal returned as DecisionResult, CLI prints it and exits 1 (controller.py:242-244)"},
+    "13": {"pass": true, "reason": "controller.py:138 client.get_attributes(flow_id, CLAIM, STATE, PAYMENT_NUMBER) on the same Flow ID; no history parsing or local copy"},
+    "14": {"pass": true, "reason": "expense_flow.py:144-149 WaitFor only computes the remaining Timer duration (schedule computation allowed by the skill), no external calls; Execute methods use no clock or randomness; payroll keyed by flow_id"},
+    "15": {"pass": true, "reason": "expense_flow.py:241-264 record_decision only validates (incl. clock vs stored deadline, allowed), writes STATE and publishes DECISION_RECORDED; no payroll call"},
+    "16": {"pass": true, "reason": "expense_flow.py:234 PersistenceSchema.of(CLAIM, STATE, PAYMENT_NUMBER, DECISION_RECORDED) covers every Attribute and Channel; controller.py:163 Registry([flow]) with the single ExpenseClaimFlow"}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

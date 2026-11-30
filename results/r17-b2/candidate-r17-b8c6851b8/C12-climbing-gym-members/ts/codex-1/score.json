@@ -1,0 +1,18 @@
+{
+  "run_id": "a9ce3c04",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/controller.ts:70-79 starts one GymFlow per gym (Flow ID gym-<gymId>, no Flow timeout); src/gym-flow.ts:36-50 AwaitGymDeparture waits on gymDeparture and forceComplete closes the run as one unit via RPC requestDeparture (controller.ts:83-97); members and check-ins are written only by RPCs"},
+    "2": {"pass": true, "reason": "Equivalent alternative: one AttributeMap instance per member named by the canonical card (gym-flow.ts:21,73); controller.ts:55-61 locks and loads exactly members.lock/load(card), lookup reads members.instance(card) (controller.ts:123-125); no scan, no whole-map load"},
+    "3": {"pass": true, "reason": "domain.ts:53-62 normalizeCard (remove whitespace, upper-case) is used by the controller (controller.ts:108,124,131) and by the RPCs through the input codec decode parseRegistration/parseMemberUpdate (gym-flow.ts:115,120) before it becomes the instance name"},
+    "4": {"pass": true, "reason": "registerMember/updateMember lock only the member instance with lockWaitMs 1000 (controller.ts:58, gym-flow.ts:114-123); same-member updates serialize and the loser gets versionConflict via expectedVersion (gym-flow.ts:87-89); RpcLockConflictError (expired wait, full queue, immediate conflict) maps to busy (controller.ts:115-117,138-140)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "logHead state Attribute plus logChunks active chunk; recordCheckIn appends and, at 100 entries, writes the immutable archived instance String(chunkIndex) and deletes active in the same RPC (gym-flow.ts:95-110), serialized by logHead.lock() (gym-flow.ts:125)"},
+    "7": {"pass": true, "reason": "controller.ts:163-213 pages by a sequence-anchored cursor, reading only head, active, and at most two sealed chunk instances in one committed snapshot via getFlowRunAttributes (read-only Client read instead of an RPC, same guarantee); newest first, nextCursor older; stable since entries <= endSequence never change"},
+    "8": {"pass": true, "reason": "GymController: openGym (startFlow), registerMember/updateMember with instance lock+load options, getMember (instance read), recordCheckIn (RPC with declared active load), getCheckIns (chunk instance reads), closeGym (controller.ts:66-213)"},
+    "9": {"pass": true, "reason": "gym-flow.ts:65 declares gymPhase, members, logHead, logChunks and Channel gymDeparture; single Flow type GymFlow in Registry (controller.ts:223)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C4-budget-revision/PROMPT.go.md",
+  "started_at": "2026-11-28T08:52:41Z",
+  "finished_at": "2026-11-28T08:57:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The budget revision round is built in Go on Dex and runs end to end against the provided services. My own `dexcli dev` stack and controller process are stopped by their recorded PIDs. I touched no other processes.\n\n**What I ran**\n- I ran two rounds of 5 and 4 departments through the controller, with injected \"obsolete\" and \"unavailable\" faults.\n- Adjustments were applied strictly one at a time, with no overlap between start and finish times. A failed save retried without computing again, and an obsolete compute ended as `withdrawn`.\n- The first round ended with most departments `failed`. The cause was that the service sends `sheet_version` as a string, not a number as SERVICES.md says. I fixed it, and the second round ran clean.\n- `dexcli visualize` reports the Flow as valid.\n- I did not test the 4-hour approval wait or a failing approval check.\n\n**How it works** (`round/flow.go`)\n- One Flow runs per round. It starts one approval check per department, and all checks run in parallel.\n- Once a check passes, the department waits for a single \"apply turn\" token. Only the department holding the token can be between opening a draft and saving it.\n- Open, compute and save are separate steps with 2 attempts each. After that the adjustment is `failed` and the token passes on. An obsolete compute becomes `withdrawn`.\n- Every outcome is recorded and the token returned in the same commit, so a failed or withdrawn adjustment never holds up the others.\n- When every department has an outcome, the Flow builds the report. The report lists each department's outcome, `apply_started_at` and `apply_finished_at`.\n\n**Controller** (`cmd/controller`)\n- It runs the Worker and a small HTTP API, with no UI:\n  - `POST /rounds` starts a round with a `round_id` and a list of adjustments.\n  - `GET /rounds/{id}` shows live progress per department.\n  - `GET /rounds/{id}/report` returns the final report, or 409 until the round has ended.\n- Start with `DEX_ADDRESS`, `LISTEN` and `DEX_TEST_SERVICES_URL` set. `README.md` has the exact commands.\n\n**Assumptions**\n- An approval result other than `passed` is recorded as `failed`, with the result in the detail.\n- Two failed attempts of the approval check also mean `failed`.\n- A department that never reached the apply stage has no start or finish times.\n- \"Started\" is when the department gets its turn. \"Finished\" is when its outcome is recorded.\n- Department names must be unique within a round.\n- Adjustments apply in the order their checks finish.\n- A round is limited to about 1000 departments, which is Dex's limit on active steps.\n\nEverything is in `/private/tmp/dexskills-claude.sVolh6/run/app`.",
+  "usage": {
+    "input_tokens": 50,
+    "cache_creation_input_tokens": 106818,
+    "cache_read_input_tokens": 2277488,
+    "output_tokens": 26792,
+    "output_tokens_details": {
+      "thinking_tokens": 7144
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 106818,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 922,
+        "cache_read_input_tokens": 124947,
+        "cache_creation_input_tokens": 1083,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1083
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.9230408,
+  "num_turns": 26
+}

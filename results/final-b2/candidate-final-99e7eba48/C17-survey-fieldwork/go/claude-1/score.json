@@ -1,0 +1,18 @@
+{
+  "run_id": "29f5c69c",
+  "case": "C17-survey-fieldwork",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "FieldworkFlow is a top-level Flow started per panel by startStudyFieldwork through the injected Client with stable ID FW-<study>-NNN and request ID (studies/study.go:155-168); results arrive durably via ReportFieldworkEnded -> FieldworkReports Channel plus hourly reconcile (study.go:69-75,186-191); controller StartFieldwork lets other teams start it directly (controller.go:49-55)"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (application.go:31); start input FieldworkRequest matches (study.go:157); panel service called in Execute (fieldwork.go:154-168,191-217); completes with the count or a failed outcome via GracefulComplete (fieldwork.go:343)"},
+    "3": {"pass": true, "reason": "No Flow timeout, but an in-Flow durable Timer fieldworkDeadline waits FieldworkMaxDuration = 30 days (types.go:17, fieldwork.go:231-238) and halts and ends the fieldwork for every start path; skill-sanctioned business deadline (step.md:153), not shortened in the demo"},
+    "4": {"pass": true, "reason": "Alternative to AllOf for top-level children: awaitFieldworkReports consumes reports into the StudyFieldworks Attribute until ended == len(panels) (study.go:201-239); compileStudyReport lists each panel with Failed/Responses and completes, failures do not fail the study (study.go:324-351)"},
+    "5": {"pass": true, "reason": "Stable child IDs, so the self-loop over a durable Channel plus reconcile counts correctly; quorum = (n+1)/2 for quick (study.go:95-100) moves to stopRemainingFieldwork at ended >= quorum (study.go:236-237); Timer is only a reconcile fallback"},
+    "6": {"pass": true, "reason": "stopRemainingFieldwork asks each unfinished fieldwork to stop through its StopFieldworkForStudy RPC (halts the panel and cancels its Steps), records stopped or the outcome that won the race, then builds the report with Panels and StoppedFieldworks (study.go:267-316,336-337); Client provider injected via NewFlows (study.go:37-42)"},
+    "7": {"pass": true, "reason": "StudyReportAttr Attribute set and completion output GracefulComplete(report) (study.go:345,351); Client read in controller.GetStudyReport (controller.go:80-86)"},
+    "8": {"pass": true, "reason": "StartStudy uses StudyFlowID(studyNumber) = study-<n> (controller.go:41-46, types.go:101); GetStudyReport reads the Attribute"},
+    "9": {"pass": true, "reason": "No SubFlows; WaitFor methods return only Channel/Timer conditions (study.go:186-191, fieldwork.go:231-233); every Attribute and Channel is in GetPersistenceSchema (study.go:54-59, fieldwork.go:56-58); domain type names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

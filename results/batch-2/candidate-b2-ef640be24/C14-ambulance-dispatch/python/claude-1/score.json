@@ -1,0 +1,19 @@
+{
+  "run_id": "a58e6215",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "dispatch_app/flow.py:160 GeocodeWithProvider declares execute_lock_attributes=(LOCATION.lock(),) while the provider call runs inside Execute (flow.py:166-167); Dex hands out a locked attempt only after the holder's method call (incl. retries) ends, so the three provider lookups run one after another, not in parallel"},
+    "2": {"pass": true, "reason": "flow.py:157-161 bounded retry (3 attempts) + on_execute_failure_proceed_to(GeocodeProviderGaveUp), which dead_ends unless all providers failed (flow.py:186-192)"},
+    "3": {"pass": true, "reason": "flow.py:170-177 only the winning Execute sets LOCATION (Location carries provider) in the same decision as with_canceling_sibling_steps(GeocodeWithProvider)"},
+    "4": {"pass": true, "reason": "flow.py:209-218 CREW_ANSWERS.fork five RequestCrew branches + AwaitCrews; RequestCrew ends with CREW_ANSWERS.end_branch(CrewOffer with crew_id, eta_minutes) flow.py:250-252"},
+    "5": {"pass": true, "reason": "flow.py:280 for_branches(round, 2); flow.py:283-297 reads two results and moves to dispatch with_canceling_sibling_steps(RequestCrew); RequestCrew polls context.is_cancellation_requested and closes the request (flow.py:119-133, 238-248)"},
+    "6": {"pass": true, "reason": "no Step waits on CREW_ANSWERS after AwaitCrews; FinishDispatch waits for_all_branches only on the separate DISPATCH_RESULTS round whose branches are never canceled (flow.py:371)"},
+    "7": {"pass": true, "reason": "flow.py:322 dispatch in Execute with reference f\"{incident_number}:{crew_id}\", stable across retries; one Step per crew"},
+    "8": {"pass": true, "reason": "Attributes location (Location.provider holds the provider) and dispatched-crews (flow.py:104-105), read via client.get_attributes in controller.py:77-86"},
+    "9": {"pass": true, "reason": "controller.py:58-71 Flow ID incident-<incident_number>, start_flow with request_id; get_incident reads Attributes (controller.py:75-86)"},
+    "10": {"pass": true, "reason": "WaitFor only waits on Joins; all Attributes and both Joins in get_persistence_schema (flow.py:417-421); domain names; provider/station Steps set 10-minute method timeout and heartbeat with a heartbeat loop (flow.py:157-158, 230-231)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

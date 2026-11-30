@@ -1,0 +1,19 @@
+{
+  "run_id": "e263bb3a",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow is its own Flow type (src/translation-flow.ts:69) in the same Registry (src/app.ts:25), vendor called in Translate.execute (translation-flow.ts:41); account Run starts it top-level via Client with stable Flow ID request.number (account-flow.ts:92) and Await waits durably by Timer polling + describeFlow (account-flow.ts:115-121)."},
+    "2": {"pass": true, "reason": "One Flow per account, ID vendor-account-<account> (common.ts:30); OpenAccount starts a fixed pool of 25 Take Steps (account-flow.ts:47), each takes one document with waiting.forOne() and cycles Take->Run->Await->Release->Take (account-flow.ts:60,73,142)."},
+    "3": {"pass": true, "reason": "admit checks waiting.size >= 500 and answers \"full\", else publishes, serialized by admissionLock (account-flow.ts:196-201,246); the start input is only the account ID, so no unpublished start document."},
+    "4": {"pass": false, "reason": "Close is undone by the next offer: Offer calls reopenAndAdmit whenever admit answers \"closed\" (submission-flow.ts:68), which clears intakeClosed and starts new Take Steps in the same run (account-flow.ts:204-219), so offers are not refused and new translations start before running ones finish; also, with documents still waiting at close the run never ends (Release/Finalize deadEnd, account-flow.ts:146-147,161-164)."},
+    "5": {"pass": true, "reason": "accountFor uses sha256(customerId) % 4 over a fixed ACCOUNTS order in one place (common.ts:4,25-28), called once in the controller (controller.ts:40)."},
+    "6": {"pass": true, "reason": "Controller starts SubmissionFlow with Flow ID from the submission number (controller.ts:39-41,133-135) and returns at once; refusal goes Offer->Pause (20 s durable Timer)->Offer with no give-up (submission-flow.ts:51,80-83); a durable Timer loop is an equivalent design to Step retry backoff."},
+    "7": {"pass": true, "reason": "Offer starts the account with ALLOW_IF_NOT_RUNNING (submission-flow.ts:34-35), an already-started race is caught and the document is then offered via admit (submission-flow.ts:42-44), so it is not lost; translations are top-level Flows with ID = submission number and vendor idempotency_key = request.number (translation-flow.ts:45), so a reopened run translates new documents."},
+    "8": {"pass": true, "reason": "Read-only RPC getAccountState returns waiting = waiting.size and running = busy slots from the slots Attribute updated under stateLock by Take/Release (account-flow.ts:234-242,57,135); read via Client in controller.ts:66."},
+    "9": {"pass": true, "reason": "No SubFlow Steps and no Step type contains '-'; RPCs only check, write Attributes, publish, and start/cancel Steps (allowed by skills rpc.md); all Attributes/Channel declared (account-flow.ts:192, translation-flow.ts:85); Flow types TranslationFlow/VendorAccountFlow/SubmissionFlow unique."},
+    "10": {"pass": true, "reason": "Translate sets executeMethodTimeoutMs and heartbeatTimeoutMs to 7 h (> 6 h) and a bounded retry totalDurationMs 7 days (translation-flow.ts:28-34); passes context.cancellationSignal combined with a 6.5 h AbortSignal to node:http (translation-flow.ts:39, vendor.ts:27)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

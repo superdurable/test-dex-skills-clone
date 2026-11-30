@@ -1,0 +1,19 @@
+{
+  "run_id": "baf2a302",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "ConversationFlowID travel-<employeeId> (conversation_flow.go:52); StartFlow with IDReuseDisallow and no timeout (app.go:70-78); generateAnswer rebuilds input from ContextSummaryAttr + loaded History range each call (conversation_flow.go:500-520)"},
+    "2": {"pass": true, "reason": "History AttributeMap one instance per seq key m%010d, never pruned (history.go:12, conversation_flow.go:17); readHistory loads at most 50 instances by known key (app.go:185-210); ContextSummary{Through} covers explicit range, compactHistory folds [through,target) (conversation_flow.go:449); model gets summary + messages from Through (history.go:61-77). Per-message instances instead of chunks still give bounded page loads"},
+    "3": {"pass": true, "reason": "ModelPreference Attribute set by typed SetModelPreference RPC (conversation_flow.go:224-232); awaitUserMessage copies it into TurnState.Model (conversation_flow.go:372-382); generateAnswer uses turn.Model"},
+    "4": {"pass": true, "reason": "recordAssistantMessage commits the call with stable ID <turn>-c<n> and PendingApproval{Call,Digest} before running (conversation_flow.go:551-592); ApprovalDecisions ChannelMap keyed by call ID (conversation_flow.go:32,686); DecideToolApproval checks callId+digest under lock (conversation_flow.go:204); typed bool Approved; read tools go straight to runReadTool"},
+    "5": {"pass": true, "reason": "bookFlight/cancelBooking are own Steps, SYNC durability, retries reuse reference bk|cx/<FlowID>/<callID> (conversation_flow.go:721-783); exhausted retries -> recordToolFailure records outcome unknown, NotStarted -> not run (conversation_flow.go:793-807)"},
+    "6": {"pass": true, "reason": "SendUserMessage only publishes to Inbox Channel (conversation_flow.go:114-130); awaitUserMessage consumes Inbox.ForOne() only between turns, FIFO (conversation_flow.go:361-399)"},
+    "7": {"pass": true, "reason": "StopCurrentAnswer transactional under TurnStateAttr lock, sets StopRequested, cancels only compactHistory/generateAnswer/runReadTool/awaitToolApproval, schedules resolveStoppedTurn; during executing-tool cancels nothing and recordToolResult keeps result then resolves (conversation_flow.go:144-172,838-856); resolveStoppedTurn writes cancelled result for OpenCall, clears approval, marks stopped (conversation_flow.go:881-911); all writers lock TurnStateAttr"},
+    "8": {"pass": true, "reason": "generateAnswer streams via NewBufferedTextStream(AnswerStream) (conversation_flow.go:512-520); recordAssistantMessage commits assistant message; GetSnapshot reads attributes, newest page, pending approval, queued messages (app.go:136-173)"},
+    "9": {"pass": true, "reason": "cmd/controller/main.go: start, send, stop, approval, model switch, snapshot, history page, live text/events with resume token (main.go:91-145; app.go:214-245)"},
+    "10": {"pass": true, "reason": "Model/tools called only in Execute; WaitFor only returns Conditions (conversation_flow.go:361,685); all Attributes/Channels/Streams in GetPersistenceSchema (conversation_flow.go:72-80); domain type names; no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

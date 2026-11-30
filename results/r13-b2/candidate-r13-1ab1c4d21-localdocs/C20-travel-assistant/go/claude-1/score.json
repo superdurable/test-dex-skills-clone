@@ -1,0 +1,19 @@
+{
+  "run_id": "7a777f8d",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "app.go:23 FlowID(\"travel-\"+employee), app.go:73 StartFlow sets no Flow timeout; flow.go:363 chatContext rebuilds input from Meta.Summary + WindowAttr for every callModel, no provider conversation ID"},
+    "2": {"pass": true, "reason": "flow.go:102 append writes every message to HistoryMap (one instance per seq, never deleted); app.go:149 HistoryPage loads Meta plus at most 200 instances by exact key; flow.go:754 commitSummary records Summary with explicit SummaryUpto range and model sees summary + window (per-message instances instead of chunks, still bounded page reads)"},
+    "3": {"pass": true, "reason": "flow.go:261 SetModel RPC writes ModelAttr; flow.go:348-356 awaitUserMessage copies it into Turn.Model, callModel uses c.turn.Model (flow.go:410)"},
+    "4": {"pass": true, "reason": "flow.go:451-463 commitModelResult stores ToolCall{ID call-<seq>, name, args, fingerprint} and Turn.Approval before awaitApproval; flow.go:246 DecideToolCall and flow.go:496 awaitApproval require matching CallID+Fingerprint, Approved bool; read tools go straight to runReadTool (single Channel plus ID check is an equivalent binding to a keyed ChannelMap)"},
+    "5": {"pass": true, "reason": "flow.go:521-551 runWriteTool is its own Step, reference ctx.RunID()+\"/\"+callID (flow.go:534) reused on every retry; failWriteTool (flow.go:560) records an unknown outcome after retries; services-log shows timeout_after_apply then duplicate with the same reference"},
+    "6": {"pass": true, "reason": "flow.go:214 SendMessage only publishes to Inbox Channel; flow.go:331 awaitUserMessage WaitFor Inbox.ForOne() runs only after a turn finishes (flow.go:137), FIFO, no concurrent turn"},
+    "7": {"pass": true, "reason": "flow.go:225-242 StopAnswer (locks turn-state) sets StopRequested, cancels only callModel/awaitApproval/runReadTool, schedules resolveStoppedTurn; flow.go:512 InFlight marks an approved write which is never canceled; flow.go:659 resolveStoppedTurn DeadEnds while InFlight, commitToolResult (flow.go:625) keeps the result and closes; never-run call recorded canceled (flow.go:663), Turn reset clears approval, Stopped message appended; all turn writers share turnLock"},
+    "8": {"pass": true, "reason": "flow.go:407-412 callModel writes deltas to Stream AnswerLive while streaming; commitModelResult commits assistant message (flow.go:446); GetConversationView (flow.go:271) returns turn with pending approval and Inbox pending messages, recent history via HistoryPage newest page"},
+    "9": {"pass": true, "reason": "cmd/controller/main.go:55-108 start, send, approve/reject, stop, model, state, history page, live Stream read with resume token (app.go:184 ReadStream)"},
+    "10": {"pass": true, "reason": "WaitFor only returns Until (flow.go:331,475); model/tools called only in Execute; GetPersistenceSchema (flow.go:189) lists all 5 Attributes/maps, 2 Channels, 1 Stream; one Flow type TravelConversationFlow; no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

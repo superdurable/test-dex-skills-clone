@@ -1,0 +1,23 @@
+{
+  "run_id": "54d19290",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisit is its own Flow type (HomeVisit.java:30); AdoptionApplication.StartHomeVisit.execute starts it through the Client with stable Flow ID adoption-visit-<number> (AdoptionApplication.java:133, HomeVisit.java:61, ShelterController.java:33) and AwaitHomeVisit waits durably on the visit-changes Channel published by notifyVisitChanged from the visit (HomeVisit.java:186): the accepted Client-start alternative"},
+    "2": {"pass": true, "reason": "Both Flows in one Registry (Main.java:46); HomeVisit.Request built from the application input (AdoptionApplication.java:129); service call in PollVisitService.execute (HomeVisit.java:118); visit completes with PASS/FAIL (HomeVisit.java:191) and the application reads it from the retained visit through the read-only getVisit RPC in Execute (AdoptionApplication.java:169), equivalent guarantee"},
+    "3": {"pass": true, "reason": "withdrawApplication publishes to the withdrawals Channel (AdoptionApplication.java:88); AwaitHomeVisit waits AnyOf(withdrawals, visitChanges, Timer) (:159) and AwaitCounselor waits AnyOf(withdrawals, counselorChoices) (:237)"},
+    "4": {"pass": true, "reason": "StopHomeVisit.execute stops the run-specific visit before graceful completion (AdoptionApplication.java:292) through the visit's locked stopVisit RPC that cancels its Steps and closes it (HomeVisit.java:98-105), with not-active/closing/not-found treated as already ended (HomeVisit.java:80-88); a different but equivalent stop mechanism; Client injected via constructor Supplier (AdoptionApplication.java:63)"},
+    "5": {"pass": true, "reason": "Withdraw RPC, decision RPC and the ApplyVisitResult/CommitCounselorDecision Executes share the application-state lock (AdoptionApplication.java:79,92,206,265) and Executes check WITHDRAWING/WITHDRAWN first; AwaitCounselor declares withdrawals before counselorChoices (:237), so the withdrawal wins every tie (it additionally wins inside a 1 s grace window, see item 6)"},
+    "6": {"pass": false, "reason": "After AwaitCounselor consumes the decision, CommitCounselorDecision still waits AnyOf(withdrawals, Timer 1s) (AdoptionApplication.java:258-261) and withdrawApplication still accepts while status is AWAITING_COUNSELOR (:86), so a withdrawal up to 1 s after an admitted decision (RPC returned true, :101-103) turns the outcome into WITHDRAWN; the rubric requires no later Step to wait for the withdrawal"},
+    "7": {"pass": true, "reason": "submitCounselorDecision records the choice and publishes to counselorChoices (AdoptionApplication.java:101-102); a FAIL visit goes to ApplyVisitResult with VISIT_FAILED and completes DECLINED without the counselor (:172-173, :215-220)"},
+    "8": {"pass": true, "reason": "Every visit start (application, partner, retry) goes through HomeVisit.start with timeout(Duration.ofDays(21)) and FlowTimeoutPolicy.FAIL (HomeVisit.java:61-63)"},
+    "9": {"pass": true, "reason": "application-state Attribute holds status (initial VISIT_PENDING at start, ShelterController.java:34,39; AWAITING_COUNSELOR :222; APPROVED/DECLINED :219,:276; WITHDRAWN :296) and stoppedVisitNumber (:295), read via getAttributes (ShelterController.java:44)"},
+    "10": {"pass": true, "reason": "ShelterController.apply calls dex.startFlow with Flow ID application-<number> (ShelterController.java:31,35)"},
+    "11": {"pass": true, "reason": "withdraw and decide call dex.invokeRPC(target::withdrawApplication / target::submitCounselorDecision) on application-<number> (ShelterController.java:49-51, 58-60)"},
+    "12": {"pass": true, "reason": "application() reads status and stoppedVisitNumber with dex.getAttributes (ShelterController.java:44); clients withdraw only through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "All waitFor methods return pure Waits (AdoptionApplication.java:159,201,237,260; HomeVisit.java:136); visit service call in PollVisitService.execute (HomeVisit.java:118) and the visit stop in StopHomeVisit.execute (AdoptionApplication.java:292)"},
+    "14": {"pass": true, "reason": "Persistence schemas list all Attributes and Channels (AdoptionApplication.java:76 with 5 entries; HomeVisit.java:57); Flow types AdoptionApplication and HomeVisit are unique; StartHomeVisit Step type has no '-'"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "7d4393d6",
+  "case": "C7-adoption-withdrawal",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "HomeVisitFlow is its own Flow type (src/home-visit.ts:110); StartHomeVisit.execute starts it through the Client with stable ID HV-<n> and requestId (src/adoption.ts:81-103, home-visit.ts:146-157); result returns durably via reportVisit RPC -> visitReports Channel (adoption.ts:289-296), the accepted alternative"},
+    "2": {"pass": true, "reason": "Same Registry [adoptions, visits] (src/runtime.ts:19); start input VisitRequest matches adoption.ts:87; service call in CheckVisit.execute (home-visit.ts:80); outcome is gracefulComplete(outcome) (home-visit.ts:106) and reported to the application, which reads it from visitReports (adoption.ts:124-126)"},
+    "3": {"pass": true, "reason": "withdraw RPC sets status and publishes applicationWake (adoption.ts:273-274); AwaitVisit waits anyOf(applicationWake, visitReports, Timer) (adoption.ts:116), DecideApplication waits on the same wake Channel that both RPCs publish and decides under the record lock (adoption.ts:197-203): a wake-up Channel plus locked arbitration, equivalent guarantee"},
+    "4": {"pass": true, "reason": "StopWithdrawnVisit.execute stops the claimed visit run via the stopVisit RPC (adoption.ts:227-236, home-visit.ts:134-143,170-183) before closing; not-active/closing handled as already ended; Client provider injected through AdoptionFlow constructor (adoption.ts:248, runtime.ts:18). Cooperative stop instead of StopFlow, but a committed stop prevents any further service call"},
+    "5": {"pass": true, "reason": "Withdrawal is checked first in every locked arbitration Execute (ArbitrateVisit adoption.ts:169, DecideApplication adoption.ts:207, also AwaitVisit adoption.ts:123), and applicationWake is declared before visitReports; a Timer win also rechecks status first, so the withdrawal wins every tie"},
+    "6": {"pass": true, "reason": "Withdrawal ends with status withdrawn and gracefulComplete({status:'withdrawn'}) (adoption.ts:235-236); after the decision the run completes (adoption.ts:212-214) and withdraw returns 'closed' (adoption.ts:270-271, controller.ts:76-78)"},
+    "7": {"pass": true, "reason": "submitDecision RPC stores pendingDecision and publishes applicationWake (adoption.ts:278-287), consumed by DecideApplication; failed visit goes straight to declined (adoption.ts:181-183). Attribute plus wake Channel instead of a decision Channel, same durability"},
+    "8": {"pass": true, "reason": "startVisit sets timeoutMs 21 days with FlowTimeoutPolicy.CANCEL (home-visit.ts:46,153-154); the partner start and retry use the same startVisit (controller.ts:100,135)"},
+    "9": {"pass": true, "reason": "application-record Attribute holds status (initial starting-visit at adoption.ts:306, awaiting-visit/awaiting-counselor/approved/declined/withdrawn at adoption.ts:178-235) and stoppedVisitNumber (adoption.ts:235), read via client.getAttributes (adoption.ts:318)"},
+    "10": {"pass": true, "reason": "client.startFlow with Flow ID AD-<applicationNumber> (adoption.ts:299-314, controller.ts:60)"},
+    "11": {"pass": true, "reason": "controller invokes adoptions.withdraw and adoptions.submitDecision with invokeRPC on that ID (controller.ts:74,86)"},
+    "12": {"pass": true, "reason": "readApplication uses client.getAttributes (adoption.ts:317-320, controller.ts:67-69); withdrawal goes through the RPC, no StopFlow on the application"},
+    "13": {"pass": true, "reason": "waitFor methods only build Waits or read an Attribute (adoption.ts:115-119,201-203; home-visit.ts:71-74); service call and visit stop are in Execute (home-visit.ts:80, adoption.ts:232)"},
+    "14": {"pass": true, "reason": "Schemas declare application-record, application-wake, visit-reports (adoption.ts:262-264) and visit-record, stop-requested (home-visit.ts:125-127); Flow types AdoptionFlow and HomeVisitFlow unique; no SubFlow and no '-' in Step types"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

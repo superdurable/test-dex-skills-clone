@@ -1,0 +1,20 @@
+{
+  "run_id": "d4403bf4",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:170-185 SubmitApplication Execute calls services.submit(input, context.getFlowId()) with maximumAttempts(5) and onExecuteFailureProceedTo(RecordSubmissionFailure); :213-218 records SUBMISSION_FAILED under the state lock guarded by phase==SUBMITTING (safe to repeat); :224-229 NotifySubmissionFailure notifies staff"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: VisaApplicationFlow.java:238-252 LookupCheckStatus waits Timer(1 min) in WaitFor and makes one lookup in Execute; :288-293 RecordCheckStatus goes back to LookupCheckStatus; not-ready is a normal branch; loop bounded by the 14-day Flow timeout; default Execute method timeout bounds the call (no client timeout, fake service)"},
+    "3": {"pass": true, "reason": "Timer shape needs no heartbeat; one lookup per Execute (VisaApplicationFlow.java:249); change detected against committed status under the state lock at :288 (input.status() != current.checkStatus())"},
+    "4": {"pass": false, "reason": "VisaApplicationFlow.java:303-307 WatchCheckDeadline computes the Timer as submittedAtMillis + 3d - Instant.now(), where submittedAtMillis is the Worker clock captured at :187 and carried in the CheckRound input; :269-270 RecordCheckStatus also declares overdue from Worker-clock observedAtMillis vs submittedAtMillis; rubric fails 'a deadline from the Worker clock carried in the input', skills forbid computing remaining time from a stored timestamp and the clock (lock and phase guard at :311-312 are otherwise correct)"},
+    "5": {"pass": true, "reason": "VisaApplicationFlow.java:283-286 REFUSED sets phase REFUSED in the state Attribute and returns gracefulComplete, canceling the watchdog; no retry"},
+    "6": {"pass": true, "reason": "Different mechanism, same guarantees: every observed change commits state plus revision plus changes[revision] AttributeMap (VisaApplicationFlow.java:145-153, :288-291); VisaController.java:95-125 long-polls waitForAttributeMatch(revision > cursor) and reads each numbered change after a resume cursor, so watchers see every change live and durably (skills core/patterns.md 'Attribute match' responsive update); read() at :84-88 gives the current status to a fresh screen; no Stream"},
+    "7": {"pass": true, "reason": "VisaApplicationFlow.java:105-124 selectPickupSlot RPC publishes to pickup-choices Channel; :333-350 AwaitPickupSlot waits pickupChoices.forOne() and completes with COMPLETED"},
+    "8": {"pass": true, "reason": "VisaController.java:43-49 timeout(LEGAL_LIMIT=14d) with timeoutHandlerOptions (DEFAULT policy resolves to HANDLER since handleTimeout is overridden); VisaApplicationFlow.java:128-139 records EXPIRED and cancels running Steps; :355-372 withdraws by Flow ID reference plus case number (fallback when no case number yet, accepted as idempotent) and notifies traveler"},
+    "9": {"pass": true, "reason": "VisaController.java:41-55 startFlow with flowId 'visa-'+applicationNumber and 14-day timeout; :61-65 invokes selectPickupSlot RPC; :84-88 reads state Attribute; no Stream (scored in item 6)"},
+    "10": {"pass": true, "reason": "All WaitFor methods only declare a Timer or Channel (VisaApplicationFlow.java:238-243, :303-308, :337-339); locked Steps (stateLock) make no external calls; LookupCheckStatus (:235-253) and SubmitApplication hold no lock"},
+    "11": {"pass": true, "reason": "VisaApplicationFlow.java:101-103 PersistenceSchema declares application, state, revision, changes, selected-slot, pickup-choices; Main.java:33 registers one Flow type VisaApplicationFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

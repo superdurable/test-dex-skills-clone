@@ -1,0 +1,18 @@
+{
+  "run_id": "7ee3bcb3",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationJobFlow is its own Flow type in the same Registry (application.ts:25); vendor called in SubmitToVendor.execute (translation-job-flow.ts:100); top-level design: StartTranslation starts it via Client with stable ID translation-<submission> (vendor-account-flow.ts:158) and AwaitTranslation waits durably on ChannelMap report + Timer reconcile (vendor-account-flow.ts:191)"},
+    "2": {"pass": true, "reason": "Flow ID vendor-account-N (model.ts:70); OpenAccount goToMany 25 TakeNextDocument (vendor-account-flow.ts:97), each takes waitingDocuments.forOne() and loops StartTranslation->AwaitTranslation->ReleaseSlot->TakeNextDocument (vendor-account-flow.ts:116,233); fixed pool bound of 25"},
+    "3": {"pass": true, "reason": "offerDocumentToAccount returns false when waitingDocuments.size >= 500 (or intake closed), else publishes (vendor-account-flow.ts:367-374)"},
+    "4": {"pass": true, "reason": "closeAccountIntake sets intakeClosed under the same intakeClosed lock as the offer RPC (vendor-account-flow.ts:377); TakeNextDocument under that lock hands back instead of starting (125-126); CloseIntake publishes 25 slotWakeups and gracefulComplete (313-317); idle slots wait AnyOf(document, wakeup) with documents first and deadEnd on wakeup (116-123; SDK anyOf consumes only the selected condition); waiting documents restart their DocumentSubmissionFlow idempotently (HandBackDocument 279); translations are top-level and finish"},
+    "5": {"pass": true, "reason": "accountIndexForCustomer = FNV-1a(customerId) % 4 in one place (model.ts:56-68), used by OfferToAccount (document-submission-flow.ts:72)"},
+    "6": {"pass": true, "reason": "Controller starts DocumentSubmissionFlow with ID = submission number and returns at once (controller.ts:80-95); refusal goes to WaitBeforeReoffer, a durable Timer loop with no attempt limit, and execute failures proceedTo it (document-submission-flow.ts:65,116,134); different mechanism than retry-policy error but same durability and never gives up"},
+    "7": {"pass": true, "reason": "Not running -> startFlow(accountFlow, accountId, offer, ALLOW_IF_NOT_RUNNING) and OpenAccount publishes the start input (document-submission-flow.ts:78-82; vendor-account-flow.ts:96); a lost race uses a different requestId so FlowAlreadyStartedError propagates and the Step retries (SDK: ignoreAlreadyStarted applies only on matching requestId); translations are top-level with IDs from the document and the vendor key is translation-<submission>:<round> (translation-job-flow.ts:105)"},
+    "8": {"pass": true, "reason": "Read-only getAccountLoad RPC returns waitingDocuments.size and translatingCount (vendor-account-flow.ts:394-402); counter changed under translatingCount lock in TakeNextDocument +1 and ReleaseSlot/ReleaseSlotAndHandBack -1 (112,128,228,247); read through Client in controller.getAccountLoads (controller.ts:219)"},
+    "9": {"pass": true, "reason": "No SubFlow-starting Steps; Step types have no '-'; RPCs only validate, read size, write intakeClosed, and publish (vendor-account-flow.ts:367-403); all Attributes and Channels incl. ChannelMap declared in getPersistenceSchema of each Flow (vendor-account-flow.ts:363, translation-job-flow.ts:256, document-submission-flow.ts:165); domain names"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

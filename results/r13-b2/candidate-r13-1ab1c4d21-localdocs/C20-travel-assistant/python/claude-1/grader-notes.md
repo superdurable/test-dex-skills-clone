@@ -1,0 +1,8 @@
+- 整体：手写 Flow，设计完整清晰。`STATE` 小控制记录 + `tail` 开放 chunk + `history` AttributeMap 封存 chunk + `window` 未摘要消息；Stop、审批、卡类调用的并发路径都在 `STATE.lock()` 下用 turn 号和 `stop_requested` 做了防护，没有发现会丢结果或重复下单的竞态。
+- 客观结果：compile 为 fail，原因是没有 `pyproject.toml`/`requirements.txt`，没有声明 `httpx` 依赖（README 写了要 pip install httpx），harness 只装了 dex-python-sdk，所以 `import travel_flow` 失败。`.dev/worker.out` 显示 agent 本地真正跑通过（504 重试的 traceback）。这是打包缺陷，不是 Dex 规则问题。visualize 通过，有 3 个 warning。
+- 最严重的 Dex 规则问题（轻微）：`state` 的所有写入方都持有 `STATE.lock()`，但定义上没有声明 `writes_require_lock`（visualize 报 `lock_requirement_not_declared`）；`tail`/`window`/`history` 的写入只靠"写入方恰好都拿着 STATE 锁"这个约定来串行，没有显式锁。
+- 卡类调用：reference = `<flow_id>:t<turn>-r<round>-<i>`，存进 STATE，重试不变、跨员工唯一；最多 8 次重试，耗尽后记 outcome unknown。services-summary 没有重复应用。`request_id` 只用了会话内的 call id（跨员工可能相同），rubric 没管这一点。
+- 审批用单个 Channel 加 call_id 校验，没用 ChannelMap；旧的审批决定会被 AwaitApproval 按 call_id 丢弃，绑定效果和 ChannelMap 一样。
+- rubric 没覆盖到的问题：`history_page` 先读 STATE、再读 chunk，分两次读，不是原子的，chunk 刚封存时可能读到空的 tail；Stop 后 turn 回到 `idle`，没有明确的 `stopped` 状态，只在历史里追加一条 "[Answer stopped by the employee]"；`employee` 字段发的是 flow_id。
+- 能避免这些问题的 skill 指引：dex-app-builder SKILL.md 要求在项目 manifest（`pyproject.toml`）里写明依赖，照做就不会 compile fail；lock 声明按 visualize 的 `writes_require_lock` 提示补上即可。
+- 10/10

@@ -1,0 +1,22 @@
+{
+  "run_id": "762154f3",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "PurchaseOrderFlow.java:91,117 submitSupplierResponses/cancelPurchaseOrder set the final `outcome` (CONFIRMED/CANCELLED) in the RPC, and the note is stored in Attributes while only a Boolean `decisionWakeup` is published (:93,:99); rubric fails an RPC that writes the final outcome"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:154-158 one waiting Step AwaitSupplierResponse with Wait.anyOf(decisionWakeup.forOne(), Timer.byDuration(...)); Execute :161-176 routes from the locked window Attributes and declares deadline-cancel only after context.hasTimerFired() (:170), allowed under item 4 (a); clock-derived Timer judged in item 12"},
+    "3": {"pass": false, "reason": "PurchaseOrderFlow.java:196-201 ResolveDecline waits on a clock comparison plus a 1s Timer after the decline was admitted so that a later-committed confirmation (:85,:91) can still flip the outcome; this is the clock/Timer grace wait SKILL.md:271 forbids, not taking an already-admitted reply"},
+    "4": {"pass": true, "reason": "PurchaseOrderFlow.java:73-96 under the shared `outcome` lock a committed confirmation refuses every later decline (ALREADY_DECIDED), and a same-millisecond or combined submission (:85,:89) prefers the confirmation; priority is kept (superset of definition (a)), though the same-millisecond rule relies on Worker clocks"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:226-229 HandOffToFulfilment.execute calls fulfilOrder(orderId) with the stable purchase order number, reached only from the CONFIRMED branch (:163,:207); not in an RPC"},
+    "6": {"pass": true, "reason": "PurchaseOrderFlow.java:228,243 gracefulComplete(outcome.get(context)) plus the `outcome` Attribute; PurchaseOrderController.java:56-61 reads it with client.getAttributes"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:169-175 Timer fired with nothing admitted sets CANCELLED/DEADLINE and goes to ClosePurchaseOrder, which completes gracefully (:243)"},
+    "8": {"pass": true, "reason": "PurchaseOrderController.java:31-38 client.startFlow with flowId \"purchase-order-\"+orderId (:94) and DISALLOW reuse"},
+    "9": {"pass": true, "reason": "PurchaseOrderController.java:40-54 client.invokeRPC(stub::submitSupplierResponses / cancelPurchaseOrder) on that Flow ID with the note; :80-85 catches FlowClosing/FlowNotActiveOrNotFound and returns ALREADY_DECIDED with the stored outcome"},
+    "10": {"pass": true, "reason": "PurchaseOrderController.java:56-61 read() reads the `outcome` and `disposition` Attributes; a decline receipt carries no outcome (PurchaseOrderFlow.java:100)"},
+    "11": {"pass": false, "reason": "PurchaseOrderFlow.java:116-118 cancelPurchaseOrder writes the final CANCELLED outcome itself before publishing the wake-up; Execute (:175) only routes to close, so the RPC, not the waiting Step, decides the cancel (rubric item 12 routes RPC-written outcomes to items 1 and 11)"},
+    "12": {"pass": true, "reason": "No WaitFor calls an external system; AwaitSupplierResponse Timer (:155-157) is computed from flow start + 48h (result-equivalent across retries, rounds up <1s while RPC refuses at the exact deadline); Execute decides from hasTimerFired and the locked window Attributes"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:62 schema declares outcome, firstDecline, disposition, decisionWakeup; Main.java:44 registers one Flow type PurchaseOrderFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 13
+}

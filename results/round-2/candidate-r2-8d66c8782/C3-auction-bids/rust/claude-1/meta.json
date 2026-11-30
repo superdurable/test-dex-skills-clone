@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-r2-8d66c8782",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C3-auction-bids/PROMPT.rust.md",
+  "started_at": "2026-11-24T18:36:46Z",
+  "finished_at": "2026-11-24T18:41:36Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction lot is built in Rust on `dex-sdk` 1.45.7. It runs against a local `dexcli dev`. In the demo, 240 concurrent bids were all recorded and the seller close and the 30-day unsold ending both worked. A separate 2,600-bid test passed. I couldn't run the FDG diagnostics check (`dexcli visualize`) here.\n\n**How it works** (`src/lot.rs`)\n- **One Flow per lot:** the Flow ID is `lot-<id>`.\n- **Bid refusal:** `PlaceBid` checks the bid and queues it without any lock, so simultaneous bidders never block each other. A bid with no bidder or an amount of zero or less comes back as refused, with the reason. A bid on an ended lot comes back as `NotOpen`.\n- **Bid history:** one waiting Step records queued bids in the order accepted, and nothing else writes the history.\n- **Ending:** the lot ends when the seller calls `EndAuction` with a closing note, or after 30 days with no bid. It only finishes once the queue of accepted bids is empty, so a bid accepted before the end is never lost.\n- **The 30 days:** every recorded bid restarts the timer.\n- **Retention:** the history is a chunked map of 50 bids per chunk. It keeps between 2,000 and 2,050 of the newest bids and deletes older chunks.\n\n**Controller** (`src/controller.rs`)\n- It opens a lot, places bids, ends the auction, and reads state.\n- Reading state gives open or ended and how it ended: closed by the seller, or unsold.\n- It also pages bids newest first, 50 per page, with a cursor to go back to older bids.\n- `src/main.rs` is a demo that exercises all of this, and `src/runtime.rs` starts the Worker and Client.\n\n**What I ran**\n- **Demo:** 8 threads placed 240 bids and all were recorded. Paging walked back through every page. The seller closed the lot with a note, and a bid after the end was refused. A second lot with no bids ended as unsold.\n- **Retention test:** `tests/retention.rs` places 2,600 bids from 10 threads and checks that none were lost and 2,000–2,050 are kept in descending order. It needs a running server: `cargo test -- --ignored`.\n\n**Things to know**\n- **`dexcli visualize`:** it doesn't work for Rust on the installed `dexcli` 1.47.20. Rust support arrived in 1.47.23. The `dex:group` and `dex:explanation` comments are in place but unchecked by the analyzer.\n- **No external services:** the process has none, so there was nothing to replace with fixed-result functions.\n- **Amounts:** bid amounts are whole US cents (`amount_cents`).\n- **Timer hook:** `skip_unsold_timer` fires the 30-day timer early for the demo and retries briefly. The 30-day duration itself is unchanged.\n\nEverything is under `auction/`. Start with `src/lot.rs`, and see `README.md` for how to run it."
+}

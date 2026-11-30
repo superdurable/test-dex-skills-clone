@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C17-survey-fieldwork/PROMPT.ts.md",
+  "started_at": "2026-11-24T22:32:39Z",
+  "finished_at": "2026-11-24T22:40:06Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The study and fieldwork process is built in TypeScript on Dex SDK 1.45.16. I ran it against a local `dexcli dev` server using fixed-result services. Four cases worked:\n- A full study with one failing panel gave a report with each panel's response count or failure.\n- A quick study over 5 panels closed after 3 ended, stopped the other 2, and listed the 3 ended panels and the 2 stopped fieldwork numbers.\n- A study with only 1 panel was rejected.\n- A fieldwork started directly could be read and stopped by its number.\n\nI did not run `dexcli visualize`. It hung, so the `dex:group` and `dex:explanation` directives on the steps are unchecked. I didn't write Dex Web summary or display views. I also didn't test the 30-day limit or the 31-day backstop. Both rely on durable timers, and I didn't skip any.\n\n**How it works**\n- **Fieldwork:** each fieldwork is its own flow, and its flow ID is the fieldwork number.\n  - It asks the panel service for the response count, retries up to 3 times, and then records a count or a failure.\n  - It tells its study when it ends, if it has one.\n- **30-day limit:** the start sets a 30-day timeout. When it fires, the fieldwork is recorded as failed and the running step is cancelled. The limit only applies to fieldworks started through `startFieldwork()`, so other teams must use that function.\n- **Study:** its flow ID is `study-<number>`.\n  - It rejects a study unless it has 2–500 unique panels, a questionnaire and a kind of full or quick.\n  - It starts fieldwork on all panels in batches of 25, using numbers like `<study>-FW001`.\n  - A full study closes when every fieldwork has ended. A quick study closes at half rounded up, then stops the rest.\n- **Report:** researchers read it with `getStudyReport`, which also works after the study has closed.\n- **Controller:** `src/controller.ts` has `startApplication()`, which wires everything up, and `StudyController`. The controller starts and reads studies and reports, and starts, reads, retries and stops fieldwork.\n\n**Limits to know about**\n- **Stopped fieldwork:** a stopped fieldwork doesn't report itself to its study. `stopFieldwork` in the controller tells the study. A stop made some other way is only noticed after 31 days, when the study checks every fieldwork that never reported.\n- **Retries:** a retried fieldwork is not linked back to a study.\n- **Stop mode:** stops use Dex's force-complete, so the running step is cancelled. The stopped fieldwork's result is \"stopped\".\n\nEverything is in `/private/tmp/dexskills-claude.41E90u/run`. To rerun it, start `dexcli dev` with stdin kept open. It exits when stdin ends. Then run `npm install && npx tsc && node dist/scripts/demo.js`. `README.md` has the file layout."
+}

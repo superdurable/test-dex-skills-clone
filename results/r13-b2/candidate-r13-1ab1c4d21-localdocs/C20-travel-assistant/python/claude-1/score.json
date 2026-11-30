@@ -1,0 +1,19 @@
+{
+  "run_id": "0f7e7501",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "fail", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "controller.py:45 flow_id travel-<employee>; StartFlowOptions at controller.py:74 sets no Flow timeout; CallModel rebuilds input from STATE.summary + WINDOW every call via model_input (travel_flow.py:311,388-389), no provider conversation ID"},
+    "2": {"pass": true, "reason": "append_message (travel_flow.py:258-267) seals 50-message chunks into AttributeMap HISTORY and never deletes them; StepOptions load no AttributeMap; history_page (controller.py:103-116) loads STATE plus one chunk by key; model gets summary plus WINDOW, summary range is State.summarized_through (CommitSummary travel_flow.py:703-712)"},
+    "3": {"pass": true, "reason": "set_model RPC writes Attribute model-choice (travel_flow.py:794-799); AwaitMessage copies it into State.model at turn start (travel_flow.py:358-363); CallModel uses st.model, so a running turn keeps its choice"},
+    "4": {"pass": true, "reason": "CommitModelResult stores ToolCall id t<turn>-r<round>-<i>, name, arguments in STATE before dispatch (travel_flow.py:446-461); pending approval in STATE.approval_call_id shown by get_view; decide_approval checks call_id under STATE lock (travel_flow.py:767-778); AwaitApproval rejects mismatched call_id (travel_flow.py:550); read tools go to RunReadTool without approval (travel_flow.py:488). A single Channel plus call-ID check gives the same binding as a keyed ChannelMap"},
+    "5": {"pass": true, "reason": "ExecuteMutation is its own Step (travel_flow.py:565-598) sending reference '<flow_id>:<call id>' stored in STATE (travel_flow.py:451), same on every retry and unique across employees; retries on 5xx reuse it; after retries MutationOutcomeUnknown records an unknown outcome (travel_flow.py:603-611); services-summary shows no key applied twice"},
+    "6": {"pass": true, "reason": "send_message only publishes to Channel inbox (travel_flow.py:759-765); AwaitMessage (Wait.until INBOX.for_one) is scheduled only after a turn settles via CompactHistory/CommitSummary, so messages are taken FIFO one turn at a time"},
+    "7": {"pass": true, "reason": "stop RPC under STATE lock sets stop_requested, cancels only CallModel/AwaitApproval/RunReadTool and schedules ResolveStoppedTurn (travel_flow.py:780-792); ExecuteMutation is never canceled; ResolveStoppedTurn dead-ends while a call is admitted and CommitToolResult keeps the result then settles (travel_flow.py:629-631,646-647); unstarted calls recorded as cancelled, approval cleared by finish_turn, stop marker message added; every turn-state writer holds STATE.lock()"},
+    "8": {"pass": true, "reason": "CallModel writes each token to Stream answer while streaming from an AsyncContext (travel_flow.py:402-404, SDK enqueues immediately); CommitModelResult commits the assistant message (travel_flow.py:457); get_view returns pending approval and queued INBOX messages (travel_flow.py:803-825); controller history_page(None) reads the newest page for recent history"},
+    "9": {"pass": true, "reason": "controller.py: start (72), send (82), approve/reject (89-93), stop (86), set_model (95), history_page (103), view (99), watch with resume_token over read_stream (118-129)"},
+    "10": {"pass": true, "reason": "model and tool HTTP calls only in execute of CallModel, RunReadTool, ExecuteMutation, CompactHistory; wait_for only waits on Channels (travel_flow.py:348,538); PersistenceSchema lists all 8 resources (travel_flow.py:755); one Flow type TravelAssistantFlow; no credentials in Flow input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

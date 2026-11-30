@@ -1,0 +1,20 @@
+{
+  "run_id": "4058bc40",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "VisaApplicationFlow.java:94-114 SubmitApplication Execute calls services.submit with reference visa-submission-<appNo>, maximumAttempts(5), onExecuteFailureProceedTo(RecordSubmissionFailed); :132-139 notifies staff via provided service and records 'submission failed' (repeat only resends a notice, same as reference); log shows 5 refusals then notify_staff once"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurity.waitFor :167-175 returns only a Timer, execute :180 makes one checkStatus lookup and goTo(CheckSecurity) :202; bounded by 60s executeMethodTimeout :154 and HTTP .timeout(15s) ConsulateServices.java:47; lookup failures route to ResumeCheckAfterLookupFailure :208-217 so the retry budget never ends polling"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; the one lookup fits in the 60s method timeout :154, and a change is detected against the committed security-check Attribute :181-183"},
+    "4": {"pass": false, "reason": "No separate durable 3-day deadline: check-deadline-epoch-ms is a Worker-clock Instant.now() value :117, and 'check overdue' is decided only inside CheckSecurity.execute :195-200 after a successful lookup :180, so a portal outage around day 3 loops via ResumeCheck :216 and never records overdue; not a watchdog or 3-day Timer Condition"},
+    "5": {"pass": true, "reason": "VisaApplicationFlow.java:189-191 'refused' sets status REFUSED and returns forceComplete(REFUSED), no retry"},
+    "6": {"pass": true, "reason": "Every observed change committed to security-check with revision bump :181-183 (received at :116); VisaController.watch :66 uses waitForAttributeMatch(revision, greaterThan(seen)); getApplication :45 reads current Attributes"},
+    "7": {"pass": true, "reason": "RPC selectPickupSlot :243-253 publishes to pickup-slots Channel (only when approved); AwaitPickupSlot :229-238 waits forOne, records slot, completes"},
+    "8": {"pass": true, "reason": "startOptions :282-294 timeout(14 days), FlowTimeoutPolicy.HANDLER; handleTimeout :257-279 withdraws when case number exists, notifies traveler, records 'expired'; withdrawal is by case number (repeat harmless); log shows withdraw_case + notify_traveler for E1"},
+    "9": {"pass": true, "reason": "VisaController.java:29 startFlow with flowId visa-application-<appNo> and startOptions (14-day timeout); :38-39 invokeRPC selectPickupSlot; :45 getAttributes status; :66 waitForAttributeMatch"},
+    "10": {"pass": true, "reason": "Only WaitFors are a Timer (:174) and a Channel (:230), no external calls; no Attribute locks used anywhere"},
+    "11": {"pass": true, "reason": "getPersistenceSchema :66-67 declares all 8 Attributes and the pickup-slots Channel; Main.java:36 Registry holds one Flow type VisaApplicationFlow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

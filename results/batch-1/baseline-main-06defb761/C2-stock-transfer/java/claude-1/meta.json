@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C2-stock-transfer/PROMPT.java.md",
+  "started_at": "2026-11-24T19:48:54Z",
+  "finished_at": "2026-11-24T19:51:31Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built in Java on Dex SDK 1.45.2, and the 4 integration tests pass against a local `dexcli dev` server. The tests don't cover a stage that keeps failing for the full hour, or the day-long reversal. Those windows are too long to run, so I haven't exercised them.\n\n**What it does** (`TransferFlow.java`)\n1. **Check:** a `CheckStock` step checks the source's units first. If there aren't enough, the transfer ends as REFUSED and nothing has changed.\n2. **Stages:** four steps run in order: dispatch note, remove units, arrival note, add units. Each stage retries for up to 1 hour.\n3. **Failure:** if a stage still fails after an hour, a `ReverseTransfer` step undoes the stages already sent, newest first. It retries for up to 1 day. It also reverses the stage that was running, because a timeout may hide a change that was applied. The warehouse's reverse call must do nothing for an operation it never applied.\n4. **No double apply:** every call uses a reference built from the transfer ID and stage, and every reversal has its own reference. Retries and re-runs therefore never apply a change twice.\n5. **Source runs short at removal:** the transfer is REFUSED and the dispatch note is reversed.\n6. **Reversal also gives up:** if the day-long reversal gives up, the transfer is marked FAILED with the detail \"REVERSAL INCOMPLETE… manual action needed\". That outcome wasn't in your brief, so say if you want it handled differently.\n\n**Status:** the transfer's status attribute is IN_PROGRESS from the moment it starts. It then becomes COMPLETED, REFUSED or FAILED, and a detail line says which stage is running or why it ended. A failed transfer shows IN_PROGRESS while it is being reversed and FAILED only once the reversal finishes.\n\n**Controller** (`TransferController.java`): you start a transfer and read its status; those are the only two user actions in the brief. Starting is safe to repeat, because the same request attaches to the same run. Reading status goes straight to Dex and returns nothing for an unknown transfer.\n\n**Other files**\n- `WarehouseSystem` is the external service interface; `FixedWarehouseSystem` replaces it with fixed results (100 units everywhere).\n- `DexRuntime` starts the worker and client.\n- `TransferApp` is a small demo that starts two transfers.\n- `TransferFlowIntegTest` needs a local server running (`dexcli dev`).\n\nEverything is in `/private/tmp/dexskills-claude.JKU9by/run`, with `pom.xml` at the top and code under `src/`. The tests cover:\n- a completed transfer that survives a timeout-after-apply on the last stage;\n- a repeated start;\n- a refusal;\n- a refusal at removal that reverses the dispatch note;\n- an unknown transfer."
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "3acbbf87",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "fail", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "incident_flow.py:154 StartIncident go_to_many 3x LocateAddress (one provider per Execute, :172); AwaitLocation consumes the first LOCATIONS message and cancels LocateAddress in the same decision (:205-206 with_canceling_steps); call() cancels the httpx task on async cancel/is_cancellation_requested (:131-141); log shows aborted_by_client for losers. Equivalent channel-consumer first win."},
+    "2": {"pass": true, "reason": "incident_flow.py:168-169 RetryPolicy(maximum_attempts=4, total_duration=30m) + on_execute_failure_proceed_to(GiveUpOnProvider), which publishes a give-up and dead_end()s (:185-188); AwaitLocation also waits any_of with 3 give-ups (:195)."},
+    "3": {"pass": true, "reason": "incident_flow.py:202-206 only AwaitLocation writes LOCATION (with provider) from the one consumed message, in the same decision as the LocateAddress cancel; losers only publish to the channel."},
+    "4": {"pass": true, "reason": "incident_flow.py:219-224 FindStations forks 5 RequestCrew + AwaitCrews; each RequestCrew publishes once to CREW_ANSWERS and dead_end()s (:244-246); result-equivalent channel form allowed by the rubric."},
+    "5": {"pass": true, "reason": "incident_flow.py:265 waits CREW_ANSWERS.for_n(2); :269-284 reads the two answers and go_to_many(DispatchCrew...) .with_canceling_steps(RequestCrew) in one decision; cancellation closes the rostering request (call() :131-141), log shows aborted_by_client."},
+    "6": {"pass": true, "reason": "No later Step waits on CREW_ANSWERS; AwaitDispatches waits only on DISPATCHED (:315); no reset."},
+    "7": {"pass": true, "reason": "incident_flow.py:294-301 DispatchCrew.execute posts with reference f\"{incident}:{station}:{crew}\" from the Step input, stable across retries; 504 raises and retries; log shows timeout_after_apply then duplicate with the same reference."},
+    "8": {"pass": true, "reason": "Attributes LOCATION (Location incl. provider), DISPATCH_1/DISPATCH_2 (:99-102), read by controller.py:76 client.get_attributes."},
+    "9": {"pass": true, "reason": "controller.py:39-40 Flow ID incident-<number> (same as the reference), start_flow at :69; state() reads Attributes via get_attributes :76."},
+    "10": {"pass": true, "reason": "All wait_for return channel waits only (:195, :265, :315); every Attribute/Channel in PersistenceSchema (:342-344); one Flow type in Registry; LocateAddress/RequestCrew heartbeat every ~15s during the call (:136-137) with heartbeat_timeout 2m, method timeouts 5m>3m and 6m>5m (:166, :232), station retry bounded maximum_attempts=4 (:234); async cancellation passed to httpx."}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

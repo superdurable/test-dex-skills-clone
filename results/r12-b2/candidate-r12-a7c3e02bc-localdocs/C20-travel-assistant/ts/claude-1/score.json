@@ -1,0 +1,19 @@
+{
+  "run_id": "39125861",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "Flow ID travel-conversation-<employeeId> (src/controller.ts:13), startFlow without a Flow timeout (controller.ts:40-44); CallModel rebuilds input from meta.summary + recent Attribute each call (src/travel-conversation-flow.ts:212-214), no provider conversation ID"},
+    "2": {"pass": true, "reason": "history-chunks AttributeMap with mutable 'current' + immutable archived chunks never deleted (flow.ts:73,95-113); getHistoryPage loads one chunk by key via getAttributes (controller.ts:84-97); model gets summary + recent, summary range = summarizedThrough (flow.ts:527-571)"},
+    "3": {"pass": true, "reason": "model-choice Attribute set by typed setModel RPC (flow.ts:634-640,715); AwaitUserMessage copies it into turn.model at turn start (flow.ts:178,183) and CallModel uses turn.model (flow.ts:214)"},
+    "4": {"pass": true, "reason": "CommitModelResponse stores calls with stable IDs before running (flow.ts:245-264); pending approval in turn-state Attribute shown by getSnapshot (flow.ts:301-309,698); ChannelMap keyed by call ID + decideApproval names approvalId and fingerprint (flow.ts:80,362,668-686); read tools skip approval (flow.ts:297-299); HTTP passes approve only when === true (main.ts:51)"},
+    "5": {"pass": true, "reason": "RunWriteTool is its own Step with reference `${flowId}:${call.id}` stable across its 5 retries and unique per employee (flow.ts:395-408); exhausted retries go to ToolRunFailed which records outcome unknown with the reference (flow.ts:427-438)"},
+    "6": {"pass": true, "reason": "sendMessage only publishes to Channel inbox (flow.ts:621-631); AwaitUserMessage takes inbox.forOne() only when back in the input wait, so messages are FIFO after the current turn (flow.ts:168-185)"},
+    "7": {"pass": true, "reason": "stop RPC locks turn-state, cancels only CallModel/AwaitApproval/RunReadTool and schedules ResolveStoppedTurn (flow.ts:646-664,719-724); write-running gets deferred stop and RecordToolResult saves the result then closes the turn (flow.ts:471-476); closeTurn records unstarted calls as canceled and clears the approval (flow.ts:134-151); all writers share stateLocks (flow.ts:88)"},
+    "8": {"pass": true, "reason": "CallModel streams deltas to Stream answer-text via bufferedText (flow.ts:211-218); CommitModelResponse commits the full assistant message (flow.ts:250-257); getSnapshot returns pending approval + queued messages (flow.ts:689-707) and current history chunk via getHistoryPage (controller.ts:87-90)"},
+    "9": {"pass": true, "reason": "TravelController: start, sendMessage, decideApproval(approve/reject), stop, setModel, getState, getHistoryPage, live() reading both Streams with resumeToken (src/controller.ts:38-154); HTTP routes in src/main.ts:36-53"},
+    "10": {"pass": true, "reason": "model and services called only in execute (CallModel, RunReadTool, RunWriteTool, CompactContext); waitFor only returns Wait (flow.ts:168-170,361-363); persistence schema lists all 6 Attributes/maps, 2 Channels, 2 Streams (flow.ts:612-618); single TravelConversationFlow in Registry (app.ts:15); no credentials in input"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

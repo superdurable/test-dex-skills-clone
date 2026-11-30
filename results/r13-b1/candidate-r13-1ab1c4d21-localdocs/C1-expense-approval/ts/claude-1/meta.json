@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C1-expense-approval/PROMPT.ts.md",
+  "started_at": "2026-11-28T08:30:52Z",
+  "finished_at": "2026-11-28T08:35:56Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense claim process is built with Dex in TypeScript, and I checked it against my own local Dex server and the provided payroll service. Those checks covered auto-approval, two simultaneous manager decisions, the move to the finance director, and a payroll timeout after payment. I did not test payroll being unavailable, or letting the 3-day timer run out on its own. I used the controller's expire-deadline call instead (below). I also did not run `dexcli visualize`, and I stopped my app and Dex server by PID.\n\n**How it works**\n- **Auto-approval:** a claim of 500 USD or less is approved at once and goes straight to payment.\n- **Manager, then finance director:** a larger claim waits for the employee's manager. After 3 days, or when the expire-deadline call fires the timer, it moves to the finance director, who has no deadline. After the move, a manager's decision is refused.\n- **Concurrent decisions:** decisions are recorded one at a time. The first is accepted. The other person gets `accepted:false` with a reason, and the controller returns HTTP 409. A decision is also refused if it comes from the wrong role or from someone who isn't the claim's manager.\n- **Deadline race:** if a manager's decision was accepted just before the deadline fired, it still counts.\n- **Payment:** the reference is `expense-claim-<claimNumber>`, the same on every retry. A payroll 503, a 504, or a network error is retried for up to 30 days with the same reference, so payroll pays once. In my test the 504 left the claim paid with one payment number. If payroll is still failing after 30 days, the claim ends as `payment_failed`.\n- **Reading state:** `GET /claims/:n` returns the status (`awaiting_decision`, `approved`, `rejected`, `paid` or `payment_failed`), who must decide, the decision with its source and comment, and the payment number once paid.\n\n**Controller endpoints:** the full list is in `README.md`.\n- `POST /claims` submits a claim.\n- `POST /claims/:n/decisions` records a manager or finance director decision.\n- `GET /claims/:n` reads the state.\n- `POST /claims/:n/expire-manager-deadline` fires the 3-day timer now. I added this for operators and testing.\n\nRun with `npm start`. Set `DEX_FLOW_SERVICE_ADDRESS`, `DEX_TEST_SERVICES_URL` and `PORT`. The business code is in `src/expense-claim-flow.ts` and the controller is in `src/main.ts`.\n\n**Assumptions**\n- The claim number is the claim's identity. Submitting the same number again returns 409.\n- A decision from the manager role must come from the manager named on the claim. Any identity is accepted as the finance director.\n- A closed claim stays readable only while Dex retains finished runs, 7 days by default. Keeping state readable for longer would mean keeping every claim open indefinitely or copying the state to another store.\n- The 3-day wait is fixed in code. `MANAGER_DEADLINE_SECONDS` exists only so a test can shorten it.",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 87518,
+    "cache_read_input_tokens": 1707793,
+    "output_tokens": 19719,
+    "output_tokens_details": {
+      "thinking_tokens": 4869
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 87518,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1022,
+        "cache_read_input_tokens": 106002,
+        "cache_creation_input_tokens": 728,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 728
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7181293,
+  "num_turns": 23
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "4724df93",
+  "case": "C14-ambulance-dispatch",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/incident/flow.rs:155-166 go_to_many three provider Step types (accepted alternative); the winner's GoTo AcceptLocation cancels all three types with cancel_step in its decision and ends the other open lookups (flow.rs:308-323); each lookup polls context.is_cancelled() and calls geocode_end (flow.rs:172-194)"},
+    "2": {"pass": true, "reason": "flow.rs:196-207 maximum_attempts(3) and on_execute_failure_proceed_to(GiveUpGeocoder); GiveUpGeocoder dead_ends unless all three failed (flow.rs:281-293)"},
+    "3": {"pass": true, "reason": "flow.rs:304-322 AcceptLocation, under execute_lock with a first-write guard, writes INCIDENT_LOCATION and LOCATION_PROVIDER in the same commit as the cancel"},
+    "4": {"pass": false, "reason": "flow.rs:83-84,336-349,382-384 no Join: RequestCrews go_to_many's five RequestStationCrew plus a collector, and each branch publishes to a Flow-wide Channel CREW_ANSWERS and dead_ends instead of fork/end_branch on a Join"},
+    "5": {"pass": true, "reason": "flow.rs:432-445 collector waits CREW_ANSWERS.for_n(2) (commit order), takes the two answers and returns go_to(DispatchCrews).cancel_sibling_step(&RequestStationCrew) in one decision; station loop checks is_cancelled() and withdraws (flow.rs:377-389); mechanism defect counted in item 4"},
+    "6": {"pass": true, "reason": "nothing waits for later answers; leftover Channel messages are never consumed (flow.rs:432-446)"},
+    "7": {"pass": true, "reason": "flow.rs:472-479 dispatch in DispatchCrews.execute with reference <flowId>-dispatch-<crewId>, stable across retries; failure route ReportDispatchFailure"},
+    "8": {"pass": true, "reason": "INCIDENT_LOCATION, LOCATION_PROVIDER, DISPATCHED_CREWS (flow.rs:70-81) read by controller.read_incident via client.get_attributes (controller.rs:54-70)"},
+    "9": {"pass": true, "reason": "controller.rs:27-50 Flow ID incident-<number>, start input carries the address, ignore_already_started; read_incident reads the Attributes"},
+    "10": {"pass": true, "reason": "WaitFor only on a Channel condition (flow.rs:432-434); all Attributes and the Channel in persistence() (flow.rs:132-142); domain names; 10-min execute timeout and 60 s heartbeat for lookup and station Steps (flow.rs:15-17,196-207,361-371)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "0cfe3133",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "skipped"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/warehouse-transfer-flow.ts:120-127 CheckSourceStock reads GET /warehouse/stock before any write; too few units sets status refused and gracefulComplete, no stage or reversal runs"},
+    "2": {"pass": true, "reason": "warehouse-transfer-flow.ts:148-228 four separate Steps WriteDispatchNote -> RemoveSourceStock -> WriteArrivalNote -> AddDestinationStock chained by goTo, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "warehouse-transfer-flow.ts:33-58 retryOptions sets executeRetry.totalDurationMs = 1 hour (initial 1s, max interval 30s) on every stage Step"},
+    "4": {"pass": true, "reason": "warehouse-transfer-flow.ts:156,177,198,219 each stage has executeFailure: ExecuteFailure.proceedTo(BeginRollback) -> ReverseWarehouseChanges"},
+    "5": {"pass": true, "reason": "warehouse-transfer-flow.ts:81-85,257-268 tracks the failed stage in Attribute transfer-progress and reverses that stage and every earlier one in reverse order; a reversal of a never-applied op is a documented no-op"},
+    "6": {"pass": true, "reason": "warehouse-transfer-flow.ts:272-273 sets status failed (rollback complete) and forceFail; :285-291 incomplete rollback also ends failed"},
+    "7": {"pass": true, "reason": "warehouse-transfer-flow.ts:34,54,252 ReverseWarehouseChanges uses totalDurationMs = rollbackMs = 24 hours"},
+    "8": {"pass": true, "reason": "warehouse-transfer-flow.ts:45-47 reference = flowId:runId:stage, distinct per operation and stable across attempts and restarts; warehouse.ts:69 reversal reference = original:reverse; services-summary shows no key applied twice"},
+    "9": {"pass": true, "reason": "transfer.ts:43-55 Attribute transfer-progress has in_progress / completed / refused / failed, set by Steps and as InitialAttribute at start (controller.ts:71-74)"},
+    "10": {"pass": true, "reason": "controller.ts:60-75 client.startFlow(flow, transferFlowId(transferId), transfer, ...) and returns transferId; GET reads the same transferFlowId(id) (controller.ts:93-95)"},
+    "11": {"pass": true, "reason": "controller.ts:93-99 client.getAttributes(transferFlowId(id), transferRequest, transferProgress) returns the status"},
+    "12": {"pass": true, "reason": "no Step has waitFor; all warehouse HTTP calls are in execute (warehouse-transfer-flow.ts:98-103,123,263)"},
+    "13": {"pass": false, "reason": "warehouse-transfer-flow.ts:260-261 checkRetryWindow (Date.now() vs firstAttemptAt + 1 day) runs inside the reversal loop, so an attempt started within the budget is cut short between reversals and ends as RecordIncompleteRollback instead of the success Dex would have allowed"},
+    "14": {"pass": true, "reason": "warehouse-transfer-flow.ts:331-333 declares both Attributes transfer-request and transfer-progress; application.ts:16 Registry holds one WarehouseTransferFlow"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 14
+}

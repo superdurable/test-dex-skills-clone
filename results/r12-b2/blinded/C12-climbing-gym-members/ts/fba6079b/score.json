@@ -1,0 +1,18 @@
+{
+  "run_id": "fba6079b",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/gym-flow.ts:92 GymFlow, one run per gym with Flow ID gym-<gymId> (controller.ts:21,36), started by openGym with no timeout option, closed as one unit by closeGym RPC -> forceCompleteIfChannelsEmpty (gym-flow.ts:74,159); members and check-ins are state of that Flow"},
+    "2": {"pass": true, "reason": "Per-member instance alternative: members AttributeMap keyed by canonical card (gym-flow.ts:45); controller locks+loads members.lock/load(card) (controller.ts:146-147), lookup reads only members.instance(card) via getAttributes (controller.ts:89); no scan"},
+    "3": {"pass": true, "reason": "model.ts:33 canonicalCard (strip whitespace, upper-case) used by controller (controller.ts:67,78,87) and by RPCs registerMember/updateMember/recordCheckIn (gym-flow.ts:110,128,153) as the instance key"},
+    "4": {"pass": true, "reason": "register/update RPCs run with a lock on only that member's instance (controller.ts:146); different members never conflict; same-member conflict RpcLockConflictError -> status retry (controller.ts:150); updateMember applies a field patch so the retried change is not lost (gym-flow.ts:140-147)"},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative of item 2, no partition count"},
+    "6": {"pass": true, "reason": "Chunked log: logState{nextSeq} Attribute + logChunks 'current' chunk, full 100-entry chunk archived to immutable zero-padded key in the same execute (gym-flow.ts:76-87); written by the single AppendCheckIns Step draining a Channel instead of an RPC, same atomicity and single-writer guarantee"},
+    "7": {"pass": true, "reason": "controller.ts:106 getCheckInPage reads logState + current + at most two chunk instances via Client getAttributes (no whole-map load), newest first, token nextBefore is an absolute sequence bound over immutable entries so older pages are stable (main.ts:40-42 checks); Client read instead of an RPC, same guarantee"},
+    "8": {"pass": true, "reason": "GymController: openGym startFlow (controller.ts:36), registerMember/updateMember with lock+load options (69-81,146), getMember instance read (89), checkIn RPC (94), getCheckInPage chunk instance reads (118), closeGym (46)"},
+    "9": {"pass": true, "reason": "gym-flow.ts:105 schema declares members, logChunks, logState and both Channels; Registry holds one Flow type GymFlow (app.ts:6)"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

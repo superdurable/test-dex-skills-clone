@@ -1,0 +1,19 @@
+{
+  "run_id": "6aa9c619",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "TranslationFlow (src/translation-flow.ts:54) is its own Flow type in the same Registry (src/app.ts:22); CallVendor.execute calls the vendor (translation-flow.ts:31); account starts it via Client with stable ID T-<id> (account-flow.ts:80) and waits durably by Timer polling (TrackTranslation, account-flow.ts:89-107), the allowed top-level design"},
+    "2": {"pass": true, "reason": "One Flow per account (accountFlowId, domain.ts:36); OpenIntake forks exactly 25 HandleRequest slots (account-flow.ts:35-37), each takes one doc with requests.forOne() (account-flow.ts:46) and returns to HandleRequest only after its translation run is no longer running (account-flow.ts:103-105)"},
+    "3": {"pass": true, "reason": "admitDocument returns \"full\" when requests.size >= 500, else publishes (account-flow.ts:148-153), serialized by the intakeClosed lock (account-flow.ts:174-176); no unpublished start document exists"},
+    "4": {"pass": true, "reason": "closeIntake sets intake-closed under the same lock as admitDocument (account-flow.ts:156-161,177); HandleRequest checks it under that lock and hands taken docs back via a new SubmissionFlow (account-flow.ts:45,50,61-68); TrackTranslation keeps running translations; idle slots end on GracefulCompletion.requested() after CloseIntake's gracefulComplete (account-flow.ts:46-49,113), and a ready message wins over the request per SDK wait.d.ts, so waiting docs are not dropped"},
+    "5": {"pass": true, "reason": "accountFor uses a stable FNV-1a hash of customerId modulo the fixed account list of 4 (domain.ts:21-34), computed once in the controller (main.ts:61)"},
+    "6": {"pass": true, "reason": "Controller starts SubmissionFlow with Flow ID = submission number and returns 202 at once (main.ts:59-66); OfferToAccount repeats durably on every refusal or error via a WaitFor Timer + self goTo loop that never gives up (submission-flow.ts:22-51), an equivalent durable retry"},
+    "7": {"pass": true, "reason": "OfferToAccount starts the account Flow with ALLOW_IF_NOT_RUNNING and, in the same attempt, offers the document by RPC; a lost start race is swallowed and the RPC is reached, and the document stays in the submission Flow until accepted (submission-flow.ts:33-50), equivalent to a start input; translation Flow IDs come from the submission number (domain.ts:63) and the vendor key is translation-<submission number> (translation-flow.ts:35), so a reopened run translates new docs"},
+    "8": {"pass": true, "reason": "Read-only RPC getAccountStats returns waiting = requests.size and translating = slots map size, derived from per-slot worker state (account-flow.ts:163-172,178-180), read by the controller via invokeRPC (main.ts:43)"},
+    "9": {"pass": true, "reason": "No SubFlows are used and no Step type has '-'; RPCs only read, write intake-closed, and publish (account-flow.ts:148-172); all Attributes and Channels are declared (account-flow.ts:144, translation-flow.ts:60); Flow types SubmissionFlow, VendorAccountFlow, TranslationFlow are unique"},
+    "10": {"pass": true, "reason": "CallVendor sets executeMethodTimeoutMs and heartbeatTimeoutMs to 8h, a bounded executeRetry with totalDurationMs of 7 days (translation-flow.ts:21-26), and passes context.cancellationSignal to fetch (translation-flow.ts:42)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

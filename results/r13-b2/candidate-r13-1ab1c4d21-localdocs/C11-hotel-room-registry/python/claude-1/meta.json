@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C11-hotel-room-registry/PROMPT.python.md",
+  "started_at": "2026-11-28T07:36:25Z",
+  "finished_at": "2026-11-28T07:39:06Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The room app is built and the demo works end to end against a `dexcli dev` I started. The `room_states` sync was not exercised, because no PostgreSQL is provided here. That sync is off in the demo; the app skips it when the server has no store configured.\n\nI ran `controller.py demo` on my own server (port 38801). It showed these results:\n- **Register:** it returned once the registration number was saved, and key cards finished afterwards. Key-card setup used the provided service.\n- **Duplicate register:** the same details returned the existing room. Different details were refused.\n- **Concurrent change:** two changes from the same seen version gave one applied and one \"try again\". Nothing was lost.\n- **Watch:** it saw version 2 and then version 3 (key cards ready) without a reload.\n\n`dexcli visualize` reports the Flow valid. I stopped only my own `dexcli dev` (the PID I recorded). The harness's processes were left alone.\n\n**How it works**\n- **One Flow per room.** Each room has one long-lived Flow, `RoomFlow`, with ID `room-{hotel}-{room}`.\n- **Registration.** The first Step asks the property management system for the registration number, using a fixed reference. A second Step saves it under the room lock. A third sets up key cards using a fixed reference, with no lock held during the minutes-long call. A last Step adds the key-card result under the lock.\n- **Register request.** It waits only for the registration number, then returns.\n- **Changes.** Every change is a locked call on the room that must carry the version the person saw. A stale version, or a change made while another is being applied, comes back as \"try again\" and changes nothing.\n- **Front-desk refresh.** The watcher waits for the room's `version` to pass the last one it saw. It can skip states that were replaced quickly, but it never stays on an old state.\n- **Analyst table.** The room's attributes are projected into `room_states` by Dex's own sync, so every change goes through the room record. `db/room_states.sql` has the table, the sync fencing table and the grants. `db/attribute-store.yaml` has the store config for `dexcli dev --attribute-store-config`.\n\n**Assumptions**\n- Registration details are hotel code, room number, rate class, starting status (default clean and vacant) and notes. \"Exactly the same details\" means those fields, as given at registration.\n- Hotel codes may only use letters, digits and underscore, because the table's row key splits the Flow ID at the first `-`.\n- A room's status becoming clean and vacant stamps `last_cleaned_at` with the current server time.\n- `last_cleaned_at` is stored as ISO-8601 text, so analysts cast it with `::timestamptz`.\n- If the Dex server has no `room_states` store configured, the app logs a warning and starts the room without sync. Rooms started that way are never added to the table later. Production must run Dex with the store configured. Set `ROOM_ATTRIBUTE_STORE=none` to turn sync off on purpose.\n- The server address comes from `DEX_SERVER_ADDRESS` (default `127.0.0.1:8801`).\n\nRun it with `uv run python controller.py demo`, or `serve`, `register`, `show`, `change` and `watch` separately.\n\nEverything is in `/private/tmp/dexskills-claude.m8uPuj/run`; start with `hotel/room_flow.py`, `hotel/service.py` and `controller.py`.",
+  "usage": {
+    "input_tokens": 36,
+    "cache_creation_input_tokens": 94162,
+    "cache_read_input_tokens": 1385715,
+    "output_tokens": 20315,
+    "output_tokens_details": {
+      "thinking_tokens": 6966
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 94162,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1125,
+        "cache_read_input_tokens": 112514,
+        "cache_creation_input_tokens": 860,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 860
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7184415000000001,
+  "num_turns": 20
+}

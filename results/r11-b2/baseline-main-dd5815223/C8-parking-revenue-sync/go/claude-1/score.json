@@ -1,0 +1,21 @@
+{
+  "run_id": "f479ec03",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One LedgerSyncFlow per agreement; awaitNextExport WaitFor dex.Timer(ExportInterval=6h) (flow.go:279); startAgreement rejects TotalExports<=0 (flow.go:258) and isLast bounds the schedule (flow.go:295,319)"},
+    "2": {"pass": true, "reason": "Timer/run-now path returns GoToMany(bookExport(n), awaitNextExport(n+1)) in one decision (flow.go:323-326); last occurrence uses GoTo(bookExport) only"},
+    "3": {"pass": true, "reason": "RequestExportNow/RequestSkipNextExport publish TriggerNow/SkipNext (flow.go:169,183); wait is AnyOf(Timer, TriggerNow.ForOne(), SkipNext.ForOne()) (flow.go:279); skip counts SkippedByOperator and goes to next wait without exporting (flow.go:300-311)"},
+    "4": {"pass": true, "reason": "Last occurrence starts no next wait (flow.go:319-320, 308-309); completion uses explicit count allDone (Done>=Total && no Failed, flow.go:147) checked under progressLock by every terminal path, returning GracefulComplete (flow.go:305,383,460); no ForceComplete"},
+    "5": {"pass": true, "reason": "ledger.Book in bookExport.Execute with ExportReference(ctx.FlowID(), in.Occurrence) = <flowID>/export-<n> (flow.go:92-94,357); same input reused on operator retry (flow.go:454)"},
+    "6": {"pass": true, "reason": "ExecuteRetry MaximumAttempts=3, TotalDuration=3*2h+1h=7h explicit (flow.go:341-346); ExecuteFailure -> recordExportFailure records occurrence and ctx.RecoveryError().Detail into sync-progress.Failed then GoTo awaitOperatorDecision (flow.go:347,404-422)"},
+    "7": {"pass": true, "reason": "awaitOperatorDecision waits Until(Decisions.ForOne(n)) where the message carries Retry bool - one keyed decision channel, equivalent to AnyOf(retry, skip); retry GoTo(bookExport, same input), skip increments SkippedAfterFailure and DeadEnd/GracefulComplete (flow.go:435-463)"},
+    "8": {"pass": true, "reason": "ChannelMap failed-export-decisions keyed by strconv.Itoa(occurrence) (flow.go:86,205,436); RPCs take OccurrenceInput; decide() runs under RPCOptions.LockAttributes progressLock (flow.go:129-130), checks the Failed entry and DecisionRequested=='' and sets it plus publishes in the same commit (flow.go:194-208) - whole-Attribute lock instead of per-entry, same at-most-one guarantee; schedule branch independent via GoToMany"},
+    "9": {"pass": true, "reason": "Attribute sync-progress holds Booked/Skipped counts and Failed list with Reason; read-only RPC GetSyncStatus returns Done and Failed (flow.go:221-234); every writer Step (awaitNextExport, recordBooking, recordExportFailure, awaitOperatorDecision) declares ExecuteLockAttributes progressLock"},
+    "10": {"pass": true, "reason": "controller.go:71-82 StartFlow with FlowID(agreementID) and SyncInput{TotalExports}; InvokeRPC for RequestExportNow, RequestSkipNextExport, RetryFailedExport(n), SkipFailedExport(n) (controller.go:113-134); state via read-only RPC GetSyncStatus (controller.go:137-141)"},
+    "11": {"pass": true, "reason": "Only WaitFor bodies are pure conditions (flow.go:278-280,435-437); ExportInterval const = 6*time.Hour (flow.go:14)"},
+    "12": {"pass": true, "reason": "GetPersistenceSchema declares ProgressAttr, TriggerNow, SkipNext, Decisions (flow.go:118-123); single Flow type LedgerSyncFlow in the Registry (controller.go:36)"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 12
+}

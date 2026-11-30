@@ -1,0 +1,20 @@
+{
+  "run_id": "06bea571",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/flow.rs:159-168 BeginDigitization 一个 go_to_many 发出两个 AwaitBox(Lane::Ocr / Lane::ColorCorrection) movement，各带自己的 input 和按 lane 的 execute_lock；进度 Attribute (OCR/COLOR)、reference (services.rs:52 含 service)、停止边界都按 kind 分开（同一 Step type 加 kind input 的写法）"},
+    "2": {"pass": true, "reason": "src/flow.rs:191-205,237-258 每次 ProcessBox Execute 只处理一个 box，然后 go_to AwaitBox(lane) 再进入下一个 box；两 Step 循环是等价写法，没有循环跑完所有 box 的 Execute"},
+    "3": {"pass": true, "reason": "src/flow.rs:180-188 AwaitBox WaitFor 在 CoolingDown 时等 Timer::by_duration(60s)（或 stop 唤醒），是持久的 Timer；Execute 中没有 sleep"},
+    "4": {"pass": true, "reason": "src/flow.rs:105-112,136-144 RPC RequestStop 设置 stop-requested Attribute 并向每个 lane 的 STOP_WAKE ChannelMap publish；不调用 StopFlow，也不取消 Step；main.rs:135-164 调用它"},
+    "5": {"pass": true, "reason": "src/flow.rs:196-197 AwaitBox Execute 在发出 ProcessBox 前检查 STOP_REQUESTED，设置则记 Phase::StoppedEarly 并 dead_end；AwaitBox 的 execute_lock(lane) 与 RPC 的锁互斥（flow.rs:139-141,147-149），比要求的边界更强；运行中的 ProcessBox 不会被取消"},
+    "6": {"pass": true, "reason": "src/flow.rs:167,292-305 FinishDigitization 在 WaitFor 中等 DONE.for_n(2)，两个 lane 结束（finish/StoppedEarly/Failed）时都 publish DONE 并 dead_end，之后才 graceful_complete"},
+    "7": {"pass": true, "reason": "box 号通过 BoxWork input 和随每个 box 提交的 OCR/COLOR boxes_done 推进（flow.rs:244-253，Sync durability）；reference 为 archive-digitization:{service}:{box}:{collection_id}（services.rs:52），Flow ID 由 collection_id 确定且 IdReusePolicy::Disallow（main.rs:104-117），效果等同于基于 Flow ID；日志中 aborted 后的重试用了同一 reference，没有重复 applied"},
+    "8": {"pass": true, "reason": "src/flow.rs:15-19,62-84 每个 kind 有自己的 Progress Attribute（boxes_done + phase，含 StoppedEarly），只由该 lane 的 Step 写入；main.rs:166-196 通过 get_flow_run_attributes 读取"},
+    "9": {"pass": true, "reason": "src/main.rs:112-133 start(collection_id, total_boxes)，135-164 调用 RequestStop RPC，166-196 status 读两个 kind 的进度"},
+    "10": {"pass": true, "reason": "WaitFor 只读 Attribute 并返回 Timer/Channel/skip（flow.rs:180-188,292-294），不碰外部系统；所有 Attribute、ChannelMap、Channel 都在 persistence 中声明（flow.rs:126-134）；Registry 只注册一个 DigitizationFlow"},
+    "11": {"pass": true, "reason": "src/flow.rs:228-235 ProcessBox 设 execute_method_timeout 23 分钟、heartbeat_timeout 24 分钟（都大于 20 分钟），retry maximum_attempts(5) 有界；失败路由到 RecordBoxFailure 后 dead_end，不会重新进入；services.rs:37-41 HTTP client 设 22 分钟 timeout"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

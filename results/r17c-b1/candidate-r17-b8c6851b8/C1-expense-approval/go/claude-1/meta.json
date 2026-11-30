@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r17/skills/candidate-r17-b8c6851b8",
+  "prompt_file": "/tmp/tds-r17/cases/C1-expense-approval/PROMPT.go.md",
+  "started_at": "2026-11-30T04:18:51Z",
+  "finished_at": "2026-11-30T04:21:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claims process runs on Dex. I tested the auto-approved path, a manager decision, a manager decision racing three more at once, and a payroll timeout after paying. The 3-day escalation to the finance director has not been run. I didn't wait 3 days or shorten the timer, and I didn't run the finance director's own decision. Nothing else is untested except one payroll fault: I registered a payroll `unavailable` fault, but it came after the payment, so that retry path never ran.\n\nI used SDK v1.45.17, which is declared in `go.mod`. I stopped only the `dexcli dev` and controller I started, by PID.\n\n**How it works**\n- **One process per claim:** the claim number is the process ID, so a claim number can't be submitted twice.\n- **Auto-approval:** claims of 500 USD or less are approved and sent to payroll straight away.\n- **Manager window:** a larger claim waits for the manager for 3 days. After that it moves to the finance director, who has no deadline.\n- **Decisions:** a manager or finance director decision and the 3-day escalation can't both count. The late one gets `accepted:false` with a reason, returned as HTTP 409.\n- **Payment:** the reference is `expense-claim-<claim number>`. Retries keep going for up to 30 days. A payroll timeout after it had already paid, then a retry, gave one payment.\n- **State:** each claim shows its status, who has to decide, and the payroll payment number once paid.\n\nThe controller has three calls:\n- **`POST /claims`** submits a claim.\n- **`POST /claims/{n}/decisions`** takes a manager or finance director decision.\n- **`GET /claims/{n}`** reads the current state.\n\n`README.md` has the request fields and the run command. Set `DEX_ADDRESS` to the Dex server's gRPC address, and `DEX_TEST_SERVICES_URL` to the payroll service URL.\n\n**Assumptions**\n- **Decision identity:** the caller's name is recorded but not checked against the claim's manager. A decision is accepted if its role matches who currently has to decide.\n- **Finished claims:** claims stay readable indefinitely because the process stays open after a final state. A completed process would be purged after 7 days.\n- **Payroll gives up:** if payroll is unreachable for the full 30 days, the status becomes `payment_failed`. That status is my addition.\n- **Duplicate submissions:** resubmitting identical content is accepted as a repeat. A different claim under an existing number gets HTTP 409.\n\nThe process code is in `claims/flow.go` and the controller is in `cmd/controller/main.go`.",
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 78186,
+    "cache_read_input_tokens": 990173,
+    "output_tokens": 17834,
+    "output_tokens_details": {
+      "thinking_tokens": 4505
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78186,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 867,
+        "cache_read_input_tokens": 96597,
+        "cache_creation_input_tokens": 801,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 801
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5901613000000001,
+  "num_turns": 16
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "29d5ef12",
+  "case": "C19-exam-sheet-marking",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "grading.py:64 GradingJob is its own Flow, ScoreSheet.execute calls scoring_service (grading.py:58); registered with MarkingSession in one Registry (controller.py:187); session starts it as a top-level Flow via Client with stable ID grading_number + request_id (marking.py:158-181) and waits durably by Timer-driven describe_flow reconciliation (marking.py:200-225); limit of 10 and ending rule hold, so the allowed top-level alternative passes"},
+    "2": {"pass": true, "reason": "Flow ID session-{number} (controller.py:39,82); empty or >2010 batch refused before start (controller.py:68) and in LoadFirstBatch (marking.py:80); first 10 reserved, rest published in QueueFirstBatch (marking.py:95-109); admit_sheet returns initializing until READY (marking.py:249), controller retries then reports retry_later, so no sheet is lost; at most 2,000 wait"},
+    "3": {"pass": true, "reason": "single dispatcher loop: DispatchSheets waits for at most MAX_GRADING - len(active) sheets (marking.py:118-129, 225); slots stay in PROGRESS.active until ReconcileGrades sees the run terminal (marking.py:213-221); equivalent durable bound of 10, freed slots refilled within one 1 s Timer round"},
+    "4": {"pass": true, "reason": "admit_sheet holds WAITING.lock() (marking.py:247), refuses with retry_later at MAX_WAITING (marking.py:255-256), else publishes and increments; DispatchSheets execute takes the same lock while decrementing (marking.py:116,135); counter is conservative so concurrent bursts cannot overrun; RpcLockConflictError retried then reported retry_later (controller.py:110,120)"},
+    "5": {"pass": true, "reason": "in-progress = PROGRESS.active, written only by the single sequential Step chain (DispatchSheets locked, StartGradingJobs, ReconcileGrades; no parallel branch, RPC never writes it) so no race; with no sheet and no active slot DispatchSheets returns force_complete_if_channels_empty(INBOX_A, INBOX_B) with fallback DispatchSheets (marking.py:141-148); no in-code size check before completion"},
+    "6": {"pass": true, "reason": "controller.py:112-117 maps FlowClosingError/FlowNotActiveOrNotFoundError/FlowNotFoundError to session_ended (or unknown_session) and never starts a new run under the session ID"},
+    "7": {"pass": true, "reason": "PROGRESS.graded and len(PROGRESS.active) Attributes plus WAITING counter maintained under the admission lock, read by Client get_attributes (controller.py:122-134); waiting counter replaces the Channel-size RPC with the same accuracy bound"},
+    "8": {"pass": true, "reason": "Controller.start_session (controller.py:66), submit_sheet via invoke_rpc admit_sheet (controller.py:92-120), session_status (controller.py:122)"},
+    "9": {"pass": true, "reason": "no SubFlows and no '-' in Step types; admit_sheet only validates, does admission bookkeeping (WAITING, ADMITTED) and publishes, no external calls (marking.py:248-260); all Attributes and Channels in schemas (marking.py:242-245, grading.py:72); Flow types MarkingSession/GradingJob unique; only DispatchSheets consumes the inbox Channels"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

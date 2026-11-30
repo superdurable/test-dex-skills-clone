@@ -1,0 +1,18 @@
+{
+  "run_id": "a910bcd0",
+  "case": "C9-refill-reminders",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/reminder-flow.ts:120-130 WaitForReminder returns a durable Timer.byDuration whose delay reaches the parsed instant (nextReminderAt from ScheduleFirstReminder:96-106); later turns wait nextReminderAt = acceptedAt + 3 days (:176); SendReminder goTo WaitForReminder (:179); delay uses the Worker clock Date.now() rather than a Dex time, tolerated"},
+    "2": {"pass": false, "reason": "endReminders publishes stopSignal and WaitForReminder uses AnyOf(stopSignal.forOne(), Timer) (:124-130,232), and Execute rechecks the atomically written ending Attribute before sending (:134,:160, equivalent to checking the Timer); RPC lock on ending is not held by the SMS Step; but every ending path returns deadEnd() (:134,:160,:199) and the controller starts with timeoutMs: 0 (controller.ts:94), so the Flow never completes and stays open forever, contrary to the required 'records ... and completes'"},
+    "3": {"pass": true, "reason": "src/reminder-flow.ts:164-169 SMS call in Execute with reference refill-<sha256(flowId)>-<remindersSent+1>; failure path WaitToRetry (:192-201) keeps the number, so retries reuse the reference; services-summary shows no key applied twice"},
+    "4": {"pass": true, "reason": "SendReminder writes progress.remindersSent after each send (:172-178); ending reason in reminder-ending Attribute (:231); controller.ts:101-111 reads both via client.getAttributes"},
+    "5": {"pass": true, "reason": "Accepted alternative: ScheduleFirstReminder Execute parses (:96-100), unreadable sets timeStatus 'unreadable' and firstReminderAt = now, so WaitForReminder fires at once, then 3-day cadence; RangeError is caught (:74-76), the run does not fail"},
+    "6": {"pass": true, "reason": "parseFirstReminder (:65-78) uses Temporal.ZonedDateTime.from with the given IANA zone and disambiguation/overflow 'reject' to get epochMilliseconds; deterministic, no external call, not Worker local zone"},
+    "7": {"pass": true, "reason": "controller.ts:79-96 startFlow with flowId prescription-refill-<fillId>, requestId, ignoreAlreadyStarted, DISALLOW; :52 invokeRPC endReminders with 'refill' or 'stop'; :101-114 getAttributes reads remindersSent, reason, timeStatus"},
+    "8": {"pass": true, "reason": "WaitForReminder.waitFor (:120-131) only reads an Attribute and computes a delay; no external call in any WaitFor; cadenceMs = 3 days constant (:52), not shortened (tests used skip-timer)"},
+    "9": {"pass": true, "reason": "getPersistenceSchema (:222-224) declares progress, ending, destination and stopSignal; main.ts:13 Registry([flow]) with a single PrescriptionReminderFlow"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

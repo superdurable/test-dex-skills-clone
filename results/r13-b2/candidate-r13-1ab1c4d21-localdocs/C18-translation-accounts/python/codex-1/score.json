@@ -1,0 +1,19 @@
+{
+  "run_id": "5d8882f0",
+  "case": "C18-translation-accounts",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "translation.py:210 Translation is its own top-level Flow (ID T-<suffix>, controller.py:78) registered with VendorAccount in one Registry (controller.py:32); vendor POST in CallVendor.execute (translation.py:155). Alternative to an account-started child: the account authorizes it by RPC and reconciles its terminal state (account.py:30-83), same guarantees"},
+    "2": {"pass": true, "reason": "One VendorAccount Flow per account ID (models.py:9); offer RPC reserves a slot only while len(running)<25 under the INTAKE lock (account.py:186), ReleaseSlot promotes the oldest waiting job under the same lock (account.py:123), so all 25 slots are used; equivalent durable semaphore, not a Timer-retried counter"},
+    "3": {"pass": true, "reason": "account.py:191 offer returns Admission(\"full\") when len(intake.waiting)>=500; the waiting list itself (not a drifting counter) lives in the INTAKE Attribute and changes only under its lock"},
+    "4": {"pass": true, "reason": "close_intake locks INTAKE like offer (account.py:205), sets draining so offers are refused (account.py:182) and ReleaseSlot promotes nothing (account.py:123); reserved jobs finish and the last ReleaseSlot or CloseIdleAccount force-completes (account.py:119,140); waiting jobs stay held by their own Translation Flows, which re-offer and reopen the account (translation.py:57-79); no idle workers exist"},
+    "5": {"pass": true, "reason": "models.py:23 account_for: sha256(customer_id) % 4 over the fixed ACCOUNTS tuple, computed once in controller.py:198"},
+    "6": {"pass": true, "reason": "controller.py:75-95 starts one Translation Flow per document and returns at once; refusals loop durably through RecordOffer -> OfferDocument with a WaitFor Timer forever (translation.py:104-110), surviving restarts; equivalent to a Step-retry backoff, though with a fixed 2-6 s interval"},
+    "7": {"pass": true, "reason": "translation.py:64-79 on not-found/closing starts VendorAccount with ALLOW_IF_NOT_RUNNING, ignores FlowAlreadyStarted and re-offers; the document stays durable in its own Flow instead of start input; top-level translation IDs from the submission number and vendor key translation:<submission_number> (translation.py:160), so a reopened run translates new documents"},
+    "8": {"pass": true, "reason": "controller.py:133-146 get_account reads the INTAKE Attribute through the Client: waiting=len(waiting), translating=len(running), both kept under the INTAKE lock"},
+    "9": {"pass": true, "reason": "No SubFlows; Step types are class names without '-'; RPCs offer/withdraw/close_intake/authorize/request_stop only validate, write Attributes, publish WAKE, or start Steps (account.py:177-216, translation.py:228-250); schemas declare INTAKE and DOCUMENT/STATE/OUTCOME/WAKE (account.py:175, translation.py:226); Flow types unique"},
+    "10": {"pass": true, "reason": "CallVendor sets execute_method_timeout and heartbeat_timeout 6h05m, retry maximum_attempts=3 total 1 day (translation.py:147-153), and wraps the async httpx call in asyncio.timeout(6h01m) so cancellation reaches it (translation.py:156)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

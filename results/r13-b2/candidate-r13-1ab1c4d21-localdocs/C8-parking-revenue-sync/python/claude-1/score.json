@@ -1,0 +1,21 @@
+{
+  "run_id": "ac45a7d8",
+  "case": "C8-parking-revenue-sync",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": false, "reason": "One long-running Flow with Timer.by_duration(6h) in Scheduler.wait_for (parking_sync/flow.py:136), bounded by total_exports, but the count is never validated as positive: StartAgreement.execute (flow.py:123-129) and controller.py:26 accept 0 or negative values (0 still runs one export, then Finalizer completes)"},
+    "2": {"pass": true, "reason": "Scheduler.execute returns go_to_many(Scheduler(n+1), ExportStep(n)) in the same decision (flow.py:147-151); the last occurrence goes only to ExportStep (flow.py:152)"},
+    "3": {"pass": true, "reason": "export_now / skip_next_export publish 'now'/'skip' to one COMMANDS Channel (flow.py:233-247), and the wait is AnyOf(Timer(6h), COMMANDS.for_one()) (flow.py:136); one Channel with a command value is an equivalent design: run-now exports like the Timer, skip records SKIPPED and starts a fresh 6h wait (flow.py:142-146)"},
+    "4": {"pass": true, "reason": "Finalizer counts one OUTCOMES message per booked or skipped export and returns graceful_complete only when resolved >= total_exports (flow.py:206-214); a pending FailedExport has not published, so the run stays open; no force_complete"},
+    "5": {"pass": true, "reason": "ExportStep.execute books with reference f\"{context.flow_id}:export:{n}\" (flow.py:175), stable across retries, operator retries, and restarts"},
+    "6": {"pass": false, "reason": "Retry policy 3 attempts, total_duration 12h, and on_execute_failure_proceed_to(FailedExport) with reason from context.recovery_error (flow.py:158-165, 189-191) are fine, but execute_method_timeout=2h equals the default and heartbeat_timeout=2h is not longer than 2h for a silent booking up to 2h plus the takings read (flow.py:160-161); the urllib client timeout of 2h-60s (flow.py:27) also cuts a valid booking that answers near 2h"},
+    "7": {"pass": true, "reason": "FailedExport waits DECISIONS.for_one(n) whose value is retry or skip (flow.py:192), equivalent to AnyOf(retry, skip); retry goes back to ExportStep with the same input and reference, skip records SKIPPED and dead_end for that branch only (flow.py:194-201)"},
+    "8": {"pass": true, "reason": "DECISIONS is a ChannelMap keyed by export number (flow.py:94); decide_failed_export takes the export number, checks status FAILED and claims it (RETRYING/SKIPPING) in the same commit as the publish (flow.py:250-261), under an exact EXPORTS instance lock and load passed at invocation via decide_options (flow.py:283-288, controller.py:36-37); the schedule branch runs independently"},
+    "9": {"pass": true, "reason": "Read-only RPC get_status loads the EXPORTS AttributeMap and returns exports_done (booked + skipped) and the failed exports waiting with their reasons (flow.py:263-280); the count is derived from per-export entries, so no shared counter needs a lock"},
+    "10": {"pass": true, "reason": "controller.py starts with AgreementInput(total) and Flow ID = agreement ID (controller.py:25-28), invokes export_now, skip_next_export, decide_failed_export retry/skip via invoke_rpc (controller.py:29-37), and reads state via the get_status RPC (controller.py:38-39)"},
+    "11": {"pass": true, "reason": "No WaitFor calls an external system: Scheduler/Finalizer/FailedExport WaitFor only return Conditions and write an Attribute (flow.py:135-136, 188-192, 207-208); EXPORT_INTERVAL = 6h production value (flow.py:25)"},
+    "12": {"pass": true, "reason": "PersistenceSchema.of(COMMANDS, OUTCOMES, DECISIONS, EXPORTS, TOTAL, NEXT_TO_SCHEDULE) declares every Channel, ChannelMap, Attribute, and AttributeMap used (flow.py:231); one Flow type ParkingSyncAgreementFlow in the Registry (app.py:10-11)"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 12
+}

@@ -1,0 +1,23 @@
+{
+  "run_id": "2f69039a",
+  "case": "C2-stock-transfer",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "transfer_flow.py:82-86 CheckStock reads get_stock before any write; too few units sets TRANSFER_STATUS=refused and graceful_complete(REFUSED), no stage or Rollback runs"},
+    "2": {"pass": true, "reason": "transfer_flow.py:94-156 DispatchNote -> RemoveUnits -> ArrivalNote -> AddUnits, one effect per Step via go_to, each with its own retry and failure route"},
+    "3": {"pass": true, "reason": "transfer_flow.py:56-65 stage_options() RetryPolicy total_duration=STAGE_RETRY_WINDOW (timedelta(hours=1)), used by all four stage Steps"},
+    "4": {"pass": true, "reason": "transfer_flow.py:99,116,132,149 every stage uses on_execute_failure_proceed_to(Rollback); no inline try/catch reversal"},
+    "5": {"pass": true, "reason": "transfer_flow.py:185-204 Rollback reads STAGES_DONE, reverses stages done+1..1 newest first; reversals keyed by original reference are no-ops if never applied (warehouse_api.py:6), so the possibly-applied failed stage is also covered"},
+    "6": {"pass": true, "reason": "transfer_flow.py:192-194 sets TRANSFER_STATUS=failed then force_fail; RollbackAbandoned:211-213 also ends failed"},
+    "7": {"pass": true, "reason": "transfer_flow.py:178-182 Rollback RetryPolicy total_duration=ROLLBACK_RETRY_WINDOW (timedelta(days=1))"},
+    "8": {"pass": true, "reason": "transfer_flow.py:52-53 ref()=transfer_id:stage; stages use dispatch-note/remove/arrival-note/add, undos use <stage>:reverse (198-204); stable, distinct, no clock/random/attempt"},
+    "9": {"pass": true, "reason": "transfer_flow.py:30-32 TRANSFER_STATUS Attribute with in_progress (set at start, controller.py:71), completed (154), refused (79,84), failed (163,192,211); refused and failed distinct"},
+    "10": {"pass": true, "reason": "controller.py:65-75 client.start_flow(app.flow, req.transfer_id, req, options); get_status reads the same transfer_id (controller.py:81)"},
+    "11": {"pass": true, "reason": "controller.py:78-89 client.get_attributes(transfer_id, TRANSFER_STATUS, TRANSFER_DETAIL, STAGES_DONE)"},
+    "12": {"pass": true, "reason": "transfer_flow.py all warehouse calls are inside execute(); no wait_for defined"},
+    "13": {"pass": true, "reason": "transfer_flow.py no clock or random use; decisions depend on input, get_stock result, and STAGES_DONE Attribute"},
+    "14": {"pass": true, "reason": "transfer_flow.py:233-234 PersistenceSchema.of declares all four Attributes; controller.py:51 Registry([flow]) with single WarehouseTransferFlow"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

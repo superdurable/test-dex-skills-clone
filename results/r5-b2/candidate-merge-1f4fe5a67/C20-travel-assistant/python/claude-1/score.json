@@ -1,0 +1,19 @@
+{
+  "run_id": "165aea9f",
+  "case": "C20-travel-assistant",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "flow_id_for -> travel-<employee> (controller.py:52-55); start with request_id, DISALLOW reuse, no timeout (controller.py:65-77); GenerateAssistantTurn rebuilds input from model_input() summary + tail each call (flow.py:161, state.py:105-109)"},
+    "2": {"pass": true, "reason": "HISTORY AttributeMap of immutable 50-message chunks + TAIL Attribute + CONVO{next_seq, archived_chunks, summary_through_seq} (state.py:29-102); get_history_page reads TAIL or one chunk instance by key (controller.py:121-138); CompactConversation records summary through explicit seq (flow.py:462-471); nothing deleted"},
+    "3": {"pass": true, "reason": "MODEL_PREFERENCE set by typed set_model_preference RPC (flow.py:562-567); AwaitUserMessage copies it into TurnState.model (flow.py:135-137); model call uses turn.model (flow.py:164)"},
+    "4": {"pass": true, "reason": "RecordAssistantAction commits TOOL_CALL message with call_id and PENDING_APPROVAL{approval_id=call_id, request_hash} before running (flow.py:197-220); APPROVALS ChannelMap keyed by call_id (state.py:38, flow.py:270); decide_approval checks id+hash under TURN lock (flow.py:546-560); read tools skip approval (flow.py:203-205)"},
+    "5": {"pass": true, "reason": "ExecuteFlightBooking/ExecuteBookingCancellation own Steps; reference <flow_id>:<call_id> fixed at commit and reused by all 6 attempts (flow.py:198, 301-341); exhausted retries -> Reconcile* looks up by reference, records unknown when lookup fails (flow.py:344-385)"},
+    "6": {"pass": true, "reason": "queue_user_message only publishes to INBOX Channel (flow.py:521-529); AwaitUserMessage takes INBOX.for_one() between turns, FIFO (flow.py:127-139)"},
+    "7": {"pass": false, "reason": "Stop RPC, cancel set, EFFECT phase handling and TURN lock are right (flow.py:531-544, 390-411), but ResolveStoppedTurn/_finish_turn only append 'Answer stopped' and clear the approval (flow.py:416-428, 102-105): a tool call that never started (awaiting approval or read tool) gets no canceled result in history"},
+    "8": {"pass": true, "reason": "ANSWER_TEXT.buffered_text streams deltas (flow.py:162-167); assistant message committed in RecordAssistantAction; get_state = snapshot RPC (pending approval, queued messages) + newest history page (controller.py:140-144, flow.py:569-586)"},
+    "9": {"pass": true, "reason": "TravelController: start, send, stop, approve/reject, set_model, get_snapshot/get_state, get_history_page, stream_cursor/watch_answer with resume tokens (controller.py:65-198)"},
+    "10": {"pass": true, "reason": "LLM and services only in async execute; wait_for returns Conditions only (flow.py:127,269); all Attributes/Channels/Streams in get_persistence_schema (flow.py:513-517); domain type names; no credentials in Flow input"}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C16-water-meter-bursts/PROMPT.python.md",
+  "started_at": "2026-11-28T08:07:23Z",
+  "finished_at": "2026-11-28T08:14:16Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The meter process is built and works against the provided services. In a test run, 55 submissions of one meter's 50 readings (5 were resends) ended with each of the 50 handled exactly once.\n\nI tested on my own `dexcli dev` (PID 861, ports 18801/18802, state in `.dexstate`) and stopped it by that PID afterwards. I haven't run it at 3-million-meter scale.\n\n**How it works**\n- **Process:** each meter gets its own Flow, `meter-<id>`, defined in `meters/flow.py`. Readings go into a first-in-first-out queue, so they are handled in arrival order. Different meters are independent.\n- **Handling a reading:** each one first goes to the consumption service, using `meter:sequence` as the reference. It then goes to the leak check.\n- **Going quiet:** when the queue is empty after a reading, the Flow closes in one atomic step, so a quiet meter has nothing running. The next reading starts a new Flow.\n- **Accepting every reading:** the controller starts the Flow, or publishes to the running one. If that Flow is closing at that moment, it starts a fresh one. If the SDK reports a lock conflict, it retries with backoff.\n- **Resends:** each reading's start and publish carry the request ID `reading:<meter>:<sequence>`, so a resend is ignored while Dex still holds that ID. Otherwise the consumption service drops the repeat and the leak check just runs again.\n- **Controller:** `meters/controller.py` has `Controller.start()`, `submit_reading()` and `progress()`, plus a demo you run with `python -m meters.controller M-1 50`. `progress()` returns received, done, suspected leaks and whether a run is active, and `README.md` has the setup notes.\n\n**Assumptions**\n- **Progress is per burst:** the counts belong to the current Flow run. If a reading arrives just as a run closes, the new run's counts start again from zero.\n- **Failing service call:** it is retried for up to 24 hours and holds back that meter's later readings, which keeps the order.\n- **Leak results:** they are only counted as `leaks_suspected`; nothing alerts on them.",
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 63483,
+    "cache_read_input_tokens": 1185349,
+    "output_tokens": 12820,
+    "output_tokens_details": {
+      "thinking_tokens": 3902
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 63483,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 751,
+        "cache_read_input_tokens": 82502,
+        "cache_creation_input_tokens": 193,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 193
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5007429,
+  "num_turns": 20
+}

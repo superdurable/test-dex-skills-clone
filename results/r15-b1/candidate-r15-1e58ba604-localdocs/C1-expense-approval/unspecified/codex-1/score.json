@@ -1,0 +1,26 @@
+{
+  "run_id": "e36146ad",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "0": {"pass": true, "reason": "Unspecified variant; solution is TypeScript (package.json depends on @superdurable/dex 1.45.16, src/*.ts)."},
+    "1": {"pass": false, "reason": "The <=500 comparison runs in the controller (claim.ts:35 initialClaimState, called at controller.ts:78) and is passed as an initial Attribute status; RouteClaim (expense-claim-flow.ts:30-36) branches on that status, not the amount, so the Flow trusts the caller's approval (skill: compute an initial status that depends on rules in the first Step)."},
+    "2": {"pass": true, "reason": "Alternative mechanism: EscalateClaim.waitFor (expense-claim-flow.ts:50-54) waits on a durable Timer to the stored 72h deadline (claim.ts:40), decisions go through the locked RPC that cancels EscalateClaim (line 170); both share the claimState lock, so no sleep/poll and no race; Timer duration is computed from the clock but toward a fixed stored deadline (result-equivalent)."},
+    "3": {"pass": true, "reason": "After escalation EscalateClaim deadEnds (line 61) and the director decides only through decideClaim with no Timer; the Flow stays open waiting for the RPC."},
+    "4": {"pass": true, "reason": "decideClaim compares input.source with currentStatus (expense-claim-flow.ts:147-152, claim.ts:47-52) and refuses manager_deadline_passed / finance_review_not_open; decision records source (line 160)."},
+    "5": {"pass": true, "reason": "decideClaim locks claimState (line 130), checks status, sets approved/rejected atomically (lines 141-166); loser gets already_decided (409) or a lock conflict retried then review_in_progress (controller.ts:130-136)."},
+    "6": {"pass": true, "reason": "Optional comment parsed (claim.ts:112-115) and stored in claimState.decision for both approve and reject (expense-claim-flow.ts:162)."},
+    "7": {"pass": true, "reason": "Payroll call in ReimburseClaim.execute (expense-claim-flow.ts:82-86) with reference `expense-claim:${claim_number}` (payroll.ts:17), stable across attempts; no UUID/clock/attempt."},
+    "8": {"pass": true, "reason": "executeRetry totalDurationMs 6h with executeFailure proceedTo ResumePayroll, which waits a 60s Timer and goes back to ReimburseClaim (lines 76-79, 96-102); errors are thrown, never swallowed."},
+    "9": {"pass": true, "reason": "Auto-approved via RouteClaim goTo(ReimburseClaim) (line 33); manager/director approvals via RPC nextSteps ReimburseClaim (line 171); reject path has no next Step (line 174)."},
+    "10": {"pass": false, "reason": "Payment number and pending_finance_director are set by Steps, but the auto-approved/pending_manager status is set by the controller (controller.ts:78), and the served status (paid, clock-based pending_finance_director) is derived in the controller from its clock (claim.ts:47-56, controller.ts:105), not set by the Step or RPC that causes the change."},
+    "11": {"pass": true, "reason": "client.startFlow with Flow ID expense-claim-<sha256(claim_number)>, stable requestId, ignoreAlreadyStarted, IdReusePolicy.DISALLOW, and FlowAlreadyStartedError mapped to 409 (controller.ts:77-84, 143-145)."},
+    "12": {"pass": true, "reason": "client.invokeRPCWithOptions(flow.decideClaim, flowId, {source, outcome, comment, actor, requestId}) (controller.ts:117); refusals returned as 409/403 (controller.ts:47-49)."},
+    "13": {"pass": true, "reason": "client.getAttributes(flowId, claimState, payrollPaymentNumber) on the same Flow ID (controller.ts:98)."},
+    "14": {"pass": true, "reason": "WaitFor methods only build Timers (lines 50-54, 96-98), no external calls; Steps take no clock decisions; RPC admission compares the clock with a stored deadline (skill-sanctioned). EscalateClaim Timer duration from Date.now() toward the fixed stored deadline is result-equivalent (noted)."},
+    "15": {"pass": true, "reason": "decideClaim does validation, an Attribute write, and Dex Step start/cancel effects only (lines 132-175); no payroll call."},
+    "16": {"pass": true, "reason": "getPersistenceSchema declares claimState and payrollPaymentNumber (line 124); no Channels; single Flow type ExpenseClaimFlow in the Registry (main.ts:19)."}
+  },
+  "rubric_passed": 15,
+  "rubric_total": 17
+}

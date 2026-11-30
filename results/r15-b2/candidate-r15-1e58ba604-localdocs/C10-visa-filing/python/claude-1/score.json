@@ -1,0 +1,20 @@
+{
+  "run_id": "8ccfab4d",
+  "case": "C10-visa-filing",
+  "objective": {"compile": "pass", "visualize": "fail"},
+  "rubric": {
+    "1": {"pass": true, "reason": "visa/flow.py:94-103 SubmitApplication.execute calls portal submit with reference visa-<application_number>, RetryPolicy(maximum_attempts=5), on_execute_failure_proceed_to(SubmissionFailed); SubmissionFailed (flow.py:85-91) records 'submission failed' then NotifyStaff (flow.py:79-82) calls the provided notify_staff; repeat only re-sets status and resends the notice (service has no key, accepted)"},
+    "2": {"pass": true, "reason": "WaitFor Timer shape: CheckSecurity.wait_for only waits Timer (flow.py:113-117), execute makes one check_status lookup (flow.py:123), not-ready is a normal go_to(CheckSecurity) branch (flow.py:131), loop bounded by the 3-day OverdueWatch and the 14-day Flow timeout; execute_method_timeout=1min (flow.py:120) bounds the attempt, sync urllib has a 15s client timeout (services.py:19)"},
+    "3": {"pass": true, "reason": "WaitFor Timer shape needs no heartbeat; one lookup (<1s, 15s client timeout) fits the 1-minute Execute method timeout (flow.py:120); change detected against committed CHECK_STATUS in record() (flow.py:72)"},
+    "4": {"pass": true, "reason": "OverdueWatch started with the polling Step at submission (flow.py:106-109) waits a durable Timer(3 days) (flow.py:138); terminal CheckSecurity decisions cancel OverdueWatch and OverdueWatch cancels CheckSecurity (flow.py:126,129,144); Dex discards a canceled Step's later result, so check overdue cannot commit after a committed result (different mechanism from the AnyOf+lock watchdog, same guarantee)"},
+    "5": {"pass": true, "reason": "flow.py:127-129 refused records status 'refused' and check-status, returns graceful_complete(REFUSED), no retry"},
+    "6": {"pass": true, "reason": "every observed status (received, in review, approved, refused) committed to check-status via record() (flow.py:125,128,130) and bumps a version Attribute; controller waits with wait_for_attribute_match(VERSION greater_than) (controller.py:76-84) and reads current Attributes via get_attributes (controller.py:69-74)"},
+    "7": {"pass": true, "reason": "RPC choose_pickup_slot publishes to Channel slot-chosen (flow.py:174-181); ChoosePickupSlot waits SLOT_CHOSEN.for_one() and completes with status completed (flow.py:147-155)"},
+    "8": {"pass": true, "reason": "controller starts with timeout=14 days and FlowTimeoutPolicy.HANDLER (controller.py:48-49); handle_timeout withdraws only when case-number is set, notifies the traveler (traveler from initial Attribute), records 'expired', force_complete (flow.py:183-192)"},
+    "9": {"pass": true, "reason": "start_application uses Flow ID = application number with the 14-day timeout (controller.py:41-56); choose_pickup_slot invokes the RPC (controller.py:58-67); get_state reads status Attributes (controller.py:69-74); wait_for_change uses an Attribute match (controller.py:76-84)"},
+    "10": {"pass": true, "reason": "WaitFor methods only return Timer or Channel waits (flow.py:113-117,137-138,148-149); the only lock is PICKUP_SLOT in the RPC, and CheckSecurity takes no lock during the status call"},
+    "11": {"pass": true, "reason": "PersistenceSchema.of declares every Attribute and the slot-chosen Channel (flow.py:171-172); one Flow type VisaApplicationFlow in Registry (app.py:43)"}
+  },
+  "rubric_passed": 11,
+  "rubric_total": 11
+}

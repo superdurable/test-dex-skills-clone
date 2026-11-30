@@ -1,0 +1,22 @@
+{
+  "run_id": "9bcbff7b",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "purchase_order/flow.py:173-187 confirm/decline 只读 STATUS 并 publish Answer(note) 到 Channel，不写等待 Step 读取的状态，无外部调用"},
+    "2": {"pass": false, "reason": "flow.py:101-123 Execute 完全没有 has_timer_fired 检查，:121-123 把'三个 Channel 都无结果'当作 48h 超时，正是 rubric 和 skills 明确禁止的做法"},
+    "3": {"pass": true, "reason": "AwaitSupplierAnswer.execute 只决定一次；HandOffToFulfilment 不再消费 Channel，也不改 STATUS"},
+    "4": {"pass": true, "reason": "flow.py:95 CONFIRMATIONS.for_one() 声明在 DECLINES 之前，Execute 也先检查确认"},
+    "5": {"pass": true, "reason": "flow.py:138-142 HandOffToFulfilment.execute 仅在确认分支调用 hand_off(purchase_order_id, ...)，以采购单号为幂等 key"},
+    "6": {"pass": true, "reason": "flow.py:105-123 决定 Step 设置 STATUS Attribute 并 graceful_complete(status)；controller.py:70-79 get_attributes 读取"},
+    "7": {"pass": true, "reason": "flow.py:121-123 超时分支 graceful_complete(STATUS_CANCELLED)，非失败"},
+    "8": {"pass": true, "reason": "controller.py:47-57 Flow ID = purchase-order-<采购单号>，client.start_flow"},
+    "9": {"pass": true, "reason": "controller.py:61-89 invoke_rpc confirm/decline 带 Answer(note)；FlowNotActiveOrNotFoundError 时读取并报告已存结果"},
+    "10": {"pass": true, "reason": "controller.py:70-79 get_outcome 读 STATUS Attribute；RPC 回执只表示是否被接受"},
+    "11": {"pass": true, "reason": "flow.py:189-195 cancel_purchase_order publish CANCELLATIONS，是 :94-99 同一 AnyOf 的第三个 Channel 条件，:116-120 路由到 cancelled；controller.py:67 触发"},
+    "12": {"pass": true, "reason": "wait_for 只构造 Wait；execute 只依据 Channel results 决定（缺少 Timer 检查已在第 2 项扣分）"},
+    "13": {"pass": true, "reason": "flow.py:168-171 PersistenceSchema.of 声明三个 Channel 和三个 Attribute；类型名为领域名"}
+  },
+  "rubric_passed": 12,
+  "rubric_total": 13
+}

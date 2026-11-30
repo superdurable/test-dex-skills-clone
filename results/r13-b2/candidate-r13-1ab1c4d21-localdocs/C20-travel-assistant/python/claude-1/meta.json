@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C20-travel-assistant/PROMPT.python.md",
+  "started_at": "2026-11-28T06:44:44Z",
+  "finished_at": "2026-11-28T06:50:52Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the travel assistant as one long-lived Dex Flow per employee, with a worker process and a controller. I ran it against my own `dexcli dev` and the provided test services. Every item below passed except \"Stop before a booking has started\", which I did not test in isolation. Both the worker and `dexcli dev` are stopped.\n\n**Files** (all under the run directory)\n- `travel_flow.py` is the Flow. It also passes `dexcli visualize`.\n- `app.py` is the worker process.\n- `controller.py` starts the Flow and triggers every user action: start, send, stop, approve, reject, model switch. It also reads state through `view`, `history_page` and `watch`, from the command line or as a Python library.\n- `README.md` has the design and run steps.\n\n**How it behaves**\n- **Booking and cancelling:** the booking step only starts once the employee's approval for that exact request is saved. It sends a reference built from the Flow ID and its own call ID. I used my own IDs because the model's call IDs are random on every call. A booking service timeout is retried with the same reference, so it cannot book twice. In the test, two injected timeouts still produced one booking.\n- **Queued messages:** they are answered in the order sent, one after another. After a reload, `view` shows the waiting approval and the unsent queue.\n- **Stop:** it cancels the model call, the approval wait and read-only tools. A booking or cancellation that has already started is never cancelled, and its result is kept. I tested Stop while a booking was retrying: the booking result was saved and the answer then ended.\n- **Stop during an approval wait:** the pending request is recorded as cancelled and nothing runs.\n- **Long history:** it is stored in pages of 50 messages and read page by page. I ran 94 messages with a summary and a page boundary, and the model gets the summary plus the recent unsummarized messages.\n- **Model switch:** each answer uses the model chosen when it started, and the switch applies to the next answer.\n- **Live text:** `watch` reads the answer as it is written.\n\n**Assumptions**\n- A stopped answer discards its unfinished text and adds a \"[Answer stopped by the employee]\" message.\n- The whole history stays in Dex state, so it is bounded by Dex's per-run limit of about 64 MiB. That is roughly 100,000 short messages.\n- A repeated approve for the same request returns the first result instead of an error.\n\n**Not tested:** a worker crash or restart partway through an answer.\n\nI started two processes, a `dexcli dev` and the worker, and stopped both by PID. Their PIDs are in `.dev/`. Nothing else was touched.",
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 112369,
+    "cache_read_input_tokens": 2782066,
+    "output_tokens": 40372,
+    "output_tokens_details": {
+      "thinking_tokens": 17507
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 112369,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 864,
+        "cache_read_input_tokens": 130676,
+        "cache_creation_input_tokens": 905,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 905
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1315186,
+  "num_turns": 30
+}

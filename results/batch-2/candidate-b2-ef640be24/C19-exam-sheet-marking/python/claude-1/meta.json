@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/candidate-b2-ef640be24",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C19-exam-sheet-marking/PROMPT.python.md",
+  "started_at": "2026-11-24T22:41:23Z",
+  "finished_at": "2026-11-24T23:02:57Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the marking sessions in Python with the Dex SDK (`dex-python-sdk` 1.45.17, `dexcli` 1.48.0). An end-to-end run against a local `dexcli dev` server passed. The demo has no assertion for sheets that arrive just as the session closes, so that case is covered by Dex's atomic close but not tested.\n\n**How it works**\n- **Two Flows:**\n  - A marking session (`marking/session_flow.py`) is identified by its session number.\n  - Each sheet's grading job (`marking/grading_flow.py`) is identified by its grading number, `grading-<session>-<sheet id>`. Markers look jobs up by that number.\n- **Waiting limit:** a station's burst goes through one call that takes sheets until 2,000 are waiting. It returns the rest as \"send again later\". If the call is busy, the station is also told to send again later.\n- **Grading limit:** at most 10 sheets of a session are graded at once. A finished job reports back to the session, which then starts the next sheets.\n- **Ending:** the session ends only when nothing is waiting or being graded. Dex does that empty check and the close in one step, so a sheet accepted at that moment keeps the session open and gets graded.\n- **After the end:** a station that sends later is refused and told the session ended.\n- **Counts:** graded, failed, being graded and waiting come from one read. It still works after the session has ended.\n- **Failures:** the scoring call is retried 3 times. If it still fails, the sheet is counted as failed rather than leaving the session stuck.\n- **Stand-ins:** the scoring service in `marking/services.py` returns a fixed score of 75. Nothing calls a real service.\n\n**Controller (`marking/controller.py`)**\n- It runs the Worker and Client with `start()` and `stop()`.\n- The user actions are `start_session`, `submit_sheets`, `get_session` and `get_grading`.\n- `submit_sheets` returns one of `ACCEPTED`, `SEND_AGAIN_LATER`, `SESSION_ENDED` or `UNKNOWN_SESSION`.\n\n**What I checked**\n- `dexcli visualize` reports both Flows valid.\n- `demo.py` runs against local `dexcli dev`. It opens a session with 26 sheets, one of them unscorable, then sends a burst of 2,000.\n  - The session held 10 sheets in grading and 16 waiting.\n  - Of the burst, 1,984 were accepted and 16 were told to send again later.\n  - Peak concurrency was 10.\n  - The session ended with 2,009 graded, 1 failed, and nothing grading or waiting.\n  - A sheet sent after the end was refused with `SESSION_ENDED`.\n  - Both job lookups returned the right status.\n- Draining 2,000 sheets took several minutes, about 10 sheets a second. That rate comes from the 10-at-a-time limit plus the extra commits each sheet needs.\n\n**Limitations**\n- Sheet IDs must be unique within a session, because they form the grading number.\n- A sheet is briefly in neither \"waiting\" nor \"grading\" while it is handed over for grading, so the three counts can be off by a few for a moment.\n- I did not build a regrade action. A marker can find a job by its grading number in Dex Web or with `get_grading`.\n- Stopping the dev server also stopped any session left running on it.\n\nI deleted the local dev server's data, the blob cache and the temporary `dexcli` copy. `README.md` has the design and the run commands. The code is in `marking/`, plus `demo.py` and the `.venv` folder."
+}

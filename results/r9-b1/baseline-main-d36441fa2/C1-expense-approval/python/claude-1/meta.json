@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r9/skills/baseline-main-d36441fa2",
+  "prompt_file": "/tmp/tds-r9/cases/C1-expense-approval/PROMPT.python.md",
+  "started_at": "2026-11-26T22:24:15Z",
+  "finished_at": "2026-11-26T22:27:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The expense-claim process is built in Python with `dex-python-sdk` 1.45.17. All 5 tests passed against a `dexcli dev` I ran on its own ports, 18801 and 18802. That server was the only process I started. I stopped it by its PID, 40752, and left the harness processes alone. The tests use a fake payroll function, so the payroll outage and recovery path was exercised only against that.\n\n`dexcli visualize` reports no errors. Two warnings remain: it can't prove the lock on the decision window, and the `decision` Attribute is only read by the controller.\n\nHow it behaves:\n- **Auto-approval:** claims of 500.00 USD or less are approved and sent to payroll straight away. Larger claims wait for the manager.\n- **Decisions:** one lock-protected \"open stage\" controls who may decide. The first accepted decision closes it. Any later or wrong-party decision gets `DecisionReceipt(accepted=False, reason=…)`, so the second person is told their decision was not accepted.\n- **Escalation:** the manager has a 3-day timer. When it fires, the claim moves to the finance director, who has no deadline, and manager decisions are refused from then on. A manager decision accepted just before the deadline is still honoured, so nobody is told \"accepted\" and then ignored.\n- **Payment:** payroll is called with the reference `claim-<number>`. A payroll error or timeout waits 15 minutes and retries with the same reference, with no attempt limit, so a multi-hour outage is covered.\n- **State:** `get_claim_state` returns the status (awaiting manager, awaiting finance director, approved, rejected or paid), who must decide, the decision with its comment, and the payroll payment number once paid.\n\nAssumptions:\n- Amounts are stored in cents.\n- The manager's identity is checked against the claim. The finance director's is not, because no director ID was given, so any caller using that action is accepted. Enforce it in your real auth layer.\n- Resubmitting the identical claim does nothing, and a different claim with an existing number raises an error.\n- `expire_manager_deadline` on the controller is a test aid that fires the 3-day timer immediately.\n\nFiles are in `/private/tmp/dexskills-claude.rK40jj/run`:\n- `expense_claims/flow.py` (the process)\n- `expense_claims/controller.py` (the controller)\n- `expense_claims/services.py` (the fixed-result payroll stub)\n- `tests/test_claims.py`\n- `run_demo.py`\n- `README.md` (commands to run it)",
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 70686,
+    "cache_read_input_tokens": 1387848,
+    "output_tokens": 19339,
+    "output_tokens_details": {
+      "thinking_tokens": 3884
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 70686,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 846,
+        "cache_read_input_tokens": 88775,
+        "cache_creation_input_tokens": 1123,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1123
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6150027999999998,
+  "num_turns": 23
+}

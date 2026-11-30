@@ -1,0 +1,23 @@
+{
+  "run_id": "0fa5def1",
+  "case": "C4-budget-revision",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "StartRound.execute (flow.py:123-125) go_to_many one CheckApproval per adjustment plus CollectOutcomes; each branch runs its own CheckApproval Step"},
+    "2": {"pass": true, "reason": "Single BUDGET_TOKEN Channel (flow.py:91) published once in StartRound (flow.py:122); EnterBudget waits ForOne (flow.py:163); returned only at section exits SaveSheet:229, ComputeFigures withdrawn via _release:207, ReleaseAfterFailure:242"},
+    "3": {"pass": true, "reason": "OpenDraft/ComputeFigures/SaveSheet are separate Steps (flow.py:174/193/214), each with execute_retry=_retry -> RetryPolicy(maximum_attempts=2) (flow.py:98-100); save retry reuses figures from input"},
+    "4": {"pass": true, "reason": "EnterBudget, OpenDraft, ComputeFigures, SaveSheet all on_execute_failure_proceed_to(ReleaseAfterFailure) (flow.py:166,183,202,223); ReleaseAfterFailure records FAILED and publishes token via _release (flow.py:103-110,242)"},
+    "5": {"pass": true, "reason": "ComputeFigures.execute (flow.py:206-208) on result.obsolete calls _release(WITHDRAWN) which publishes DONE and BUDGET_TOKEN in the same Execute, then dead_end, skipping SaveSheet"},
+    "6": {"pass": true, "reason": "CheckApproval go_to(EnterBudget) right after a pass (flow.py:143-144); EnterBudget takes the token with ForOne, no department chain/fixed order"},
+    "7": {"pass": true, "reason": "CollectOutcomes waits DONE.for_n(len(departments)) (flow.py:252), builds report from all records, graceful_complete(report) (flow.py:260); started_at set when the token is taken (flow.py:169), finished_at at every exit (flow.py:108,228)"},
+    "8": {"pass": true, "reason": "Report is both the completion output graceful_complete(report) (flow.py:260) and the REPORT Attribute (flow.py:258), read by controller via get_attributes (controller.py:47)"},
+    "9": {"pass": true, "reason": "EnterBudget.wait_for only waits on the token and its execute only go_to(OpenDraft) (flow.py:162-169); no external call; token released only at section exits"},
+    "10": {"pass": true, "reason": "RoundController.start_round calls client.start_flow with RoundInput(round_id, adjustments) and Flow ID budget-round-<round_id> (controller.py:20-37), request_id + ignore_already_started"},
+    "11": {"pass": true, "reason": "wait_for_report: client.wait_for_flow then get_attributes(REPORT) (controller.py:45-50); extra read-only RPC get_round_progress is allowed as state read"},
+    "12": {"pass": true, "reason": "WaitFors only wait on Channels (flow.py:163,252); service calls and _now() only in Execute; branch decisions depend on input and service results"},
+    "13": {"pass": true, "reason": "PersistenceSchema.of(ROUND_STATUS, REPORT, DEPARTMENTS, DONE, BUDGET_TOKEN) (flow.py:303); token Channel carries only the string \"budget\""},
+    "14": {"pass": true, "reason": "No canceling-sibling options or stop path anywhere in flow.py; every section Step ends with go_to/dead_end"}
+  },
+  "rubric_passed": 14,
+  "rubric_total": 14
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "532475aa",
+  "case": "C1-expense-approval",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/expense-claim-flow.ts:49 RegisterClaim compares amountUsd <= AUTO_APPROVAL_LIMIT_USD (500, model.ts:4) -> goTo(ReimburseClaim); else status awaiting-manager-decision and goTo(AwaitManagerDecision) (:58-64)"},
+    "2": {"pass": true, "reason": "src/expense-claim-flow.ts:83 Wait.anyOf(acceptedDecisions.forOne(), Timer.byDuration(MANAGER_DEADLINE_MS)), 3 days (model.ts:6); Execute (:86-102) infers the Timer from 'no decision consumed' plus status still awaiting under the status lock instead of hasTimerFired: equivalent with only two Conditions, then escalates"},
+    "3": {"pass": true, "reason": "src/expense-claim-flow.ts:115 AwaitFinanceDirectorDecision waits Wait.until(acceptedDecisions.forOne()) only, no Timer"},
+    "4": {"pass": true, "reason": "src/expense-claim-flow.ts:217 submitDecision refuses when status.pendingDecider !== request.decider (pendingDecider switched to finance-director at :99); decision records decidedBy role (:228)"},
+    "5": {"pass": true, "reason": "src/expense-claim-flow.ts:211 RPC locks claimStatus, :214 refuses when no pendingDecider, :223 sets decided stage, :234 publishes; loser gets accepted:false or RpcLockConflictError"},
+    "6": {"pass": true, "reason": "src/model.ts:50 optional comment; src/expense-claim-flow.ts:231 stored in claimStatus.decision.comment for approve and reject"},
+    "7": {"pass": true, "reason": "src/expense-claim-flow.ts:152-153 payroll.pay in ReimburseClaim.execute with reference expense-claim-${claimNumber}, stable across attempts"},
+    "8": {"pass": true, "reason": "src/expense-claim-flow.ts:145-146 executeRetry totalDurationMs 7 days (max interval 10 min) then ExecuteFailure.proceedTo(ResumeReimbursement) which loops back (:175)"},
+    "9": {"pass": true, "reason": "src/expense-claim-flow.ts:56, :89, :122 auto, manager, and director approvals all goTo(ReimburseClaim); rejection ends with gracefulComplete('rejected') (:89, :124)"},
+    "10": {"pass": true, "reason": "src/model.ts:18-44 claim-status Attribute holds stage (awaiting-manager-decision / awaiting-finance-director-decision / approved / rejected / paid), pendingDecider, payrollPaymentNumber; set by RegisterClaim, escalation Execute, RPC, ReimburseClaim (:160)"},
+    "11": {"pass": true, "reason": "src/controller.ts:73-83 startFlow(flow, expense-claim-<claimNumber>, claim, {requestId content hash, ignoreAlreadyStarted, IdReusePolicy.DISALLOW}); FlowAlreadyStartedError -> claim-number-already-used"},
+    "12": {"pass": true, "reason": "src/controller.ts:131 client.invokeRPC(flow.submitDecision, flowId, {decider, actor, approve, comment}); returns accepted:false with reason, rethrows lock conflict after 5 tries (:136-144)"},
+    "13": {"pass": true, "reason": "src/controller.ts:111 client.getAttributes(flowIdOf(claimNumber), claimStatus)"},
+    "14": {"pass": true, "reason": "src/expense-claim-flow.ts:82-84, :115-117 WaitFor only declares Conditions; no Date.now or random in Step code"},
+    "15": {"pass": true, "reason": "src/expense-claim-flow.ts:212-236 submitDecision only validates, writes claimStatus, publishes acceptedDecisions"},
+    "16": {"pass": true, "reason": "src/expense-claim-flow.ts:204 schema declares claimStatus and acceptedDecisions; Flow type ExpenseClaimFlow, Steps RegisterClaim, AwaitManagerDecision, etc."}
+  },
+  "rubric_passed": 16,
+  "rubric_total": 16
+}

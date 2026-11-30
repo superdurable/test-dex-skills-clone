@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r10/skills/baseline-main-ab5917f76",
+  "prompt_file": "/tmp/tds-r10/cases/C20-travel-assistant/PROMPT.python.md",
+  "started_at": "2026-11-27T02:39:00Z",
+  "finished_at": "2026-11-27T02:47:55Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The travel assistant is built in Python on `dex-python-sdk==1.45.17`, and I ran every journey against my own `dexcli dev`. The six journey checks all pass, and `dexcli visualize` reports the Flow as valid.\n\nThere is one durable Flow per employee (ID `travel-<employee>`). A single loop in `travel/flow.py` handles each turn: model call, tools, approval, then recording the result. `travel/controller.py` starts the Worker and Client, triggers every user action and reads the state. It also has a `demo` command. All external services are fakes in `travel/fakes.py`.\n\nThe journeys in `scenarios.py` cover:\n- **Queue order:** messages sent while the assistant is busy are answered in order, and a retried send doesn't queue twice.\n- **Stop:** Stop ended a long answer in about 0.4 s, and the next queued message was then answered.\n- **Approval:** a pending approval shows after a reload, and a decision for a different request is refused.\n- **Approval, once only:** an approved booking ran exactly once, and a declined one ran nothing.\n- **Booking timeout:** the fake service books and then times out; the retry reused the same reference and produced one booking.\n- **Stop during a booking:** a started booking finished and its result was kept. Stop at the approval step cancelled the call and booked nothing.\n- **Long history:** 140 messages read back page by page, with the model input capped at a summary plus about 40 recent messages.\n- **Model switch:** a switch made mid-answer applied only to the next answer.\n\nTwo things in the code are worth knowing:\n- **Approval and idempotency:** an approval is tied to the tool name plus its exact arguments. The booking and cancel references are `<flow id>:<call id>`, so a retry can never book twice.\n- **Stop and lock conflicts:** Stop can hit a brief lock conflict while another step is committing. The controller retries RPCs with bounded backoff.\n\nThe README has the full design table and run commands.\n\nAssumptions I made:\n- Stop does not discard queued messages; they are answered next. A stopped answer saves only a \"Stopped.\" message, not its partial text, because the stream isn't durable.\n- Once an approval is committed, the booking counts as started. A Stop after approval but before the call is made still lets that one booking run, and its result is kept.\n- The Flow has no timeout, so it runs for years. Dex run history grows with every turn, and I did not build rollover or archival of the run for a multi-year deployment.\n- The controller trusts the employee ID. Authentication belongs to the caller.\n- The fake service state lives in the process, not in a store.\n\n`dexcli visualize` gives two non-blocking warnings, about the turn-state lock requirement and an unused-looking history-chunks map. I started one process, `dexcli dev` (PID 36079), and stopped it by that PID; its two child processes exited with it. I didn't touch anything else.\n\nFiles are in `/private/tmp/dexskills-claude.uJi9p7/run`:\n- `README.md`\n- `scenarios.py`\n- `pyproject.toml`\n- `travel/flow.py`\n- `travel/controller.py`\n- `travel/models.py`\n- `travel/fakes.py`",
+  "usage": {
+    "input_tokens": 54,
+    "cache_creation_input_tokens": 109799,
+    "cache_read_input_tokens": 2295040,
+    "output_tokens": 49580,
+    "output_tokens_details": {
+      "thinking_tokens": 22087
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 109799,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1066,
+        "cache_read_input_tokens": 128759,
+        "cache_creation_input_tokens": 252,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 252
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 1.1646079999999999,
+  "num_turns": 27
+}

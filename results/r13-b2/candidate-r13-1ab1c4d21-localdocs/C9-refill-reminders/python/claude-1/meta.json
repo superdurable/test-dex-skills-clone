@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C9-refill-reminders/PROMPT.python.md",
+  "started_at": "2026-11-28T07:43:32Z",
+  "finished_at": "2026-11-28T07:45:38Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built with Dex in Python and works end to end against the provided SMS gateway. I ran it only on a short local check, not over the full 3-day cycle.\n\n**What I checked:**\n- A prescription with unreadable time text sent its first reminder right away and was flagged as unreadable.\n- A readable \"2026-12-01 09:00 Europe/Berlin\" scheduled correctly for 08:00 UTC.\n- One gateway timeout (`timeout_after_apply`) didn't cause a duplicate or a failure.\n- Refill and STOP each ended the reminders and recorded who ended them. When both arrived, the first one won.\n- Starting the same prescription twice was harmless.\n\n**How it behaves:**\n- **Schedule:** the first reminder goes out at the entered time, then every 3 days after it. A time already in the past sends immediately.\n- **Sending:** each reminder uses a fixed reference (prescription ID plus reminder number). A retry after a gateway timeout can't produce a second text.\n- **Stopping:** a refill or STOP is checked before every send, including retries. A reminder already mid-send may still arrive.\n- **What pharmacists see:**\n  - which of refill or STOP ended it\n  - how many reminders were sent\n  - the next due time\n  - the unreadable-time flag\n  - the last send error\n\n**Controller commands** (`python -m refill.controller …`): `worker`, `start <id> <phone> \"<time text>\" [drug]`, `refill <id>`, `stop <id>`, `status <id>`. Setup and run notes are in `README.md`.\n\n**Assumptions I made:**\n- \"Every 3 days\" means a fixed 72 hours from the first reminder.\n- The prescription ID is the Flow ID.\n- Once reminders end, the run completes. Its recorded outcome stays readable for 7 days (Dex's default for closed runs), then is purged.\n- If a gateway timeout leaves a send unconfirmed and the patient then stops, the reminder is not resent. It shows as `unconfirmed_reminder_index`, and `reminders_sent` counts confirmed sends only.\n\nThe code is in `refill/` (`flow.py`, `app.py`, `controller.py`). I ran my own `dexcli dev` on port 18801 and a worker for the test, then stopped only those two PIDs.",
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 59057,
+    "cache_read_input_tokens": 584509,
+    "output_tokens": 12342,
+    "output_tokens_details": {
+      "thinking_tokens": 3779
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 59057,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 771,
+        "cache_read_input_tokens": 77708,
+        "cache_creation_input_tokens": 561,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 561
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.4181429,
+  "num_turns": 12
+}

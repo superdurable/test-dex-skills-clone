@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C5-supplier-confirmation/PROMPT.java.md",
+  "started_at": "2026-11-28T08:59:29Z",
+  "finished_at": "2026-11-28T09:02:05Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The purchase order process is built in Java on Dex SDK 1.45.2, with a small HTTP controller that starts it, triggers each user action and reads its state. I ran it against my own `dexcli dev` and the provided fulfilment service. Each path gave the expected result, but I did not run a confirm and a decline at the same instant. That tie rule rests on the Dex ordering rules, not on a test.\n\nI tested:\n- **Confirm, then a late decline:** the PO was confirmed and handed to fulfilment, which returned a fulfilment number. The decline was rejected and reported the final outcome.\n- **Decline, then a late confirm:** the PO was declined, and the late confirm was rejected.\n- **Buyer cancel while waiting:** the PO was cancelled straight away.\n- **No answer in time:** with the deadline set to 15 seconds, the PO cancelled itself. A late confirm was then rejected.\n- **Reading the outcome:** each PO shows `AWAITING_SUPPLIER`, `CONFIRMED`, `DECLINED` or `CANCELLED`. A cancelled PO also says whether the buyer or the deadline caused it.\n\n## How it works\n- **Flow:** `PurchaseOrderFlow`, one per PO, with the PO number as the Flow ID.\n- **Waiting:** it waits for a confirm, a decline, a buyer cancel or a 48-hour timer, and the first one decides. It records the outcome once.\n- **Same-moment tie:** confirm beats decline, and decline beats buyer cancel.\n- **Late answers:** every action takes a lock on the outcome and is rejected once the outcome is set. A rejected answer returns `accepted:false` with the final outcome, and the controller answers 409. If the lock is busy, the controller retries briefly.\n- **Fulfilment:** a confirmed PO is sent to `/fulfilment/purchase-orders`. It retries up to 8 times. If that fails, it records `HANDOFF_FAILED` and the confirmation stands.\n\n## Run it\n`README.md` has the run steps and the endpoints. In short, `mvn -q compile exec:java` needs `DEX_SERVER_ADDRESS`, `DEX_TEST_SERVICES_URL`, `PORT` and `PO_ANSWER_TIMEOUT_SECONDS`.\n\n## Assumptions\n- **Deadline setting:** the 48 hours is set at startup (default 172800 seconds, overridable for testing). Open POs keep the deadline they started with.\n- **Answer racing the deadline:** an answer accepted just before the deadline's commit counts as earlier and wins.\n- **Fulfilment duplicates:** I send the PO number as an `Idempotency-Key` header. The service doesn't document deduplication, so a retry could in theory create a duplicate handover.\n- **Handover failure:** the PO stays confirmed even if the handover fails after all retries.\n- **Notes:** a note is optional and is stored with the outcome.\n- **Authorization:** the controller does not check who is calling. Supplier and buyer endpoints are not separated.\n\nI stopped only the processes I started (my own `dexcli dev` and the app, by PID) and left the test harness's processes alone.\n\nThe code is in `src/main/java/com/acme/po/` (`PurchaseOrderFlow.java` and `Main.java`), with `pom.xml` and `README.md` alongside.",
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 78544,
+    "cache_read_input_tokens": 1066624,
+    "output_tokens": 15283,
+    "output_tokens_details": {
+      "thinking_tokens": 3008
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78544,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1143,
+        "cache_read_input_tokens": 97064,
+        "cache_creation_input_tokens": 692,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 692
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5737324,
+  "num_turns": 17
+}

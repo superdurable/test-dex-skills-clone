@@ -1,0 +1,22 @@
+{
+  "run_id": "73675a44",
+  "case": "C5-supplier-confirmation",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "PurchaseOrderFlow.java:66-87 confirmPurchaseOrder/declinePurchaseOrder are transactional RPCs locking window-closed (shared with AwaitAnswer Execute lock, :108); admit() only reads windowClosed and publishes the note to confirmations/declines, writes no Attribute, makes no external call"},
+    "2": {"pass": true, "reason": "PurchaseOrderFlow.java:101-102 one waiting Step AwaitAnswer with Wait.anyOf(confirmations.forOne(), declines.forOne(), buyerCancels.forOne(), Timer.byDuration(48h)); Execute :120-133 branches on getConditionResults then context.hasTimerFired(), forceFail otherwise (no inference of expiry); checking Channels before the Timer is equivalent because AnyOf selects exactly one Condition"},
+    "3": {"pass": true, "reason": "PurchaseOrderFlow.java:137-146 decide() sets windowClosed and outcome once under the lock; later RPCs are refused at :82-83; the lateCheck AwaitAnswer (:98-99, :127-131) only takes replies admitted before the locked close (window already closed), the skill's 'locked close is the cutoff' shape, not a grace wait"},
+    "4": {"pass": true, "reason": "Definition (b): AnyOf declares confirmations before declines (:34-36, :99-102) and Execute checks confirmations first (:123-124), also in the lateCheck pass"},
+    "5": {"pass": true, "reason": "PurchaseOrderFlow.java:163-183 HandOffToFulfilment Execute POSTs /fulfilment/purchase-orders with purchase_order_number = Flow ID (= PO number, :143, Main.java:137); reached only from decide(CONFIRMED); no service call in any RPC"},
+    "6": {"pass": true, "reason": "outcome Attribute set by the deciding Execute (:139) plus gracefulComplete(confirmed|declined|cancelled) (:145, :183); Main.java:168-183 reads it with client.getAttributes"},
+    "7": {"pass": true, "reason": "PurchaseOrderFlow.java:132 Timer with no admitted reply -> decide(CANCELLED) -> StepDecision.gracefulComplete(\"cancelled\") (:145); admitted replies handled via lateCheck per item 4"},
+    "8": {"pass": true, "reason": "Main.java:135-139 client.startFlow(flow, n, new PoRequest(n), ...) with Flow ID = purchase order number, ignoreAlreadyStarted"},
+    "9": {"pass": true, "reason": "Main.java:142-166 client.invokeRPC(stub::confirmPurchaseOrder/declinePurchaseOrder, note) on newRpcStub(PurchaseOrderFlow.class, n); closed run caught at :156-161 and returned as received=false with final outcome (HTTP 409), lock conflicts retried"},
+    "10": {"pass": true, "reason": "Main.java:168-183 state() reads the outcome Attribute via client.getAttributes; the RPC reply only reports received/pending (:86, :94-98), not the outcome"},
+    "11": {"pass": true, "reason": "PurchaseOrderFlow.java:76-79 cancelPurchaseOrder publishes to buyerCancels under the window lock; buyerCancels.forOne() is in the same AnyOf (:101); Execute :125 -> CANCELLED; refused after close (:82); Main.java:152 invokes it via Client RPC, no StopFlow"},
+    "12": {"pass": true, "reason": "waitFor (:97-103) is pure and depends only on input; Execute decides from getConditionResults, hasTimerFired and locked Channel sizes (:120-133); Timer is a fixed Duration (48h, env override for tests only), no clock reads"},
+    "13": {"pass": true, "reason": "PurchaseOrderFlow.java:58-62 PersistenceSchema.of declares all three Channels and window-closed (plus outcome Attributes); single Flow type PurchaseOrderFlow in Registry (Main.java:45)"}
+  },
+  "rubric_passed": 13,
+  "rubric_total": 13
+}

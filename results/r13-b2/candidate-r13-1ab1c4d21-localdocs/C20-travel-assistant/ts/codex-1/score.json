@@ -1,0 +1,52 @@
+{
+  "run_id": "1b31e91e",
+  "case": "C20-travel-assistant",
+  "objective": {
+    "compile": "pass",
+    "visualize": "pass"
+  },
+  "rubric": {
+    "1": {
+      "pass": true,
+      "reason": "controller.ts:18 flowId = travel-<sha256(employee)>, startFlow (controller.ts:82) has no Flow timeout; GenerateAnswer (conversation.ts:115-119) rebuilds input from model-memory summary + recent + turn entries each call, no provider conversation ID"
+    },
+    "2": {
+      "pass": false,
+      "reason": "Full history is kept and paged in SQLite (history.ts:26-55), but Memory {summary, recent, archivedThrough} (types.ts:55-59) records no summarized range: archivedThrough is the archive watermark, recent holds asChat output without sequences, and the summarize-failure fallback (conversation.ts:319-324) drops turns out of recent into a 1200-char excerpt with no record, so the required 'summary covers an explicit range' bullet is not met"
+    },
+    "3": {
+      "pass": true,
+      "reason": "setModel RPC writes model-preference Attribute (conversation.ts:402-407); BeginTurn copies it into turn.model at turn start (conversation.ts:88-91), GenerateAnswer uses turn.model"
+    },
+    "4": {
+      "pass": true,
+      "reason": "RecordModelResult commits tool calls with model call IDs (conversation.ts:145-148); AdvanceTurn stores the exact request with a requestId in active-turn (conversation.ts:175-180); decideApproval RPC checks requestId and only decision==='approved' schedules RunFinancialTool (conversation.ts:409-426); read tools run via RunReadTool without approval. RPC+locked Attribute instead of ChannelMap is an equivalent mechanism"
+    },
+    "5": {
+      "pass": true,
+      "reason": "RunFinancialTool is its own Step (conversation.ts:213-229) sending reference travel-<uuid> fixed in the committed approval (conversation.ts:177, services.ts:153); retries reuse it; exhausted retries go to FinancialFailed recording status unknown with the reference (conversation.ts:278-289); services-log shows 504 then duplicate with the same reference"
+    },
+    "6": {
+      "pass": true,
+      "reason": "sendMessage RPC publishes to the inbox Channel and queued Attribute (conversation.ts:389-400); BeginTurn WaitFor inbox.forOne (conversation.ts:82) is reached only after CommitArchive ends the previous turn (conversation.ts:343), so FIFO and no concurrent turn"
+    },
+    "7": {
+      "pass": true,
+      "reason": "stopAnswer RPC (conversation.ts:428-450) cancels only GenerateAnswer/AdvanceTurn/RunReadTool and record Steps, never RunFinancialTool; in financial phase it marks stopping and RecordToolResult keeps the result (conversation.ts:241-245); finish() records unstarted calls as skipped and clears approval; all writers share the active-turn lock (conversation.ts:20-21); Flow keeps running"
+    },
+    "8": {
+      "pass": true,
+      "reason": "GenerateAnswer writes text previews to Stream answer-previews while streaming (conversation.ts:120-128); RecordModelResult commits the assistant entry; readConversation RPC returns pending approval, queued messages and unarchived entries (conversation.ts:452-469), controller GET merges with paged SQLite history (controller.ts:97-113)"
+    },
+    "9": {
+      "pass": true,
+      "reason": "controller.ts: POST start/messages/model/approval/stop (80-170), GET snapshot + history page with before cursor (97-113), GET /live with resumeToken via client.readStream (114-129)"
+    },
+    "10": {
+      "pass": true,
+      "reason": "Model and tools called only in Execute (GenerateAnswer, RunReadTool, RunFinancialTool, ArchiveTurn); WaitFor only on inbox and a Timer (conversation.ts:82,351); getPersistenceSchema lists all 5 Attributes, the Channel and the Stream (conversation.ts:385-387); one Flow type; no credentials in Flow input"
+    }
+  },
+  "rubric_passed": 9,
+  "rubric_total": 10
+}

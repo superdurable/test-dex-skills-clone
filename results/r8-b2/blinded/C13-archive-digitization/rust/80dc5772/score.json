@@ -1,0 +1,20 @@
+{
+  "run_id": "80dc5772",
+  "case": "C13-archive-digitization",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/digitization.rs:130-133 LaunchDigitization returns go_to_many to AdmitOcrBox and AdmitColorBox, each with its own BoxWork; each lane has its own Steps, progress Attribute and stop Channel"},
+    "2": {"pass": true, "reason": "src/digitization.rs:219-226,244-251 one box per RecognizeText/CorrectColor Execute, then go_to the lane's Admit Step with number+1; no loop over boxes"},
+    "3": {"pass": true, "reason": "src/digitization.rs:153-156,187-190 durable Timer::by_duration(60s) in the next box's Admit WaitFor (AnyOf with the lane's stop Channel); no sleep for the pause"},
+    "4": {"pass": true, "reason": "src/digitization.rs:89-108 transactional RequestStop RPC sets stop-requested Attribute and publishes ocr-stop/color-stop; no StopFlow, no Step cancellation"},
+    "5": {"pass": true, "reason": "src/digitization.rs:159-166,193-200 Admit Execute reads stop-requested under the lane progress lock shared with the RPC (stronger boundary), records stopped_early and returns graceful_complete before the service Step; running box is never cancelled"},
+    "6": {"pass": true, "reason": "src/digitization.rs:165,199,223,248 every lane end uses graceful_complete, so the Flow closes only after both lanes end; no ForceComplete"},
+    "7": {"pass": false, "reason": "box number advances via Step input and progress committed with SYNC durability (src/digitization.rs:221,263), but recognize_text/correct_color (src/digitization.rs:288-294) take no reference from Flow ID, kind and box number; README only says a real adapter 'would need' one"},
+    "8": {"pass": true, "reason": "src/digitization.rs:18-21,34-39 ocr-progress/color-progress LaneProgress with boxes_done and stopped_early, each written only by its own lane's Steps; read via Client in src/controller.rs:70-78"},
+    "9": {"pass": true, "reason": "src/controller.rs:32-43 start(id, box_count), 45-67 invokes RequestStop RPC with lock-conflict retry, 69-89 get_attributes reads both lanes' progress"},
+    "10": {"pass": true, "reason": "WaitFor only builds Timer/Channel Conditions (src/digitization.rs:149-157,183-191); all 4 Attributes and 2 Channels declared in persistence() lines 79-87; one Flow type ArchiveDigitization in the Registry"},
+    "11": {"pass": true, "reason": "src/digitization.rs:261-270 heartbeat_timeout 45s with record_heartbeat every <=1s during the call (305-317), method timeout 22 min > 20 min, retry total_duration 24h bounded; fake observes context.is_cancelled()"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 11
+}

@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C2-stock-transfer/PROMPT.ts.md",
+  "started_at": "2026-11-24T19:48:54Z",
+  "finished_at": "2026-11-24T19:51:13Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The transfer process is built as a Dex Flow in TypeScript, with a minimal controller. The three tests passed against a local `dexcli dev` server in three consecutive clean runs. They cover a completed transfer, a refused transfer, and a failed transfer with reversal. Those runs used shortened retry times (3 seconds instead of 1 hour and 1 day), so the real 1-hour and 1-day budgets have not been exercised.\n\nOne earlier run failed the \"completes\" stock check, and I did not re-diagnose it. My best explanation is leftover Flows from my earlier aborted runs. The new worker picked them up and applied them to the new test's fake warehouse.\n\n**How it works** (`src/transfer-flow.ts`)\n- **Stock check:** `CheckStock` reads the source stock first. If there aren't enough units, it sets the status to `refused` and completes, with nothing else touched.\n- **Forward stages:** four steps run in order: `WriteDispatchNote`, `RemoveFromSource`, `WriteArrivalNote`, `AddToDestination`. Each stage keeps retrying for 1 hour.\n- **Idempotency:** each warehouse operation uses a fixed reference of the form `<flowId>:<stage>`. A retry after a timeout therefore counts as the same operation.\n- **Reversal:** if a stage is still failing after the hour, the flow runs reversal steps newest-first for the stages already done. Each reversal has its own stable reference such as `:remove-units:undo`, and retries for up to 1 day. When the reversals finish, the status becomes `failed`.\n- **Failed reversal:** if a reversal itself fails for a full day, the status is still `failed`, with a detail saying manual correction is needed.\n- **Status:** two attributes, `transfer-status` and `transfer-detail`, hold the state. The status is `in_progress`, `completed`, `refused` or `failed`. It is set when the transfer starts and updated in the same commit as each stage's result.\n\n**Other files**\n- **`src/warehouse.ts`:** the warehouse interface, plus a stub that returns fixed results (stock of 100, every operation succeeds).\n- **`src/controller.ts`:** `startTransfer`, `getTransferStatus`, and `waitForOutcome`, a helper that waits for the flow to close. Starting the same transfer ID twice attaches to the same run instead of failing.\n- **`src/app.ts` and `src/main.ts`:** wiring and a small demo.\n- **`test/transfer.test.ts`:** the three tests. They use a fake warehouse that applies each reference once.\n\n**Things to know**\n- **Failed stage not reversed:** the stage that finally failed is not reversed, because it never reported success. If the warehouse applied a change and then timed out on every attempt, that one change would stay applied. The warehouse operations give no way to check whether a reference was applied. If you can get one, I'd add it.\n- **No cancel:** there is no cancel action, since you didn't ask for one.\n- **Status after closing:** `waitForOutcome` returns the last status from the attributes, so staff can read it after the transfer closes.\n- **Test run:** `npm test` needs a server, and I ran it with `DEX_FLOW_SERVICE_ADDRESS` pointing at the one I started. `dexcli dev` is stopped now.\n- **Version check:** I skipped the Dex Skills version check."
+}

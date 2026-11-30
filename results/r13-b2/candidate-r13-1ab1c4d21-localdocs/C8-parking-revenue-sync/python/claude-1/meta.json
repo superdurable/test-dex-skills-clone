@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13-1ab1c4d21-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C8-parking-revenue-sync/PROMPT.python.md",
+  "started_at": "2026-11-28T07:20:47Z",
+  "finished_at": "2026-11-28T07:24:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The sync agreement is built as one Dex Flow in Python, with a worker and a minimal controller. I tested it against a `dexcli dev` I started and the provided services. A 4-export agreement completed with 3 booked and 1 skipped.\n\nThat run covered four things:\n- A \"now\" command ran an export at once.\n- A \"skip\" command counted as that export.\n- An export that the ledger rejected showed up in the status with its reason.\n- One operator retry booked it, and a second retry for the same export was refused.\n\nThe agreement closed after the last export. I did not run a full 6-hour cycle.\n\nI used SDK `dex-python-sdk` 1.45.17, and `dexcli visualize` reports the Flow source as valid. I stopped only the worker and `dexcli dev` I started. The test agreement `t1` stays on that stopped server's state under `.runtime`.\n\n**How it works**\n- **Agreement ID:** the Flow ID is the agreement ID, for example `city-meters`. The first start input is the number of exports, and the controller defaults it to 360.\n- **Rhythm:** a scheduler step waits for either a 6-hour timer or an operator command. On each tick it starts export n in parallel and goes on to wait for export n+1. A slow export therefore never delays the later ones.\n- **Operator commands:** \"now\" or \"skip\" counts as that export. The next 6-hour wait then starts fresh from that moment.\n- **Booking:** each export reads the takings for its export number, then books them under the reference `<agreement>:export:<n>`. That reference is the same on every retry, operator retry or worker repeat, so the ledger books it once.\n- **Failures:** each export gets 3 attempts. After that the failure and its reason are recorded, and that export alone waits for an operator retry or skip. Later exports carry on.\n- **Ending:** the agreement ends once every export is booked or skipped.\n- **Status:** the `status` command returns the total exports, how many are done (booked plus skipped), and the failed exports waiting for a decision, each with its reason.\n\n**Files**\n- `parking_sync/flow.py` holds the Flow, with the status and operator RPCs.\n- `parking_sync/app.py` wires the registry, worker and client.\n- `worker.py` runs the worker.\n- `controller.py` has the commands `start`, `now`, `skip`, `retry N`, `skip-failed N`, `status` and `wait`.\n- `README.md` has the setup and run commands.\n\n**Assumptions**\n- **Skipped exports:** the takings of a skipped export are not carried into the next export. The meter service keys takings by export number, so I treated each period as separate.\n- **Timing drift:** the rhythm uses relative 6-hour timers, so each tick adds a small scheduling delay of the timer-fire kind. Slow exports add none.\n- **Commands after the last export:** once every export is scheduled, \"now\" and \"skip\" return `false` instead of being queued.\n- **Retry window:** an export may retry for up to 12 hours in total, with each ledger call limited to just under 2 hours.\n\n**Status read:** Booked and skipped counts can lag the real outcome by a few seconds. In my test the dev server was slow to commit, and a status read taken right after a retry still showed the old counts.",
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 70080,
+    "cache_read_input_tokens": 1114282,
+    "output_tokens": 17029,
+    "output_tokens_details": {
+      "thinking_tokens": 5631
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 70080,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1074,
+        "cache_read_input_tokens": 89039,
+        "cache_creation_input_tokens": 253,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 253
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.5621062000000001,
+  "num_turns": 19
+}

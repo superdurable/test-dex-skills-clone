@@ -1,0 +1,18 @@
+{
+  "run_id": "09aaea29",
+  "case": "C12-climbing-gym-members",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "One GymFlow per gym, Flow ID gym-<gymId> (gym/model.go:85 flowID), started in OpenGym with request ID and no timeout (gym/controller.go:86-108); members and log are its Attributes; CloseGym RPC publishes gym-departure and awaitDeparture.Execute returns GracefulComplete (gym/flow.go:81-108)."},
+    "2": {"pass": true, "reason": "Equivalent alternative: members AttributeMap with one instance per canonical card (gym/flow.go:21); controller loads and locks exactly members.Load(card)/LockAttributeMap(members, card) (gym/controller.go:165-169) and lookup reads only ReadAttributeMapInstance(members, card) (gym/controller.go:190-192); no scan."},
+    "3": {"pass": true, "reason": "Single canonicalCard (strip all whitespace, ToUpper, gym/model.go:55-66) used by the controller (gym/controller.go:137,154,184,210) and RPCs (gym/flow.go:139,167,197) and as the instance key."},
+    "4": {"pass": true, "reason": "Register/Update lock only the target card instance via RPCInvokeOptions.LockAttributeMapInstances (gym/controller.go:166); a same-card conflict returns ErrMemberBusy 'try again' (gym/controller.go:170-171); UpdateMember applies a field patch so a retried change keeps the other one (gym/model.go:40-53, gym/flow.go:178)."},
+    "5": {"pass": true, "reason": "Not applicable: per-member instance alternative from item 2 has no partition count."},
+    "6": {"pass": true, "reason": "logHead state Attribute (count, last time) plus check-in-chunks map with a 'tail' chunk; RecordCheckIn locks logHead, appends, and at 100 entries writes the immutable sealed chunk sealedChunkKey(index) and deletes tail in the same RPC (gym/flow.go:206-235)."},
+    "7": {"pass": true, "reason": "Equivalent read path: Controller.Log/readPage reads only the tail and at most two chunk instances via GetAttributes (gym/log.go:44-57), returns entries newest first and next_cursor (gym/log.go:67-82); cursor epoch.endSequence anchors to an absolute append sequence so a page re-read returns the same entries (snapshot-anchored tokens pass)."},
+    "8": {"pass": true, "reason": "Controller starts the gym Flow (OpenGym), invokes RegisterMember/UpdateMember with card instance load+lock options, RecordCheckIn with members.Load(card), reads a member and log pages by specific map instances, and closes the gym and waits for completion (gym/controller.go:86-257, gym/log.go:12-84, cmd/gymctl/main.go:106-133)."},
+    "9": {"pass": true, "reason": "PersistenceSchema declares gym-lifecycle, members, log-position, check-in-chunks and Channel gym-departure (gym/flow.go:31-36); a single GymFlow type in the Registry (gym/controller.go:26)."}
+  },
+  "rubric_passed": 9,
+  "rubric_total": 9
+}

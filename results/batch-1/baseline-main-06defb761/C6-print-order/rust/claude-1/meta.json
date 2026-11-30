@@ -1,0 +1,24 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "<home>/sd/dex/.local/test-dex-skills/skills/baseline-main-06defb761",
+  "prompt_file": "<home>/sd/dex/.local/test-dex-skills/cases/C6-print-order/PROMPT.rust.md",
+  "started_at": "2026-11-24T19:59:02Z",
+  "finished_at": "2026-11-24T20:02:08Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the order process in Rust with `dex-sdk` 1.45.7 from crates.io, under `/tmp/dexskills-claude.dvbhxD/run/proj`. I ran it against a local `dexcli dev` server. A three-photo order went from `rendering` to `ready` with the right packing summary. I did not write automated tests.\n\n**How it works** (`src/flow.rs`)\n- **Order flow:** each order is one `PrintOrderFlow`, and the order ID is the Flow ID.\n- **Start step:** `ReceiveOrder` rejects an order that has no photos, more than 200, or duplicate photo IDs. Otherwise it sets the status to `rendering` and starts one `RenderPhoto` step per photo, all at once.\n- **Render step:** `RenderPhoto` retries only its own photo, with backoff for up to an hour. Other photos are never re-rendered, and a slow or failing photo doesn't hold the rest up.\n- **Failed photo:** when a photo's retries run out, `RecordRenderFailure` still reports a result for it, so the join always completes.\n- **Join step:** `PackOrder` waits for every photo. It then builds the packing summary (photo count plus one result per photo, in order position), sets the status to `ready`, and completes the Flow with the summary.\n- **Staff reads:** the `order-status` and `packing-summary` attributes hold the state staff read. `Controller::read_order` returns both, and the status shows `rendering` from the moment the start is accepted.\n- **Render stub:** `src/render_service.rs` is the fixed-result stand-in. Photo IDs starting with `fail-` always fail, so the failure path can be tried.\n\n**Controller** (`src/controller.rs`, `src/bin/controller.rs`)\n- **What it does:** it runs the worker, submits an order, reads the state, waits for the order to settle, then prints the final state.\n- **Retried submits:** the request ID is derived from the order ID, so submitting the same order twice is safe.\n- **User actions:** the only user action is submitting an order, so that is all the controller triggers.\n\n**Running it**\n- Run `dexcli dev`, then `cargo run --bin controller`.\n- To see a failed render quickly, add `WITH_FAILING_PHOTO=1 RENDER_RETRY_SECONDS=20`. The real retry window is one hour; that setting only shortens it for local runs.\n- I ran that failure drill too. The order ended as `render-failed`.\n\n**Your call:** the brief doesn't say what happens when a photo still fails after the hour. I chose to leave the order not ready: the status becomes `render-failed`, there is no packing summary, and the Flow fails with the failed photo IDs as the reason. If you'd rather have a \"needs attention\" state that staff can resolve, that's a small change.\n\nThe Rust SDK has no way to add the extra Dex Web display settings, so the run list there shows plain Flow data. `README.md` covers the same ground in brief."
+}

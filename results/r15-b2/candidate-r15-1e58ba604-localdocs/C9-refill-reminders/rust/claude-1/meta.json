@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r15-1e58ba604-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C9-refill-reminders/PROMPT.rust.md",
+  "started_at": "2026-11-29T02:07:50Z",
+  "finished_at": "2026-11-29T02:11:58Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The reminder process is built and runs end to end in Rust on Dex SDK `dex-sdk` 1.45.8. I tested it against my own `dexcli dev` instance and the provided SMS gateway. The three unit tests for time parsing pass.\n\nI ran three prescriptions:\n- **Unreadable time:** the first reminder went out at once, and `status` flagged the unreadable time.\n- **Time already past:** the reminder was sent immediately.\n- **Time in 2030:** nothing was sent. A refill ended it with \"refilled\", and a later STOP did not change that.\n- **Gateway timeout:** I registered a `timeout_after_apply` fault, and the retry did not duplicate the text. I did not check the gateway's own delivery log, so that rests on the sent count.\n- **Reminders every 3 days:** not tested, because the real wait is too long. The 3-day step is arithmetic on the due time.\n\n**How to run it**\n- `cargo run -- worker` starts the process worker.\n- The controller is a command-line tool in the same binary:\n  - `start <rx> <phone> <time text>`\n  - `refill <rx>`\n  - `stop <rx>`\n  - `status <rx>`\n- `DEX_SERVER_ADDRESS` defaults to 127.0.0.1:8801. `DEX_TEST_SERVICES_URL` must be set.\n- `status` prints JSON with:\n  - the number of reminders sent\n  - who ended the reminders (`ended_by`)\n  - the unreadable-time flag and note\n  - the next due time\n\n**How it works**\n- **Flow:** there is one Flow per prescription, with ID `rx-<prescription id>`. It waits until the next reminder is due, or until the patient ends reminders.\n- **Ending:** refill and STOP both go through one call that records the reason. If both arrive, the first one wins.\n- **Duplicates:** each reminder uses the reference `flow:run:reminder-N`, so the gateway drops repeats after a timeout. Before every send attempt the process checks whether reminders have ended.\n- **Fallbacks:** a time that cannot be read is flagged and the first reminder goes out right away. Later reminders then follow every 3 days.\n\n**Assumptions I made**\n- A local time that happens twice (clocks set back) uses the earlier one.\n- A local time that does not exist (clocks set forward) moves forward by the length of the gap.\n- Accepted formats are `YYYY-MM-DD HH:MM[:SS] Area/City` with an IANA zone name. Anything else counts as unreadable.\n- Later reminders keep the original 3-day schedule, so after downtime missed ones are sent as soon as the process is back.\n- If sending one reminder keeps failing for an hour, that reminder is skipped and counted in `reminders_failed`. The schedule then continues.\n- A reminder already being sent when a refill or STOP arrives may still go out. This follows from your rule on in-flight reminders.\n- A new fill needs a new prescription id, because the Flow ID is derived from it.\n\nI stopped only the processes I started: my `dexcli dev` and the worker, by PID. The harness's processes were left alone. The code is in `src/flow.rs`, `src/schedule.rs` and `src/main.rs`, with a short `README.md` alongside.",
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 91132,
+    "cache_read_input_tokens": 1769277,
+    "output_tokens": 21194,
+    "output_tokens_details": {
+      "thinking_tokens": 6898
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 91132,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1097,
+        "cache_read_input_tokens": 109538,
+        "cache_creation_input_tokens": 806,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 806
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.7534836999999999,
+  "num_turns": 24
+}

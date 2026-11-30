@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r13/skills/candidate-r13probe-must2-localdocs",
+  "prompt_file": "/tmp/tds-r13/cases/C3-auction-bids/PROMPT.python.md",
+  "started_at": "2026-11-28T21:42:00Z",
+  "finished_at": "2026-11-28T21:45:18Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "The auction app is built and works against a local Dex server. It uses Python with `dex-python-sdk` 1.45.17, and each lot is one Dex Flow whose ID is the lot ID. I didn't run `dexcli visualize` or check the Flow graph in Dex Web.\n\nI tested it on my own `dexcli dev`, which I've stopped by its PID. The checks that passed:\n- **Invalid bids:** an empty bidder or a zero amount is refused at once with a reason.\n- **Concurrent bids:** a burst of 300 bids and a burst of 2,400 were all accepted.\n- **Retention:** only the newest 2,000 bids are kept, and paging stopped at 2,000.\n- **Paging:** pages come out newest first, 50 per page.\n- **Unsold:** a lot with a 3-second idle limit ended as unsold.\n- **Seller end:** the seller can end a lot with a note, and a later bid was refused.\n\n## How it works\n- A bid is validated and then queued, with no lock, so simultaneous bidders never block each other. One Step records the queued bids in the order they were accepted.\n- Every recorded bid restarts the 30-day timer. If the timer fires with no bid waiting, the lot ends as unsold.\n- When the seller ends the lot, new bids are refused. Bids accepted just before the end are still recorded before the lot closes.\n- A lot's state (open or ended, how it ended, the closing note, bid count) and its bid pages are read directly from stored state.\n\n## Files\n- `auction/lot_flow.py` holds the Flow.\n- `auction/controller.py` starts the worker and offers `open_lot`, `place_bid`, `end_auction`, `get_lot` and `get_bids`.\n- `run_demo.py` is a short walkthrough, and `README.md` has the run steps.\n\n## Assumptions\n- **Queue limit:** Dex holds at most 1,000 waiting bids per queue. Under an extreme burst the controller retries the same bid with backoff instead of refusing it. It gives up after 60 attempts, about a minute, and raises an error.\n- **Ended lots:** an ended lot's state stays readable only while Dex keeps closed runs, which is 7 days by default.\n- **No winner:** ending a lot does not pick a winner. \"How it ended\" is either ended by the seller or unsold after 30 days of silence.\n- **Amounts:** these are floating-point dollars.\n- **Test setting:** `open_lot` takes an `idle_seconds` argument, defaulting to 30 days. I added it so I could test expiry in seconds.",
+  "usage": {
+    "input_tokens": 40,
+    "cache_creation_input_tokens": 81259,
+    "cache_read_input_tokens": 1493449,
+    "output_tokens": 19568,
+    "output_tokens_details": {
+      "thinking_tokens": 7192
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81259,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 860,
+        "cache_read_input_tokens": 99196,
+        "cache_creation_input_tokens": 1275,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1275
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.6701408999999999,
+  "num_turns": 21
+}

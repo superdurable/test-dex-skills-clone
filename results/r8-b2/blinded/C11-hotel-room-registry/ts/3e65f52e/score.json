@@ -1,0 +1,19 @@
+{
+  "run_id": "3e65f52e",
+  "case": "C11-hotel-room-registry",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "src/room-flow.ts:43-51 roomFlowId 只允许 [a-zA-Z0-9_-]，分隔符 '.' 不可能出现在标识里，Flow ID 无歧义；变更走 updateRoom RPC 写 Attribute (room-flow.ts:203-219)，没有代码直接写 room_states"},
+    "2": {"pass": true, "reason": "room-flow.ts:39 整个房间状态 (status/rateClass/notes/lastCleanedAt/keyCard) 作为 JSON Attribute state 标记 syncToAttributeStore；controller.ts:39 attributeStoreNames:[ROOM_STORE]；attribute-store.yaml 把 room_states 映射到 public.room_states，sql/room_states.sql 用 jsonb 列加 generated 列，符合 SQL type contract (JSON object -> JSONB)"},
+    "3": {"pass": true, "reason": "Flow 与 controller 都不读 SQL；controller.ts:55 read 用 client.getAttributes(roomState) 从 Flow 读"},
+    "4": {"pass": true, "reason": "room-flow.ts:119-127 RegisterWithPropertyManagement 不持锁，在 Execute 以 context.flowId 为 reference 调 PMS，同一次 commit 写 state(含 registrationNumber)与 revision=1，再 goTo ProvisionKeyCards；controller.ts:46-50 startFlow 后 waitForStepCompletion(该 Step, 1) 再读记录返回"},
+    "5": {"pass": true, "reason": "room-flow.ts:137-151 ProvisionKeyCards 在 Execute 以 key-cards:<flowId> 调 fake，传 cancellationSignal，heartbeatTimeoutMs 与 executeMethodTimeoutMs 均为 600_000 覆盖数分钟调用(fake 默认 3 分钟)；结果由 RecordKeyCardResult 写入后 deadEnd 保持 Flow 开放"},
+    "6": {"pass": true, "reason": "controller.ts:31-43 Flow ID 由房间派生，requestId=sha256(固定字段顺序的完整 details)，ignoreAlreadyStarted + IdReusePolicy.DISALLOW；FlowAlreadyStartedError 转为 already_registered 拒绝"},
+    "7": {"pass": true, "reason": "room-flow.ts:203 updateRoom 声明 lockAttributes:[roomState.lock()]，另有 expectedRevision 检查；controller.ts:71-72 RpcLockConflictError 转为 edit_conflict '请重试'，conflict outcome 也报告重试"},
+    "8": {"pass": true, "reason": "roomRevision int64 (room-flow.ts:40) 在注册 Step、RecordKeyCardResult/Failure (持 roomState 锁) 和 updateRoom 中同 commit 递增；controller.ts:94-119 watch 读后用 waitForAttributeMatch(revision > displayed) 等待，超时只是重新挂等待"},
+    "9": {"pass": true, "reason": "room-flow.ts:204-219 updateRoom 只校验、读写 Attribute、返回，无外部调用"},
+    "10": {"pass": true, "reason": "room-flow.ts:199-201 PersistenceSchema 声明 roomState 与 roomRevision，两者是全部 Attribute；main.ts:34 Registry 只有一个 HotelRoom Flow"}
+  },
+  "rubric_passed": 10,
+  "rubric_total": 10
+}

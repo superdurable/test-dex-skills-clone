@@ -1,0 +1,18 @@
+{
+  "run_id": "9e0e5191",
+  "case": "C15-catalog-migration",
+  "objective": {"compile": "pass", "visualize": "pass"},
+  "rubric": {
+    "1": {"pass": true, "reason": "MigrationFlow.java:74-76 StartMigration returns goToMany(ReadPages, AwaitPage); ReadPages publishes to Channel export-pages (:125), AwaitPage consumes it (:145)"},
+    "2": {"pass": true, "reason": "MigrationFlow.java:108-133 one export page per Execute, goTo(ReadPages) with next cursor in ReadWork input; :89-91 method timeout 10 min, heartbeat timeout 10 min, retry totalDuration 24h (bounded); CatalogServices.java:42 client timeout 3 min, http.send is interruptible"},
+    "3": {"pass": true, "reason": "MigrationFlow.java:145 single AwaitPage chain with pages.forOne(); WriteRecords (:174-198) writes records of one page in list order and goTo itself with the remaining subList; reader publishes pages in export order (:125)"},
+    "4": {"pass": true, "reason": "MigrationFlow.java:182 writeRecord called in WriteRecords.execute; CatalogServices.java:60 sends record_number; services-summary.json shows 3600 applied, applied_more_than_once empty"},
+    "5": {"pass": true, "reason": "End marker as acceptable alternative: last page carries last=true (MigrationFlow.java:124-125) and reader DeadEnds (:130); writer completes only after writing the last-flagged page (:201-211), Channel order guarantees it is after every record"},
+    "6": {"pass": true, "reason": "MigrationFlow.java:211 forceComplete(new MigrationReport(..., read, written)); Dtos.java:42-46 MigrationReport has recordsRead and recordsWritten"},
+    "7": {"pass": true, "reason": "records-read written only by ReadPages (:126) and records-written only by WriteRecords (:195) after StartMigration initialization; MigrationController.java:70-78 reads both via client.getAttributes during the run"},
+    "8": {"pass": false, "reason": "MigrationController.java:38-84 starts with Flow ID migration-<number> and reads both counts, but never waits for or reads the completion output (no waitForFlow / output read; only describeFlow status)"},
+    "9": {"pass": true, "reason": "ReadPages.waitFor (:100-105) only reads Attributes and uses a Timer, AwaitPage.waitFor uses a Channel Condition, no external calls; PersistenceSchema.of (:52-53) declares all Attributes and the Channel; one Flow type in Registry (DexRuntime.java:25)"}
+  },
+  "rubric_passed": 8,
+  "rubric_total": 9
+}

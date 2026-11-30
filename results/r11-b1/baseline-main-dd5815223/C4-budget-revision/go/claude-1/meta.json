@@ -1,0 +1,60 @@
+{
+  "agent": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "resolved_model": "claude-sonnet-5-5",
+  "skills_root": "/tmp/tds-r11/skills/baseline-main-dd5815223",
+  "prompt_file": "/tmp/tds-r11/cases/C4-budget-revision/PROMPT.go.md",
+  "started_at": "2026-11-27T11:05:09Z",
+  "finished_at": "2026-11-27T11:09:20Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "timeout_seconds": 1800,
+  "loaded_skills": [
+    "superdurable-dex:dex-app-builder",
+    "superdurable-dex:dex-connector-contributor",
+    "superdurable-dex:dex-sdk"
+  ],
+  "loaded_plugins": [
+    "superdurable-dex"
+  ],
+  "memory_paths": null,
+  "hook_events": 0,
+  "result": "I built the revision round as one Dex Flow in Go, with a controller that starts it and reads its state. I ran it against my own `dexcli dev` on ports 18801/18802, and the three scenarios I ran all finished as expected.\n\n- **The mixed scenario:** it covers the saved, failed, withdrawn and rejected outcomes. Opening-draft and save failures each ended as failed after 2 attempts.\n- **Serialization:** across all runs, the controller's check found no overlapping apply windows.\n- **The clean and empty scenarios:** they also completed, and the empty round still produced a report.\n- **Dev server:** I started it with PID 64730, stopped only that PID, and confirmed both it and its child (64732) were gone. I did not touch the other processes.\n- **Analyzer:** `dexcli visualize revision/flow.go` reports no errors.\n\n**How it works**\n- **Approval checks:** `startRound` fans out one `checkApproval` Step per department, so all checks run at the same time. A passing check moves straight into applying.\n- **One at a time:** the apply stages are separate Steps, so a single token Channel keeps two adjustments from being between open and save together. Every exit puts the token back, including each failure route.\n- **Retries:** each stage has 2 attempts. Compute and save are separate Steps, so a failed save retries without computing again.\n- **Obsolete:** if compute reports an obsolete adjustment, it is recorded as withdrawn and nothing is saved.\n- **Report:** `buildReport` waits for every adjustment and writes a text table in input order. Each line has the outcome plus the start and finish of applying, in UTC.\n\n**Assumptions** (also in `README.md`)\n- **Human actions:** the process has none, so the controller only starts the round and reads state.\n- **Rejected outcome:** I added a fourth outcome, `rejected`, for an approval check that says no. Those adjustments get no apply times. A check that errors twice is recorded as failed.\n- **Start time:** \"started applying\" is the moment an adjustment gets the token. \"Finished\" is when it ends as saved, failed or withdrawn.\n- **Open drafts:** a draft left open after a failure or withdrawal is not discarded, because no such operation was specified.\n- **Token order:** Dex does not promise which waiting adjustment gets the token next.\n\nTo run it, start `dexcli dev`, then `go run ./cmd/controller -address 127.0.0.1:<port> -scenario mixed|clean|empty`. The test flags are `failOpenDraft`, `obsolete` and `failSave` on an adjustment. I also added `rejectApproval`, which makes the fake approval service say no.\n\nThe Flow is in `revision/flow.go`, the fake services are in `revision/fakes.go`, and the controller is `cmd/controller/main.go`.",
+  "usage": {
+    "input_tokens": 60,
+    "cache_creation_input_tokens": 88949,
+    "cache_read_input_tokens": 2245634,
+    "output_tokens": 29633,
+    "output_tokens_details": {
+      "thinking_tokens": 9164
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 88949,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 939,
+        "cache_read_input_tokens": 106982,
+        "cache_creation_input_tokens": 1179,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1179
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "total_cost_usd": 0.8768094000000001,
+  "num_turns": 31
+}
